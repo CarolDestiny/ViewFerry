@@ -1,60 +1,62 @@
-# ViewFerry 高概念
+# The ViewFerry vision
 
-**用 C++ 写一次窗口。人可以在本机使用它，也可以在另一台机器上接着操作。Agent 可以读懂同一扇窗口，按授权调用其中的动作。**
+**English** · [简体中文](zh/vision.md)
 
-这份文档描述项目的最终形态。实现进度见[阶段计划](plan.md)，设计取舍见[设计稿](design.md)。
+**Write a window once in C++. Use it locally, continue on another machine, or let an agent inspect it and perform the actions you authorize.**
 
-## 想象一次完整的使用过程
+This document describes the experience we want to build. See the [roadmap](plan.md) for progress and the [design notes](design.md) for engineering decisions.
 
-一台工作站正在跑长达数小时的计算。程序本来就有自己的线程池、任务队列和退出逻辑。开发者给它加了一扇窗口，里面有进度条、结果列表、暂停按钮和一个自绘的波形控件。
+## A window that follows a running task
 
-**在工作站前。** 开发者从一个工作线程打开窗口。任务继续运行，多个线程可以直接更新控件。用户拖动波形、选中结果，程序按熟悉的 C++ 回调处理事件。需要第二扇窗口时，随时打开它。
+A workstation is running a computation that takes hours. The program already has a thread pool, a task queue, and a shutdown procedure. A developer adds a window with a progress bar, a list of results, a pause button, and a custom waveform display.
 
-**离开工作站后。** 用户在笔记本上连接这扇窗口。先看到当前进度，随后只接收变化。进度从 51% 走到 52%，主机只需告诉客户端哪个值变了。已经传过的图标可以复用，客户端按本机显示条件绘制。窗口静止时，不需要重复发送相同画面。
+**At the workstation.** A worker thread opens the window. The task keeps running, and several threads update controls directly. The user drags the waveform and selects a result. Ordinary C++ callbacks handle these events. The user can open a second window at any time.
 
-**另一位同事加入。** 同事只有观看权限。用户在笔记本上按下暂停，主机检查权限和任务状态，调用本地那段暂停逻辑。主机确认任务已经暂停后，两个人看到相同的结果。如果任务已经结束，发起者得到操作未执行的原因。
+**Away from the workstation.** The user connects to that window from a laptop. The laptop receives the current state, then only changes. When progress moves from 51% to 52%, the host only needs to identify the changed value and send the update. The laptop can reuse icons it already has and render for its own display. A static window needs no repeated frames.
 
-**一个 Agent 接入。** 用户让它“读出当前进度，任务暂停后把最后一条结果告诉我”。Agent 可以查询进度、订阅状态、读取允许公开的结果。用户没有授权它恢复任务，它就不能按下恢复按钮。它不依赖屏幕分辨率，也不需要占用人的鼠标。
+**A colleague joins.** The colleague has viewing permission. When the user presses Pause on the laptop, the host checks authorization and task state, then calls the same pause handler used locally. Both people see the confirmed result. If the task has already finished, the requester learns why the action did not run.
 
-**最后一个查看者离开。** 断开连接只结束这次查看。应用决定任务是否继续、窗口何时销毁、进程何时退出。重新连接仍然存在的窗口时，客户端从主机获得最新状态。
+**An agent connects.** The user asks, “Read the current progress and tell me the last result when the task pauses.” The agent can query progress, subscribe to changes, and read authorized results. It cannot resume the task without permission. The interaction works at any screen resolution and leaves the user's mouse free.
 
-## 开发者得到什么
+**The last viewer leaves.** Disconnecting ends that viewing session. The application decides whether to keep computing, when to destroy the window, and when to exit. A client that reconnects to a window that still exists gets the latest state from the host.
 
-### 把窗口加进现有程序
+## What developers can build
 
-开发者保留自己的入口、调度器和业务对象。窗口可以是普通 C++ 成员，控件可以通过继承定制。Windows 上的每个顶级窗口独立处理消息。调用者可以发起更新，也能选择什么时候等待窗口退出。
+### Add a window to an existing program
 
-手写 C++ 是完整的开发路径。未来可选的界面描述文件和可视化编辑器，应当生成或驱动同一套控件，让开发者继续使用自己的派生类和业务逻辑。
+Keep your entry point, scheduler, and application objects. Store windows as ordinary C++ members and customize controls through inheritance. On Windows, each top-level window handles messages independently. Callers can submit updates and choose when to wait for a window to close.
 
-### 让同一个动作在不同地方可用
+Handwritten C++ is a complete development path. Future optional UI descriptions and visual editors should generate or drive the same controls, preserving custom subclasses and application logic.
 
-以“暂停任务”为例，开发者只维护一个业务入口。控件说明动作叫什么、何时可用、结果如何呈现。应用决定哪些状态可以共享、谁可以请求哪些动作。用户可以只编写本地窗口，按需开放远程访问和 Agent 能力。
+### Expose the same action in several places
 
-| 使用者 | 可以发起什么 | 由谁决定结果 |
-| --- | --- | --- |
-| 本地用户 | 鼠标、键盘等输入 | 主机上的窗口与应用 |
-| 远端观看者 | 订阅允许公开的状态 | 主机决定可见范围 |
-| 远端操作者 | 对具体控件的操作请求 | 主机验证并执行，随后发布变化 |
-| Agent | 查询、订阅、调用获准动作 | 主机按授权检查，返回可读的执行结果 |
+Consider Pause. The developer maintains one application handler. The control describes the action, when it is available, and how to display the outcome. The application chooses what state to share and who may request each action. A local window can opt into remote access and agent support independently.
 
-本地点击和远程请求可能产生相同的业务动作，但权限可以不同。一次操作即使没有改变界面，发起者也应该知道它是否执行成功。
+| Participant | Request | Who determines the outcome |
+|---|---|---|
+| Local user | Mouse, keyboard, or other input | The window and application on the host |
+| Remote viewer | Subscribe to shared state | The host limits what the viewer can see |
+| Remote operator | Request an action on a control | The host validates the request, executes it, and publishes changes |
+| Agent | Query, subscribe, or invoke an authorized action | The host checks permissions and returns a readable outcome |
 
-### 让自定义控件有办法走出本机
+Local clicks and remote requests can trigger the same handler under different permissions. The requester should learn whether an action succeeded even when the UI looks unchanged.
 
-普通控件可以共享文字、选中项、可用性等属性。自绘波形的作者也应有办法描述远端应当看到什么，例如只发送新采样点，让客户端复用已有曲线。Agent 则可能只需要时间范围和峰值。
+### Share custom controls
 
-任意 C++ 绘制逻辑无法仅靠一个类名在另一台机器上还原。控件可以明确声明支持哪些场景。缺少远程表示时，客户端应说明限制，其他控件仍可使用。
+Standard controls can share text, selection, and enabled state. The author of a waveform control should also be able to describe its remote representation. For example, send new samples and let the client reuse the existing curve. An agent might only need the time range and peak value.
 
-## 三条项目取舍
+A class name alone cannot reproduce arbitrary C++ drawing logic on another machine. Controls should declare which capabilities they support. When a client lacks a remote representation, it should explain the limitation and keep the other controls usable.
 
-1. **主机拥有最终决定权。** 一个窗口只由一个主机执行应用逻辑。远端不运行同一份业务回调，断线后不接管主机。多机容灾不在当前愿景内。
-2. **传输成本尽量跟随变化量。** 分开衡量首次连接、静置和持续更新。进度条、图片和高频波形各自测量。低带宽不等于所有内容都只占几个字节。
-3. **本地使用保持轻量。** 不用远程能力时，无需部署额外进程、开放监听端口或接入 Agent。Windows 先用 Win32 和 Direct2D 验证体验，后续在其他平台复用业务代码和控件语义。
+## Three design decisions
 
-## 怎么知道做到了
+1. **One host has final authority.** One machine runs the application logic for a window. Remote clients never replay application callbacks or take over on disconnect. Automatic failover is outside the current scope.
+2. **Traffic should scale with changes.** Measure the initial connection, idle time, and sustained updates separately. Measure progress bars, images, and high-frequency waveforms individually. Their bandwidth costs will differ.
+3. **Keep local use lightweight.** A local application needs no extra process, listening port, or agent. Start with Win32 and Direct2D, then reuse the application logic and control behavior on other platforms.
 
-最终演示应让观众同时看到主机上的程序、另一台设备上的窗口和一个 Agent。现场修改一个值，展示实际发送的内容。再让本地用户和远端用户各操作一次，展示主机上执行的两次回调。最后撤销操作权限、断开客户端，观察应用继续工作。
+## How to demonstrate success
 
-同一份演示还应给出本地单独运行时的资源占用，以及加入观看者前后的带宽和延迟。这样，开发者既能看到使用体验，也能判断接入成本。
+Show a running program on the host, its window on a second device, and an agent at the same time. Change one value and display what crossed the network. Have a local user and a remote user each trigger an action. Show the two callbacks on the host. Revoke control, disconnect the client, and show the application still working.
 
-[返回项目首页](../README.md)
+Report resource use with the application running locally, along with bandwidth and latency before and after a viewer joins. Developers should be able to judge both the experience and the cost of integration.
+
+[Back to the project](../README.md)

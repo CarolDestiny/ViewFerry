@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+
+cmake_minimum_required(VERSION 3.21)
+project(ViewFerry LANGUAGES CXX)
+
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+endif()
+
+add_subdirectory(source)
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_subdirectory(toolchain)
+endif()

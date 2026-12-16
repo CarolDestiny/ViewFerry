@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# A throwaway dependency to exercise mixed language modes, not the GUI library.
+add_library(vf_probe STATIC backend.cpp)
+target_compile_features(vf_probe PRIVATE cxx_std_20 INTERFACE cxx_std_11)
+set_target_properties(vf_probe PROPERTIES
+    CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+target_link_libraries(vf_probe PRIVATE user32 d2d1)
+
+# MSVC has no strict C++11 mode. Do not report its C++14 test as C++11.
+if(MSVC)
+    set(oldest 14)
+else()
+    set(oldest 11)
+endif()
+
+foreach(level IN ITEMS ${oldest} 17)
+    set(client vf_client_${level})
+    add_executable(${client} consumer.cpp)
+    set_target_properties(${client} PROPERTIES
+        CXX_STANDARD ${level} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    target_compile_definitions(${client} PRIVATE VF_PROBE_LEVEL=${level})
+    target_link_libraries(${client} PRIVATE vf_probe ViewFerry::control ViewFerry::main_windows)
+    add_test(NAME toolchain.cpp${level} COMMAND ${client})
+    set_tests_properties(toolchain.cpp${level} PROPERTIES TIMEOUT 15)
+endforeach()

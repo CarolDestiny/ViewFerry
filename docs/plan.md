@@ -1,0 +1,100 @@
+# ViewFerry roadmap
+
+**English** · [简体中文](zh/plan.md)
+
+[Project home](../README.md) · [Design](design.md)
+
+First, verify that a running application can open and close windows at any time. Then extend the same small program with custom controls, read-only observation, remote actions, and agent access. The sequence below is a proposed development plan.
+
+## Stage 1 · Give each window its own thread
+
+**First demo.** A console program continuously prints a counter. An application thread creates windows A and B. Close A and verify that B still responds to dragging and repainting. Close B and verify that the console keeps counting until the application exits on its own.
+
+### Suggested implementation order
+
+- [x] Set up the [control](../source/control/include/view_ferry/control.hpp) base class and [main_windows](../source/main_windows/include/view_ferry/main_windows.hpp) entry point. Verify that a caller can include the headers and derive a control.
+- [ ] Write the smallest caller example covering creation, display, title changes, close requests, and waiting for exit. Declare the public API in the module's `include/view_ferry/main_windows.hpp` and put the Win32 implementation in `src/win32/`.
+- [ ] Get one top-level window running. Record caller and window thread IDs. Identify where the caller learns about successful creation, failure, and closure.
+- [ ] Set and read the title synchronously across threads. Repeat on the window's own thread to verify it never waits on itself.
+- [ ] Draw recognizable content with Direct2D. Redraw from current state after resizing or uncovering the window. Release graphics resources on close.
+- [ ] Open a second window. Test closing from the UI, requesting closure from code, waiting for exit, and cleaning up after a failure.
+
+### Acceptance checks
+
+| Action | Expected observation |
+|---|---|
+| Create two top-level windows from a worker thread | The windows have distinct UI thread IDs. The main thread never needs to pump messages. |
+| Pause briefly inside a test callback in A | B handles input and repaints while the console continues counting. |
+| Set the title from a worker and immediately read it without intervening writes | The read returns the value just written. |
+| Set and read the title on the owning UI thread | Both calls return normally. |
+| Wait for A on one thread while another uses B | The wait returns when A closes. B remains usable. |
+| Close A while two workers submit updates with logging disabled | Each accepted request returns its own completion or cancellation code. No thread waits indefinitely. |
+| Simulate creation failure and try again | The caller gets an error code, any started thread exits, and the next attempt succeeds. |
+| Repeatedly create and close groups of windows | Record thread count, handle count, and memory use. Check for sustained growth. |
+
+Keep records of the environment, thread IDs, shutdown order, and failure paths. This stage needs no custom buttons, layout system, or networking.
+
+## Stage 2 · Reproduce the original prototype's interaction
+
+**Demo.** An application object holds a button, text field, and result line as ordinary members. The user types “你好世界” (“Hello, world”) and clicks the derived button. The button reads the field, updates the result line, and prints the text to the console.
+
+- [ ] Implement a button as a custom Win32 child window. Handle pointer entry, press, exit, release, focus, and focus loss. Draw each state with Direct2D.
+- [ ] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
+- [ ] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
+- [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
+
+**Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely.
+
+## Stage 3 · Reconstruct the UI within one process
+
+**Demo.** Enter text before connecting an in-process observer. Then edit the text, click the button, and remove a control. The observer receives only a snapshot and change records.
+
+- [ ] Assign an identity to each control attachment. Distinguish additions, property changes, removals, and user actions.
+- [ ] Keep updating during the transition from snapshot creation to subscription. Check for consecutive revisions.
+- [ ] Drop a change record and recover with a fresh snapshot. After replacing a button, verify the new button never receives a click for the old one.
+
+**Pass criteria.** Compare the shareable control trees on the observer and host. Types, hierarchy, and agreed fields match. Replaying state never repeats application logic. Record the byte counts for a minimal snapshot and a single change.
+
+## Stage 4 · Observe from a second machine
+
+**Demo.** Connect a second machine while the host runs. The client draws the window locally. The host keeps working through a disconnect, and the client displays current state after reconnecting.
+
+- [ ] Start with controls both sides recognize. Clearly mark unsupported custom controls.
+- [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
+- [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
+
+**Pass criteria.** The client reproduces the sample UI without the application's business logic. The host sends no window screenshots. Inspect the actual payload for a single field change and report traffic for each scenario. Set numerical bandwidth goals after the first measurements.
+
+## Stage 5 · Process remote actions on the host
+
+**Demo.** A local user, an interactive client, and a read-only client see the same window. A remote click request produces one line of output on the host. All authorized observers receive the result.
+
+- [ ] Define focus and text editing policies. Start with button actions and enable editing later if needed.
+- [ ] Check target validity, current availability, and permissions. Record concurrent actions in the order the host actually processes them.
+- [ ] Test stale targets, unauthorized attempts by viewers, disconnects during requests, and host shutdown.
+
+**Pass criteria.** Rejected requests have no application side effects. Two genuine clicks execute in host order. Clients never take over after disconnection or blindly retry actions with unknown outcomes.
+
+## Stage 6 · Let an agent use the same window
+
+**Demo.** An agent locates a button by name and role, invokes an allowed action, and reads the result line without locating anything in a screenshot.
+
+- [ ] Expose a limited set of queries, actions, and results. Reuse host validation for remote actions.
+- [ ] Add a hidden field and a forbidden action. Check that queries, subscriptions, and action results all respect permissions.
+
+**Pass criteria.** Agent actions and local clicks invoke the same application callback. Read-only identities cannot act. Responses exclude restricted content. Verify the behavior before choosing an integration protocol.
+
+## Independent follow-up work
+
+| Direction | When to start | How to evaluate it |
+|---|---|---|
+| Second platform | The local Windows example is stable | Check whether the application example carries over and document platform-specific thread constraints. |
+| Layout and optional code generation | Handwritten windows repeat the same structures | Check generated C++ readability and support for handwritten subclasses. |
+| Remote custom controls | A control needs more than ordinary properties to reconstruct its view | Compare sample data with drawing commands for the same moving waveform. Measure bytes, latency, and implementation cost. |
+| Control gallery and performance reports | A control works independently | Let new users download the example, inspect the implementation, and repeat measurements locally. |
+
+## Measurement guidelines
+
+Record the OS, compiler, build type, hardware, window size, DPI, control count, and steps. Compare idle CPU, private bytes, working set, threads, and handles for the same application with zero, one, and multiple windows. Measure cross-thread call latency separately from time to presentation.
+
+For networking, record both application payload sizes and actual traffic. Include the time interval, update frequency, connection count, and cache state. Use an idle run to isolate fixed costs such as heartbeats. Publish resource and bandwidth claims only when measurements are reproducible.
