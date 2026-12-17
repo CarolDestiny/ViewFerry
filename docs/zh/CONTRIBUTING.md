@@ -25,10 +25,16 @@ ViewFerry/
 │   │   ├── src/
 │   │   ├── test/
 │   │   └── docs/
+│   ├── error/
+│   │   ├── CMakeLists.txt
+│   │   ├── include/view_ferry/error.hpp
+│   │   ├── src/
+│   │   ├── test/
+│   │   └── docs/
 │   └── main_windows/
 │       ├── CMakeLists.txt
 │       ├── include/view_ferry/main_windows.hpp
-│       ├── src/win32/
+│       ├── src/win32_d2d1/
 │       ├── test/
 │       └── docs/
 └── build/                           本地生成的构建产物
@@ -39,7 +45,7 @@ ViewFerry/
 | 目录 | 放什么 | 以 main_windows 为例 |
 |---|---|---|
 | `include/` | 公开头文件，使用统一的 `view_ferry/` 包含路径 | [顶级窗口接口](../../source/main_windows/include/view_ferry/main_windows.hpp) |
-| `src/` | 源文件、内部头文件和平台实现 | Win32 的窗口过程和消息循环放在 `src/win32/` |
+| `src/` | 源文件、内部头文件和平台实现 | Win32 的窗口过程和消息循环放在 `src/win32_d2d1/` |
 | `test/` | 模块的单元测试和编译检查 | [单独包含公开头文件](../../source/main_windows/test/public_header.cpp) |
 | `docs/` | 给使用者看的模块说明、接口行为和使用示例 | [顶级窗口使用说明](../../source/main_windows/docs/zh/README.md) |
 
@@ -55,7 +61,7 @@ ViewFerry/
 
 ### 模块 API 文档
 
-已有完整定义的类型参考 [Control](../../source/control/docs/zh/README.md)，只有前置声明的类型参考 [MainWindows](../../source/main_windows/docs/zh/README.md)。中英文页面采用相同的阅读顺序。
+共享结果类型参考 [ErrorCode](../../source/error/docs/zh/README.md)，已有完整定义的类型参考 [Control](../../source/control/docs/zh/README.md)，只有前置声明的类型参考 [MainWindows](../../source/main_windows/docs/zh/README.md)。中英文页面采用相同的阅读顺序。
 
 | 部分 | 内容 |
 | --- | --- |

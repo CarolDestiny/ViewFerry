@@ -28,13 +28,15 @@
 
 ## 最初两个模块
 
+[error](../../source/error/docs/zh/README.md) 定义所有模块共享的 `ErrorCode`。它没有平台依赖，让调用方可以用同一套方式处理不同模块的结果。
+
 [control](../../source/control/docs/zh/README.md) 定义所有控件的公共基类。按钮和编辑框都从它派生。后续用具体控件验证哪些行为值得放进基类。
 
 [main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与绘图后端分别选择，最先验证 Win32 和 Direct2D 的组合。
 
 ## 建议的首版行为
 
-以下是供实现时取舍的建议。公开头文件已声明 `Control` 和 `MainWindows`。资源管理与多线程访问遵循[代码规范](coding_standards.md)，具体方法签名、对象之间的所有权关系和通信格式仍待确定。
+公开的 `MainWindows` 头文件已经声明 `construct()`、`destruct()`、`show()`、`close()` 和 `join()` 生命周期操作，并使用共享的 `ErrorCode` 和窗口专用的状态枚举。它们的 Win32 与 Direct2D 实现仍待完成。资源管理与多线程访问遵循[代码规范](coding_standards.md)。控件挂载接口和通信格式仍待确定。
 
 ### 线程和窗口寿命
 

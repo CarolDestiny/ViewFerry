@@ -19,10 +19,11 @@
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[control](../../source/control/docs/zh/README.md) 定义所有控件的基类，[main_windows](../../source/main_windows/docs/zh/README.md) 集中声明顶级窗口的公开接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[control](../../source/control/docs/zh/README.md) 定义所有控件的基类，[main_windows](../../source/main_windows/docs/zh/README.md) 集中声明顶级窗口的公开接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/control.hpp>
+#include <view_ferry/error.hpp>
 #include <view_ferry/main_windows.hpp>
 ```
 

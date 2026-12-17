@@ -82,7 +82,7 @@ private:
 |---|---|---|
 | 命名空间、目录、文件名 | 小写，下划线分词 | `view_ferry`、`main_windows.hpp` |
 | 类、结构体、枚举类型、类型别名、类型模板参数 | 大驼峰 | `Control`、`MainWindows`、`WindowId` |
-| 普通函数、成员函数、事件回调 | 大驼峰 | `RequestClose()`、`OnClick()` |
+| 普通函数、成员函数、事件回调 | 小写，下划线分词 | `request_close()`、`on_click()` |
 | 简单属性的读写函数 | 小写，下划线分词，写入用 `set_` | `text()`、`set_text()` |
 | 参数、局部变量、结构体公开字段 | 小写，下划线分词 | `window_id`、`line_height` |
 | 类的私有数据成员 | 小写，下划线分词，末尾加一个下划线 | `window_id_`、`is_closing_` |

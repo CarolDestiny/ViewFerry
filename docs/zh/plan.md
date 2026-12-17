@@ -13,7 +13,7 @@
 ### 建议动手顺序
 
 - [x] 建立 [control](../../source/control/include/view_ferry/control.hpp) 基类和 [main_windows](../../source/main_windows/include/view_ferry/main_windows.hpp) 模块入口，验证调用方能够包含头文件并派生控件。
-- [ ] 写出调用者希望看到的最小使用过程，覆盖创建、显示、改标题、请求关闭和等待退出。在模块的 `include/view_ferry/main_windows.hpp` 声明这些顶层接口，Win32 实现放到 `src/win32/`。
+- [ ] 实现调用者希望看到的最小使用过程，覆盖构造、显示、请求关闭和等待退出。生命周期接口已经声明在模块的 `include/view_ferry/main_windows.hpp`，Win32 加 Direct2D 实现放到 `src/win32_d2d1/`。
 - [ ] 跑通一个顶级窗口。记录调用线程和窗口线程的标识，明确创建成功、创建失败和窗口关闭分别在哪里通知调用者。
 - [ ] 加入一次跨线程同步改标题和读取。让窗口线程自己执行相同操作，验证不会等待自己。
 - [ ] 用 Direct2D 画出可辨认的窗口内容。缩放和遮挡恢复后按当前状态重绘，关闭后释放绘图资源。

@@ -5,3 +5,31 @@
 
 static_assert(std::is_class<view_ferry::MainWindows>::value,
               "The public header must declare the window class");
+static_assert(std::is_enum<view_ferry::MainWindowsState>::value,
+              "The public header must declare the state type");
+
+using view_ferry::MainWindows;
+using LifecycleOperation = view_ferry::ErrorCode (MainWindows::*)();
+
+static_assert(std::is_convertible<decltype(&MainWindows::construct),
+                                  LifecycleOperation>::value,
+              "construct must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::destruct),
+                                  LifecycleOperation>::value,
+              "destruct must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::show),
+                                  LifecycleOperation>::value,
+              "show must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::close),
+                                  LifecycleOperation>::value,
+              "close must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::join),
+                                  LifecycleOperation>::value,
+              "join must return ErrorCode");
+
+static_assert(std::is_default_constructible<view_ferry::MainWindows>::value,
+              "MainWindows must be default constructible");
+static_assert(!std::is_copy_constructible<view_ferry::MainWindows>::value,
+              "MainWindows must not be copy constructible");
+static_assert(!std::is_move_constructible<view_ferry::MainWindows>::value,
+              "MainWindows must not be move constructible");

@@ -28,13 +28,15 @@ A second genuine click should run the callback again even if the result text sta
 
 ## The first two modules
 
+[error](../source/error/docs/README.md) defines the shared `ErrorCode` used by every module. It has no platform dependencies and lets callers handle results consistently across modules.
+
 [control](../source/control/docs/README.md) defines the base class for all controls. Buttons and text fields will derive from it. Use concrete controls to decide which behavior belongs in the base class.
 
 [main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and renderer are separate choices. The first combination is Win32 and Direct2D.
 
 ## Proposed behavior for the first release
 
-These are implementation proposals. The public headers already declare `Control` and `MainWindows`. Resource management and concurrent access follow the [coding standards](coding_standards.md). Method signatures, ownership relationships, and wire formats remain open.
+The public `MainWindows` header now declares the explicit `construct()`, `destruct()`, `show()`, `close()`, and `join()` lifecycle operations, using the shared `ErrorCode` and a window-specific state enumeration. Their Win32 and Direct2D implementation remains pending. Resource management and concurrent access follow the [coding standards](coding_standards.md). Control attachment signatures and wire formats remain open.
 
 ### Threads and window lifetimes
 

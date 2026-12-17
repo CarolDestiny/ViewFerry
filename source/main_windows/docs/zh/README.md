@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文**
 
-`view_ferry::MainWindows` 表示顶级窗口。**目前仅提供前置声明。** 调用方可以在声明中使用这个类型，窗口的创建、显示和关闭尚未实现。
+`view_ferry::MainWindows` 表示一个顶级窗口。C++ 构造函数和析构函数只建立和释放安全的对象外壳。窗口创建放在显式的 `construct()` 操作中，这样调用方可以获得错误码。
 
 | 头文件 | 命名空间 | CMake 目标 |
 | --- | --- | --- |
@@ -12,12 +12,23 @@
 
 | 分类 | 接口 | 功能 |
 | --- | --- | --- |
-| 类型 | [`MainWindows`](#mainwindows) | 声明指向顶级窗口的指针或引用 |
+| 类型 | [`MainWindows`](#mainwindows) | 持有一个顶级窗口运行时 |
+| 错误 | [`ErrorCode`](#errorcode) | 报告生命周期操作失败 |
+| 状态 | [`MainWindowsState`](#mainwindowsstate) | 读取生命周期状态 |
+| 生命周期 | [`construct()`](#construct) | 创建 UI 线程和顶级窗口 |
+| 生命周期 | [`destruct()`](#destruct) | 关闭窗口并释放运行时 |
+| 窗口 | [`show()`](#show) | 请求显示窗口 |
+| 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
+| 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 
 ## 调用约定
 
-- 借用窗口时，允许为空的指针用 `MainWindows*`。声明函数时，必须传入窗口的参数可以用 `MainWindows&`。
-- 目前该类型尚不完整。按值定义对象、访问成员或计算 `sizeof(MainWindows)` 都需要完整的类定义。
+- 默认构造的对象处于 `EMPTY` 状态，不拥有 UI 线程和原生窗口。
+- `show()`、`close()` 和 `join()` 之前调用一次 `construct()`。这个调用会阻塞到 UI 线程报告窗口创建成功或失败。
+- 构造失败并回到 `EMPTY` 后可以再次调用 `construct()`。运行时已经存在或已经停止时调用会返回 `ALREADY_CONSTRUCTED`。
+- `destruct()` 幂等。它关闭并等待已经构造的运行时，然后释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
+- `close()` 提交关闭请求后可以立即返回。`join()` 等待 UI 线程退出，不能从 UI 线程调用。
+- 类不可复制、不可移动。构造后保持对象地址稳定。
 
 ## 接口详情
 
@@ -25,20 +36,92 @@
 
 ```cpp
 namespace view_ferry {
+    enum class ErrorCode : std::uint32_t;
+    enum class MainWindowsState : unsigned int;
     class MainWindows;
 }  // namespace view_ferry
+
+class view_ferry::MainWindows {
+public:
+    MainWindows() noexcept;
+    ~MainWindows() noexcept;
+
+    ErrorCode construct() noexcept;
+    ErrorCode destruct() noexcept;
+    ErrorCode show() noexcept;
+    ErrorCode close() noexcept;
+    ErrorCode join() noexcept;
+    MainWindowsState state() const noexcept;
+};
 ```
 
-这条声明只引入类型名。包含头文件不会创建窗口或启动 UI 线程。窗口线程和关闭流程的设计见[设计稿](../../../../docs/zh/design.md)。
+所有生命周期函数都声明为 `noexcept` 并返回明确的结果。公开头文件不暴露 Win32、Direct2D、线程句柄或 Event 句柄。
+
+### `ErrorCode`
+
+`ErrorCode` 定义在共享的 [`<view_ferry/error.hpp>`](../../error/include/view_ferry/error.hpp) 头文件中。所有模块都使用这个枚举报告可恢复的操作结果。
+
+| 值 | 含义 |
+| --- | --- |
+| `SUCCESS` | 请求的操作成功完成。 |
+| `ALREADY_CONSTRUCTED` | 已经存在运行时时再次调用 `construct()`。 |
+| `NOT_CONSTRUCTED` | 操作要求对象已经完成构造。 |
+| `INVALID_STATE` | 当前生命周期状态不允许此操作。 |
+| `OUT_OF_MEMORY` | 所需分配失败。 |
+| `THREAD_START_FAILED` | UI 线程无法启动。 |
+| `WINDOW_CLASS_REGISTRATION_FAILED` | Win32 窗口类注册失败。 |
+| `WINDOW_CREATION_FAILED` | 顶级窗口创建失败。 |
+| `WINDOW_OPERATION_FAILED` | UI 线程无法应用请求。 |
+| `WINDOW_CLOSING` | 运行时正在关闭，不再接受此请求。 |
+| `SELF_JOIN` | 调用线程就是窗口的 UI 线程。 |
+| `THREAD_JOIN_FAILED` | 等待 UI 线程失败。 |
+| `DESTRUCTION_FAILED` | 清理无法同步完成。 |
+
+### `MainWindowsState`
+
+```text
+EMPTY -> CONSTRUCTING -> READY -> CLOSING -> STOPPED
+                    \-> FAILED -> EMPTY
+```
+
+`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和窗口创建。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 停止新工作。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
+
+### `construct()`
+
+创建 UI 线程，注册 Win32 窗口类，创建顶级窗口，并等待启动结果。返回 `SUCCESS` 后，`state()` 返回 `READY`。所有启动路径都要通知等待者，包括失败路径。
+
+### `destruct()`
+
+请求关闭、等待 UI 线程并释放运行时。可以重复调用。对象已经处于 `EMPTY` 时返回 `SUCCESS`。
+
+### `show()`
+
+向 UI 线程提交显示请求。要求对象处于 `READY`，返回时表示 UI 线程已经接受请求。画面何时实际出现由显示过程决定。
+
+### `close()`
+
+停止接受新的窗口工作并提交关闭请求。它不等待 UI 线程退出。调用方需要确认线程已经退出时使用 `join()`。
+
+### `join()`
+
+等待窗口 UI 线程退出。从同一个 UI 线程调用时返回 `SELF_JOIN`。成功返回表示线程绑定的窗口资源已经释放。
 
 ## 使用示例
 
 ```cpp
 #include <view_ferry/main_windows.hpp>
 
-struct WindowContext {
-    view_ferry::MainWindows* window = nullptr;
-};
+int main() {
+    view_ferry::MainWindows window;
+    if (window.construct() != view_ferry::ErrorCode::SUCCESS) {
+        return 1;
+    }
+    if (window.show() != view_ferry::ErrorCode::SUCCESS) {
+        return 1;
+    }
+    window.close();
+    return window.join() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
+}
 ```
 
-默认构造的 `WindowContext` 持有空指针，可以表示当前没有关联窗口。定义这个结构体无需知道 `MainWindows` 的完整布局。
+成功构造后即使提前返回，C++ 析构函数也会关闭窗口。需要区分关闭请求已接受还是被拒绝时，正式调用方应记录或处理 `close()` 返回的错误码。

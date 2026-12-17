@@ -19,10 +19,11 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 ## Getting started
 
-The [source tree](source/) groups code by feature. [control](source/control/docs/README.md) defines the shared base class. [main_windows](source/main_windows/docs/README.md) declares the public interface for top-level windows. Include them with the following paths.
+The [source tree](source/) groups code by feature. [error](source/error/docs/README.md) defines the shared error codes, [control](source/control/docs/README.md) defines the shared base class, and [main_windows](source/main_windows/docs/README.md) declares the public interface for top-level windows. Include them with the following paths.
 
 ```cpp
 #include <view_ferry/control.hpp>
+#include <view_ferry/error.hpp>
 #include <view_ferry/main_windows.hpp>
 ```
 

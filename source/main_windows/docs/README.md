@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::MainWindows` represents a top-level window. **Only a forward declaration is available.** You can refer to the type in declarations. Creating, showing, and closing a window are still pending.
+`view_ferry::MainWindows` represents one top-level window. Its C++ constructor and destructor only establish and release a safe object shell. Window creation is an explicit `construct()` operation so the caller can receive an error code.
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
@@ -12,12 +12,23 @@
 
 | Category | API | Purpose |
 | --- | --- | --- |
-| Type | [`MainWindows`](#mainwindows) | Declare a pointer or reference to a top-level window |
+| Type | [`MainWindows`](#mainwindows) | Own one top-level window runtime |
+| Error | [`ErrorCode`](#errorcode) | Report a failed lifecycle operation |
+| State | [`MainWindowsState`](#mainwindowsstate) | Observe the lifecycle state |
+| Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
+| Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
+| Window | [`show()`](#show) | Request that the window become visible |
+| Window | [`close()`](#close) | Request that the window begin closing |
+| Thread | [`join()`](#join) | Wait for the UI thread to finish |
 
 ## Usage notes
 
-- Use `MainWindows*` for an optional borrowed pointer or `MainWindows&` for a required reference in a function declaration.
-- The type is incomplete. Defining an object by value, accessing members, and evaluating `sizeof(MainWindows)` require the full class definition.
+- A default-constructed object is in the `EMPTY` state and owns no UI thread or native window.
+- Call `construct()` once before `show()`, `close()`, or `join()`. The call blocks until the UI thread reports window creation success or failure.
+- `construct()` may be retried after a failed construction has returned to `EMPTY`. It returns `ALREADY_CONSTRUCTED` when called for an active or stopped runtime.
+- `destruct()` is idempotent. It closes and joins a constructed runtime, then releases its internal state. The C++ destructor performs the same cleanup without returning an error.
+- `close()` submits a close request and may return before the UI thread has exited. `join()` waits for that exit and must not be called from the UI thread.
+- The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference
 
@@ -25,20 +36,92 @@
 
 ```cpp
 namespace view_ferry {
+    enum class ErrorCode : std::uint32_t;
+    enum class MainWindowsState : unsigned int;
     class MainWindows;
 }  // namespace view_ferry
+
+class view_ferry::MainWindows {
+public:
+    MainWindows() noexcept;
+    ~MainWindows() noexcept;
+
+    ErrorCode construct() noexcept;
+    ErrorCode destruct() noexcept;
+    ErrorCode show() noexcept;
+    ErrorCode close() noexcept;
+    ErrorCode join() noexcept;
+    MainWindowsState state() const noexcept;
+};
 ```
 
-The declaration introduces a type name. Including the header creates no window or UI thread. The [design notes](../../../docs/design.md) describe the proposed threading and shutdown behavior.
+All lifecycle functions are `noexcept` and return an explicit result. The public header does not expose Win32, Direct2D, thread handles, or event handles.
+
+### `ErrorCode`
+
+`ErrorCode` is defined in the shared [`<view_ferry/error.hpp>`](../../error/include/view_ferry/error.hpp) header. All modules use this enum for recoverable operation results.
+
+| Value | Meaning |
+|---|---|
+| `SUCCESS` | The requested operation completed successfully. |
+| `ALREADY_CONSTRUCTED` | `construct()` was called while a runtime already exists. |
+| `NOT_CONSTRUCTED` | The operation requires a constructed runtime. |
+| `INVALID_STATE` | The operation is incompatible with the current lifecycle state. |
+| `OUT_OF_MEMORY` | Required allocation failed. |
+| `THREAD_START_FAILED` | The UI thread could not start. |
+| `WINDOW_CLASS_REGISTRATION_FAILED` | The Win32 window class could not be registered. |
+| `WINDOW_CREATION_FAILED` | The top-level window could not be created. |
+| `WINDOW_OPERATION_FAILED` | The UI thread could not apply the request. |
+| `WINDOW_CLOSING` | The runtime is closing and does not accept this request. |
+| `SELF_JOIN` | The calling thread is the window's UI thread. |
+| `THREAD_JOIN_FAILED` | Waiting for the UI thread failed. |
+| `DESTRUCTION_FAILED` | Cleanup could not complete synchronously. |
+
+### `MainWindowsState`
+
+```text
+EMPTY -> CONSTRUCTING -> READY -> CLOSING -> STOPPED
+                    \-> FAILED -> EMPTY
+```
+
+`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and window creation. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` stops new work. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
+
+### `construct()`
+
+Creates the UI thread, registers the Win32 window class, creates the top-level window, and waits for the startup result. On `SUCCESS`, `state()` returns `READY`. Every startup path signals the waiting caller, including failure paths.
+
+### `destruct()`
+
+Requests closure, waits for the UI thread, and releases the runtime. It can be called repeatedly. It returns `SUCCESS` when the object is already `EMPTY`.
+
+### `show()`
+
+Submits a visibility request to the UI thread. It requires `READY` and returns after the UI thread accepts the request. Presentation timing is separate from the return value.
+
+### `close()`
+
+Stops accepting new window work and submits a close request. It does not wait for the UI thread. Use `join()` when the caller must know that the thread has exited.
+
+### `join()`
+
+Waits for the window's UI thread to exit. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine window resources have been released.
 
 ## Example
 
 ```cpp
 #include <view_ferry/main_windows.hpp>
 
-struct WindowContext {
-    view_ferry::MainWindows* window = nullptr;
-};
+int main() {
+    view_ferry::MainWindows window;
+    if (window.construct() != view_ferry::ErrorCode::SUCCESS) {
+        return 1;
+    }
+    if (window.show() != view_ferry::ErrorCode::SUCCESS) {
+        return 1;
+    }
+    window.close();
+    return window.join() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
+}
 ```
 
-A default-constructed `WindowContext` holds a null pointer. It can represent the absence of a window without requiring the full definition of `MainWindows`.
+The C++ destructor still closes the window if an early return occurs after successful construction. Production code should record or handle the error returned by `close()` when it needs to distinguish an accepted close request from a rejected one.

@@ -3,8 +3,47 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_HPP_
 
+#include <view_ferry/error.hpp>
+
 namespace view_ferry {
+    enum class MainWindowsState : unsigned int;
+
     class MainWindows;
 }  // namespace view_ferry
+
+enum class view_ferry::MainWindowsState : unsigned int {
+    EMPTY,
+    CONSTRUCTING,
+    READY,
+    CLOSING,
+    STOPPED,
+    DESTRUCTING,
+    FAILED,
+};
+
+class view_ferry::MainWindows {
+public:
+    MainWindows() noexcept;
+    ~MainWindows() noexcept;
+
+    MainWindows(const MainWindows&) = delete;
+    MainWindows& operator=(const MainWindows&) = delete;
+    MainWindows(MainWindows&&) = delete;
+    MainWindows& operator=(MainWindows&&) = delete;
+
+    ErrorCode construct() noexcept;
+    ErrorCode destruct() noexcept;
+
+    ErrorCode show() noexcept;
+    ErrorCode close() noexcept;
+    ErrorCode join() noexcept;
+
+    MainWindowsState state() const noexcept;
+
+private:
+    struct Impl;
+
+    Impl* impl_;
+};
 
 #endif  // VIEW_FERRY_MAIN_WINDOWS_HPP_

@@ -82,7 +82,7 @@ private:
 |---|---|---|
 | Namespaces, directories, and files | Lowercase words with underscores | `view_ferry`, `main_windows.hpp` |
 | Classes, structs, enum types, aliases, and template type parameters | PascalCase | `Control`, `MainWindows`, `WindowId` |
-| Functions, methods, and event callbacks | PascalCase | `RequestClose()`, `OnClick()` |
+| Functions, methods, and event callbacks | Lowercase words with underscores | `request_close()`, `on_click()` |
 | Simple property accessors | Lowercase words with underscores, `set_` for setters | `text()`, `set_text()` |
 | Parameters, local variables, and public struct fields | Lowercase words with underscores | `window_id`, `line_height` |
 | Private data members | Lowercase words with underscores and one trailing underscore | `window_id_`, `is_closing_` |

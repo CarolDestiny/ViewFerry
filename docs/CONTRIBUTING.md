@@ -25,10 +25,16 @@ ViewFerry/
 │   │   ├── src/
 │   │   ├── test/
 │   │   └── docs/
+│   ├── error/
+│   │   ├── CMakeLists.txt
+│   │   ├── include/view_ferry/error.hpp
+│   │   ├── src/
+│   │   ├── test/
+│   │   └── docs/
 │   └── main_windows/
 │       ├── CMakeLists.txt
 │       ├── include/view_ferry/main_windows.hpp
-│       ├── src/win32/
+│       ├── src/win32_d2d1/
 │       ├── test/
 │       └── docs/
 └── build/                           Local build artifacts
@@ -39,7 +45,7 @@ Each module owns its `CMakeLists.txt` and four directories.
 | Directory | Contents | Example from main_windows |
 |---|---|---|
 | `include/` | Public headers under the shared `view_ferry/` include path | [Top-level window interface](../source/main_windows/include/view_ferry/main_windows.hpp) |
-| `src/` | Source files, internal headers, and platform implementations | The Win32 window procedure and message loop belong in `src/win32/` |
+| `src/` | Source files, internal headers, and platform implementations | The Win32 window procedure and message loop belong in `src/win32_d2d1/` |
 | `test/` | Unit tests and compile checks | [Standalone public header check](../source/main_windows/test/public_header.cpp) |
 | `docs/` | Public documentation, API behavior, and examples | [Window module guide](../source/main_windows/docs/README.md) |
 
@@ -55,7 +61,7 @@ Put a language switch below each page title. Link to pages in the current langua
 
 ### Module API reference
 
-Use [Control](../source/control/docs/README.md) as an example of a defined type and [MainWindows](../source/main_windows/docs/README.md) for a forward declaration. Keep the English and Chinese pages in the same order.
+Use [ErrorCode](../source/error/docs/README.md) as an example of a shared result type, [Control](../source/control/docs/README.md) as an example of a defined type, and [MainWindows](../source/main_windows/docs/README.md) for a forward declaration. Keep the English and Chinese pages in the same order.
 
 | Section | What to include |
 | --- | --- |
