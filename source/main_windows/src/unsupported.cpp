@@ -9,6 +9,12 @@ namespace view_ferry {
         return ErrorCode::WINDOW_CREATION_FAILED;
     }
     ErrorCode MainWindows::destruct() noexcept { return ErrorCode::SUCCESS; }
+    ErrorCode MainWindows::attach(Control&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::detach(Control&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::show() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

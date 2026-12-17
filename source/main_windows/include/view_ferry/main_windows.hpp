@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_HPP_
 
+#include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
 
 namespace view_ferry {
@@ -33,6 +34,9 @@ public:
 
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
+
+    ErrorCode attach(Control& control) noexcept;
+    ErrorCode detach(Control& control) noexcept;
 
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;

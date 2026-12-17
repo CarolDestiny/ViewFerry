@@ -17,6 +17,8 @@
 | State | [`MainWindowsState`](#mainwindowsstate) | Observe the lifecycle state |
 | Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
 | Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
+| Controls | [`attach(Control&)`](#attach) | Create a custom child window |
+| Controls | [`detach(Control&)`](#detach) | Destroy and unbind a child window |
 | Visibility | [`show()`](#show) | Show the window |
 | Visibility | [`hide()`](#hide) | Hide the window and keep its native resources |
 | Visibility | [`is_visible(bool&)`](#is_visible) | Query window visibility |
@@ -51,6 +53,8 @@ public:
 
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
+    ErrorCode attach(Control& control) noexcept;
+    ErrorCode detach(Control& control) noexcept;
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
@@ -98,6 +102,16 @@ Creates the UI thread and waits until its message queue is ready. It then queues
 ### `destruct()`
 
 Requests closure, waits for the UI thread, and releases the runtime. It can be called repeatedly. It returns `SUCCESS` when the object is already `EMPTY`.
+
+### `attach()`
+
+`attach(Control&)` creates a custom child on the window's UI thread and waits for [Control](../../control/docs/README.md) to finish `on_create()`. The application retains ownership. Duplicate attachment returns `INVALID_STATE`. If the callback fails, the framework destroys the child and returns the callback error.
+
+### `detach()`
+
+`detach(Control&)` destroys and unbinds the child on its owner UI thread. After success the same control can be attached to another window. Closing the parent also detaches its children. Wait for all callers and callbacks to finish before destroying the control object.
+
+Both operations return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING` after closure until the runtime is released. Synchronous submissions from another window's UI thread, nested attachment or detachment in control callbacks, and detachment from the wrong parent return `INVALID_STATE`.
 
 ### `show()`
 

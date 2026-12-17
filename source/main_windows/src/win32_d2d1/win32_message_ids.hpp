@@ -16,6 +16,9 @@ namespace view_ferry {
             SET_VISIBILITY,
             QUERY_VISIBILITY,
             QUERY_STATE,
+            ATTACH_CONTROL,
+            DETACH_CONTROL,
+            CONTROL_REQUEST,
         };
     }  // namespace main_windows_detail
 }  // namespace view_ferry

@@ -79,6 +79,10 @@ namespace view_ferry {
         Impl::Command destroy(Impl::CommandType::NEED_DESTROY_RUNTIME);
         const auto result = impl_->post_and_wait(destroy);
         if (result != ErrorCode::SUCCESS) {
+            if (destroy.complete) {
+                std::lock_guard<std::mutex> lock(impl_->mutex);
+                impl_->stopping = false;
+            }
             return result;
         }
         const auto joined = join();
@@ -90,6 +94,9 @@ namespace view_ferry {
     }
 
     ErrorCode MainWindows::Impl::handle_destroy_runtime() noexcept {
+        if (active || state == MainWindowsState::DESTRUCTING) {
+            return ErrorCode::INVALID_STATE;
+        }
         const auto previous = state;
         state = MainWindowsState::DESTRUCTING;
         if (window && !DestroyWindow(window)) {

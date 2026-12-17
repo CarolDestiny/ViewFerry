@@ -3,13 +3,85 @@
 #ifndef VIEW_FERRY_CONTROL_HPP_
 #define VIEW_FERRY_CONTROL_HPP_
 
+#include <view_ferry/error.hpp>
+
 namespace view_ferry {
     class Control;
+    struct ControlPosition;
+    struct ControlSize;
+    struct ControlDrawEvent;
+    enum class MouseButton;
+    struct MouseEvent;
+    struct KeyEvent;
+
+    namespace control_detail {
+        struct Backend;
+    }
 }  // namespace view_ferry
+
+struct view_ferry::ControlPosition {
+    int x;
+    int y;
+};
+
+struct view_ferry::ControlSize {
+    int width;
+    int height;
+};
+
+struct view_ferry::ControlDrawEvent {
+    ControlPosition origin;
+    ControlSize size;
+};
+
+enum class view_ferry::MouseButton { NONE, LEFT, MIDDLE, RIGHT };
+
+struct view_ferry::MouseEvent {
+    ControlPosition position;
+    MouseButton button;
+};
+
+struct view_ferry::KeyEvent {
+    unsigned int key;
+    bool repeat;
+};
 
 class view_ferry::Control {
 public:
-    virtual ~Control() noexcept = default;
+    virtual ~Control() noexcept;
+
+    Control(const Control&) = delete;
+    Control& operator=(const Control&) = delete;
+    Control(Control&&) = delete;
+    Control& operator=(Control&&) = delete;
+
+    ErrorCode set_position(const ControlPosition& position) noexcept;
+    ErrorCode position(ControlPosition& result) const noexcept;
+    ErrorCode set_size(const ControlSize& size) noexcept;
+    ErrorCode size(ControlSize& result) const noexcept;
+
+    ErrorCode show() noexcept;
+    ErrorCode hide() noexcept;
+    ErrorCode is_visible(bool& visible) const noexcept;
+    ErrorCode enable() noexcept;
+    ErrorCode disable() noexcept;
+    ErrorCode is_enabled(bool& enabled) const noexcept;
+    ErrorCode is_attached(bool& attached) const noexcept;
+
+protected:
+    Control() noexcept;
+    virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
+    virtual void on_destroy() noexcept {}
+    virtual void on_draw(const ControlDrawEvent&) noexcept {}
+    virtual void on_mouse_down(const MouseEvent&) noexcept {}
+    virtual void on_mouse_up(const MouseEvent&) noexcept {}
+    virtual void on_mouse_move(const MouseEvent&) noexcept {}
+    virtual void on_key_down(const KeyEvent&) noexcept {}
+    virtual void on_key_up(const KeyEvent&) noexcept {}
+
+private:
+    friend struct control_detail::Backend;
+    control_detail::Backend* backend_;
 };
 
 #endif  // VIEW_FERRY_CONTROL_HPP_

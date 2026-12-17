@@ -19,6 +19,7 @@ namespace view_ferry {
         if (state != MainWindowsState::READY || !window) {
             return ErrorCode::INVALID_STATE;
         }
+        if (active) return ErrorCode::INVALID_STATE;
         state = MainWindowsState::CLOSING;
         if (!DestroyWindow(window)) {
             state = MainWindowsState::READY;

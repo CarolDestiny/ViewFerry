@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <cassert>
+#include <new>
+
+#include "control_backend.hpp"
+
+namespace view_ferry {
+    using namespace control_detail;
+
+    Control::Control() noexcept : backend_(new (std::nothrow) Backend(*this)) {}
+    Control::~Control() noexcept {
+#ifdef _WIN32
+        // The owner must finish detachment before derived destruction starts.
+        assert(!backend_ || !backend_->owner);
+#endif
+        delete backend_;
+    }
+
+    ErrorCode Backend::run(Backend* backend, Request& request) noexcept {
+        if (!backend) return ErrorCode::OUT_OF_MEMORY;
+        std::unique_lock<std::mutex> lock(backend->mutex);
+#ifdef _WIN32
+        if (backend->owner) {
+            request.generation = backend->generation;
+            return backend->owner->submit(*backend, request, lock);
+        }
+#endif
+        return (backend->*request.handler)(request);
+    }
+
+    ErrorCode Control::is_attached(bool& attached) const noexcept {
+        Request request(&Backend::query_attachment);
+        const auto result = Backend::run(backend_, request);
+        if (result == ErrorCode::SUCCESS) attached = request.flag;
+        return result;
+    }
+
+    ErrorCode Backend::query_attachment(Request& request) noexcept {
+#ifdef _WIN32
+        request.flag = window != nullptr;
+#else
+        request.flag = false;
+#endif
+        return ErrorCode::SUCCESS;
+    }
+}  // namespace view_ferry

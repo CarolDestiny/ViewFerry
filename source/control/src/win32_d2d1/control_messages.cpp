@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <windows.h>
+#include <windowsx.h>
+
+#include "../control_backend.hpp"
+
+namespace view_ferry {
+    namespace control_detail {
+        LRESULT CALLBACK Backend::window_proc(HWND hwnd, UINT message, WPARAM w,
+                                              LPARAM l) noexcept {
+            if (message == WM_NCCREATE) {
+                const auto* create = reinterpret_cast<const CREATESTRUCTW*>(l);
+                SetLastError(ERROR_SUCCESS);
+                if (!SetWindowLongPtrW(
+                        hwnd, GWLP_USERDATA,
+                        reinterpret_cast<LONG_PTR>(create->lpCreateParams)) &&
+                    GetLastError() != ERROR_SUCCESS)
+                    return FALSE;
+            }
+            auto* self = reinterpret_cast<Backend*>(
+                GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+            if (!self) return DefWindowProcW(hwnd, message, w, l);
+            if (message == WM_NCDESTROY) {
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                const auto result = DefWindowProcW(hwnd, message, w, l);
+                // A failed CreateWindowExW is rolled back by attach().
+                if (self->window) self->unbind();
+                return result;
+            }
+            Host::Activity guard(*self->owner);
+            if (message == WM_DESTROY) {
+                self->destroying = true;
+                if (self->ready) self->control.on_destroy();
+                return 0;
+            }
+            // Only detachment or destruction of the parent closes a child.
+            if (message == WM_CLOSE) return 0;
+            if (!self->ready || self->destroying) {
+                return DefWindowProcW(hwnd, message, w, l);
+            }
+            return self->handle_message(hwnd, message, w, l);
+        }
+
+        LRESULT Backend::handle_message(HWND hwnd, UINT message, WPARAM w,
+                                        LPARAM l) noexcept {
+            const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            switch (message) {
+                case WM_PAINT: {
+                    PAINTSTRUCT paint = {};
+                    if (BeginPaint(hwnd, &paint)) {
+                        const auto& r = paint.rcPaint;
+                        control.on_draw({{r.left, r.top},
+                                         {r.right - r.left, r.bottom - r.top}});
+                    }
+                    EndPaint(hwnd, &paint);
+                    return 0;
+                }
+                case WM_MOUSEMOVE:
+                    if (enabled)
+                        control.on_mouse_move({point, MouseButton::NONE});
+                    return 0;
+                case WM_LBUTTONDOWN:
+                case WM_MBUTTONDOWN:
+                case WM_RBUTTONDOWN:
+                    if (enabled)
+                        control.on_mouse_down(
+                            {point,
+                             message == WM_LBUTTONDOWN   ? MouseButton::LEFT
+                             : message == WM_MBUTTONDOWN ? MouseButton::MIDDLE
+                                                         : MouseButton::RIGHT});
+                    return 0;
+                case WM_LBUTTONUP:
+                case WM_MBUTTONUP:
+                case WM_RBUTTONUP:
+                    if (enabled)
+                        control.on_mouse_up({point, message == WM_LBUTTONUP
+                                                        ? MouseButton::LEFT
+                                                    : message == WM_MBUTTONUP
+                                                        ? MouseButton::MIDDLE
+                                                        : MouseButton::RIGHT});
+                    return 0;
+                case WM_KEYDOWN:
+                    if (enabled)
+                        control.on_key_down(
+                            {static_cast<unsigned>(w), (l & (1L << 30)) != 0});
+                    return 0;
+                case WM_KEYUP:
+                    if (enabled)
+                        control.on_key_up({static_cast<unsigned>(w), false});
+                    return 0;
+            }
+            return DefWindowProcW(hwnd, message, w, l);
+        }
+    }  // namespace control_detail
+}  // namespace view_ferry

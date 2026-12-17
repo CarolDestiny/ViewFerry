@@ -10,6 +10,8 @@ static_assert(std::is_enum<view_ferry::MainWindowsState>::value,
 
 using view_ferry::MainWindows;
 using LifecycleOperation = view_ferry::ErrorCode (MainWindows::*)();
+using ControlOperation =
+    view_ferry::ErrorCode (MainWindows::*)(view_ferry::Control&);
 
 static_assert(std::is_convertible<decltype(&MainWindows::construct),
                                   LifecycleOperation>::value,
@@ -23,6 +25,12 @@ static_assert(std::is_convertible<decltype(&MainWindows::show),
 static_assert(std::is_convertible<decltype(&MainWindows::hide),
                                   LifecycleOperation>::value,
               "hide must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::attach),
+                                  ControlOperation>::value,
+              "attach must accept a Control reference and return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::detach),
+                                  ControlOperation>::value,
+              "detach must accept a Control reference and return ErrorCode");
 using VisibilityQuery = view_ferry::ErrorCode (MainWindows::*)(bool&) const;
 static_assert(std::is_convertible<decltype(&MainWindows::is_visible),
                                   VisibilityQuery>::value,

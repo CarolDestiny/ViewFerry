@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_CONTROL_BACKEND_HPP_
+#define VIEW_FERRY_CONTROL_BACKEND_HPP_
+
+#include <mutex>
+#include <view_ferry/control.hpp>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace view_ferry {
+    namespace control_detail {
+        struct Request {
+            using Handler = ErrorCode (Backend::*)(Request&);
+            explicit Request(Handler handler) noexcept : handler(handler) {}
+            Handler handler;
+            std::uint64_t generation = 0;
+            ControlPosition position = {};
+            ControlSize size = {};
+            bool flag = false;
+        };
+
+#ifdef _WIN32
+        struct Host {
+            virtual ErrorCode submit(
+                Backend& backend, Request& request,
+                std::unique_lock<std::mutex>& lock) noexcept = 0;
+            // UI thread only. Nested pumping must not invalidate a callback.
+            unsigned active = 0;
+            struct Activity {
+                explicit Activity(Host& host) noexcept : host(host) {
+                    ++host.active;
+                }
+                ~Activity() noexcept { --host.active; }
+                Host& host;
+            };
+        };
+#endif
+
+        struct Backend {
+            explicit Backend(Control& control) noexcept : control(control) {}
+            static Backend* get(Control& control) noexcept {
+                return control.backend_;
+            }
+            static ErrorCode run(Backend* backend, Request& request) noexcept;
+            ErrorCode set_position(Request& request) noexcept;
+            ErrorCode query_position(Request& request) noexcept;
+            ErrorCode set_size(Request& request) noexcept;
+            ErrorCode query_size(Request& request) noexcept;
+            ErrorCode set_visibility(Request& request) noexcept;
+            ErrorCode query_visibility(Request& request) noexcept;
+            ErrorCode set_enabled(Request& request) noexcept;
+            ErrorCode query_enabled(Request& request) noexcept;
+            ErrorCode query_attachment(Request& request) noexcept;
+
+            Control& control;
+            // Protect routing and detached properties. While attached, only
+            // the owner UI thread accesses the properties and native state.
+            std::mutex mutex;
+            ControlPosition position = {0, 0};
+            ControlSize size = {1, 1};
+            bool visible = true;
+            bool enabled = true;
+#ifdef _WIN32
+            Host* owner = nullptr;
+            std::uint64_t generation = 0;
+            HWND window = nullptr;
+            bool ready = false;
+            bool destroying = false;
+            ErrorCode attach(Host& host, HWND parent) noexcept;
+            ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
+            ErrorCode dispatch(Host& host, Request& request) noexcept;
+            void unbind() noexcept;
+            static LRESULT CALLBACK window_proc(HWND hwnd, UINT message,
+                                                WPARAM w, LPARAM l) noexcept;
+            LRESULT handle_message(HWND hwnd, UINT message, WPARAM w,
+                                   LPARAM l) noexcept;
+#endif
+        };
+    }  // namespace control_detail
+}  // namespace view_ferry
+
+#endif  // VIEW_FERRY_CONTROL_BACKEND_HPP_

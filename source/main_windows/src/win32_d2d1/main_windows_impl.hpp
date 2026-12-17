@@ -7,9 +7,10 @@
 #include <mutex>
 #include <view_ferry/main_windows.hpp>
 
+#include "control_backend.hpp"
 #include "win32_message_ids.hpp"
 
-struct view_ferry::MainWindows::Impl {
+struct view_ferry::MainWindows::Impl : control_detail::Host {
     using CommandType = main_windows_detail::CommandType;
 
     struct Command {
@@ -19,6 +20,9 @@ struct view_ferry::MainWindows::Impl {
         ErrorCode result = ErrorCode::INVALID_STATE;
         MainWindowsState state_result = MainWindowsState::FAILED;
         bool visible = false;
+        control_detail::Backend* control = nullptr;
+        control_detail::Request* request = nullptr;
+        std::uint64_t generation = 0;
         std::condition_variable condition;
         std::mutex mutex;
         bool complete = false;
@@ -30,7 +34,14 @@ struct view_ferry::MainWindows::Impl {
     static LRESULT CALLBACK window_proc(HWND window, UINT message,
                                         WPARAM w_param,
                                         LPARAM l_param) noexcept;
-    ErrorCode post_and_wait(Command& command) noexcept;
+    ErrorCode post_and_wait(
+        Command& command,
+        std::unique_lock<std::mutex>* route = nullptr) noexcept;
+    ErrorCode submit(control_detail::Backend& backend,
+                     control_detail::Request& request,
+                     std::unique_lock<std::mutex>& lock) noexcept override;
+    ErrorCode handle_control(Command& command) noexcept;
+    bool stopping = false;
     void dispatch(MSG& message) noexcept;
     ErrorCode handle_command(Command& command) noexcept;
 
