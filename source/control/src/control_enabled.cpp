@@ -19,14 +19,18 @@ namespace view_ferry {
     ErrorCode Control::is_enabled(bool& value) const noexcept {
         Request request(&Backend::query_enabled);
         const auto result = Backend::run(backend_, request);
-        if (result == ErrorCode::SUCCESS) value = request.flag;
+        if (result == ErrorCode::SUCCESS) {
+            value = request.flag;
+        }
         return result;
     }
 
     ErrorCode Backend::set_enabled(Request& request) noexcept {
         enabled = request.flag;
 #ifdef _WIN32
-        if (window) EnableWindow(window, enabled);
+        if (window) {
+            EnableWindow(window, enabled);
+        }
 #endif
         return ErrorCode::SUCCESS;
     }

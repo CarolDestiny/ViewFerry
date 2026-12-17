@@ -4,18 +4,26 @@
 
 namespace view_ferry {
     ErrorCode MainWindows::attach(Control& control) noexcept {
-        if (!impl_) return ErrorCode::NOT_CONSTRUCTED;
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
         Impl::Command command(Impl::CommandType::ATTACH_CONTROL);
         command.control = control_detail::Backend::get(control);
-        if (!command.control) return ErrorCode::OUT_OF_MEMORY;
+        if (!command.control) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         return impl_->post_and_wait(command);
     }
 
     ErrorCode MainWindows::detach(Control& control) noexcept {
-        if (!impl_) return ErrorCode::NOT_CONSTRUCTED;
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
         Impl::Command command(Impl::CommandType::DETACH_CONTROL);
         command.control = control_detail::Backend::get(control);
-        if (!command.control) return ErrorCode::OUT_OF_MEMORY;
+        if (!command.control) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         std::unique_lock<std::mutex> lock(command.control->mutex);
         command.generation = command.control->generation;
         return impl_->post_and_wait(command, &lock);
@@ -37,7 +45,9 @@ namespace view_ferry {
         if (command.type == CommandType::CONTROL_REQUEST) {
             return command.control->dispatch(*this, *command.request);
         }
-        if (active) return ErrorCode::INVALID_STATE;
+        if (active) {
+            return ErrorCode::INVALID_STATE;
+        }
         Activity guard(*this);
         if (command.type == CommandType::ATTACH_CONTROL) {
             return command.control->attach(*this, window);

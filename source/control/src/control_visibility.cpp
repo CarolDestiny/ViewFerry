@@ -19,14 +19,18 @@ namespace view_ferry {
     ErrorCode Control::is_visible(bool& value) const noexcept {
         Request request(&Backend::query_visibility);
         const auto result = Backend::run(backend_, request);
-        if (result == ErrorCode::SUCCESS) value = request.flag;
+        if (result == ErrorCode::SUCCESS) {
+            value = request.flag;
+        }
         return result;
     }
 
     ErrorCode Backend::set_visibility(Request& request) noexcept {
         visible = request.flag;
 #ifdef _WIN32
-        if (window && ready) ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
+        if (window && ready) {
+            ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
+        }
 #endif
         return ErrorCode::SUCCESS;
     }

@@ -18,7 +18,9 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::run(Backend* backend, Request& request) noexcept {
-        if (!backend) return ErrorCode::OUT_OF_MEMORY;
+        if (!backend) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         std::unique_lock<std::mutex> lock(backend->mutex);
 #ifdef _WIN32
         if (backend->owner) {
@@ -32,7 +34,9 @@ namespace view_ferry {
     ErrorCode Control::is_attached(bool& attached) const noexcept {
         Request request(&Backend::query_attachment);
         const auto result = Backend::run(backend_, request);
-        if (result == ErrorCode::SUCCESS) attached = request.flag;
+        if (result == ErrorCode::SUCCESS) {
+            attached = request.flag;
+        }
         return result;
     }
 

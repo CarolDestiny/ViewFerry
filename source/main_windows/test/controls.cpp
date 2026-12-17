@@ -11,13 +11,15 @@
 
 namespace {
     using namespace view_ferry;
-    constexpr auto ok = ErrorCode::SUCCESS;
+    constexpr auto OK = ErrorCode::SUCCESS;
 
     template <typename Predicate>
     bool wait_until(Predicate ready) noexcept {
         const auto start = GetTickCount();
         while (!ready()) {
-            if (GetTickCount() - start > 2000) return false;
+            if (GetTickCount() - start > 2000) {
+                return false;
+            }
             std::this_thread::yield();
         }
         return true;
@@ -25,8 +27,9 @@ namespace {
 
     bool command_pending() noexcept {
         MSG message = {};
-        constexpr auto id = main_windows_detail::DISPATCH_COMMAND;
-        return PeekMessageW(&message, HWND(-1), id, id, PM_NOREMOVE) != FALSE;
+        constexpr auto MESSAGE_ID = main_windows_detail::DISPATCH_COMMAND;
+        return PeekMessageW(&message, HWND(-1), MESSAGE_ID, MESSAGE_ID,
+                            PM_NOREMOVE) != FALSE;
     }
 
     struct Probe final : Control {
@@ -50,61 +53,79 @@ namespace {
             ++creates;
             thread = GetCurrentThreadId();
             bool attached = false;
-            if (is_attached(attached) != ok || !attached ||
+            if (is_attached(attached) != OK || !attached ||
                 parent->detach(*this) != ErrorCode::INVALID_STATE ||
                 parent->close() != ErrorCode::INVALID_STATE ||
-                other->show() != ErrorCode::INVALID_STATE)
+                other->show() != ErrorCode::INVALID_STATE) {
                 valid = false;
-            return fail ? ErrorCode::INVALID_ARGUMENT : ok;
+            }
+            return fail ? ErrorCode::INVALID_ARGUMENT : OK;
         }
         void on_destroy() noexcept override {
-            if (thread != GetCurrentThreadId()) valid = false;
+            if (thread != GetCurrentThreadId()) {
+                valid = false;
+            }
             ++destroys;
             if (check_detach) {
                 check_detach = false;
                 // Leave the worker's request queued until WM_NCDESTROY.
                 queue_during_detach = true;
-                if (!wait_until(command_pending)) valid = false;
+                if (!wait_until(command_pending)) {
+                    valid = false;
+                }
             }
         }
         void on_draw(const ControlDrawEvent& event) noexcept override {
-            if (event.size.width > 0 && event.size.height > 0) ++paints;
+            if (event.size.width > 0 && event.size.height > 0) {
+                ++paints;
+            }
         }
         void on_mouse_down(const MouseEvent& event) noexcept override {
             bool enabled = false;
-            if (thread != GetCurrentThreadId() || is_enabled(enabled) != ok ||
+            if (thread != GetCurrentThreadId() || is_enabled(enabled) != OK ||
                 !enabled || event.button != MouseButton::LEFT ||
-                event.position.x != 7 || event.position.y != 9)
+                event.position.x != 7 || event.position.y != 9) {
                 valid = false;
+            }
             ++downs;
         }
         void on_mouse_move(const MouseEvent& event) noexcept override {
-            if (event.position.x == -4 && event.button == MouseButton::NONE)
+            if (event.position.x == -4 && event.button == MouseButton::NONE) {
                 ++moves;
+            }
         }
         void on_mouse_up(const MouseEvent& event) noexcept override {
-            if (event.button == MouseButton::LEFT) ++ups;
+            if (event.button == MouseButton::LEFT) {
+                ++ups;
+            }
         }
         void on_key_down(const KeyEvent& event) noexcept override {
-            if (event.key == VK_SPACE && event.repeat) ++keys;
+            if (event.key == VK_SPACE && event.repeat) {
+                ++keys;
+            }
             if (event.key == VK_RETURN) {
                 inside_key_callback = true;
                 bool visible = true;
                 if (!wait_until(command_pending) ||
                     is_visible(visible) != ErrorCode::WINDOW_CLOSING ||
-                    !visible)
+                    !visible) {
                     valid = false;
+                }
             }
         }
         void on_key_up(const KeyEvent& event) noexcept override {
-            if (event.key == VK_SPACE && !event.repeat) ++keys;
+            if (event.key == VK_SPACE && !event.repeat) {
+                ++keys;
+            }
         }
     };
 
     BOOL CALLBACK find_child(HWND parent, LPARAM data) {
         auto child =
             FindWindowExW(parent, nullptr, L"ViewFerry.Control", nullptr);
-        if (!child) return TRUE;
+        if (!child) {
+            return TRUE;
+        }
         *reinterpret_cast<HWND*>(data) = child;
         return FALSE;
     }
@@ -131,17 +152,17 @@ int main() {
     control.other = &b;
     bool flag = true;
     VF_CHECK(a.attach(control) == ErrorCode::NOT_CONSTRUCTED);
-    VF_CHECK(a.construct() == ok && b.construct() == ok);
-    VF_CHECK(control.set_position({10, 12}) == ok);
-    VF_CHECK(control.set_size({100, 30}) == ok);
-    VF_CHECK(control.hide() == ok && control.disable() == ok);
+    VF_CHECK(a.construct() == OK && b.construct() == OK);
+    VF_CHECK(control.set_position({10, 12}) == OK);
+    VF_CHECK(control.set_size({100, 30}) == OK);
+    VF_CHECK(control.hide() == OK && control.disable() == OK);
     control.fail = true;
     VF_CHECK(a.attach(control) == ErrorCode::INVALID_ARGUMENT);
-    VF_CHECK(!child_on(control.thread) && control.is_attached(flag) == ok &&
+    VF_CHECK(!child_on(control.thread) && control.is_attached(flag) == OK &&
              !flag);
     VF_CHECK(control.destroys == 0 && control.valid);
     control.fail = false;
-    VF_CHECK(a.attach(control) == ok && control.valid);
+    VF_CHECK(a.attach(control) == OK && control.valid);
     VF_CHECK(a.attach(control) == ErrorCode::INVALID_STATE);
     VF_CHECK(b.attach(control) == ErrorCode::INVALID_STATE);
     VF_CHECK(b.detach(control) == ErrorCode::INVALID_STATE);
@@ -153,12 +174,12 @@ int main() {
     VF_CHECK(GetWindowThreadProcessId(GetParent(child), nullptr) ==
              first_thread);
     VF_CHECK(!IsWindowEnabled(child) && !IsWindowVisible(child));
-    VF_CHECK(control.enable() == ok && IsWindowEnabled(child));
-    VF_CHECK(control.show() == ok && control.is_visible(flag) == ok && flag);
-    VF_CHECK(!IsWindowVisible(child) && a.show() == ok &&
+    VF_CHECK(control.enable() == OK && IsWindowEnabled(child));
+    VF_CHECK(control.show() == OK && control.is_visible(flag) == OK && flag);
+    VF_CHECK(!IsWindowVisible(child) && a.show() == OK &&
              IsWindowVisible(child));
-    VF_CHECK(control.set_position({24, 32}) == ok);
-    VF_CHECK(control.set_size({110, 44}) == ok);
+    VF_CHECK(control.set_position({24, 32}) == OK);
+    VF_CHECK(control.set_size({110, 44}) == OK);
     VF_CHECK(control.set_size({0, 0}) == ErrorCode::INVALID_ARGUMENT);
     POINT point = {};
     RECT rect = {};
@@ -176,45 +197,46 @@ int main() {
     SendMessageW(child, WM_KEYUP, VK_SPACE, 0);
     VF_CHECK(control.downs == 1 && control.moves == 1 && control.ups == 1);
     VF_CHECK(control.keys == 2 && control.valid);
-    VF_CHECK(control.disable() == ok && !IsWindowEnabled(child));
-    VF_CHECK(control.hide() == ok && !IsWindowVisible(child));
+    VF_CHECK(control.disable() == OK && !IsWindowEnabled(child));
+    VF_CHECK(control.hide() == OK && !IsWindowVisible(child));
     control.check_detach = true;
-    ErrorCode stale = ok;
+    ErrorCode stale = OK;
     std::thread worker([&] {
-        if (wait_until([&] { return control.queue_during_detach.load(); }))
+        if (wait_until([&] { return control.queue_during_detach.load(); })) {
             stale = control.set_size({500, 500});
+        }
     });
     const auto detached = a.detach(control);
     worker.join();
-    VF_CHECK(detached == ok && !IsWindow(child));
+    VF_CHECK(detached == OK && !IsWindow(child));
     VF_CHECK(stale == ErrorCode::INVALID_STATE);
-    VF_CHECK(control.destroys == 1 && control.is_attached(flag) == ok && !flag);
+    VF_CHECK(control.destroys == 1 && control.is_attached(flag) == OK && !flag);
     VF_CHECK(a.detach(control) == ErrorCode::INVALID_STATE);
     control.parent = &b;
     control.other = &a;
-    VF_CHECK(b.attach(control) == ok && control.thread != first_thread);
-    VF_CHECK(a.close() == ok && !child_on(first_thread));
+    VF_CHECK(b.attach(control) == OK && control.thread != first_thread);
+    VF_CHECK(a.close() == OK && !child_on(first_thread));
     child = child_on(control.thread);
     VF_CHECK(child && !IsWindowEnabled(child));
     ControlSize size = {};
     ControlPosition pos = {};
-    VF_CHECK(control.size(size) == ok && size.width == 110 &&
+    VF_CHECK(control.size(size) == OK && size.width == 110 &&
              size.height == 44);
-    VF_CHECK(control.position(pos) == ok && pos.x == 24 && pos.y == 32);
-    VF_CHECK(control.is_enabled(flag) == ok && !flag);
-    VF_CHECK(control.is_visible(flag) == ok && !flag);
-    VF_CHECK(control.is_attached(flag) == ok && flag);
-    VF_CHECK(b.close() == ok && !IsWindow(child));
-    VF_CHECK(control.is_attached(flag) == ok && !flag);
+    VF_CHECK(control.position(pos) == OK && pos.x == 24 && pos.y == 32);
+    VF_CHECK(control.is_enabled(flag) == OK && !flag);
+    VF_CHECK(control.is_visible(flag) == OK && !flag);
+    VF_CHECK(control.is_attached(flag) == OK && flag);
+    VF_CHECK(b.close() == OK && !IsWindow(child));
+    VF_CHECK(control.is_attached(flag) == OK && !flag);
     VF_CHECK(control.creates == 3 && control.destroys == 2 && control.valid);
     VF_CHECK(b.attach(control) == ErrorCode::WINDOW_CLOSING);
-    VF_CHECK(b.destruct() == ok && b.construct() == ok);
-    VF_CHECK(control.enable() == ok && b.attach(control) == ok);
+    VF_CHECK(b.destruct() == OK && b.construct() == OK);
+    VF_CHECK(control.enable() == OK && b.attach(control) == OK);
     child = child_on(control.thread);
     VF_CHECK(child && PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0));
     VF_CHECK(wait_until([&] { return control.inside_key_callback.load(); }));
-    VF_CHECK(b.destruct() == ok && !IsWindow(child));
+    VF_CHECK(b.destruct() == OK && !IsWindow(child));
     VF_CHECK(control.destroys == 3 && control.valid);
-    VF_CHECK(control.is_attached(flag) == ok && !flag);
+    VF_CHECK(control.is_attached(flag) == OK && !flag);
     return 0;
 }

@@ -31,7 +31,7 @@
 - Call `construct()` once before `show()`, `close()`, or `join()`. The call blocks until the UI thread reports window creation success or failure.
 - `construct()` may be retried after a failed construction has returned to `EMPTY`. It returns `ALREADY_CONSTRUCTED` when called for an active or stopped runtime.
 - `destruct()` is idempotent. It destroys the native window, stops the message loop, joins the UI thread, and releases its internal state. The C++ destructor performs the same cleanup without returning an error.
-- `close()` submits a close request for the native window. The message loop remains alive so queued state and control requests still have an owner. Call `destruct()` to stop the loop and release the runtime.
+- `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
@@ -40,8 +40,10 @@
 ### `MainWindows`
 
 ```cpp
+#include <view_ferry/control.hpp>
+#include <view_ferry/error.hpp>
+
 namespace view_ferry {
-    enum class ErrorCode : std::uint32_t;
     enum class MainWindowsState : unsigned int;
     class MainWindows;
 }  // namespace view_ferry
@@ -71,7 +73,7 @@ All lifecycle functions are `noexcept` and return an explicit result. The public
 `ErrorCode` is defined in the shared [`<view_ferry/error.hpp>`](../../error/include/view_ferry/error.hpp) header. All modules use this enum for recoverable operation results.
 
 | Value | Meaning |
-|---|---|
+| --- | --- |
 | `SUCCESS` | The requested operation completed successfully. |
 | `ALREADY_CONSTRUCTED` | `construct()` was called while a runtime already exists. |
 | `NOT_CONSTRUCTED` | The operation requires a constructed runtime. |
@@ -93,7 +95,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and the queued window creation request. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` means that the native window is gone while the message loop can still process cleanup and control requests. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
+`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and the queued window creation request. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` means that the native window is gone while the message loop can still process cleanup requests and state queries. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
 
 ### `construct()`
 

@@ -14,7 +14,9 @@ namespace view_ferry {
     ErrorCode Control::position(ControlPosition& value) const noexcept {
         Request request(&Backend::query_position);
         const auto result = Backend::run(backend_, request);
-        if (result == ErrorCode::SUCCESS) value = request.position;
+        if (result == ErrorCode::SUCCESS) {
+            value = request.position;
+        }
         return result;
     }
 
@@ -45,7 +47,9 @@ namespace view_ferry {
     ErrorCode Control::size(ControlSize& value) const noexcept {
         Request request(&Backend::query_size);
         const auto result = Backend::run(backend_, request);
-        if (result == ErrorCode::SUCCESS) value = request.size;
+        if (result == ErrorCode::SUCCESS) {
+            value = request.size;
+        }
         return result;
     }
 

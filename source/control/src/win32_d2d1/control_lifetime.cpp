@@ -25,7 +25,9 @@ namespace view_ferry {
             }
             {
                 std::lock_guard<std::mutex> lock(mutex);
-                if (owner) return ErrorCode::INVALID_STATE;
+                if (owner) {
+                    return ErrorCode::INVALID_STATE;
+                }
                 ++generation;
                 owner = &host;
             }
@@ -40,12 +42,15 @@ namespace view_ferry {
             }
             const auto result = control.on_create();
             if (result != ErrorCode::SUCCESS) {
-                if (!DestroyWindow(window))
+                if (!DestroyWindow(window)) {
                     return ErrorCode::DESTRUCTION_FAILED;
+                }
                 return result;
             }
             ready = true;
-            if (visible) ShowWindow(window, SW_SHOWNA);
+            if (visible) {
+                ShowWindow(window, SW_SHOWNA);
+            }
             return ErrorCode::SUCCESS;
         }
 

@@ -2,52 +2,117 @@
 
 [English](../README.md) · **简体中文**
 
-[`view_ferry::Control`](../../include/view_ferry/control.hpp) 是自定义子窗口的公共基类。链接 `ViewFerry::control` 可定义派生控件。使用 [MainWindows](../../../main_windows/docs/zh/README.md) 挂载时，链接 `ViewFerry::main_windows` 即可。Win32 后端为每次挂载创建一个 `ViewFerry.Control` 子窗口。它有自己的 `HWND`，窗口过程在父窗口的 UI 线程上处理输入和重绘。公开接口不暴露原生句柄。
+`view_ferry::Control` 是自定义子窗口控件的基类。每个已挂载控件在所属 `MainWindows` 的 UI 线程上拥有一个 Win32 子窗口和窗口过程。控件不创建独立线程，公开接口也不暴露原生句柄。
 
-## 属性
+| 头文件 | 命名空间 | CMake 目标 |
+| --- | --- | --- |
+| [`<view_ferry/control.hpp>`](../../include/view_ferry/control.hpp) | `view_ferry` | [`ViewFerry::control`](../../CMakeLists.txt) |
 
-所有操作都声明为 `noexcept`，同步返回 `ErrorCode`。查询通过引用写回结果，失败时保留输出参数原值。若构造时无法分配内部状态，操作返回 `OUT_OF_MEMORY`。
+## 接口索引
 
-| 接口 | 含义和初值 |
+| 分类 | 接口 | 功能 |
+| --- | --- | --- |
+| 类型 | [`Control`](#control) | 自定义子窗口的基类 |
+| 几何 | [`set_position()`](#几何) / [`position()`](#几何) | 设置或查询子窗口位置 |
+| 几何 | [`set_size()`](#几何) / [`size()`](#几何) | 设置或查询子窗口大小 |
+| 可见性 | [`show()`](#可见性和启用状态) / [`hide()`](#可见性和启用状态) / [`is_visible()`](#可见性和启用状态) | 设置或查询控件可见性 |
+| 启用状态 | [`enable()`](#可见性和启用状态) / [`disable()`](#可见性和启用状态) / [`is_enabled()`](#可见性和启用状态) | 设置或查询是否分发输入回调 |
+| 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
+| 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
+| 回调 | [`on_draw()`](#回调)、鼠标和键盘回调 | 处理重绘和原始输入事件 |
+
+## 调用约定
+
+- 属性操作声明为 `noexcept`，同步返回 `ErrorCode`。若构造时无法分配内部状态，操作返回 `OUT_OF_MEMORY`。
+- 应用拥有派生控件。`MainWindows::attach()` 和 `MainWindows::detach()` 只借用控件，不转移所有权。
+- 控件不可复制或移动，使对象在原生资源或排队请求引用期间保持地址稳定。
+- 未挂载时，属性保存在控件对象中。挂载后，包括查询在内的属性操作都会同步排入所属 UI 线程。
+- UI 线程调用也会入队。等待时消息循环继续处理消息，因此回调可能重入。不要在可能重入的调用期间持有应用锁。
+- 查询只在成功时写入输出参数；失败时保持原值。更新成功表示原生操作已经完成，不保证像素已经显示。
+- 控件析构前，先停止所有调用和回调。不要在控件自己的回调中销毁控件。栈对象应先声明控件、再声明窗口，使窗口先析构。
+
+## 接口详情
+
+### `Control`
+
+```cpp
+namespace view_ferry {
+    class Control;
+    struct ControlPosition;
+    struct ControlSize;
+    struct ControlDrawEvent;
+    enum class MouseButton;
+    struct MouseEvent;
+    struct KeyEvent;
+}  // namespace view_ferry
+```
+
+`Control` 构造函数受保护，析构函数为公有虚函数。派生类使用 `noexcept` 重写回调。基类不可复制、不可移动。
+
+### 几何
+
+控件的 `ControlPosition` 表示相对于父窗口客户区的有符号像素坐标 `{x, y}`，默认 `{0, 0}`，允许负坐标。`ControlSize` 表示像素尺寸 `{width, height}`，默认 `{1, 1}`。宽高必须大于零；非法尺寸返回 `INVALID_ARGUMENT`，且保留原尺寸。
+
+```cpp
+ErrorCode set_position(const ControlPosition& position) noexcept;
+ErrorCode position(ControlPosition& result) const noexcept;
+ErrorCode set_size(const ControlSize& size) noexcept;
+ErrorCode size(ControlSize& result) const noexcept;
+```
+
+### 可见性和启用状态
+
+控件自身的可见性和启用状态均默认 `true`。隐藏或禁用父窗口不会覆盖控件保存的设置。禁用控件不接收鼠标或键盘回调。
+
+```cpp
+ErrorCode show() noexcept;
+ErrorCode hide() noexcept;
+ErrorCode is_visible(bool& visible) const noexcept;
+ErrorCode enable() noexcept;
+ErrorCode disable() noexcept;
+ErrorCode is_enabled(bool& enabled) const noexcept;
+ErrorCode is_attached(bool& attached) const noexcept;
+```
+
+可见性查询返回控件自身的设置，不代表祖先窗口当前是否使它显示在屏幕上。`is_attached()` 查询是否关联原生子窗口。
+
+### 挂载与寿命
+
+链接 [`ViewFerry::main_windows`](../../../main_windows/docs/zh/README.md) 即可使用窗口和控件接口。父窗口构造后调用 `window.attach(control)`。所属 UI 线程创建子窗口，并在挂载成功前调用 `on_create()`。如果 `on_create()` 失败，框架会销毁子窗口并返回回调错误。调用 `window.detach(control)` 销毁子窗口并解除关联。关闭父窗口也会卸载其子窗口。
+
+从窗口 A 迁移到窗口 B 时，先从 A 卸载，再挂载到 B。位置、大小、可见性和启用状态随控件保留。每次挂载都会分配新的编号，之前排队的请求无法修改重新挂载后的控件。
+
+重复挂载、从错误父窗口卸载、过期请求，以及从另一个窗口的 UI 线程同步调用，返回 `INVALID_STATE`。窗口关闭期间可能返回 `WINDOW_CLOSING`。控件回调执行期间嵌套调用挂载、卸载或关闭请求会被拒绝，以保护正在使用的资源。
+
+派生对象的寿命必须覆盖所有挂载。析构控件前先完成卸载或关闭父窗口，并等待所有调用和回调结束。派生成员开始失效后，基类析构函数无法代替卸载。
+
+### 回调
+
+回调都在所属 UI 线程执行。事件引用只在本次回调期间有效。
+
+| 回调 | 行为 |
 | --- | --- |
-| `set_position(const ControlPosition&)`、`position(ControlPosition&) const` | 父窗口客户区内的像素坐标 `{x, y}`，默认 `{0, 0}`，允许负值 |
-| `set_size(const ControlSize&)`、`size(ControlSize&) const` | 像素尺寸 `{width, height}`，默认 `{1, 1}`。宽高必须为正，否则返回 `INVALID_ARGUMENT` 并保留原尺寸 |
-| `show()`、`hide()`、`is_visible(bool&) const` | 控件自己的显示设置，默认显示。父窗口隐藏时仍保留此设置 |
-| `enable()`、`disable()`、`is_enabled(bool&) const` | 控件自己的启用设置，默认启用。禁用时不分发鼠标和键盘回调 |
-| `is_attached(bool&) const` | 是否已关联原生子窗口，默认 `false` |
+| `ErrorCode on_create() noexcept` | 原生子窗口创建后、首次显示前调用，默认返回 `SUCCESS`。失败时应清理部分初始化资源；框架销毁子窗口并返回错误码。 |
+| `void on_destroy() noexcept` | 每次成功创建后，在原生窗口销毁时调用一次。在此回调中释放必须由所属 UI 线程清理的资源。`on_create()` 失败时不调用。 |
+| `void on_draw(const ControlDrawEvent&) noexcept` | 在 `WM_PAINT` 期间接收待重绘区域的 `origin` 和 `size`。目前没有 Direct2D 绘制上下文。 |
+| `void on_mouse_down(const MouseEvent&) noexcept` | 接收鼠标按下和相对客户区的有符号坐标。 |
+| `void on_mouse_up(const MouseEvent&) noexcept` | 接收鼠标释放和相对客户区的有符号坐标。 |
+| `void on_mouse_move(const MouseEvent&) noexcept` | 接收指针移动；此时 `button` 为 `MouseButton::NONE`。 |
+| `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码及是否重复按下。 |
+| `void on_key_up(const KeyEvent&) noexcept` | 接收释放的 Win32 虚拟键码；`repeat` 为 `false`。 |
 
-未挂载时，控件在锁保护下读写自身配置。挂载后，所有属性操作和查询都排入所属窗口的消息队列，调用方等待结果。UI 线程在等待时继续分发消息，可能重入回调。同步操作成功不保证画面已经刷新。避免在回调中持锁调用可能重入的接口。
+`MouseButton` 的值为 `NONE`、`LEFT`、`MIDDLE` 或 `RIGHT`。自定义控件解释原始输入并定义更高层语义。例如，按钮自行判断按下和释放是否构成点击；`Control` 不会合成点击事件。
 
-## 挂载与寿命
-
-应用拥有派生对象。控件不可复制或移动，支持通过基类指针析构。调用 `window.attach(control)` 创建子窗口，调用 `window.detach(control)` 销毁子窗口。关闭父窗口也会卸载其子窗口。先从 A 卸载再挂载到 B，几何、显示和启用设置都会保留。每次挂载都有独立编号，旧请求无法修改新挂载的控件。
-
-**派生对象开始析构前，须完成卸载或关闭父窗口，并等待所有访问该对象的调用和回调结束。** 不要在回调里销毁自身。基类析构时派生成员已经失效，无法代替显式卸载。若使用栈对象，可先声明控件，再声明窗口，确保窗口先析构。
-
-重复挂载、从错误的父窗口卸载、失效的挂载请求和从一个 UI 线程向另一个 UI 线程提交同步操作会返回 `INVALID_STATE`。窗口退出时可能返回 `WINDOW_CLOSING`。同一窗口执行控件回调期间，嵌套分发的挂载、卸载及关闭请求会被拒绝，避免销毁回调正在使用的资源。
-
-## 受保护的虚函数
-
-以下回调均在所属 UI 线程执行，重写时使用 `noexcept override`。事件引用仅在本次回调期间有效。
-
-| 回调 | 时机与参数 |
-| --- | --- |
-| `ErrorCode on_create()` | 子窗口创建后、首次显示前。默认返回 `SUCCESS`。失败时自行清理部分初始化的资源，框架销毁子窗口并将错误返回给挂载方 |
-| `void on_destroy()` | 每次成功创建后，在销毁子窗口时调用一次。在这里释放所属线程的资源。创建失败时不调用 |
-| `void on_draw(const ControlDrawEvent&)` | `WM_PAINT` 期间提供待重绘区域的 `origin` 和 `size`。当前没有 Direct2D 绘制上下文 |
-| `void on_mouse_down(const MouseEvent&)`、`on_mouse_up`、`on_mouse_move` | `position` 是相对控件客户区的有符号坐标。`button` 为 `LEFT`、`MIDDLE`、`RIGHT`，移动时为 `NONE` |
-| `void on_key_down(const KeyEvent&)`、`on_key_up` | `key` 是 Win32 虚拟键码。`repeat` 标识重复按下，释放时为 `false` |
-
-派生控件自行解释输入。例如按钮可结合按下位置和释放位置决定是否触发点击事件。基类不合成点击。
-
-## 示例
+## 使用示例
 
 ```cpp
 #include <view_ferry/main_windows.hpp>
 
 struct Probe final : view_ferry::Control {
     void on_mouse_down(const view_ferry::MouseEvent& event) noexcept override {
-        if (event.button == view_ferry::MouseButton::LEFT) ++presses;
+        if (event.button == view_ferry::MouseButton::LEFT) {
+            ++presses;
+        }
     }
     unsigned presses = 0;
 };
@@ -58,9 +123,11 @@ int main() {
     view_ferry::MainWindows window;
     if (probe.set_size({120, 40}) != ErrorCode::SUCCESS ||
         window.construct() != ErrorCode::SUCCESS ||
-        window.attach(probe) != ErrorCode::SUCCESS) return 1;
+        window.attach(probe) != ErrorCode::SUCCESS) {
+        return 1;
+    }
     return window.detach(probe) == ErrorCode::SUCCESS ? 0 : 1;
 }
 ```
 
-示例只演示挂载和卸载，窗口保持隐藏。参阅[子窗口集成测试](../../../main_windows/test/controls.cpp)了解输入、回调重入和跨窗口迁移。
+示例在隐藏窗口中演示挂载和卸载。[子窗口集成测试](../../../main_windows/test/controls.cpp)覆盖输入、回调重入、关闭和跨窗口迁移。

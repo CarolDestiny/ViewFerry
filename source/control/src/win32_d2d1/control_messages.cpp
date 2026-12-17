@@ -15,27 +15,36 @@ namespace view_ferry {
                 if (!SetWindowLongPtrW(
                         hwnd, GWLP_USERDATA,
                         reinterpret_cast<LONG_PTR>(create->lpCreateParams)) &&
-                    GetLastError() != ERROR_SUCCESS)
+                    GetLastError() != ERROR_SUCCESS) {
                     return FALSE;
+                }
             }
             auto* self = reinterpret_cast<Backend*>(
                 GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!self) return DefWindowProcW(hwnd, message, w, l);
+            if (!self) {
+                return DefWindowProcW(hwnd, message, w, l);
+            }
             if (message == WM_NCDESTROY) {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
                 const auto result = DefWindowProcW(hwnd, message, w, l);
                 // A failed CreateWindowExW is rolled back by attach().
-                if (self->window) self->unbind();
+                if (self->window) {
+                    self->unbind();
+                }
                 return result;
             }
             Host::Activity guard(*self->owner);
             if (message == WM_DESTROY) {
                 self->destroying = true;
-                if (self->ready) self->control.on_destroy();
+                if (self->ready) {
+                    self->control.on_destroy();
+                }
                 return 0;
             }
             // Only detachment or destruction of the parent closes a child.
-            if (message == WM_CLOSE) return 0;
+            if (message == WM_CLOSE) {
+                return 0;
+            }
             if (!self->ready || self->destroying) {
                 return DefWindowProcW(hwnd, message, w, l);
             }
@@ -57,37 +66,42 @@ namespace view_ferry {
                     return 0;
                 }
                 case WM_MOUSEMOVE:
-                    if (enabled)
+                    if (enabled) {
                         control.on_mouse_move({point, MouseButton::NONE});
+                    }
                     return 0;
                 case WM_LBUTTONDOWN:
                 case WM_MBUTTONDOWN:
                 case WM_RBUTTONDOWN:
-                    if (enabled)
+                    if (enabled) {
                         control.on_mouse_down(
                             {point,
                              message == WM_LBUTTONDOWN   ? MouseButton::LEFT
                              : message == WM_MBUTTONDOWN ? MouseButton::MIDDLE
                                                          : MouseButton::RIGHT});
+                    }
                     return 0;
                 case WM_LBUTTONUP:
                 case WM_MBUTTONUP:
                 case WM_RBUTTONUP:
-                    if (enabled)
+                    if (enabled) {
                         control.on_mouse_up({point, message == WM_LBUTTONUP
                                                         ? MouseButton::LEFT
                                                     : message == WM_MBUTTONUP
                                                         ? MouseButton::MIDDLE
                                                         : MouseButton::RIGHT});
+                    }
                     return 0;
                 case WM_KEYDOWN:
-                    if (enabled)
+                    if (enabled) {
                         control.on_key_down(
                             {static_cast<unsigned>(w), (l & (1L << 30)) != 0});
+                    }
                     return 0;
                 case WM_KEYUP:
-                    if (enabled)
+                    if (enabled) {
                         control.on_key_up({static_cast<unsigned>(w), false});
+                    }
                     return 0;
             }
             return DefWindowProcW(hwnd, message, w, l);

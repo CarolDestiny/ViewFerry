@@ -31,7 +31,7 @@
 - `show()`、`close()` 和 `join()` 之前调用一次 `construct()`。这个调用会阻塞到 UI 线程报告窗口创建成功或失败。
 - 构造失败并回到 `EMPTY` 后可以再次调用 `construct()`。运行时已经存在或已经停止时调用会返回 `ALREADY_CONSTRUCTED`。
 - `destruct()` 幂等。它销毁原生窗口、停止消息循环、等待 UI 线程并释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
-- `close()` 只向原生窗口提交关闭请求。消息循环继续运行，因此仍然有线程处理排队的状态和控件请求。调用 `destruct()` 才会停止消息循环并释放运行时。
+- `close()` 成功返回时，原生窗口已销毁，子控件已卸载。消息循环继续处理状态查询和清理请求。调用 `destruct()` 才会停止消息循环并释放运行时。
 - `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
 - 类不可复制、不可移动。构造后保持对象地址稳定。
 
@@ -40,8 +40,10 @@
 ### `MainWindows`
 
 ```cpp
+#include <view_ferry/control.hpp>
+#include <view_ferry/error.hpp>
+
 namespace view_ferry {
-    enum class ErrorCode : std::uint32_t;
     enum class MainWindowsState : unsigned int;
     class MainWindows;
 }  // namespace view_ferry
@@ -68,7 +70,7 @@ public:
 
 ### `ErrorCode`
 
-`ErrorCode` 定义在共享的 [`<view_ferry/error.hpp>`](../../error/include/view_ferry/error.hpp) 头文件中。所有模块都使用这个枚举报告可恢复的操作结果。
+`ErrorCode` 定义在共享的 [`<view_ferry/error.hpp>`](../../../error/include/view_ferry/error.hpp) 头文件中。所有模块都使用这个枚举报告可恢复的操作结果。
 
 | 值 | 含义 |
 | --- | --- |
@@ -93,7 +95,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和排队的窗口创建请求。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 表示原生窗口已经销毁，但消息循环仍可处理清理和控件请求。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
+`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和排队的窗口创建请求。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 表示原生窗口已经销毁，但消息循环仍可处理清理请求和状态查询。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
 
 ### `construct()`
 

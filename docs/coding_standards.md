@@ -44,6 +44,13 @@ Keep the public method definitions, request construction and submission, UI thre
 
 Define `Impl` in a private backend header and declare message IDs in a separate header. Share the code for posting, waiting, and dispatching. Each case in the message loop delegates to a feature handler.
 
+## Keep code and bilingual documentation aligned
+
+- Follow the repository's C++ layout, naming, `noexcept`, and formatting rules in every module. Keep implementations split by responsibility; do not put unrelated public operations and handlers into one source file.
+- Keep each English API guide and its Simplified Chinese counterpart aligned in section order, API coverage, signatures, defaults, errors, lifecycle and threading guarantees, and examples. Translate the prose naturally rather than duplicating English wording.
+- Update API guides in both languages when a public header or observable behavior changes. Link related modules and tests with repository-relative links; remove obsolete claims and examples.
+- Check formatting, bilingual documentation, relative links and relevant tests before committing. Use braces for branches and loop bodies in both source files and documentation examples.
+
 ## Two levels of declaration in public headers
 
 Use the same reading order in every module's `include/` directory. Readers should see the names a header offers before they encounter individual members.
@@ -67,7 +74,7 @@ class view_ferry::Panel {
 public:
     struct Size;
 
-    Size Measure() const noexcept;
+    Size measure() const noexcept;
 
     struct Size {
         int width;

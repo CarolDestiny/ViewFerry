@@ -81,20 +81,27 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::post_and_wait(
         Command& command, std::unique_lock<std::mutex>* route) noexcept {
         const bool local = GetCurrentThreadId() == thread_id;
-        if (on_ui_thread && !local) return ErrorCode::INVALID_STATE;
+        if (on_ui_thread && !local) {
+            return ErrorCode::INVALID_STATE;
+        }
         {
             // Do not accept work behind the command that ends the loop.
             std::lock_guard<std::mutex> lock(mutex);
-            if (stopping) return ErrorCode::WINDOW_CLOSING;
+            if (stopping) {
+                return ErrorCode::WINDOW_CLOSING;
+            }
             if (!PostThreadMessageW(thread_id,
                                     main_windows_detail::DISPATCH_COMMAND, 0,
                                     reinterpret_cast<LPARAM>(&command))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
-            if (command.type == CommandType::NEED_DESTROY_RUNTIME)
+            if (command.type == CommandType::NEED_DESTROY_RUNTIME) {
                 stopping = true;
+            }
         }
-        if (route) route->unlock();
+        if (route) {
+            route->unlock();
+        }
         if (local) {
             // Even a callback on this thread must respect queued requests.
             while (!command.complete) {
