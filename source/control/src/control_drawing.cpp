@@ -15,7 +15,6 @@ namespace view_ferry {
         if (window && ready) {
             if (painting) {
                 repaint = true;
-                repaint_deferred = true;
                 return ErrorCode::SUCCESS;
             }
             return InvalidateRect(window, nullptr, FALSE)

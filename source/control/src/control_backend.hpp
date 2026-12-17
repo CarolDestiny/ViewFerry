@@ -71,9 +71,7 @@ namespace view_ferry {
             bool destroying = false;
             bool painting = false;
             bool repaint = false;
-            bool repaint_deferred = false;
             void paint(HWND hwnd) noexcept;
-            void report_draw_error(ErrorCode error) noexcept;
             ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
             ErrorCode attach(Host& host, HWND parent) noexcept;
             ErrorCode detach(Host& host, std::uint64_t expected) noexcept;

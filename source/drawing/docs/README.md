@@ -24,7 +24,10 @@ Text intentionally does not use host fonts. The caller supplies a tightly packed
 
 A context is created by `DrawingSurface` or supplied to `Control::on_draw()`. It cannot be copied or constructed by applications. A control's context is valid only for the duration of that callback, on its owner UI thread. Drawing calls execute immediately in order; they do not enqueue separate window messages.
 
+`bounds()` returns the full local surface bounds regardless of clipping. `Rect` is `{x, y, width, height}` and `Color` is `{r, g, b, a}`, with channels in 0–255.
+
 ```cpp
+Rect bounds() const noexcept;
 ErrorCode fill_rect(Rect rect, Color color) noexcept;
 ErrorCode draw_rect(Rect rect, Color color, int width = 1) noexcept;
 ErrorCode fill_rounded_rect(Rect rect, int radius, Color color) noexcept;
@@ -40,9 +43,31 @@ ErrorCode draw_text(Point origin, const std::u32string& text,
                     const BitmapFont& font, Color color) noexcept;
 ```
 
-All geometry and radii are integer pixels. Rectangle sizes must be positive. Stroke width must be positive and no more than half either dimension. Rounded-rectangle radius must be between zero and half the smaller dimension. `set_clip()` replaces the current clip; it does not push a clip stack. Empty intersections are valid and draw no pixels.
+All geometry and radii are integer pixels. Rectangle sizes must be positive. Stroke width must be positive and no more than half the smaller dimension. Rounded-rectangle radius must be between zero and half the smaller dimension; a stroked rounded rectangle requires the radius not exceed the stroke width. `set_clip()` replaces the current clip; it does not push a clip stack. Empty intersections are valid and draw no pixels.
 
 `DrawingSurface::reset()` clears the surface to the requested color and resets clipping to the full bounds. Same-size resets reuse allocated storage. The `pixels()` pointer is borrowed and is invalidated by a size-changing reset or surface destruction.
+
+## Custom control example
+
+Derive from [Control](../../control/docs/README.md) and use `event.context` in the owner UI thread callback. `event.origin` and `event.size` describe the dirty rectangle, not the full control bounds. Call `invalidate()` after attachment to request a repaint. Requesting another frame in the callback does not cancel the current one.
+
+```cpp
+#include <view_ferry/control.hpp>
+
+class Badge final : public view_ferry::Control {
+protected:
+    void on_draw(const view_ferry::ControlDrawEvent& event) noexcept override {
+        auto& ctx = event.context;
+        const auto box = ctx.bounds();
+        const int radius = box.width >= 16 && box.height >= 16 ? 8 : 0;
+        const auto result =
+            ctx.fill_rounded_rect(box, radius, {36, 100, 220, 255});
+        if (result != view_ferry::ErrorCode::SUCCESS) {
+            on_draw_error(result);
+        }
+    }
+};
+```
 
 ## Verification
 

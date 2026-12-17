@@ -3,8 +3,6 @@
 #include <windows.h>
 #include <windowsx.h>
 
-#include <exception>
-
 #include "../control_backend.hpp"
 
 namespace view_ferry {
@@ -36,6 +34,10 @@ namespace view_ferry {
                 return result;
             }
             Host::Activity guard(*self->owner);
+            if (message == WM_PAINT) {
+                self->paint(hwnd);
+                return 0;
+            }
             if (message == WM_DESTROY) {
                 self->destroying = true;
                 if (self->ready) {
@@ -57,9 +59,6 @@ namespace view_ferry {
                                         LPARAM l) noexcept {
             const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             switch (message) {
-                case WM_PAINT:
-                    paint(hwnd);
-                    return 0;
                 case WM_MOUSEMOVE:
                     if (enabled) {
                         control.on_mouse_move({point, MouseButton::NONE});

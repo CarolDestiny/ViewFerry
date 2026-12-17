@@ -24,7 +24,10 @@
 
 `DrawingContext` 由 `DrawingSurface` 创建，或由 `Control::on_draw()` 接收。应用不能复制或自行构造上下文。控件的上下文仅在回调期间、所属 UI 线程上有效。绘制调用按顺序立即写入像素，不会分别排入窗口消息。
 
+`bounds()` 返回整个画布的本地范围，不受裁剪影响。`Rect` 使用 `{x, y, width, height}`，`Color` 使用 `{r, g, b, a}`，每个通道范围为 0–255。
+
 ```cpp
+Rect bounds() const noexcept;
 ErrorCode fill_rect(Rect rect, Color color) noexcept;
 ErrorCode draw_rect(Rect rect, Color color, int width = 1) noexcept;
 ErrorCode fill_rounded_rect(Rect rect, int radius, Color color) noexcept;
@@ -40,9 +43,31 @@ ErrorCode draw_text(Point origin, const std::u32string& text,
                     const BitmapFont& font, Color color) noexcept;
 ```
 
-所有几何和半径均使用整数像素。矩形宽高必须为正。描边宽度必须为正，且不超过宽高的一半。圆角半径必须在零到较短边一半之间。`set_clip()` 替换当前裁剪区，不提供裁剪栈。空交集有效，但不会绘制像素。
+所有几何和半径均使用整数像素。矩形宽高必须为正。描边宽度必须为正，且不超过较短边的一半。圆角半径必须在零到较短边一半之间；圆角描边还要求半径不大于描边宽度。`set_clip()` 替换当前裁剪区，不提供裁剪栈。空交集有效，但不会绘制像素。
 
 `DrawingSurface::reset()` 使用指定颜色清空画布，并将裁剪区恢复为完整边界。尺寸相同的重置会复用已分配内存。`pixels()` 返回借用指针；尺寸变化重置或画布析构后指针失效。
+
+## 控件自绘示例
+
+继承 [Control](../../../control/docs/zh/README.md)，在所属 UI 线程的回调中使用 `event.context`。`event.origin` 和 `event.size` 描述脏矩形，不是整个控件的边界。挂载后调用 `invalidate()` 请求重绘；回调内再次请求重绘不会取消当前帧。
+
+```cpp
+#include <view_ferry/control.hpp>
+
+class Badge final : public view_ferry::Control {
+protected:
+    void on_draw(const view_ferry::ControlDrawEvent& event) noexcept override {
+        auto& ctx = event.context;
+        const auto box = ctx.bounds();
+        const int radius = box.width >= 16 && box.height >= 16 ? 8 : 0;
+        const auto result =
+            ctx.fill_rounded_rect(box, radius, {36, 100, 220, 255});
+        if (result != view_ferry::ErrorCode::SUCCESS) {
+            on_draw_error(result);
+        }
+    }
+};
+```
 
 ## 验证
 

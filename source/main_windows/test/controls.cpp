@@ -44,6 +44,7 @@ namespace {
         bool check_detach = false;
         std::atomic<bool> valid{true};
         std::atomic<int> paints{0};
+        std::atomic<bool> request_next_frame{false};
         std::atomic<int> downs{0};
         std::atomic<int> ups{0};
         std::atomic<int> moves{0};
@@ -84,6 +85,9 @@ namespace {
             if (event.size.width > 0 && event.size.height > 0 &&
                 bounds.width == 110 && bounds.height == 44) {
                 ++paints;
+                if (request_next_frame.exchange(false) && invalidate() != OK) {
+                    valid = false;
+                }
             }
         }
         void on_draw_error(ErrorCode) noexcept override { valid = false; }
@@ -195,9 +199,11 @@ int main() {
     VF_CHECK(GetClientRect(child, &rect) && rect.right == 110 &&
              rect.bottom == 44);
     const int paints = control.paints.load();
+    control.request_next_frame = true;
     VF_CHECK(control.invalidate() == OK);
+    VF_CHECK(wait_until([&] { return control.paints >= paints + 2; }));
     SendMessageW(child, WM_PAINT, 0, 0);
-    VF_CHECK(control.paints > paints && control.valid);
+    VF_CHECK(!control.request_next_frame && control.valid);
     HDC dc = GetDC(child);
     VF_CHECK(dc != nullptr);
     const COLORREF pixel = GetPixel(dc, 0, 0);

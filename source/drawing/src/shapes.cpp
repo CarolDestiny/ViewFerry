@@ -30,10 +30,8 @@ namespace view_ferry {
         if (!pixels_) {
             return ErrorCode::INVALID_STATE;
         }
-        if (!raster::valid(rect) || radius < 0 ||
-            radius > std::min(rect.width, rect.height) / 2 || stroke < 0 ||
-            stroke > MAX_DRAWING_EXTENT || stroke > rect.width / 2 ||
-            stroke > rect.height / 2) {
+        if (!raster::valid(rect) || radius < 0 || stroke < 0 ||
+            std::max(radius, stroke) > std::min(rect.width, rect.height) / 2) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         const auto area = raster::intersect(rect, clip_);
@@ -92,8 +90,7 @@ namespace view_ferry {
         if (a.x > b.x || (a.x == b.x && a.y > b.y)) {
             std::swap(a, b);
         }
-        const int dx = std::abs(b.x - a.x);
-        const int sx = a.x < b.x ? 1 : -1;
+        const int dx = b.x - a.x;
         const int dy = -std::abs(b.y - a.y);
         const int sy = a.y < b.y ? 1 : -1;
         int error = dx + dy;
@@ -108,7 +105,7 @@ namespace view_ferry {
             const int twice = 2 * error;
             if (twice >= dy) {
                 error += dy;
-                a.x += sx;
+                ++a.x;
             }
             if (twice <= dx) {
                 error += dx;

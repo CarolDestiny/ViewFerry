@@ -10,11 +10,9 @@ namespace view_ferry {
                 // Validate now, then request a fresh frame after EndPaint.
                 ValidateRect(hwnd, nullptr);
                 repaint = true;
-                repaint_deferred = true;
                 return;
             }
             painting = true;
-            repaint = false;
             PAINTSTRUCT paint = {};
             const HDC dc = BeginPaint(hwnd, &paint);
             ErrorCode result = ErrorCode::WINDOW_OPERATION_FAILED;
@@ -25,25 +23,12 @@ namespace view_ferry {
                 EndPaint(hwnd, &paint);
             }
             if (result != ErrorCode::SUCCESS) {
-                report_draw_error(result);
+                control.on_draw_error(result);
             }
             painting = false;
-            if (repaint_deferred) {
-                repaint_deferred = false;
+            if (repaint) {
                 repaint = false;
                 InvalidateRect(hwnd, nullptr, FALSE);
-            } else if (repaint) {
-                // A user callback invalidated again; queue one coalesced frame.
-                repaint = false;
-                InvalidateRect(hwnd, nullptr, FALSE);
-            }
-        }
-
-        void Backend::report_draw_error(ErrorCode error) noexcept {
-            try {
-                control.on_draw_error(error);
-            } catch (...) {
-                // User exceptions must not cross the Win32 callback boundary.
             }
         }
 
@@ -55,30 +40,23 @@ namespace view_ferry {
             }
             const int width = client.right;
             const int height = client.bottom;
-            if (width <= 0 || height <= 0 ||
-                width > MAX_DRAWING_PIXELS / height) {
-                return ErrorCode::INVALID_ARGUMENT;
-            }
             DrawingSurface frame;
-            const auto result =
-                frame.reset({width, height}, {255, 255, 255, 255});
+            ErrorCode result = ErrorCode::WINDOW_OPERATION_FAILED;
+            try {
+                result = frame.reset({width, height}, {255, 255, 255, 255});
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
             if (result != ErrorCode::SUCCESS) {
                 return result;
             }
-            try {
-                control.on_draw({{static_cast<int>(dirty.left),
-                                  static_cast<int>(dirty.top)},
-                                 {static_cast<int>(dirty.right - dirty.left),
-                                  static_cast<int>(dirty.bottom - dirty.top)},
-                                 frame.context()});
-            } catch (...) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            if (repaint_deferred) {
-                return ErrorCode::SUCCESS;
-            }
-            // No native rasterization or scaling. The paint DC clips to the
-            // update region, even if it is not a single rectangle.
+            control.on_draw(
+                {{static_cast<int>(dirty.left), static_cast<int>(dirty.top)},
+                 {static_cast<int>(dirty.right - dirty.left),
+                  static_cast<int>(dirty.bottom - dirty.top)},
+                 frame.context()});
+            // Invalidation requests another frame, not cancellation of this
+            // one. The paint DC clips the transfer to the update region.
             BITMAPINFO info = {};
             auto& header = info.bmiHeader;
             header.biSize = sizeof(header);
