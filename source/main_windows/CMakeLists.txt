@@ -1,13 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 
-add_library(view_ferry_main_windows INTERFACE include/view_ferry/main_windows.hpp)
+add_library(view_ferry_main_windows
+    include/view_ferry/main_windows.hpp
+    src/win32_d2d1/main_windows.cpp)
 add_library(ViewFerry::main_windows ALIAS view_ferry_main_windows)
-target_include_directories(view_ferry_main_windows INTERFACE
+target_include_directories(view_ferry_main_windows PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
-target_compile_features(view_ferry_main_windows INTERFACE cxx_std_11)
-target_link_libraries(view_ferry_main_windows INTERFACE ViewFerry::error)
+target_compile_features(view_ferry_main_windows PUBLIC cxx_std_11)
+target_link_libraries(view_ferry_main_windows PUBLIC ViewFerry::error)
+if(WIN32)
+    target_link_libraries(view_ferry_main_windows PUBLIC user32)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_main_windows_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_main_windows_header_test PRIVATE ViewFerry::main_windows)
+
+    if(WIN32)
+        add_executable(vf_main_windows_lifecycle_test test/lifecycle.cpp)
+        target_link_libraries(vf_main_windows_lifecycle_test PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.lifecycle COMMAND vf_main_windows_lifecycle_test)
+        set_tests_properties(main_windows.lifecycle PROPERTIES TIMEOUT 10)
+    endif()
 endif()
