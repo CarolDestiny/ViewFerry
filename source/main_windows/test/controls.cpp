@@ -76,10 +76,17 @@ namespace {
             }
         }
         void on_draw(const ControlDrawEvent& event) noexcept override {
-            if (event.size.width > 0 && event.size.height > 0) {
+            const auto bounds = event.context.bounds();
+            if (thread != GetCurrentThreadId() ||
+                event.context.fill_rect(bounds, {19, 71, 211, 255}) != OK) {
+                valid = false;
+            }
+            if (event.size.width > 0 && event.size.height > 0 &&
+                bounds.width == 110 && bounds.height == 44) {
                 ++paints;
             }
         }
+        void on_draw_error(ErrorCode) noexcept override { valid = false; }
         void on_mouse_down(const MouseEvent& event) noexcept override {
             bool enabled = false;
             if (thread != GetCurrentThreadId() || is_enabled(enabled) != OK ||
@@ -187,9 +194,15 @@ int main() {
     VF_CHECK(point.x == 24 && point.y == 32);
     VF_CHECK(GetClientRect(child, &rect) && rect.right == 110 &&
              rect.bottom == 44);
-    InvalidateRect(child, nullptr, FALSE);
+    const int paints = control.paints.load();
+    VF_CHECK(control.invalidate() == OK);
     SendMessageW(child, WM_PAINT, 0, 0);
-    VF_CHECK(control.paints > 0);
+    VF_CHECK(control.paints > paints && control.valid);
+    HDC dc = GetDC(child);
+    VF_CHECK(dc != nullptr);
+    const COLORREF pixel = GetPixel(dc, 0, 0);
+    ReleaseDC(child, dc);
+    VF_CHECK(pixel == RGB(19, 71, 211));
     SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(7, 9));
     SendMessageW(child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(-4, 9));
     SendMessageW(child, WM_LBUTTONUP, 0, MAKELPARAM(7, 9));
