@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <view_ferry/main_windows.hpp>
+
+namespace view_ferry {
+    MainWindows::MainWindows() noexcept : impl_(nullptr) {}
+    MainWindows::~MainWindows() noexcept = default;
+    ErrorCode MainWindows::construct() noexcept {
+        return ErrorCode::WINDOW_CREATION_FAILED;
+    }
+    ErrorCode MainWindows::destruct() noexcept { return ErrorCode::SUCCESS; }
+    ErrorCode MainWindows::show() noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::hide() noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::is_visible(bool&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::close() noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::join() noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    MainWindowsState MainWindows::state() const noexcept {
+        return MainWindowsState::EMPTY;
+    }
+}  // namespace view_ferry

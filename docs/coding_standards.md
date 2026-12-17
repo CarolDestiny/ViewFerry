@@ -38,6 +38,12 @@ Document which threads may call each public operation, whether it blocks, what h
 
 For example, if a synchronous text update promises to apply the change before returning, an immediate read should see the new value in the absence of another write. Document screen presentation separately. Test normal completion, invocation from a callback, and an update racing with shutdown. Use explicit synchronization points to order tests. Fixed sleeps make timing unreliable.
 
+## Group window messages by feature
+
+Keep the public method definitions, request construction and submission, UI thread handlers, and result handling for a feature in one `.cpp` file. Several methods can share a message. Keep related reads and writes together. For example, `show()` and `hide()` share `SET_VISIBILITY`, while `is_visible()` uses `QUERY_VISIBILITY`. All three belong in the [visibility implementation](../source/main_windows/src/win32_d2d1/main_windows_visibility.cpp). Group creation and destruction together and keep closure separate.
+
+Define `Impl` in a private backend header and declare message IDs in a separate header. Share the code for posting, waiting, and dispatching. Each case in the message loop delegates to a feature handler.
+
 ## Two levels of declaration in public headers
 
 Use the same reading order in every module's `include/` directory. Readers should see the names a header offers before they encounter individual members.

@@ -20,6 +20,13 @@ static_assert(std::is_convertible<decltype(&MainWindows::destruct),
 static_assert(std::is_convertible<decltype(&MainWindows::show),
                                   LifecycleOperation>::value,
               "show must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::hide),
+                                  LifecycleOperation>::value,
+              "hide must return ErrorCode");
+using VisibilityQuery = view_ferry::ErrorCode (MainWindows::*)(bool&) const;
+static_assert(std::is_convertible<decltype(&MainWindows::is_visible),
+                                  VisibilityQuery>::value,
+              "is_visible must query a const window and return ErrorCode");
 static_assert(std::is_convertible<decltype(&MainWindows::close),
                                   LifecycleOperation>::value,
               "close must return ErrorCode");

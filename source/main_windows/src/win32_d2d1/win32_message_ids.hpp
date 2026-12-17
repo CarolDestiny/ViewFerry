@@ -7,9 +7,16 @@
 
 namespace view_ferry {
     namespace main_windows_detail {
+        constexpr UINT DISPATCH_COMMAND = WM_APP + 1;
 
-        constexpr UINT kDispatchCommandMessage = WM_APP + 1;
-
+        enum class CommandType {
+            NEED_CREATE_WINDOW,
+            NEED_DESTROY_RUNTIME,
+            NEED_CLOSE_WINDOW,
+            SET_VISIBILITY,
+            QUERY_VISIBILITY,
+            QUERY_STATE,
+        };
     }  // namespace main_windows_detail
 }  // namespace view_ferry
 

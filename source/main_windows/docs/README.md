@@ -17,7 +17,9 @@
 | State | [`MainWindowsState`](#mainwindowsstate) | Observe the lifecycle state |
 | Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
 | Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
-| Window | [`show()`](#show) | Request that the window become visible |
+| Visibility | [`show()`](#show) | Show the window |
+| Visibility | [`hide()`](#hide) | Hide the window and keep its native resources |
+| Visibility | [`is_visible(bool&)`](#is_visible) | Query window visibility |
 | Window | [`close()`](#close) | Request that the window begin closing |
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 
@@ -50,6 +52,8 @@ public:
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
     ErrorCode show() noexcept;
+    ErrorCode hide() noexcept;
+    ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -97,7 +101,17 @@ Requests closure, waits for the UI thread, and releases the runtime. It can be c
 
 ### `show()`
 
-Submits a visibility request to the UI thread. It requires `READY` and returns after the UI thread accepts the request. Presentation timing is separate from the return value.
+A new window starts hidden. `show()` and `hide()` use the same visibility command and return after the UI thread applies it. Pixels may appear later.
+
+### `hide()`
+
+Hides the native window and keeps it in `READY`. Calling `show()` again displays the same window. Calling `close()` destroys it.
+
+### `is_visible()`
+
+Queries the native visibility flag on the UI thread. The call writes `visible` on success and leaves it unchanged on failure. A window covered by another window can still report itself as visible.
+
+All three operations require `READY`. They return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING` after closure until the runtime is released.
 
 ### `close()`
 

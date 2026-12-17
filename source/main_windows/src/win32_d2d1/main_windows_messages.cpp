@@ -1,123 +1,116 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <new>
-
 #include "main_windows_impl.hpp"
-#include "win32_message_ids.hpp"
 
 namespace view_ferry {
-    namespace main_windows_detail {
-
-        void complete_command(Command& command, ErrorCode result) noexcept {
-            {
-                std::lock_guard<std::mutex> lock(command.mutex);
-                command.result = result;
-                command.complete = true;
-            }
-            command.condition.notify_one();
+    ErrorCode MainWindows::Impl::handle_command(Command& command) noexcept {
+        switch (command.type) {
+            case CommandType::NEED_CREATE_WINDOW:
+                return handle_create_window();
+            case CommandType::NEED_DESTROY_RUNTIME:
+                return handle_destroy_runtime();
+            case CommandType::NEED_CLOSE_WINDOW:
+                return handle_close_window();
+            case CommandType::SET_VISIBILITY:
+                return handle_set_visibility(command.visible);
+            case CommandType::QUERY_VISIBILITY:
+                return handle_query_visibility(command.visible);
+            case CommandType::QUERY_STATE:
+                return handle_query_state(command.state_result);
         }
+        return ErrorCode::INVALID_STATE;
+    }
 
-        namespace {
-
-            void dispatch_message(Runtime& runtime, MSG& message) noexcept {
-                if (message.message == kDispatchCommandMessage) {
-                    auto* command = reinterpret_cast<Command*>(message.lParam);
-                    if (command == nullptr) {
-                        return;
-                    }
-
-                    ErrorCode result = ErrorCode::INVALID_STATE;
-                    switch (command->type) {
-                        case CommandType::NEED_CREATE_WINDOW:
-                            result = handle_create_window(runtime);
-                            break;
-                        case CommandType::NEED_SHOW_WINDOW:
-                            result = handle_show_window(runtime);
-                            break;
-                        case CommandType::NEED_CLOSE_WINDOW:
-                            result = handle_close_window(runtime);
-                            break;
-                        case CommandType::NEED_DESTROY_RUNTIME:
-                            result = handle_destroy_runtime(runtime);
-                            break;
-                        case CommandType::QUERY_STATE:
-                            result = handle_query_state(runtime, *command);
-                            break;
-                    }
-                    complete_command(*command, result);
-                    return;
-                }
-
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
+    LRESULT CALLBACK MainWindows::Impl::window_proc(HWND hwnd, UINT message,
+                                                    WPARAM w_param,
+                                                    LPARAM l_param) noexcept {
+        auto* impl =
+            reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        switch (message) {
+            case WM_NCCREATE: {
+                const auto* create =
+                    reinterpret_cast<const CREATESTRUCTW*>(l_param);
+                SetWindowLongPtrW(
+                    hwnd, GWLP_USERDATA,
+                    reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+                break;
             }
-
-            bool wait_for_command(Runtime& runtime, Command& command) noexcept {
-                DWORD thread_id = 0;
-                {
-                    std::lock_guard<std::mutex> lock(runtime.mutex);
-                    thread_id = runtime.thread_id;
+            case WM_CLOSE:
+                if (impl) {
+                    impl->handle_close_window();
+                    return 0;
                 }
-                if (GetCurrentThreadId() != thread_id) {
-                    std::unique_lock<std::mutex> lock(command.mutex);
-                    command.condition.wait(
-                        lock, [&command] { return command.complete; });
-                    return true;
+                break;
+            case WM_DESTROY:
+                if (impl) {
+                    impl->on_window_destroyed();
                 }
-
-                for (;;) {
-                    {
-                        std::lock_guard<std::mutex> lock(command.mutex);
-                        if (command.complete) {
-                            return true;
-                        }
-                    }
-                    MSG message = {};
-                    if (GetMessageW(&message, nullptr, 0, 0) <= 0) {
-                        return false;
-                    }
-                    dispatch_message(runtime, message);
-                }
-            }
-
-        }  // namespace
-
-        bool post_and_wait(Runtime& runtime, Command& command) noexcept {
-            DWORD thread_id = 0;
-            {
-                std::lock_guard<std::mutex> lock(runtime.mutex);
-                thread_id = runtime.thread_id;
-            }
-            if (thread_id == 0 ||
-                !PostThreadMessageW(thread_id, kDispatchCommandMessage, 0,
-                                    reinterpret_cast<LPARAM>(&command))) {
-                return false;
-            }
-            return wait_for_command(runtime, command);
+                return 0;
         }
+        return DefWindowProcW(hwnd, message, w_param, l_param);
+    }
 
-        DWORD WINAPI window_thread_main(void* parameter) noexcept {
-            auto& runtime = *static_cast<Runtime*>(parameter);
-            MSG message = {};
-            PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
-            {
-                std::lock_guard<std::mutex> lock(runtime.mutex);
-                runtime.thread_id = GetCurrentThreadId();
-                runtime.loop_ready = true;
+    void MainWindows::Impl::dispatch(MSG& message) noexcept {
+        if (!message.hwnd &&
+            message.message == main_windows_detail::DISPATCH_COMMAND) {
+            auto* command = reinterpret_cast<Command*>(message.lParam);
+            if (!command) {
+                return;
             }
-            runtime.startup_condition.notify_one();
-
-            while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-                dispatch_message(runtime, message);
-            }
-
-            {
-                std::lock_guard<std::mutex> lock(runtime.mutex);
-                runtime.window = nullptr;
-                runtime.state = MainWindowsState::STOPPED;
-            }
-            return 0;
+            const auto result = handle_command(*command);
+            // The caller owns the command and can destroy it as soon as it
+            // wakes.
+            std::lock_guard<std::mutex> lock(command->mutex);
+            command->result = result;
+            command->complete = true;
+            command->condition.notify_one();
+            return;
         }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
 
-    }  // namespace main_windows_detail
+    ErrorCode MainWindows::Impl::post_and_wait(Command& command) noexcept {
+        if (!PostThreadMessageW(thread_id,
+                                main_windows_detail::DISPATCH_COMMAND, 0,
+                                reinterpret_cast<LPARAM>(&command))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        if (GetCurrentThreadId() == thread_id) {
+            // Even a callback on this thread must respect queued requests.
+            while (!command.complete) {
+                MSG message = {};
+                const auto status = GetMessageW(&message, nullptr, 0, 0);
+                if (status <= 0) {
+                    if (status == 0) {
+                        PostQuitMessage(static_cast<int>(message.wParam));
+                    }
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                dispatch(message);
+            }
+        } else {
+            std::unique_lock<std::mutex> lock(command.mutex);
+            command.condition.wait(lock,
+                                   [&command] { return command.complete; });
+        }
+        return command.result;
+    }
+
+    DWORD WINAPI MainWindows::Impl::thread_main(void* parameter) noexcept {
+        auto& impl = *static_cast<Impl*>(parameter);
+        MSG message = {};
+        PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+        {
+            std::lock_guard<std::mutex> lock(impl.mutex);
+            impl.thread_id = GetCurrentThreadId();
+            impl.loop_ready = true;
+            impl.startup_condition.notify_one();
+        }
+        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+            impl.dispatch(message);
+        }
+        impl.state = MainWindowsState::STOPPED;
+        return 0;
+    }
 }  // namespace view_ferry

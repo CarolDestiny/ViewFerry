@@ -35,6 +35,9 @@ public:
     ErrorCode destruct() noexcept;
 
     ErrorCode show() noexcept;
+    ErrorCode hide() noexcept;
+    ErrorCode is_visible(bool& visible) const noexcept;
+
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
 

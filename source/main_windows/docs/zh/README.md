@@ -17,7 +17,9 @@
 | 状态 | [`MainWindowsState`](#mainwindowsstate) | 读取生命周期状态 |
 | 生命周期 | [`construct()`](#construct) | 创建 UI 线程和顶级窗口 |
 | 生命周期 | [`destruct()`](#destruct) | 关闭窗口并释放运行时 |
-| 窗口 | [`show()`](#show) | 请求显示窗口 |
+| 可见性 | [`show()`](#show) | 显示窗口 |
+| 可见性 | [`hide()`](#hide) | 隐藏窗口并保留原生资源 |
+| 可见性 | [`is_visible(bool&)`](#is_visible) | 查询窗口可见性 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 
@@ -50,6 +52,8 @@ public:
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
     ErrorCode show() noexcept;
+    ErrorCode hide() noexcept;
+    ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -97,7 +101,17 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `show()`
 
-向 UI 线程提交显示请求。要求对象处于 `READY`，返回时表示 UI 线程已经接受请求。画面何时实际出现由显示过程决定。
+窗口创建后默认隐藏。`show()` 和 `hide()` 共用一条设置可见性的消息，UI 线程执行后返回。显示操作完成不保证画面已经呈现在屏幕上。
+
+### `hide()`
+
+隐藏窗口并保留原生窗口及 `READY` 状态。再次调用 `show()` 会显示同一个窗口。`close()` 则销毁原生窗口。
+
+### `is_visible()`
+
+在 UI 线程查询原生窗口的可见性标志。成功时写入 `visible`，失败时保留原值。窗口被其他窗口遮挡时仍可能返回可见。
+
+这三个接口都要求窗口处于 `READY`。未构造时返回 `NOT_CONSTRUCTED`，关闭后、释放运行时前返回 `WINDOW_CLOSING`。
 
 ### `close()`
 

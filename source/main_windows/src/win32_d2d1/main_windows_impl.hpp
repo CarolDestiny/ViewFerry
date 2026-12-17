@@ -3,71 +3,55 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 
-#include <windows.h>
-
 #include <condition_variable>
 #include <mutex>
 #include <view_ferry/main_windows.hpp>
 
-namespace view_ferry {
-    namespace main_windows_detail {
+#include "win32_message_ids.hpp"
 
-        enum class CommandType {
-            NEED_CREATE_WINDOW,
-            NEED_SHOW_WINDOW,
-            NEED_CLOSE_WINDOW,
-            NEED_DESTROY_RUNTIME,
-            QUERY_STATE,
-        };
+struct view_ferry::MainWindows::Impl {
+    using CommandType = main_windows_detail::CommandType;
 
-        struct Command {
-            explicit Command(CommandType command_type) noexcept
-                : type(command_type) {}
+    struct Command {
+        explicit Command(CommandType type) noexcept : type(type) {}
 
-            CommandType type;
-            ErrorCode result = ErrorCode::INVALID_STATE;
-            MainWindowsState state_result = MainWindowsState::FAILED;
-            std::condition_variable condition;
-            std::mutex mutex;
-            bool complete = false;
-        };
-
-        struct Runtime {
-            std::condition_variable startup_condition;
-            std::mutex mutex;
-            HANDLE thread = nullptr;
-            DWORD thread_id = 0;
-            HWND window = nullptr;
-            MainWindowsState state = MainWindowsState::EMPTY;
-            bool loop_ready = false;
-        };
-
-        void complete_command(Command& command, ErrorCode result) noexcept;
-        bool post_and_wait(Runtime& runtime, Command& command) noexcept;
-        ErrorCode register_window_class() noexcept;
-        LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param,
-                                     LPARAM l_param);
-        DWORD WINAPI window_thread_main(void* parameter) noexcept;
-
-        ErrorCode handle_create_window(Runtime& runtime) noexcept;
-        ErrorCode handle_show_window(Runtime& runtime) noexcept;
-        ErrorCode handle_close_window(Runtime& runtime) noexcept;
-        ErrorCode handle_destroy_runtime(Runtime& runtime) noexcept;
-        ErrorCode handle_query_state(Runtime& runtime,
-                                     Command& command) noexcept;
-        ErrorCode request_create_window(Runtime& runtime) noexcept;
-        ErrorCode request_show_window(Runtime& runtime) noexcept;
-        ErrorCode request_close_window(Runtime& runtime) noexcept;
-        ErrorCode request_destroy_runtime(Runtime& runtime) noexcept;
-        ErrorCode query_state(Runtime& runtime,
-                              MainWindowsState& result) noexcept;
-
-    }  // namespace main_windows_detail
-
-    struct MainWindows::Impl {
-        main_windows_detail::Runtime runtime;
+        const CommandType type;
+        ErrorCode result = ErrorCode::INVALID_STATE;
+        MainWindowsState state_result = MainWindowsState::FAILED;
+        bool visible = false;
+        std::condition_variable condition;
+        std::mutex mutex;
+        bool complete = false;
     };
 
-}  // namespace view_ferry
+    ~Impl() noexcept;
+    ErrorCode start_thread() noexcept;
+    static DWORD WINAPI thread_main(void* parameter) noexcept;
+    static LRESULT CALLBACK window_proc(HWND window, UINT message,
+                                        WPARAM w_param,
+                                        LPARAM l_param) noexcept;
+    ErrorCode post_and_wait(Command& command) noexcept;
+    void dispatch(MSG& message) noexcept;
+    ErrorCode handle_command(Command& command) noexcept;
+
+    ErrorCode handle_create_window() noexcept;
+    ErrorCode handle_destroy_runtime() noexcept;
+    ErrorCode handle_close_window() noexcept;
+    void on_window_destroyed() noexcept;
+    ErrorCode set_visibility(bool visible) noexcept;
+    ErrorCode handle_set_visibility(bool visible) noexcept;
+    ErrorCode handle_query_visibility(bool& visible) const noexcept;
+    ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
+
+    std::condition_variable startup_condition;
+    std::mutex mutex;
+    HANDLE thread = nullptr;
+    DWORD thread_id = 0;
+    bool loop_ready = false;
+
+    // Only the UI thread reads or changes the native window and its state.
+    HWND window = nullptr;
+    MainWindowsState state = MainWindowsState::CONSTRUCTING;
+};
 
 #endif  // VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
