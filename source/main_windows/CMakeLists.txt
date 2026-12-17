@@ -3,6 +3,14 @@
 add_library(view_ferry_main_windows
     include/view_ferry/main_windows.hpp
     src/win32_d2d1/main_windows.cpp)
+if(WIN32)
+    target_sources(view_ferry_main_windows PRIVATE
+        src/win32_d2d1/main_windows_messages.cpp
+        src/win32_d2d1/window_lifecycle_messages.cpp
+        src/win32_d2d1/main_windows_state.cpp
+        src/win32_d2d1/main_windows_impl.hpp
+        src/win32_d2d1/win32_message_ids.hpp)
+endif()
 add_library(ViewFerry::main_windows ALIAS view_ferry_main_windows)
 target_include_directories(view_ferry_main_windows PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")

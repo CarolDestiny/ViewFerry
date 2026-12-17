@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_WIN32_MESSAGE_IDS_HPP_
+#define VIEW_FERRY_WIN32_MESSAGE_IDS_HPP_
+
+#include <windows.h>
+
+namespace view_ferry {
+    namespace main_windows_detail {
+
+        constexpr UINT kDispatchCommandMessage = WM_APP + 1;
+
+    }  // namespace main_windows_detail
+}  // namespace view_ferry
+
+#endif  // VIEW_FERRY_WIN32_MESSAGE_IDS_HPP_
