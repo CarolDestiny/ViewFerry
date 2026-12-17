@@ -19,6 +19,8 @@
 | 启用状态 | [`enable()`](#可见性和启用状态) / [`disable()`](#可见性和启用状态) / [`is_enabled()`](#可见性和启用状态) | 设置或查询是否分发输入回调 |
 | 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
+| 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 绘制跨平台确定性像素 |
+| 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
 | 回调 | [`on_draw()`](#回调)、鼠标和键盘回调 | 处理重绘和原始输入事件 |
 
 ## 调用约定
@@ -28,7 +30,7 @@
 - 控件不可复制或移动，使对象在原生资源或排队请求引用期间保持地址稳定。
 - 未挂载时，属性保存在控件对象中。挂载后，包括查询在内的属性操作都会同步排入所属 UI 线程。
 - UI 线程调用也会入队。等待时消息循环继续处理消息，因此回调可能重入。不要在可能重入的调用期间持有应用锁。
-- 查询只在成功时写入输出参数；失败时保持原值。更新成功表示原生操作已经完成，不保证像素已经显示。
+- 查询只在成功时写入输出参数；失败时保持原值。更新成功表示原生操作已经完成，不保证像素已经显示。`on_draw()` 收到的 `DrawingContext` 使用共享整数光栅器；像素契约和跨平台黄金测试见 [drawing 模块](../../../drawing/docs/zh/README.md)。
 - 控件析构前，先停止所有调用和回调。不要在控件自己的回调中销毁控件。栈对象应先声明控件、再声明窗口，使窗口先析构。
 
 ## 接口详情
@@ -41,6 +43,7 @@ namespace view_ferry {
     struct ControlPosition;
     struct ControlSize;
     struct ControlDrawEvent;
+    class DrawingContext;
     enum class MouseButton;
     struct MouseEvent;
     struct KeyEvent;
@@ -94,7 +97,9 @@ ErrorCode is_attached(bool& attached) const noexcept;
 | --- | --- |
 | `ErrorCode on_create() noexcept` | 原生子窗口创建后、首次显示前调用，默认返回 `SUCCESS`。失败时应清理部分初始化资源；框架销毁子窗口并返回错误码。 |
 | `void on_destroy() noexcept` | 每次成功创建后，在原生窗口销毁时调用一次。在此回调中释放必须由所属 UI 线程清理的资源。`on_create()` 失败时不调用。 |
-| `void on_draw(const ControlDrawEvent&) noexcept` | 在 `WM_PAINT` 期间接收待重绘区域的 `origin` 和 `size`。目前没有 Direct2D 绘制上下文。 |
+| `void on_draw(const ControlDrawEvent&) noexcept` | 在 `WM_PAINT` 期间调用；事件包含脏矩形和仅在回调期间有效的临时 `DrawingContext`。 |
+| `void on_draw_error(ErrorCode) noexcept` | 报告像素缓冲区分配或原生呈现失败。 |
+| `invalidate()` | 同步向所属 UI 线程排入重绘请求；实际绘制随后发生。 |
 | `void on_mouse_down(const MouseEvent&) noexcept` | 接收鼠标按下和相对客户区的有符号坐标。 |
 | `void on_mouse_up(const MouseEvent&) noexcept` | 接收鼠标释放和相对客户区的有符号坐标。 |
 | `void on_mouse_move(const MouseEvent&) noexcept` | 接收指针移动；此时 `button` 为 `MouseButton::NONE`。 |

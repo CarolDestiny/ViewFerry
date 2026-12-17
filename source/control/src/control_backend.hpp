@@ -53,6 +53,7 @@ namespace view_ferry {
             ErrorCode set_enabled(Request& request) noexcept;
             ErrorCode query_enabled(Request& request) noexcept;
             ErrorCode query_attachment(Request& request) noexcept;
+            ErrorCode invalidate(Request& request) noexcept;
 
             Control& control;
             // Protect routing and detached properties. While attached, only
@@ -68,6 +69,12 @@ namespace view_ferry {
             HWND window = nullptr;
             bool ready = false;
             bool destroying = false;
+            bool painting = false;
+            bool repaint = false;
+            bool repaint_deferred = false;
+            void paint(HWND hwnd) noexcept;
+            void report_draw_error(ErrorCode error) noexcept;
+            ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
             ErrorCode attach(Host& host, HWND parent) noexcept;
             ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
             ErrorCode dispatch(Host& host, Request& request) noexcept;

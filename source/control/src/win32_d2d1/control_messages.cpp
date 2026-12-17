@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <exception>
+
 #include "../control_backend.hpp"
 
 namespace view_ferry {
@@ -55,16 +57,9 @@ namespace view_ferry {
                                         LPARAM l) noexcept {
             const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             switch (message) {
-                case WM_PAINT: {
-                    PAINTSTRUCT paint = {};
-                    if (BeginPaint(hwnd, &paint)) {
-                        const auto& r = paint.rcPaint;
-                        control.on_draw({{r.left, r.top},
-                                         {r.right - r.left, r.bottom - r.top}});
-                    }
-                    EndPaint(hwnd, &paint);
+                case WM_PAINT:
+                    paint(hwnd);
                     return 0;
-                }
                 case WM_MOUSEMOVE:
                     if (enabled) {
                         control.on_mouse_move({point, MouseButton::NONE});

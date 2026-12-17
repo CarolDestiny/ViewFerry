@@ -4,6 +4,7 @@ add_library(view_ferry_control
     include/view_ferry/control.hpp
     src/control_backend.hpp
     src/control.cpp
+    src/control_drawing.cpp
     src/control_geometry.cpp
     src/control_visibility.cpp
     src/control_enabled.cpp)
@@ -11,12 +12,13 @@ add_library(ViewFerry::control ALIAS view_ferry_control)
 target_include_directories(view_ferry_control PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_control PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_control PUBLIC ViewFerry::error)
+target_link_libraries(view_ferry_control PUBLIC ViewFerry::error ViewFerry::drawing)
 if(WIN32)
     target_sources(view_ferry_control PRIVATE
         src/win32_d2d1/control_lifetime.cpp
-        src/win32_d2d1/control_messages.cpp)
-    target_link_libraries(view_ferry_control PRIVATE user32)
+        src/win32_d2d1/control_messages.cpp
+        src/win32_d2d1/control_paint.cpp)
+    target_link_libraries(view_ferry_control PRIVATE user32 gdi32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

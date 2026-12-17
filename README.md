@@ -6,7 +6,7 @@ ViewFerry is a C++ GUI library in development for local and remote interaction. 
 
 Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine or authorize an agent to inspect its state and request actions.
 
-**Current status** — The repository contains a control base class, a forward declaration for the top-level window type, and Windows toolchain checks. You cannot create a window yet. The features below describe the design goals.
+**Current status** — The repository contains a control base class, a deterministic integer rasterizer with exact golden-pixel tests, and Win32 child-window presentation. The renderer is platform-independent; cross-platform CI coverage is being established. The features below describe the design goals.
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -14,12 +14,12 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 - **Keep the main thread available.** Any application thread can create a top-level window. Each window has its own UI thread and message loop.
 - **Use ordinary C++ objects.** Store windows and controls as members, derive custom controls, and call methods without switching threads yourself.
-- **Control rendering and interaction.** The first backend uses Win32 child windows for input. Controls implement their own behavior and draw with Direct2D.
+- **Control rendering and interaction.** The first backend uses Win32 child windows for input. Controls implement their own behavior and draw through the shared deterministic pixel API; platform code only presents the resulting buffer.
 - **Close windows independently.** The caller decides when to wait for a window. Closing a window leaves application shutdown under the caller's control.
 
 ## Getting started
 
-The [source tree](source/) groups code by feature. [error](source/error/docs/README.md) defines the shared error codes, [control](source/control/docs/README.md) defines the shared base class, and [main_windows](source/main_windows/docs/README.md) declares the public interface for top-level windows. Include them with the following paths.
+The [source tree](source/) groups code by feature. [error](source/error/docs/README.md) defines the shared error codes, [drawing](source/drawing/docs/README.md) defines deterministic platform-independent rasterization, [control](source/control/docs/README.md) defines the shared base class, and [main_windows](source/main_windows/docs/README.md) declares the public interface for top-level windows. Include them with the following paths.
 
 ```cpp
 #include <view_ferry/control.hpp>

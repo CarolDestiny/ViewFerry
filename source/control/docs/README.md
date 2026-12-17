@@ -19,6 +19,8 @@
 | Enabled state | [`enable()`](#visibility-and-enabled-state) / [`disable()`](#visibility-and-enabled-state) / [`is_enabled()`](#visibility-and-enabled-state) | Set or query whether input callbacks are enabled |
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
+| Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Draw deterministic, platform-independent pixels |
+| Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
 | Callbacks | [`on_draw()`](#callbacks), mouse and key callbacks | Handle paint and raw input events |
 
 ## Usage notes
@@ -28,7 +30,7 @@
 - Controls are non-copyable and non-movable so their address remains stable while native resources or queued requests refer to them.
 - Detached properties are stored by the control. Attached property operations, including queries, are synchronously queued to the owner UI thread.
 - UI-thread calls still enter the queue. The thread pumps its message loop while waiting, so callbacks can reenter. Do not hold application locks across calls that may reenter.
-- Queries update output arguments only on success. An unsuccessful call leaves the output unchanged. A successful update means the native operation completed, not that pixels have already appeared.
+- Queries update output arguments only on success. An unsuccessful call leaves the output unchanged. A successful update means the native operation completed, not that pixels have already appeared. The `DrawingContext` supplied to `on_draw()` uses the shared integer rasterizer; its documented pixel contract and cross-platform golden tests are in the [drawing module](../../drawing/docs/README.md).
 - Stop all callers and callbacks before destroying the derived object. Do not destroy a control from its own callback. For stack objects, declare controls before windows so windows are destroyed first.
 
 ## API reference
@@ -41,6 +43,7 @@ namespace view_ferry {
     struct ControlPosition;
     struct ControlSize;
     struct ControlDrawEvent;
+    class DrawingContext;
     enum class MouseButton;
     struct MouseEvent;
     struct KeyEvent;
@@ -94,7 +97,9 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 | --- | --- |
 | `ErrorCode on_create() noexcept` | Called after native creation and before first display. Defaults to `SUCCESS`. On failure, clean up partial initialization; the framework destroys the child and returns the error. |
 | `void on_destroy() noexcept` | Called once for each successful creation, during native destruction. Release thread-affine resources here. Skipped when `on_create()` fails. |
-| `void on_draw(const ControlDrawEvent&) noexcept` | Receives the dirty rectangle's `origin` and `size` during `WM_PAINT`. A Direct2D drawing context is not available yet. |
+| `void on_draw(const ControlDrawEvent&) noexcept` | Called during `WM_PAINT`; the event provides the dirty rectangle and a temporary, non-copyable `DrawingContext`. |
+| `void on_draw_error(ErrorCode) noexcept` | Reports surface allocation or native presentation failures. |
+| `invalidate()` | Synchronously queues a repaint request to the owner UI thread; drawing itself happens later. |
 | `void on_mouse_down(const MouseEvent&) noexcept` | Receives a mouse-button press and the signed client-area position. |
 | `void on_mouse_up(const MouseEvent&) noexcept` | Receives a mouse-button release and the signed client-area position. |
 | `void on_mouse_move(const MouseEvent&) noexcept` | Receives pointer motion; `button` is `MouseButton::NONE`. |

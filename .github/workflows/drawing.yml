@@ -1,0 +1,27 @@
+name: Exact drawing pixels
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  pixels:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-14, macos-15]
+        config: [Debug, Release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure portable pixel tests
+        run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+      - name: Build renderer tests
+        run: cmake --build build --config ${{ matrix.config }} --target vf_drawing_test
+      - name: Build Win32 presenter test
+        if: matrix.os == 'windows-2022'
+        run: cmake --build build --config ${{ matrix.config }} --target vf_control_lifecycle_test
+      - name: Compare every output byte and Win32 presentation
+        if: matrix.os == 'windows-2022'
+        run: ctest --test-dir build -C ${{ matrix.config }} -R '^(drawing\.pixels|control\.lifecycle)$' --no-tests=error --output-on-failure
+      - name: Compare every output byte
+        if: matrix.os != 'windows-2022'
+        run: ctest --test-dir build -C ${{ matrix.config }} -R '^drawing\.' --no-tests=error --output-on-failure

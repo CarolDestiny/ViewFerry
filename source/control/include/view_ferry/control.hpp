@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_CONTROL_HPP_
 #define VIEW_FERRY_CONTROL_HPP_
 
+#include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
 
 namespace view_ferry {
@@ -32,6 +33,8 @@ struct view_ferry::ControlSize {
 struct view_ferry::ControlDrawEvent {
     ControlPosition origin;
     ControlSize size;
+    // Borrowed for this callback only, on the owning UI thread.
+    DrawingContext& context;
 };
 
 enum class view_ferry::MouseButton { NONE, LEFT, MIDDLE, RIGHT };
@@ -67,12 +70,14 @@ public:
     ErrorCode disable() noexcept;
     ErrorCode is_enabled(bool& enabled) const noexcept;
     ErrorCode is_attached(bool& attached) const noexcept;
+    ErrorCode invalidate() noexcept;
 
 protected:
     Control() noexcept;
     virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
     virtual void on_destroy() noexcept {}
     virtual void on_draw(const ControlDrawEvent&) noexcept {}
+    virtual void on_draw_error(ErrorCode) noexcept {}
     virtual void on_mouse_down(const MouseEvent&) noexcept {}
     virtual void on_mouse_up(const MouseEvent&) noexcept {}
     virtual void on_mouse_move(const MouseEvent&) noexcept {}

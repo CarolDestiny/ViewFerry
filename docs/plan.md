@@ -16,7 +16,7 @@ First, verify that a running application can open and close windows at any time.
 - [ ] Implement the smallest caller example covering construction, display, close requests, and waiting for exit. The lifecycle API is declared in the module's `include/view_ferry/main_windows.hpp`, and the Win32 plus Direct2D implementation belongs in `src/win32_d2d1/`.
 - [ ] Get one top-level window running. Record caller and window thread IDs. Identify where the caller learns about successful creation, failure, and closure.
 - [ ] Set and read the title synchronously across threads. Repeat on the window's own thread to verify it never waits on itself.
-- [ ] Draw recognizable content with Direct2D. Redraw from current state after resizing or uncovering the window. Release graphics resources on close.
+- [ ] Present the shared deterministic BGRA8 raster buffer on each supported window backend. Verify native presentation with exact pixel readback where available.
 - [ ] Open a second window. Test closing from the UI, requesting closure from code, waiting for exit, and cleaning up after a failure.
 
 ### Acceptance checks

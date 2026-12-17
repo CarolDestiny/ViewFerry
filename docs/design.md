@@ -21,10 +21,10 @@ A second genuine click should run the callback again even if the result text sta
 
 1. **The application controls execution.** On Windows, any application thread can initiate window creation. Each top-level window has its own thread and Win32 message loop. Child controls use their window's thread. The caller decides when to wait for a window to close.
 2. **C++ is a first-class interface.** Windows and controls can be member objects. Subclasses define behavior. Application threads call control methods directly, and the library handles dispatch and waiting. We want to retain the prototype's synchronous write semantics.
-3. **Controls own their interaction behavior.** Start with custom Win32 child windows, use Direct2D for drawing, and handle focus, pointer movement, presses, and releases in each control.
+3. **Controls own their interaction behavior.** Start with custom Win32 child windows, use the shared deterministic integer rasterizer for drawing, and handle focus, pointer movement, presses, and releases in each control.
 4. **Each window has one host.** The machine running the application interprets actions, executes logic, and publishes results. Remote clients may observe or receive permission to act. They stop submitting requests when the host disconnects. The design excludes elections, failover, and replicated execution.
 5. **Synchronize window state.** Clients render locally to reduce bandwidth. The protocol excludes screenshot streaming. Agents should be able to identify controls and actions directly.
-6. **Start on Windows and expand to other platforms.** Each module declares its public interface under `include/view_ferry/`. Only the behavior specified by that interface must match across platforms. Platforms can choose their own lower-level interfaces and implementations. An optional XAML-like description could generate C++ later.
+6. **Start on Windows and expand to other platforms.** Each module declares its public interface under `include/view_ferry/`. The portable `drawing` module uses one integer rasterizer on every platform; identical commands, font masks, and initial pixels must produce byte-identical top-down premultiplied BGRA8 buffers. A zero-tolerance shared golden-pixel suite gates each platform. Presentation and physical display color management are outside this pixel-buffer guarantee. An optional XAML-like description could generate C++ later.
 
 ## The first two modules
 
@@ -32,11 +32,11 @@ A second genuine click should run the callback again even if the result text sta
 
 [control](../source/control/docs/README.md) defines the base class for all controls. Buttons and text fields will derive from it. Use concrete controls to decide which behavior belongs in the base class.
 
-[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and renderer are separate choices. The first combination is Win32 and Direct2D.
+[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The first presenter uses Win32 GDI only to transfer the shared BGRA buffer.
 
 ## Proposed behavior for the first release
 
-The public `MainWindows` header declares the explicit `construct()`, `destruct()`, `show()`, `close()`, and `join()` lifecycle operations, using the shared `ErrorCode` and a window-specific state enumeration. The Win32 message loop now handles window lifecycle requests; Direct2D resources and control attachment signatures remain open. Resource management and concurrent access follow the [coding standards](coding_standards.md).
+The public `MainWindows` header declares the explicit `construct()`, `destruct()`, `show()`, `close()`, and `join()` lifecycle operations, using the shared `ErrorCode` and a window-specific state enumeration. The Win32 message loop now handles window lifecycle requests; pixel presentation resources and control attachment signatures remain open. Resource management and concurrent access follow the [coding standards](coding_standards.md).
 
 ### Threads and window lifetimes
 
