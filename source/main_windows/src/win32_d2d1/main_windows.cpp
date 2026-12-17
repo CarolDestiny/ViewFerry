@@ -13,6 +13,28 @@
 namespace {
 
     constexpr wchar_t kWindowClassName[] = L"ViewFerry.MainWindows";
+    constexpr UINT kDispatchMessage = WM_APP + 1;
+
+    enum class CommandType {
+        NEED_CREATE_WINDOW,
+        NEED_SHOW_WINDOW,
+        NEED_CLOSE_WINDOW,
+        NEED_DESTROY_RUNTIME,
+        QUERY_STATE,
+    };
+
+    struct Command {
+        explicit Command(CommandType command_type) noexcept
+            : type(command_type) {}
+
+        CommandType type;
+        view_ferry::ErrorCode result = view_ferry::ErrorCode::INVALID_STATE;
+        view_ferry::MainWindowsState state_result =
+            view_ferry::MainWindowsState::FAILED;
+        std::condition_variable condition;
+        std::mutex mutex;
+        bool complete = false;
+    };
 
     struct Runtime {
         std::condition_variable startup_condition;
@@ -22,10 +44,18 @@ namespace {
         HWND window = nullptr;
         view_ferry::MainWindowsState state =
             view_ferry::MainWindowsState::EMPTY;
-        bool startup_complete = false;
-        view_ferry::ErrorCode startup_result =
-            view_ferry::ErrorCode::WINDOW_CREATION_FAILED;
+        bool loop_ready = false;
     };
+
+    void complete_command(Command& command,
+                          view_ferry::ErrorCode result) noexcept {
+        {
+            std::lock_guard<std::mutex> lock(command.mutex);
+            command.result = result;
+            command.complete = true;
+        }
+        command.condition.notify_one();
+    }
 
     LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param,
                                  LPARAM l_param) {
@@ -49,11 +79,12 @@ namespace {
                     std::lock_guard<std::mutex> lock(runtime->mutex);
                     runtime->window = nullptr;
                     if (runtime->state !=
-                        view_ferry::MainWindowsState::STOPPED) {
+                            view_ferry::MainWindowsState::DESTRUCTING &&
+                        runtime->state !=
+                            view_ferry::MainWindowsState::STOPPED) {
                         runtime->state = view_ferry::MainWindowsState::CLOSING;
                     }
                 }
-                PostQuitMessage(0);
                 return 0;
             default:
                 return DefWindowProcW(window, message, w_param, l_param);
@@ -80,46 +111,177 @@ namespace {
         return result;
     }
 
-    void signal_startup(Runtime& runtime,
-                        view_ferry::ErrorCode result) noexcept {
+    void handle_command(Runtime& runtime, Command& command) noexcept {
+        switch (command.type) {
+            case CommandType::NEED_CREATE_WINDOW: {
+                if (runtime.state !=
+                    view_ferry::MainWindowsState::CONSTRUCTING) {
+                    complete_command(command,
+                                     view_ferry::ErrorCode::INVALID_STATE);
+                    return;
+                }
+
+                const auto class_result = register_window_class();
+                if (class_result != view_ferry::ErrorCode::SUCCESS) {
+                    complete_command(command, class_result);
+                    return;
+                }
+
+                const auto instance = GetModuleHandleW(nullptr);
+                runtime.window = CreateWindowExW(
+                    0, kWindowClassName, L"ViewFerry", WS_OVERLAPPEDWINDOW,
+                    CW_USEDEFAULT, CW_USEDEFAULT, 640, 480, nullptr, nullptr,
+                    instance, &runtime);
+                if (runtime.window == nullptr) {
+                    complete_command(
+                        command, view_ferry::ErrorCode::WINDOW_CREATION_FAILED);
+                    return;
+                }
+                runtime.state = view_ferry::MainWindowsState::READY;
+                complete_command(command, view_ferry::ErrorCode::SUCCESS);
+                return;
+            }
+            case CommandType::NEED_SHOW_WINDOW:
+                if (runtime.state != view_ferry::MainWindowsState::READY ||
+                    runtime.window == nullptr) {
+                    complete_command(
+                        command,
+                        runtime.state == view_ferry::MainWindowsState::CLOSING
+                            ? view_ferry::ErrorCode::WINDOW_CLOSING
+                            : view_ferry::ErrorCode::INVALID_STATE);
+                    return;
+                }
+                ShowWindow(runtime.window, SW_SHOW);
+                UpdateWindow(runtime.window);
+                complete_command(command, view_ferry::ErrorCode::SUCCESS);
+                return;
+            case CommandType::NEED_CLOSE_WINDOW:
+                if (runtime.state == view_ferry::MainWindowsState::CLOSING ||
+                    runtime.state == view_ferry::MainWindowsState::STOPPED) {
+                    complete_command(command,
+                                     view_ferry::ErrorCode::WINDOW_CLOSING);
+                    return;
+                }
+                if (runtime.state != view_ferry::MainWindowsState::READY ||
+                    runtime.window == nullptr) {
+                    complete_command(command,
+                                     view_ferry::ErrorCode::INVALID_STATE);
+                    return;
+                }
+                runtime.state = view_ferry::MainWindowsState::CLOSING;
+                DestroyWindow(runtime.window);
+                complete_command(command, view_ferry::ErrorCode::SUCCESS);
+                return;
+            case CommandType::NEED_DESTROY_RUNTIME:
+                if (runtime.state != view_ferry::MainWindowsState::STOPPED) {
+                    runtime.state = view_ferry::MainWindowsState::DESTRUCTING;
+                }
+                if (runtime.window != nullptr) {
+                    DestroyWindow(runtime.window);
+                }
+                PostQuitMessage(0);
+                complete_command(command, view_ferry::ErrorCode::SUCCESS);
+                return;
+            case CommandType::QUERY_STATE:
+                command.state_result = runtime.state;
+                complete_command(command, view_ferry::ErrorCode::SUCCESS);
+                return;
+        }
+    }
+
+    void dispatch_message(Runtime& runtime, MSG& message) noexcept {
+        if (message.message == kDispatchMessage) {
+            auto* command = reinterpret_cast<Command*>(message.lParam);
+            if (command != nullptr) {
+                handle_command(runtime, *command);
+            }
+            return;
+        }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+
+    bool wait_for_command(Runtime& runtime, Command& command) noexcept {
+        DWORD thread_id = 0;
         {
             std::lock_guard<std::mutex> lock(runtime.mutex);
-            runtime.startup_result = result;
-            runtime.startup_complete = true;
+            thread_id = runtime.thread_id;
         }
-        runtime.startup_condition.notify_one();
+        if (GetCurrentThreadId() != thread_id) {
+            std::unique_lock<std::mutex> lock(command.mutex);
+            command.condition.wait(lock,
+                                   [&command] { return command.complete; });
+            return true;
+        }
+
+        for (;;) {
+            {
+                std::lock_guard<std::mutex> lock(command.mutex);
+                if (command.complete) {
+                    return true;
+                }
+            }
+
+            MSG message = {};
+            const auto result = GetMessageW(&message, nullptr, 0, 0);
+            if (result <= 0) {
+                return false;
+            }
+            dispatch_message(runtime, message);
+        }
+    }
+
+    view_ferry::ErrorCode submit_command(
+        Runtime& runtime, CommandType type,
+        view_ferry::MainWindowsState* state_result = nullptr) noexcept {
+        auto* command = new (std::nothrow) Command(type);
+        if (command == nullptr) {
+            return view_ferry::ErrorCode::OUT_OF_MEMORY;
+        }
+
+        DWORD thread_id = 0;
+        {
+            std::lock_guard<std::mutex> lock(runtime.mutex);
+            thread_id = runtime.thread_id;
+        }
+        if (thread_id == 0 ||
+            !PostThreadMessageW(thread_id, kDispatchMessage, 0,
+                                reinterpret_cast<LPARAM>(command))) {
+            delete command;
+            return view_ferry::ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+
+        if (!wait_for_command(runtime, *command)) {
+            delete command;
+            return view_ferry::ErrorCode::THREAD_JOIN_FAILED;
+        }
+
+        view_ferry::ErrorCode result = view_ferry::ErrorCode::INVALID_STATE;
+        {
+            std::lock_guard<std::mutex> lock(command->mutex);
+            result = command->result;
+        }
+        if (state_result != nullptr) {
+            *state_result = command->state_result;
+        }
+        delete command;
+        return result;
     }
 
     DWORD WINAPI window_thread_main(void* parameter) noexcept {
         auto& runtime = *static_cast<Runtime*>(parameter);
-        const auto class_result = register_window_class();
-        if (class_result != view_ferry::ErrorCode::SUCCESS) {
-            signal_startup(runtime, class_result);
-            return 0;
-        }
 
-        const auto instance = GetModuleHandleW(nullptr);
-        const auto window =
-            CreateWindowExW(0, kWindowClassName, L"ViewFerry",
-                            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-                            640, 480, nullptr, nullptr, instance, &runtime);
-        if (window == nullptr) {
-            signal_startup(runtime,
-                           view_ferry::ErrorCode::WINDOW_CREATION_FAILED);
-            return 0;
-        }
-
+        MSG message = {};
+        PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
         {
             std::lock_guard<std::mutex> lock(runtime.mutex);
             runtime.thread_id = GetCurrentThreadId();
-            runtime.window = window;
+            runtime.loop_ready = true;
         }
-        signal_startup(runtime, view_ferry::ErrorCode::SUCCESS);
+        runtime.startup_condition.notify_one();
 
-        MSG message = {};
         while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
+            dispatch_message(runtime, message);
         }
 
         {
@@ -155,10 +317,7 @@ view_ferry::ErrorCode view_ferry::MainWindows::construct() noexcept {
     }
 
     auto& runtime = implementation->runtime;
-    {
-        std::lock_guard<std::mutex> lock(runtime.mutex);
-        runtime.state = MainWindowsState::CONSTRUCTING;
-    }
+    runtime.state = MainWindowsState::CONSTRUCTING;
     runtime.thread =
         CreateThread(nullptr, 0, window_thread_main, &runtime, 0, nullptr);
     if (runtime.thread == nullptr) {
@@ -169,16 +328,17 @@ view_ferry::ErrorCode view_ferry::MainWindows::construct() noexcept {
     {
         std::unique_lock<std::mutex> lock(runtime.mutex);
         runtime.startup_condition.wait(
-            lock, [&runtime] { return runtime.startup_complete; });
-        if (runtime.startup_result != ErrorCode::SUCCESS) {
-            const auto result = runtime.startup_result;
-            lock.unlock();
-            WaitForSingleObject(runtime.thread, INFINITE);
-            CloseHandle(runtime.thread);
-            delete implementation;
-            return result;
-        }
-        runtime.state = MainWindowsState::READY;
+            lock, [&runtime] { return runtime.loop_ready; });
+    }
+
+    const auto result =
+        submit_command(runtime, CommandType::NEED_CREATE_WINDOW);
+    if (result != ErrorCode::SUCCESS) {
+        submit_command(runtime, CommandType::NEED_DESTROY_RUNTIME);
+        WaitForSingleObject(runtime.thread, INFINITE);
+        CloseHandle(runtime.thread);
+        delete implementation;
+        return result;
     }
 
     impl_ = implementation;
@@ -189,10 +349,11 @@ view_ferry::ErrorCode view_ferry::MainWindows::destruct() noexcept {
     if (impl_ == nullptr) {
         return ErrorCode::SUCCESS;
     }
-    const auto close_result = close();
-    if (close_result != ErrorCode::SUCCESS &&
-        close_result != ErrorCode::WINDOW_CLOSING) {
-        return close_result;
+
+    const auto result =
+        submit_command(impl_->runtime, CommandType::NEED_DESTROY_RUNTIME);
+    if (result != ErrorCode::SUCCESS && result != ErrorCode::WINDOW_CLOSING) {
+        return result;
     }
     const auto join_result = join();
     if (join_result != ErrorCode::SUCCESS) {
@@ -207,36 +368,14 @@ view_ferry::ErrorCode view_ferry::MainWindows::show() noexcept {
     if (impl_ == nullptr) {
         return ErrorCode::NOT_CONSTRUCTED;
     }
-    std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
-    if (impl_->runtime.state != MainWindowsState::READY ||
-        impl_->runtime.window == nullptr) {
-        return impl_->runtime.state == MainWindowsState::CLOSING
-                   ? ErrorCode::WINDOW_CLOSING
-                   : ErrorCode::INVALID_STATE;
-    }
-    ShowWindow(impl_->runtime.window, SW_SHOW);
-    UpdateWindow(impl_->runtime.window);
-    return ErrorCode::SUCCESS;
+    return submit_command(impl_->runtime, CommandType::NEED_SHOW_WINDOW);
 }
 
 view_ferry::ErrorCode view_ferry::MainWindows::close() noexcept {
     if (impl_ == nullptr) {
         return ErrorCode::NOT_CONSTRUCTED;
     }
-    std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
-    if (impl_->runtime.state == MainWindowsState::CLOSING ||
-        impl_->runtime.state == MainWindowsState::STOPPED) {
-        return ErrorCode::WINDOW_CLOSING;
-    }
-    if (impl_->runtime.state != MainWindowsState::READY ||
-        impl_->runtime.window == nullptr) {
-        return ErrorCode::INVALID_STATE;
-    }
-    if (!PostMessageW(impl_->runtime.window, WM_CLOSE, 0, 0)) {
-        return ErrorCode::WINDOW_OPERATION_FAILED;
-    }
-    impl_->runtime.state = MainWindowsState::CLOSING;
-    return ErrorCode::SUCCESS;
+    return submit_command(impl_->runtime, CommandType::NEED_CLOSE_WINDOW);
 }
 
 view_ferry::ErrorCode view_ferry::MainWindows::join() noexcept {
@@ -268,7 +407,6 @@ view_ferry::ErrorCode view_ferry::MainWindows::join() noexcept {
     {
         std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
         impl_->runtime.thread = nullptr;
-        impl_->runtime.state = MainWindowsState::STOPPED;
     }
     return ErrorCode::SUCCESS;
 }
@@ -277,8 +415,14 @@ view_ferry::MainWindowsState view_ferry::MainWindows::state() const noexcept {
     if (impl_ == nullptr) {
         return MainWindowsState::EMPTY;
     }
-    std::lock_guard<std::mutex> lock(impl_->runtime.mutex);
-    return impl_->runtime.state;
+
+    MainWindowsState result = MainWindowsState::FAILED;
+    if (submit_command(impl_->runtime, CommandType::QUERY_STATE, &result) ==
+        ErrorCode::SUCCESS) {
+        return result;
+    }
+
+    return MainWindowsState::FAILED;
 }
 
 #else

@@ -36,19 +36,20 @@ A second genuine click should run the callback again even if the result text sta
 
 ## Proposed behavior for the first release
 
-The public `MainWindows` header now declares the explicit `construct()`, `destruct()`, `show()`, `close()`, and `join()` lifecycle operations, using the shared `ErrorCode` and a window-specific state enumeration. Their Win32 and Direct2D implementation remains pending. Resource management and concurrent access follow the [coding standards](coding_standards.md). Control attachment signatures and wire formats remain open.
+The public `MainWindows` header declares the explicit `construct()`, `destruct()`, `show()`, `close()`, and `join()` lifecycle operations, using the shared `ErrorCode` and a window-specific state enumeration. The Win32 message loop now handles window lifecycle requests; Direct2D resources and control attachment signatures remain open. Resource management and concurrent access follow the [coding standards](coding_standards.md).
 
 ### Threads and window lifetimes
 
 | Operation | Proposed contract |
 |---|---|
-| Create a window | Distinguish thread startup from readiness. After success, the caller can immediately set the title. On failure, report the cause and reclaim the thread. |
-| Call a control on its own UI thread | Execute directly. A click handler reading a field in the same window must never wait on itself. |
-| Write synchronously from an application thread | The target window applies the change before returning. Pixels may appear later. An immediate read sees the new value if no other write intervenes. |
-| Write concurrently from multiple threads | The window orders execution. Each return confirms that operation alone. Independent calls do not form a transaction. |
+| Create a window | Start the UI thread and establish its Win32 message queue first. Queue a `NEED_CREATE_WINDOW` request and return only after that request creates the native window or reports an error. |
+| Call a control on its own UI thread | Still enqueue the request. The UI thread may pump the queue while synchronously waiting for a completion, so every caller follows the same dispatch path. |
+| Read or write state | Queue the query or update on the owning window thread. The result is returned after that message has been handled. |
+| Write concurrently from multiple threads | The window orders requests in its queue. Each return confirms that operation alone. Independent calls do not form a transaction. |
 | Access window B from a callback in A | Initially, allow asynchronous dispatch or reject synchronous cross-window waits explicitly to avoid circular waits. |
-| Close a window | Stop accepting new work. Complete or explicitly cancel accepted synchronous calls. Destroy window resources, exit the message loop, and let the external owner finish cleanup. |
-| Wait for exit | Wait only for the specified window. A window thread cannot join itself. Closing a window leaves the application running. |
+| Close a window | Queue a close request and destroy the native window. Keep the UI message loop alive so it can process state and control requests. |
+| Destroy a runtime | Queue destruction of controls and the native window, then queue loop termination. `join()` waits after the destruction request has been accepted. |
+| Wait for exit | Wait only for the specified window thread. A window thread cannot join itself. |
 
 The prototype used Win32 events for completion notifications. Callers need to know when a change takes effect, how failures surface, and whether shutdown releases waiters. Initially, callbacks run on the UI thread. The application schedules expensive work separately.
 
@@ -74,7 +75,7 @@ The old prototype passed application context to a button through `setTop(this)`.
 
 Construct and attach all members before enabling interaction in the first example. During shutdown, ensure callbacks have stopped accessing the application object before destroying its members. A typed reference can still dangle. The base destructor runs too late to protect derived members already being destroyed.
 
-Start with explicit detachment. Once it completes, stale messages must never reach a newly attached control. Revisit automatic detachment, moving controls between windows, and full read/write access to unattached controls after the first examples.
+Start with explicit detachment. Once it completes, stale messages must never reach a newly attached control. A `Control` owns its logical state and follows RAII independently of its native window resources. Moving a control from window A to window B queues detachment and recreation on the two owning window threads; the control's logical state remains unchanged. Revisit automatic detachment and full read/write access to unattached controls after the first examples.
 
 ### Windows implementation details
 

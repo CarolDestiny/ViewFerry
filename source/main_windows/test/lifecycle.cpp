@@ -24,8 +24,7 @@ int main() {
     assert(IsWindowVisible(native_window) != FALSE);
     assert(window.close() == view_ferry::ErrorCode::SUCCESS);
     assert(window.state() == view_ferry::MainWindowsState::CLOSING);
-    assert(window.join() == view_ferry::ErrorCode::SUCCESS);
-    assert(window.state() == view_ferry::MainWindowsState::STOPPED);
+    assert(window.show() == view_ferry::ErrorCode::WINDOW_CLOSING);
     assert(window.destruct() == view_ferry::ErrorCode::SUCCESS);
     assert(window.state() == view_ferry::MainWindowsState::EMPTY);
     return 0;

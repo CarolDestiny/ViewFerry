@@ -26,8 +26,9 @@
 - A default-constructed object is in the `EMPTY` state and owns no UI thread or native window.
 - Call `construct()` once before `show()`, `close()`, or `join()`. The call blocks until the UI thread reports window creation success or failure.
 - `construct()` may be retried after a failed construction has returned to `EMPTY`. It returns `ALREADY_CONSTRUCTED` when called for an active or stopped runtime.
-- `destruct()` is idempotent. It closes and joins a constructed runtime, then releases its internal state. The C++ destructor performs the same cleanup without returning an error.
-- `close()` submits a close request and may return before the UI thread has exited. `join()` waits for that exit and must not be called from the UI thread.
+- `destruct()` is idempotent. It destroys the native window, stops the message loop, joins the UI thread, and releases its internal state. The C++ destructor performs the same cleanup without returning an error.
+- `close()` submits a close request for the native window. The message loop remains alive so queued state and control requests still have an owner. Call `destruct()` to stop the loop and release the runtime.
+- `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference
@@ -80,15 +81,15 @@ All lifecycle functions are `noexcept` and return an explicit result. The public
 ### `MainWindowsState`
 
 ```text
-EMPTY -> CONSTRUCTING -> READY -> CLOSING -> STOPPED
+EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and window creation. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` stops new work. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
+`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and the queued window creation request. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` means that the native window is gone while the message loop can still process cleanup and control requests. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
 
 ### `construct()`
 
-Creates the UI thread, registers the Win32 window class, creates the top-level window, and waits for the startup result. On `SUCCESS`, `state()` returns `READY`. Every startup path signals the waiting caller, including failure paths.
+Creates the UI thread and waits until its message queue is ready. It then queues the window creation request. On `SUCCESS`, the UI thread has handled that request and `state()` returns `READY`. Every startup path signals the waiting caller, including failure paths.
 
 ### `destruct()`
 
@@ -100,11 +101,11 @@ Submits a visibility request to the UI thread. It requires `READY` and returns a
 
 ### `close()`
 
-Stops accepting new window work and submits a close request. It does not wait for the UI thread. Use `join()` when the caller must know that the thread has exited.
+Queues a close request for the native window. The UI message loop remains alive after the native window is destroyed. Use `destruct()` to queue runtime destruction and stop the message loop.
 
 ### `join()`
 
-Waits for the window's UI thread to exit. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine window resources have been released.
+Waits for the window's UI thread to exit after a runtime destruction request. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine resources and the message loop have been released.
 
 ## Example
 
@@ -119,8 +120,7 @@ int main() {
     if (window.show() != view_ferry::ErrorCode::SUCCESS) {
         return 1;
     }
-    window.close();
-    return window.join() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
+    return window.destruct() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
 }
 ```
 

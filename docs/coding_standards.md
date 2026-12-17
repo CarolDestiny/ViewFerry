@@ -31,7 +31,7 @@ Document which threads may call each public operation, whether it blocks, what h
 | Situation | Required behavior |
 |---|---|
 | Multiple threads access a control | Prefer serializing changes on the owning UI thread. Identify the lock or synchronization mechanism that protects shared mutable state. Apply the same rules to reads. |
-| A UI thread calls its own synchronous API | Execute directly or reject the call explicitly. Never enqueue work and wait on the same thread. Check that reentrant callbacks cannot observe a partial update. |
+| A UI thread calls its own synchronous API | Enqueue the request for consistent behavior. Pump the owning message queue while waiting for its completion, and check that reentrant callbacks cannot observe a partial update. |
 | Calling user code or waiting for another thread | Release internal mutexes first. Avoid circular waits between windows. Recheck the target's lifetime after a callback returns. |
 | A window closes or a control detaches | Stop accepting new work. Complete or explicitly cancel every accepted synchronous request and wake its waiters. Stale requests must never reach a new control. |
 | A worker exits | Assign responsibility for stopping and joining it. Prevent self-joins and background access to destroyed objects. |

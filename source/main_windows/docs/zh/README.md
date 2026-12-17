@@ -26,8 +26,9 @@
 - 默认构造的对象处于 `EMPTY` 状态，不拥有 UI 线程和原生窗口。
 - `show()`、`close()` 和 `join()` 之前调用一次 `construct()`。这个调用会阻塞到 UI 线程报告窗口创建成功或失败。
 - 构造失败并回到 `EMPTY` 后可以再次调用 `construct()`。运行时已经存在或已经停止时调用会返回 `ALREADY_CONSTRUCTED`。
-- `destruct()` 幂等。它关闭并等待已经构造的运行时，然后释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
-- `close()` 提交关闭请求后可以立即返回。`join()` 等待 UI 线程退出，不能从 UI 线程调用。
+- `destruct()` 幂等。它销毁原生窗口、停止消息循环、等待 UI 线程并释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
+- `close()` 只向原生窗口提交关闭请求。消息循环继续运行，因此仍然有线程处理排队的状态和控件请求。调用 `destruct()` 才会停止消息循环并释放运行时。
+- `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
 - 类不可复制、不可移动。构造后保持对象地址稳定。
 
 ## 接口详情
@@ -80,15 +81,15 @@ public:
 ### `MainWindowsState`
 
 ```text
-EMPTY -> CONSTRUCTING -> READY -> CLOSING -> STOPPED
+EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和窗口创建。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 停止新工作。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
+`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和排队的窗口创建请求。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 表示原生窗口已经销毁，但消息循环仍可处理清理和控件请求。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
 
 ### `construct()`
 
-创建 UI 线程，注册 Win32 窗口类，创建顶级窗口，并等待启动结果。返回 `SUCCESS` 后，`state()` 返回 `READY`。所有启动路径都要通知等待者，包括失败路径。
+创建 UI 线程并等待它建立消息队列，然后排队窗口创建请求。返回 `SUCCESS` 时，UI 线程已经处理了该请求，`state()` 返回 `READY`。所有启动路径都要通知等待者，包括失败路径。
 
 ### `destruct()`
 
@@ -100,11 +101,11 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> STOPPED
 
 ### `close()`
 
-停止接受新的窗口工作并提交关闭请求。它不等待 UI 线程退出。调用方需要确认线程已经退出时使用 `join()`。
+为原生窗口排队关闭请求。原生窗口销毁后，UI 消息循环仍然存在。使用 `destruct()` 排队销毁运行时并停止消息循环。
 
 ### `join()`
 
-等待窗口 UI 线程退出。从同一个 UI 线程调用时返回 `SELF_JOIN`。成功返回表示线程绑定的窗口资源已经释放。
+等待运行时销毁请求之后的窗口 UI 线程退出。从同一个 UI 线程调用时返回 `SELF_JOIN`。成功返回表示线程绑定资源和消息循环已经释放。
 
 ## 使用示例
 
@@ -119,8 +120,7 @@ int main() {
     if (window.show() != view_ferry::ErrorCode::SUCCESS) {
         return 1;
     }
-    window.close();
-    return window.join() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
+    return window.destruct() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
 }
 ```
 
