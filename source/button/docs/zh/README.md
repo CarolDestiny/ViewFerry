@@ -1,0 +1,71 @@
+# Button API
+
+[English](../README.md) · **简体中文**
+
+`view_ferry::Button` 是自定义 `Control` 子窗口。它解释原始鼠标和键盘输入，并生成语义点击事件。按钮原生外观属于平台后端私有实现；应用接口只暴露文本和 `on_click()`。
+
+| 头文件 | 命名空间 | CMake 目标 |
+| --- | --- | --- |
+| [`<view_ferry/button.hpp>`](../../include/view_ferry/button.hpp) | `view_ferry` | [`ViewFerry::button`](../../CMakeLists.txt) |
+
+## 最小接口
+
+默认文本为空。`ErrorCode set_text(const std::string& text) noexcept` 设置标签，`ErrorCode text(std::string& result) const noexcept` 查询标签，查询失败时输出参数保持原值。
+
+按钮遵循 [Control](../../../control/docs/zh/README.md) 的所有权和排队规则，不可复制或移动。窗口借用按钮，迁移时保留文字并取消按压。过期请求或另一个窗口 UI 线程的同步请求返回 `INVALID_STATE`，关闭期间可能返回 `WINDOW_CLOSING`。不要在回调中销毁按钮。
+
+`set_text()` 和 `text()` 使用 UTF-8。非法 UTF-8 返回 `INVALID_ARGUMENT`，并保留原文本；分配失败返回 `OUT_OF_MEMORY`。允许空文本。挂载前可以设置文本；挂载后，读写会同步在所属窗口线程执行。UI 线程调用同样经过消息队列，回调可能重入。
+
+`ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。默认外观由平台后端绘制。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
+
+## 激活规则
+
+| 输入 | 结果 |
+| --- | --- |
+| 鼠标左键在按钮内按下并在按钮内释放 | 触发一次鼠标点击 |
+| 按钮内按下、外部释放 | 不触发 |
+| 按下、移出、移回、按钮内释放 | 触发一次鼠标点击 |
+| 鼠标右键或中键 | 不触发 |
+| 获得焦点时按下空格或回车，并释放同一按键 | 触发一次键盘点击 |
+| 按键自动重复 | 不额外触发 |
+| 按压期间捕获丢失、`WM_CANCELMODE`、失焦、隐藏、禁用、卸载或窗口关闭 | 取消，不触发 |
+
+无关按键的释放不能结束当前按压。键盘按压期间失焦会取消激活；即使随后重新获得焦点，旧按键释放也不能触发点击。每次独立的真实鼠标点击都会分别回调。
+
+## 示例
+
+链接 `ViewFerry::button` 和 `ViewFerry::main_windows`。在窗口中点击或按空格、回车，在控制台按回车退出示例。
+
+```cpp
+#include <cstdio>
+#include <view_ferry/button.hpp>
+#include <view_ferry/main_windows.hpp>
+
+class SaveButton final : public view_ferry::Button {
+private:
+    void on_click(const view_ferry::ButtonClickEvent& event) noexcept override {
+        std::puts(event.source == view_ferry::ButtonClickSource::MOUSE
+                      ? "Mouse"
+                      : "Keyboard");
+    }
+};
+
+int main() {
+    SaveButton button;
+    view_ferry::MainWindows window;
+    constexpr auto OK = view_ferry::ErrorCode::SUCCESS;
+    if (button.set_text("Save") != OK || button.set_size({120, 40}) != OK ||
+        window.construct() != OK || window.attach(button) != OK ||
+        window.show() != OK || button.focus() != OK) {
+        return 1;
+    }
+    std::getchar();
+    return window.destruct() == OK ? 0 : 1;
+}
+```
+
+[`examples/button_demo.cpp`](../../../../examples/button_demo.cpp) 创建包含单个按钮的窗口。鼠标、空格和回车激活都会更新按钮文字，并打印输入来源。
+
+## 验证
+
+[`test/text.cpp`](../../test/text.cpp) 验证 UTF-8、空文本、非法序列和失败时保留原值。Windows 上的 [`test/interaction.cpp`](../../test/interaction.cpp) 驱动真实子窗口 HWND，覆盖鼠标捕获、焦点、按键重复、取消、回调重入、排队输入、窗口间迁移和父窗口关闭。

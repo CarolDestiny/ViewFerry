@@ -31,6 +31,10 @@ namespace view_ferry {
         return (backend->*request.handler)(request);
     }
 
+    ErrorCode Backend::run_extension(Request& request) noexcept {
+        return static_cast<ExtensionRequest&>(request).apply();
+    }
+
     ErrorCode Control::is_attached(bool& attached) const noexcept {
         Request request(&Backend::query_attachment);
         const auto result = Backend::run(backend_, request);

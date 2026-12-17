@@ -40,10 +40,11 @@ namespace view_ferry {
 
         struct Backend {
             explicit Backend(Control& control) noexcept : control(control) {}
-            static Backend* get(Control& control) noexcept {
+            static Backend* get(const Control& control) noexcept {
                 return control.backend_;
             }
             static ErrorCode run(Backend* backend, Request& request) noexcept;
+            ErrorCode run_extension(Request& request) noexcept;
             ErrorCode set_position(Request& request) noexcept;
             ErrorCode query_position(Request& request) noexcept;
             ErrorCode set_size(Request& request) noexcept;
@@ -80,6 +81,8 @@ namespace view_ferry {
             bool begin_press() noexcept;
             bool release_pointer() noexcept;
             bool repaint = false;
+            using NativePaint = ErrorCode (*)(Control&, HDC, const RECT&);
+            NativePaint native_paint = nullptr;
             void paint(HWND hwnd) noexcept;
             ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
             ErrorCode attach(Host& host, HWND parent) noexcept;
@@ -91,6 +94,13 @@ namespace view_ferry {
             LRESULT handle_message(HWND hwnd, UINT message, WPARAM w,
                                    LPARAM l) noexcept;
 #endif
+        };
+
+        // Stack-owned until the synchronous request completes. Uses the same
+        // attachment checks and detached lock as built-in properties.
+        struct ExtensionRequest : Request {
+            ExtensionRequest() noexcept : Request(&Backend::run_extension) {}
+            virtual ErrorCode apply() noexcept = 0;
         };
     }  // namespace control_detail
 }  // namespace view_ferry

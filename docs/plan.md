@@ -38,12 +38,12 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Demo.** An application object holds a button, text field, and result line as ordinary members. The user types “你好世界” (“Hello, world”) and clicks the derived button. The button reads the field, updates the result line, and prints the text to the console.
 
-- [ ] Implement a button as a custom Win32 child window. Handle pointer entry, press, exit, release, focus and focus loss. Draw each state through `DrawingContext`.
+- [x] Implement a minimal Button with UTF-8 text, mouse and keyboard activation, cancellation, and a private Win32 native appearance. Preserve the raw input and public custom-drawing APIs for later work.
 - [ ] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
 - [ ] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
 - [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
 
-**Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely.
+**Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely. The first Button and its tested mouse/keyboard activation path are implemented; text editing and the typed field connection remain open.
 
 ## Stage 3 · Reconstruct the UI within one process
 

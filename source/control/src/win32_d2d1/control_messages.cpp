@@ -60,10 +60,12 @@ namespace view_ferry {
                     paint(hwnd);
                     return 0;
                 case WM_SETFOCUS:
+                    InvalidateRect(hwnd, nullptr, FALSE);
                     control.on_focus_gained();
                     return 0;
                 case WM_KILLFOCUS:
                     cancel_interaction();
+                    InvalidateRect(hwnd, nullptr, FALSE);
                     control.on_focus_lost();
                     return 0;
                 case WM_CANCELMODE:

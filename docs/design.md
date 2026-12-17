@@ -32,7 +32,7 @@ A second genuine click should run the callback again even if the result text sta
 
 [drawing](../source/drawing/docs/README.md) defines drawing semantics and visual acceptance criteria. Only CPU reference regressions require identical bytes.
 
-[control](../source/control/docs/README.md) defines the base class for all controls. Buttons and text fields will derive from it. Use concrete controls to decide which behavior belongs in the base class.
+[control](../source/control/docs/README.md) defines common child-window behavior. [button](../source/button/docs/README.md) builds a semantic click on top of it while keeping its native appearance private to the platform backend.
 
 [main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The first Win32 presenter transfers the CPU renderer output through GDI.
 

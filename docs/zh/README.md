@@ -19,9 +19,10 @@
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[control](../../source/control/docs/zh/README.md) 定义控件基类，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
+#include <view_ferry/button.hpp>
 #include <view_ferry/control.hpp>
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>

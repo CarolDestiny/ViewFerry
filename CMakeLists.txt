@@ -12,6 +12,10 @@ add_subdirectory(source)
 if(PROJECT_IS_TOP_LEVEL AND WIN32)
     add_executable(view_ferry_main_windows_demo examples/main_windows_demo.cpp)
     target_link_libraries(view_ferry_main_windows_demo PRIVATE ViewFerry::main_windows)
+
+    add_executable(view_ferry_button_demo examples/button_demo.cpp)
+    target_link_libraries(view_ferry_button_demo PRIVATE
+        ViewFerry::button ViewFerry::main_windows)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)

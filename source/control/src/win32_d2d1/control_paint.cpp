@@ -38,6 +38,9 @@ namespace view_ferry {
             if (!GetClientRect(hwnd, &client)) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
+            if (native_paint) {
+                return native_paint(control, dc, client);
+            }
             const int width = client.right;
             const int height = client.bottom;
             DrawingSurface frame;
