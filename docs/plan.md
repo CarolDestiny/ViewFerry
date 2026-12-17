@@ -13,10 +13,10 @@ First, verify that a running application can open and close windows at any time.
 ### Suggested implementation order
 
 - [x] Set up the [control](../source/control/include/view_ferry/control.hpp) base class and [main_windows](../source/main_windows/include/view_ferry/main_windows.hpp) entry point. Verify that a caller can include the headers and derive a control.
-- [ ] Implement the smallest caller example covering construction, display, close requests, and waiting for exit. The lifecycle API is declared in the module's `include/view_ferry/main_windows.hpp`, and the Win32 plus Direct2D implementation belongs in `src/win32_d2d1/`.
+- [ ] Verify the minimal window example covers construction, display, close requests and waiting for exit.
 - [ ] Get one top-level window running. Record caller and window thread IDs. Identify where the caller learns about successful creation, failure, and closure.
 - [ ] Set and read the title synchronously across threads. Repeat on the window's own thread to verify it never waits on itself.
-- [ ] Present the shared deterministic BGRA8 raster buffer on each supported window backend. Verify native presentation with exact pixel readback where available.
+- [ ] Run the same visual scenes on each renderer. Check geometry, text metrics, clipping, colors and edge coverage. Verify native presentation separately.
 - [ ] Open a second window. Test closing from the UI, requesting closure from code, waiting for exit, and cleaning up after a failure.
 
 ### Acceptance checks
@@ -38,7 +38,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Demo.** An application object holds a button, text field, and result line as ordinary members. The user types “你好世界” (“Hello, world”) and clicks the derived button. The button reads the field, updates the result line, and prints the text to the console.
 
-- [ ] Implement a button as a custom Win32 child window. Handle pointer entry, press, exit, release, focus, and focus loss. Draw each state with Direct2D.
+- [ ] Implement a button as a custom Win32 child window. Handle pointer entry, press, exit, release, focus and focus loss. Draw each state through `DrawingContext`.
 - [ ] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
 - [ ] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
 - [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.

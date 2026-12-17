@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
 
-**当前进度**　已有控件基类、带逐像素黄金测试的确定性整数光栅器，以及 Win32 子窗口呈现路径。绘制核心不依赖平台；跨平台 CI 矩阵正在建立。以下其他能力仍是设计目标。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口。绘制接口以跨平台视觉一致为目标，当前由 CPU 参考实现绘制。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -14,15 +14,16 @@
 
 - **应用掌握主线程。** 任意业务线程都能创建顶级窗口。每个顶级窗口有独立的 UI 线程和消息循环。
 - **直接操作 C++ 对象。** 可以把窗口和控件写成普通成员，通过继承定制控件。调用者不用手动切换线程。
-- **自己掌握控件行为。** 首个后端用 Win32 子窗口接收输入，控件自行处理交互，并使用共享的确定性像素接口绘制；平台代码只负责呈现像素缓冲区。
+- **自己掌握控件行为。** 控件自行处理交互，通过平台无关的绘制接口定制外观。
 - **窗口可以单独退出。** 调用者选择何时等待窗口结束，窗口退出不接管应用的退出流程。
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[control](../../source/control/docs/zh/README.md) 定义所有控件的基类，[main_windows](../../source/main_windows/docs/zh/README.md) 集中声明顶级窗口的公开接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[control](../../source/control/docs/zh/README.md) 定义控件基类，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/control.hpp>
+#include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
 #include <view_ferry/main_windows.hpp>
 ```

@@ -19,7 +19,7 @@
 | Enabled state | [`enable()`](#visibility-and-enabled-state) / [`disable()`](#visibility-and-enabled-state) / [`is_enabled()`](#visibility-and-enabled-state) | Set or query whether input callbacks are enabled |
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
-| Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Draw deterministic, platform-independent pixels |
+| Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
 | Callbacks | [`on_draw()`](#callbacks), mouse and key callbacks | Handle paint and raw input events |
 
@@ -30,7 +30,7 @@
 - Controls are non-copyable and non-movable so their address remains stable while native resources or queued requests refer to them.
 - Detached properties are stored by the control. Attached property operations, including queries, are synchronously queued to the owner UI thread.
 - UI-thread calls still enter the queue. The thread pumps its message loop while waiting, so callbacks can reenter. Do not hold application locks across calls that may reenter.
-- Queries update output arguments only on success. An unsuccessful call leaves the output unchanged. A successful update means the native operation completed, not that pixels have already appeared. The `DrawingContext` supplied to `on_draw()` uses the shared integer rasterizer; its documented pixel contract and cross-platform golden tests are in the [drawing module](../../drawing/docs/README.md).
+- Queries only update output arguments on success. A successful update means the native operation completed, not that pixels have appeared. Draw through `event.context` in `on_draw()`. Backends follow the [drawing module](../../drawing/docs/README.md) visual contract, not a byte identity guarantee.
 - Stop all callers and callbacks before destroying the derived object. Do not destroy a control from its own callback. For stack objects, declare controls before windows so windows are destroyed first.
 
 ## API reference

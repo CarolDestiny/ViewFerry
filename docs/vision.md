@@ -51,7 +51,7 @@ A class name alone cannot reproduce arbitrary C++ drawing logic on another machi
 
 1. **One host has final authority.** One machine runs the application logic for a window. Remote clients never replay application callbacks or take over on disconnect. Automatic failover is outside the current scope.
 2. **Traffic should scale with changes.** Measure the initial connection, idle time, and sustained updates separately. Measure progress bars, images, and high-frequency waveforms individually. Their bandwidth costs will differ.
-3. **Keep local use lightweight.** A local application needs no extra process, listening port, or agent. Start with Win32 and Direct2D, then reuse the application logic and control behavior on other platforms.
+3. **Keep local use lightweight.** A local application needs no extra process, listening port or agent. Start with Win32, then reuse application logic and control behavior on other platforms while preserving layout and visual consistency.
 
 ## How to demonstrate success
 

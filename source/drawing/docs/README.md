@@ -2,17 +2,19 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::DrawingContext` provides a platform-independent integer rasterizer. Every backend uses the same implementation; platform code only presents its finished pixel buffer.
+`view_ferry::DrawingContext` defines portable drawing operations. Backends may use different rasterizers or hardware acceleration. The current implementation uses an integer CPU rasterizer.
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
 | [`<view_ferry/drawing.hpp>`](../include/view_ferry/drawing.hpp) | `view_ferry` | [`ViewFerry::drawing`](../CMakeLists.txt) |
 
-## Pixel contract
+## Cross-platform drawing consistency
 
-For a given initial surface and sequence of drawing calls, the top-down, tightly packed BGRA8 premultiplied pixel buffer is the output. Every byte, including alpha and untouched pixels, must match exactly on every platform. No tolerance, platform-specific rasterizer, floating-point geometry, system font fallback, color-profile conversion, scaling, or antialiasing is permitted in this contract. This applies to the output of `DrawingSurface`; a native window presenter must preserve the buffer bytes and must not feed pixels through another rasterizer. The operating system compositor and physical display are downstream and are not covered.
+Given the same surface dimensions, scale, initial contents, resources and commands, backends must preserve appearance. Geometry, text metrics, clipping and draw order must agree. Solid interiors and untouched areas match exactly. Only edges marked in each test scene allow bounded coverage differences. Global averages must not hide shifts, clipping leaks or color changes. Different backends need not emit identical bytes.
 
-`DrawingSurface` rejects dimensions above 16,384 per side or 16,777,216 total pixels. Allocation failure returns `OUT_OF_MEMORY` and preserves the previous surface. Coordinates use integer pixels. Colors use straight-alpha sRGB-encoded 8-bit channels; source-over composition rounds each premultiplication to nearest with ties upward. The stored bytes are premultiplied BGRA8.
+## CPU reference renderer
+
+`DrawingSurface` stores tightly packed, top-down premultiplied BGRA8 pixels. It accepts at most 16,384 pixels per side and 16,777,216 pixels total. Allocation failure returns `OUT_OF_MEMORY` and preserves the previous surface. Inputs are straight-alpha 8-bit sRGB colors. Source-over compositing rounds each product separately using `(channel × alpha + 127) / 255` with integer division.
 
 Lines use a canonicalized integer Bresenham path, including both endpoints. Rectangles and ellipses test pixel centers using integer arithmetic and include boundary pixels. Rounded corners use the same integer center test. A stroke is the outer shape minus the same shape inset by the stroke width on each side; rectangle and ellipse strokes use this same rule. Clipping intersects the requested clip with surface bounds. Invalid inputs return `INVALID_ARGUMENT` without changing pixels.
 
@@ -44,4 +46,6 @@ All geometry and radii are integer pixels. Rectangle sizes must be positive. Str
 
 ## Verification
 
-[`test/pixels.cpp`](../test/pixels.cpp) compares every output byte against checked-in expected pixels and exact channel values. The [`drawing workflow`](../../../.github/workflows/drawing.yml) runs the same suite in Debug and Release on Linux, Windows, and macOS. These tests verify the shared rasterizer; each future platform presenter also needs a readback test proving it transfers those bytes without conversion.
+The [visual tests](../test/visual.cpp) check rounded corners, clipping, layering and bitmap text. For a red radius-2 corner over transparent black, marked outer samples allow alpha 0–96 and inner samples 223–255. Glyph samples with mask 128 allow 127–129. Premultiplied red must equal alpha, with blue and green zero. These ranges apply only to their fixtures, not to the entire image.
+
+The [reference pixel tests](../test/pixels.cpp) check exact bytes only for the CPU reference renderer. The [matrix](../../../.github/workflows/drawing.yml) runs both suites separately in Debug and Release on Linux, Windows and macOS, with a separate native presentation check on Windows. New backends should run the same visual scenes without having to reproduce CPU rounding.
