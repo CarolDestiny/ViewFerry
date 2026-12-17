@@ -94,7 +94,7 @@ ctest --preset debug
 
 These commands configure, build, and run the checks. Replace `debug` with `release` in all three commands for a release build. The `build/debug` and `build/release` directories contain `compile_commands.json`.
 
-The build compiles each public header separately, checking that you can derive a control and refer to the declared window type. These checks run at compile time. CTest should then report two passing toolchain tests covering caller language modes, Win32 message functions, and Direct2D factory creation and release. There is no runnable GUI demo yet.
+The build compiles each public header separately, checking that you can derive a control and refer to the declared window type. These checks run at compile time. CTest should then report the toolchain tests and the `main_windows.lifecycle` runtime test. The `view_ferry_main_windows_demo` target is available for an interactive window run.
 
 ### Integrating with an existing project
 

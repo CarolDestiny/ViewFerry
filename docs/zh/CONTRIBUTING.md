@@ -80,6 +80,14 @@ ViewFerry/
 3. 只向调用方导出本模块的 `include/` 和确实需要的依赖。实现使用的 `src/` 搜索路径、额外编译选项和内部依赖保持私有。
 4. 在 `test/` 里验证公开接口，在 `docs/` 里说明用法和限制。模块测试随独立构建的 `BUILD_TESTING` 开关启用。项目根目录的 [toolchain/](../../toolchain/) 负责跨模块的编译环境检查。
 
+## 在 CLion 中启动窗口示例
+
+重新加载 CMake 项目后，在顶部运行配置下拉框中选择 `view_ferry_main_windows_demo`，点击绿色运行按钮即可启动窗口。
+
+项目使用 [CMakePresets.json](../../CMakePresets.json) 中的 `debug` preset。若 CLion 尚未显示该 preset，在 `Settings | Build, Execution, Deployment | CMake` 中重新加载或添加 `debug` 配置，构建目录使用 `build/debug`。
+
+关闭示例窗口后，程序会通过 `MainWindows::destruct()` 停止 UI 消息循环并退出。如果直接停止程序，CLion 也会终止示例进程。
+
 ## 在 Windows 上开始
 
 准备 Git、CMake 3.21 或更高版本、Ninja 和一套带有 Win32、Direct2D 开发文件的 C++ 工具链。当前环境测试的内部目标用到 C++20 的 `std::jthread`。使用 MSVC 时，从 Visual Studio 的开发者终端运行。
@@ -94,7 +102,7 @@ ctest --preset debug
 
 三条命令分别完成配置、构建、运行检查。将三处 `debug` 一起换成 `release` 就能验证发布配置。生成目录为 `build/debug` 和 `build/release`，其中包含 `compile_commands.json`。
 
-构建时分别编译两个模块的公开头文件检查，验证控件可派生、窗口类型已声明。它们只在编译时检查。随后 CTest 应报告两项工具链测试通过，覆盖不同调用方语言模式、Win32 消息函数和 Direct2D 工厂的创建与释放。当前还没有可运行的 GUI 示例。
+构建时分别编译各模块的公开头文件检查，验证控件可派生、窗口类型已声明。随后 CTest 应报告工具链测试和 `main_windows.lifecycle` 运行时测试。`view_ferry_main_windows_demo` 目标可用于启动交互式窗口。
 
 ### 接入已有项目
 
