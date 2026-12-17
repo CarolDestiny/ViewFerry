@@ -21,6 +21,7 @@
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
+| 焦点 | [`focus()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
 | 回调 | [`on_draw()`](#回调)、鼠标和键盘回调 | 处理重绘和原始输入事件 |
 
 ## 调用约定
@@ -89,6 +90,10 @@ ErrorCode is_attached(bool& attached) const noexcept;
 
 派生对象的寿命必须覆盖所有挂载。析构控件前先完成卸载或关闭父窗口，并等待所有调用和回调结束。派生成员开始失效后，基类析构函数无法代替卸载。
 
+### 键盘焦点
+
+`ErrorCode focus() noexcept` 请求键盘焦点。控件必须完成挂载、可见且启用，否则返回 `INVALID_STATE`。系统未能设置焦点时返回 `WINDOW_OPERATION_FAILED`。`ErrorCode is_focused(bool& focused) const noexcept` 查询实际焦点，未挂载时结果为 `false`。两者遵循上面的队列和关闭约定。
+
 ### 回调
 
 回调都在所属 UI 线程执行。事件引用只在本次回调期间有效。
@@ -103,6 +108,10 @@ ErrorCode is_attached(bool& attached) const noexcept;
 | `void on_mouse_down(const MouseEvent&) noexcept` | 接收鼠标按下和相对客户区的有符号坐标。 |
 | `void on_mouse_up(const MouseEvent&) noexcept` | 接收鼠标释放和相对客户区的有符号坐标。 |
 | `void on_mouse_move(const MouseEvent&) noexcept` | 接收指针移动；此时 `button` 为 `MouseButton::NONE`。 |
+| `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | 跟踪鼠标进入和移出客户区。 |
+| `void on_mouse_capture_lost() noexcept` | 鼠标捕获结束，包括主动释放。 |
+| `void on_focus_gained() noexcept` / `void on_focus_lost() noexcept` | 子窗口获得或失去键盘焦点。 |
+| `void on_cancel_interaction() noexcept` | 系统取消、失焦、隐藏、禁用或销毁时清除临时交互。可能重复通知。 |
 | `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码及是否重复按下。 |
 | `void on_key_up(const KeyEvent&) noexcept` | 接收释放的 Win32 虚拟键码；`repeat` 为 `false`。 |
 

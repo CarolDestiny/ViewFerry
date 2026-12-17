@@ -5,6 +5,7 @@ add_library(view_ferry_control
     src/control_backend.hpp
     src/control.cpp
     src/control_drawing.cpp
+    src/control_input.cpp
     src/control_geometry.cpp
     src/control_visibility.cpp
     src/control_enabled.cpp)
@@ -15,6 +16,7 @@ target_compile_features(view_ferry_control PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_control PUBLIC ViewFerry::error ViewFerry::drawing)
 if(WIN32)
     target_sources(view_ferry_control PRIVATE
+        src/win32_d2d1/control_input.cpp
         src/win32_d2d1/control_lifetime.cpp
         src/win32_d2d1/control_messages.cpp
         src/win32_d2d1/control_paint.cpp)

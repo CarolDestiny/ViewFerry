@@ -21,6 +21,7 @@
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
+| Focus | [`focus()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
 | Callbacks | [`on_draw()`](#callbacks), mouse and key callbacks | Handle paint and raw input events |
 
 ## Usage notes
@@ -89,6 +90,10 @@ Duplicate attachment, detachment from the wrong parent, stale requests and synch
 
 The derived object's lifetime must enclose every attachment. Finish detachment or close the parent, then wait for all callers and callbacks to finish before destroying the control. The base destructor cannot detach after derived members have started to expire.
 
+### Keyboard focus
+
+`ErrorCode focus() noexcept` requests keyboard focus. The control must be attached, visible and enabled, otherwise it returns `INVALID_STATE`. A failed native focus change returns `WINDOW_OPERATION_FAILED`. `ErrorCode is_focused(bool& focused) const noexcept` queries actual focus and reports `false` when detached. Both follow the queue and shutdown rules above.
+
 ### Callbacks
 
 Callbacks run on the owning UI thread. Event references are valid only for the callback duration.
@@ -103,6 +108,10 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 | `void on_mouse_down(const MouseEvent&) noexcept` | Receives a mouse-button press and the signed client-area position. |
 | `void on_mouse_up(const MouseEvent&) noexcept` | Receives a mouse-button release and the signed client-area position. |
 | `void on_mouse_move(const MouseEvent&) noexcept` | Receives pointer motion; `button` is `MouseButton::NONE`. |
+| `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | Track pointer entry and exit in the client area. |
+| `void on_mouse_capture_lost() noexcept` | Capture ended, including explicit release. |
+| `void on_focus_gained() noexcept` / `void on_focus_lost() noexcept` | The child gained or lost keyboard focus. |
+| `void on_cancel_interaction() noexcept` | Clear transient input on system cancellation, focus loss, hide, disable or destruction. Notifications may repeat. |
 | `void on_key_down(const KeyEvent&) noexcept` | Receives the Win32 virtual key code and whether this is a repeated press. |
 | `void on_key_up(const KeyEvent&) noexcept` | Receives the released Win32 virtual key code; `repeat` is false. |
 

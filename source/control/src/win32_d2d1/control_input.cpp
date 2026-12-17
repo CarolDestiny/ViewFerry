@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include "../control_backend.hpp"
+
+namespace view_ferry {
+    namespace control_detail {
+        bool Backend::accepts_input() const noexcept {
+            return ready && !destroying && enabled && visible &&
+                   IsWindowVisible(window) && IsWindowEnabled(window) &&
+                   IsWindowEnabled(GetParent(window));
+        }
+
+        bool Backend::contains(ControlPosition point) const noexcept {
+            RECT bounds = {};
+            return GetClientRect(window, &bounds) &&
+                   PtInRect(&bounds, {point.x, point.y});
+        }
+
+        void Backend::track_pointer(ControlPosition point) noexcept {
+            const bool inside = contains(point) && accepts_input();
+            if (tracking_mouse == inside) {
+                return;
+            }
+            TRACKMOUSEEVENT track = {};
+            track.cbSize = sizeof(track);
+            track.hwndTrack = window;
+            track.dwFlags = inside ? TME_LEAVE : TME_LEAVE | TME_CANCEL;
+            if (!TrackMouseEvent(&track) && inside) {
+                return;
+            }
+            tracking_mouse = inside;
+            if (inside) {
+                control.on_mouse_enter();
+            } else {
+                control.on_mouse_leave();
+            }
+        }
+
+        // Already inside the input message. Pumping here could deliver the
+        // corresponding release before the press has been recorded.
+        bool Backend::begin_press() noexcept {
+            if (!accepts_input()) {
+                return false;
+            }
+            SetFocus(window);
+            if (GetFocus() != window || !accepts_input()) {
+                return false;
+            }
+            SetCapture(window);
+            return GetCapture() == window;
+        }
+
+        bool Backend::release_pointer() noexcept {
+            return GetCapture() == window && ReleaseCapture();
+        }
+
+        void Backend::cancel_interaction() noexcept {
+            control.on_cancel_interaction();
+            release_pointer();
+            if (tracking_mouse) {
+                track_pointer({-1, -1});
+            }
+        }
+    }  // namespace control_detail
+}  // namespace view_ferry

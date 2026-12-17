@@ -20,6 +20,8 @@ int main() {
     ControlSize size = {};
     constexpr auto OK = ErrorCode::SUCCESS;
     VF_CHECK(query.is_attached(flag) == OK && !flag);
+    VF_CHECK(control.focus() == ErrorCode::INVALID_STATE);
+    VF_CHECK(query.is_focused(flag) == OK && !flag);
     VF_CHECK(control.invalidate() == ErrorCode::INVALID_STATE);
     VF_CHECK(query.position(position) == OK && !position.x && !position.y);
     VF_CHECK(query.size(size) == OK && size.width == 1 && size.height == 1);

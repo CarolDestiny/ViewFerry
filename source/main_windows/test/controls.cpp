@@ -185,10 +185,12 @@ int main() {
     VF_CHECK(GetWindowThreadProcessId(GetParent(child), nullptr) ==
              first_thread);
     VF_CHECK(!IsWindowEnabled(child) && !IsWindowVisible(child));
+    VF_CHECK(control.focus() == ErrorCode::INVALID_STATE);
     VF_CHECK(control.enable() == OK && IsWindowEnabled(child));
     VF_CHECK(control.show() == OK && control.is_visible(flag) == OK && flag);
     VF_CHECK(!IsWindowVisible(child) && a.show() == OK &&
              IsWindowVisible(child));
+    VF_CHECK(control.focus() == OK && control.is_focused(flag) == OK && flag);
     VF_CHECK(control.set_position({24, 32}) == OK);
     VF_CHECK(control.set_size({110, 44}) == OK);
     VF_CHECK(control.set_size({0, 0}) == ErrorCode::INVALID_ARGUMENT);

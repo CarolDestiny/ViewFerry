@@ -70,6 +70,7 @@ namespace view_ferry {
             window = nullptr;
             ready = false;
             destroying = false;
+            tracking_mouse = false;
             owner = nullptr;
         }
 

@@ -54,6 +54,8 @@ namespace view_ferry {
             ErrorCode query_enabled(Request& request) noexcept;
             ErrorCode query_attachment(Request& request) noexcept;
             ErrorCode invalidate(Request& request) noexcept;
+            ErrorCode set_focus(Request& request) noexcept;
+            ErrorCode query_focus(Request& request) noexcept;
 
             Control& control;
             // Protect routing and detached properties. While attached, only
@@ -70,6 +72,13 @@ namespace view_ferry {
             bool ready = false;
             bool destroying = false;
             bool painting = false;
+            bool tracking_mouse = false;
+            bool accepts_input() const noexcept;
+            bool contains(ControlPosition point) const noexcept;
+            void track_pointer(ControlPosition point) noexcept;
+            void cancel_interaction() noexcept;
+            bool begin_press() noexcept;
+            bool release_pointer() noexcept;
             bool repaint = false;
             void paint(HWND hwnd) noexcept;
             ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;

@@ -71,6 +71,8 @@ public:
     ErrorCode is_enabled(bool& enabled) const noexcept;
     ErrorCode is_attached(bool& attached) const noexcept;
     ErrorCode invalidate() noexcept;
+    ErrorCode focus() noexcept;
+    ErrorCode is_focused(bool& focused) const noexcept;
 
 protected:
     Control() noexcept;
@@ -81,6 +83,12 @@ protected:
     virtual void on_mouse_down(const MouseEvent&) noexcept {}
     virtual void on_mouse_up(const MouseEvent&) noexcept {}
     virtual void on_mouse_move(const MouseEvent&) noexcept {}
+    virtual void on_mouse_enter() noexcept {}
+    virtual void on_mouse_leave() noexcept {}
+    virtual void on_mouse_capture_lost() noexcept {}
+    virtual void on_focus_gained() noexcept {}
+    virtual void on_focus_lost() noexcept {}
+    virtual void on_cancel_interaction() noexcept {}
     virtual void on_key_down(const KeyEvent&) noexcept {}
     virtual void on_key_up(const KeyEvent&) noexcept {}
 

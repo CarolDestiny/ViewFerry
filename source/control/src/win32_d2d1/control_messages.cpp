@@ -34,13 +34,10 @@ namespace view_ferry {
                 return result;
             }
             Host::Activity guard(*self->owner);
-            if (message == WM_PAINT) {
-                self->paint(hwnd);
-                return 0;
-            }
             if (message == WM_DESTROY) {
                 self->destroying = true;
                 if (self->ready) {
+                    self->cancel_interaction();
                     self->control.on_destroy();
                 }
                 return 0;
@@ -59,8 +56,38 @@ namespace view_ferry {
                                         LPARAM l) noexcept {
             const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             switch (message) {
+                case WM_PAINT:
+                    paint(hwnd);
+                    return 0;
+                case WM_SETFOCUS:
+                    control.on_focus_gained();
+                    return 0;
+                case WM_KILLFOCUS:
+                    cancel_interaction();
+                    control.on_focus_lost();
+                    return 0;
+                case WM_CANCELMODE:
+                    cancel_interaction();
+                    break;
+                case WM_SHOWWINDOW:
+                case WM_ENABLE:
+                    if (!w) {
+                        cancel_interaction();
+                    }
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    break;
+                case WM_CAPTURECHANGED:
+                    control.on_mouse_capture_lost();
+                    return 0;
+                case WM_MOUSELEAVE:
+                    if (tracking_mouse) {
+                        tracking_mouse = false;
+                        control.on_mouse_leave();
+                    }
+                    return 0;
                 case WM_MOUSEMOVE:
                     if (enabled) {
+                        track_pointer(point);
                         control.on_mouse_move({point, MouseButton::NONE});
                     }
                     return 0;

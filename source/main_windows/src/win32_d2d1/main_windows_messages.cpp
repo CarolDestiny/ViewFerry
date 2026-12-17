@@ -43,6 +43,20 @@ namespace view_ferry {
                     reinterpret_cast<LONG_PTR>(create->lpCreateParams));
                 break;
             }
+            case WM_SHOWWINDOW:
+                if (!w_param) {
+                    // Hiding an ancestor need not send WM_SHOWWINDOW to its
+                    // children. Cancel any pending keyboard or pointer gesture.
+                    const auto focus = GetFocus();
+                    const auto capture = GetCapture();
+                    if (IsChild(hwnd, focus)) {
+                        SendMessageW(focus, WM_CANCELMODE, 0, 0);
+                    }
+                    if (capture != focus && IsChild(hwnd, capture)) {
+                        SendMessageW(capture, WM_CANCELMODE, 0, 0);
+                    }
+                }
+                break;
             case WM_CLOSE:
                 if (impl) {
                     impl->handle_close_window();
