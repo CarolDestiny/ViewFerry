@@ -34,7 +34,7 @@
 
 [control](../../source/control/docs/zh/README.md) 定义子窗口控件的通用行为。[button](../../source/button/docs/zh/README.md) 在其上实现语义点击，默认外观仍由平台后端私有绘制。
 
-[main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择，首个 Win32 呈现器通过 GDI 传输 CPU 参考实现的输出。
+[main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择。Windows 后端使用 CPU 绘制器作为确定性来源，再通过 Direct2D HWND 呈现目标显示 BGRA 画布。原生平台绘制仍然作为控件层的显式扩展。
 
 ## 建议的首版行为
 

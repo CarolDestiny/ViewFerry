@@ -66,6 +66,7 @@ namespace view_ferry {
         }
 
         void Backend::unbind() noexcept {
+            release_d2d();
             std::lock_guard<std::mutex> lock(mutex);
             window = nullptr;
             ready = false;

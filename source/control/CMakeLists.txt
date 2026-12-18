@@ -20,7 +20,7 @@ if(WIN32)
         src/win32_d2d1/control_lifetime.cpp
         src/win32_d2d1/control_messages.cpp
         src/win32_d2d1/control_paint.cpp)
-    target_link_libraries(view_ferry_control PRIVATE user32 gdi32)
+    target_link_libraries(view_ferry_control PRIVATE user32 gdi32 d2d1)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

@@ -4,6 +4,42 @@
 
 namespace view_ferry {
     namespace control_detail {
+        ErrorCode Backend::create_d2d_target(HWND hwnd, int width,
+                                             int height) noexcept {
+            if (!d2d_factory) {
+                const auto result =
+                    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                                      IID_PPV_ARGS(&d2d_factory));
+                if (FAILED(result)) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+            }
+            if (d2d_target) {
+                const auto result = d2d_target->Resize(D2D1::SizeU(
+                    static_cast<UINT32>(width), static_cast<UINT32>(height)));
+                if (SUCCEEDED(result)) {
+                    return ErrorCode::SUCCESS;
+                }
+                d2d_target = nullptr;
+            }
+            const auto properties = D2D1::RenderTargetProperties(
+                D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED));
+            const auto hwnd_properties = D2D1::HwndRenderTargetProperties(
+                hwnd, D2D1::SizeU(static_cast<UINT32>(width),
+                                  static_cast<UINT32>(height)));
+            return SUCCEEDED(d2d_factory->CreateHwndRenderTarget(
+                       properties, hwnd_properties, d2d_target.GetAddressOf()))
+                       ? ErrorCode::SUCCESS
+                       : ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+
+        void Backend::release_d2d() noexcept {
+            d2d_target.Reset();
+            d2d_factory.Reset();
+        }
+
         void Backend::paint(HWND hwnd) noexcept {
             if (painting) {
                 // A synchronous query can pump WM_PAINT inside on_draw.
@@ -58,21 +94,29 @@ namespace view_ferry {
                  {static_cast<int>(dirty.right - dirty.left),
                   static_cast<int>(dirty.bottom - dirty.top)},
                  frame.context()});
-            // Invalidation requests another frame, not cancellation of this
-            // one. The paint DC clips the transfer to the update region.
-            BITMAPINFO info = {};
-            auto& header = info.bmiHeader;
-            header.biSize = sizeof(header);
-            header.biWidth = width;
-            header.biHeight = -height;
-            header.biPlanes = 1;
-            header.biBitCount = 32;
-            header.biCompression = BI_RGB;
-            header.biSizeImage = static_cast<DWORD>(width * height * 4);
-            return SetDIBitsToDevice(dc, 0, 0, width, height, 0, 0, 0, height,
-                                     frame.pixels(), &info, DIB_RGB_COLORS)
-                       ? ErrorCode::SUCCESS
-                       : ErrorCode::WINDOW_OPERATION_FAILED;
+            const auto target_result = create_d2d_target(hwnd, width, height);
+            if (target_result != ErrorCode::SUCCESS) {
+                return target_result;
+            }
+            Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
+            const auto bitmap_result = d2d_target->CreateBitmap(
+                D2D1::SizeU(static_cast<UINT32>(width),
+                            static_cast<UINT32>(height)),
+                frame.pixels(), static_cast<UINT32>(width * 4),
+                D2D1::BitmapProperties(D2D1::PixelFormat(
+                    DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+                bitmap.GetAddressOf());
+            if (FAILED(bitmap_result)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            d2d_target->BeginDraw();
+            d2d_target->DrawBitmap(bitmap.Get());
+            const auto draw_result = d2d_target->EndDraw();
+            if (draw_result == D2DERR_RECREATE_TARGET) {
+                release_d2d();
+            }
+            return SUCCEEDED(draw_result) ? ErrorCode::SUCCESS
+                                          : ErrorCode::WINDOW_OPERATION_FAILED;
         }
     }  // namespace control_detail
 }  // namespace view_ferry

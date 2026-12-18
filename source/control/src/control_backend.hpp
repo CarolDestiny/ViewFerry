@@ -6,7 +6,9 @@
 #include <mutex>
 #include <view_ferry/control.hpp>
 #ifdef _WIN32
+#include <d2d1.h>
 #include <windows.h>
+#include <wrl/client.h>
 #endif
 
 namespace view_ferry {
@@ -83,8 +85,13 @@ namespace view_ferry {
             bool repaint = false;
             using NativePaint = ErrorCode (*)(Control&, HDC, const RECT&);
             NativePaint native_paint = nullptr;
+            Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory;
+            Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> d2d_target;
             void paint(HWND hwnd) noexcept;
             ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
+            ErrorCode create_d2d_target(HWND hwnd, int width,
+                                        int height) noexcept;
+            void release_d2d() noexcept;
             ErrorCode attach(Host& host, HWND parent) noexcept;
             ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
             ErrorCode dispatch(Host& host, Request& request) noexcept;
