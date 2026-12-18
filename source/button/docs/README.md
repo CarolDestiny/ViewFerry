@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::Button` is a custom `Control` child window. It interprets raw mouse and keyboard input and raises a semantic click. Its native visual style is private to the platform backend; the application API is only text and `on_click()`.
+`view_ferry::Button` is a custom `Control` child window. It interprets raw mouse and keyboard input and raises a semantic click. Its visual style is private to the platform backend; the application API is only text and `on_click()`.
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Buttons follow the ownership and queue rules of [Control](../../control/docs/REA
 
 `set_text()` and `text()` use UTF-8. Invalid UTF-8 is rejected with `INVALID_ARGUMENT`, preserving the previous label. Allocation failures return `OUT_OF_MEMORY`. Empty text is allowed. Text can be set before attachment; after attachment, writes and queries synchronously run on the owning window thread. UI-thread calls use the same queue and may reenter.
 
-`ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The default backend uses the platform's native button visuals. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
+`ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The Windows backend draws the default button with Direct2D and DirectWrite. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
 
 ## Activation rules
 

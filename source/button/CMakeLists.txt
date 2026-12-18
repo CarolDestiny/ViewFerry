@@ -17,7 +17,7 @@ target_link_libraries(view_ferry_button PUBLIC ViewFerry::control)
 
 if(WIN32)
     target_sources(view_ferry_button PRIVATE src/win32/button_paint.cpp)
-    target_link_libraries(view_ferry_button PRIVATE user32 gdi32)
+    target_link_libraries(view_ferry_button PRIVATE d2d1 dwrite)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

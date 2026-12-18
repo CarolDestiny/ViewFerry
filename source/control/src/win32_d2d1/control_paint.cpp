@@ -74,11 +74,27 @@ namespace view_ferry {
             if (!GetClientRect(hwnd, &client)) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
-            if (native_paint) {
-                return native_paint(control, dc, client);
-            }
             const int width = client.right;
             const int height = client.bottom;
+            const auto target_result = create_d2d_target(hwnd, width, height);
+            if (target_result != ErrorCode::SUCCESS) {
+                return target_result;
+            }
+            if (native_paint) {
+                d2d_target->BeginDraw();
+                const auto native_result =
+                    native_paint(control, *d2d_target.Get(), client);
+                const auto draw_result = d2d_target->EndDraw();
+                if (draw_result == D2DERR_RECREATE_TARGET) {
+                    release_d2d();
+                }
+                if (native_result != ErrorCode::SUCCESS) {
+                    return native_result;
+                }
+                return SUCCEEDED(draw_result)
+                           ? ErrorCode::SUCCESS
+                           : ErrorCode::WINDOW_OPERATION_FAILED;
+            }
             DrawingSurface frame;
             ErrorCode result = ErrorCode::WINDOW_OPERATION_FAILED;
             try {
@@ -94,10 +110,6 @@ namespace view_ferry {
                  {static_cast<int>(dirty.right - dirty.left),
                   static_cast<int>(dirty.bottom - dirty.top)},
                  frame.context()});
-            const auto target_result = create_d2d_target(hwnd, width, height);
-            if (target_result != ErrorCode::SUCCESS) {
-                return target_result;
-            }
             Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
             const auto bitmap_result = d2d_target->CreateBitmap(
                 D2D1::SizeU(static_cast<UINT32>(width),

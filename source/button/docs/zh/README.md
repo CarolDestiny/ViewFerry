@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文**
 
-`view_ferry::Button` 是自定义 `Control` 子窗口。它解释原始鼠标和键盘输入，并生成语义点击事件。按钮原生外观属于平台后端私有实现；应用接口只暴露文本和 `on_click()`。
+`view_ferry::Button` 是自定义 `Control` 子窗口。它解释原始鼠标和键盘输入，并生成语义点击事件。按钮视觉样式属于平台后端私有实现；应用接口只暴露文本和 `on_click()`。
 
 | 头文件 | 命名空间 | CMake 目标 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 
 `set_text()` 和 `text()` 使用 UTF-8。非法 UTF-8 返回 `INVALID_ARGUMENT`，并保留原文本；分配失败返回 `OUT_OF_MEMORY`。允许空文本。挂载前可以设置文本；挂载后，读写会同步在所属窗口线程执行。UI 线程调用同样经过消息队列，回调可能重入。
 
-`ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。默认外观由平台后端绘制。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
+`ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。Windows 后端使用 Direct2D 和 DirectWrite 绘制默认按钮外观。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
 
 ## 激活规则
 

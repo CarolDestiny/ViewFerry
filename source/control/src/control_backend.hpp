@@ -83,7 +83,8 @@ namespace view_ferry {
             bool begin_press() noexcept;
             bool release_pointer() noexcept;
             bool repaint = false;
-            using NativePaint = ErrorCode (*)(Control&, HDC, const RECT&);
+            using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
+                                              const RECT&);
             NativePaint native_paint = nullptr;
             Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory;
             Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> d2d_target;
