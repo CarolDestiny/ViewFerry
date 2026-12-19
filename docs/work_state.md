@@ -556,6 +556,15 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W101 started at `2026-12-20 00:39:35` with `Get-Date`.
+- Added a closed-sink connection regression. It verifies that an accepted frame
+  remains in a closed queue, `send_next()` reports `RETRY_SAME_FRAME` without
+  advancing the connection, and a replacement sink can deliver the same frame
+  followed by the remaining frame.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W100 started at `2026-12-20 00:36:48` with `Get-Date`.
 - `ObservationTransportQueueSink::close()` now keeps frames accepted before
   close so consumers can drain them. Submissions serialized after close return
@@ -570,9 +579,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W101 should add a connection-level closed-sink regression and verify that a
-failed queue submission preserves the same pending transport frame for retry or
-reconnection.
+W102 should verify that queue capacity rejection keeps the connection frame
+pending while another consumer makes capacity available, including the
+diagnostic retry count.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

@@ -541,6 +541,36 @@ int main() {
                  queue_pop.status == ObservationTransportQueuePopStatus::CLOSED);
     }
 
+    ObservationTransportQueueSink closed_sink(1, first_frame.size());
+    VF_CHECK(closed_sink.send_frame(first_frame.data(), first_frame.size()) ==
+                 ErrorCode::SUCCESS &&
+             closed_sink.close() == ErrorCode::SUCCESS);
+    ObservationTransportConnection closed_connection;
+    VF_CHECK(closed_connection.begin(frame_batch) == ErrorCode::SUCCESS);
+    ObservationTransportSendResult closed_send;
+    VF_CHECK(closed_connection.send_next(closed_sink, closed_send) ==
+                 ErrorCode::INVALID_STATE &&
+             closed_send.status ==
+                 ObservationTransportSendStatus::RETRY_SAME_FRAME &&
+             closed_send.pending_frames == 2 &&
+             closed_connection.pending_frames() == 2);
+    VF_CHECK(closed_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == first_frame &&
+             closed_sink.pop_frame(queued_frame) == ErrorCode::INVALID_STATE);
+    ObservationTransportQueueSink retry_sink(2, first_frame.size() +
+                                                     second_frame.size());
+    VF_CHECK(closed_connection.send_next(retry_sink, closed_send) ==
+                 ErrorCode::SUCCESS &&
+             closed_send.status == ObservationTransportSendStatus::DELIVERED &&
+             closed_send.pending_frames == 1 &&
+             closed_connection.send_next(retry_sink, closed_send) ==
+                 ErrorCode::SUCCESS && closed_send.complete &&
+             closed_connection.pending_frames() == 0);
+    VF_CHECK(retry_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == first_frame &&
+             retry_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == second_frame);
+
     ObservationTransportQueueSink full_sink(1, first_frame.size());
     VF_CHECK(full_sink.send_frame(first_frame.data(), first_frame.size()) ==
                  ErrorCode::SUCCESS &&

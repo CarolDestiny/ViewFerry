@@ -112,6 +112,12 @@ consumer after close. A submission that observes `closed_` is rejected with
 `INVALID_STATE`. Closing does not discard accepted frames, so the consumer can
 drain them before an empty pop reports `CLOSED`.
 
+If a queue is closed while a connection is synchronizing, `send_next()` returns
+`INVALID_STATE` with `RETRY_SAME_FRAME` and leaves the connection's frame
+cursor unchanged. The caller can drain the closed queue's accepted frames and
+retry the same connection against a replacement sink. A successful replacement
+sink delivery advances the cursor normally.
+
 The queue serializes producer and consumer calls with its own mutex. It keeps
 FIFO order and updates pending frame and byte counts while frames are copied in
 and removed. It does not block a consumer waiting for data. A consumer can
