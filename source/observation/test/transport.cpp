@@ -127,6 +127,10 @@ int main() {
              complete && sink.frames.size() == 1 &&
              connection.state() == ObservationTransportConnectionState::LIVE &&
              connection.last_sent_revision() == snapshot.revision);
+    const auto initial_metrics = connection.metrics();
+    VF_CHECK(initial_metrics.delivered_frames == 1 &&
+             initial_metrics.delivered_bytes == snapshot_frame.size() &&
+             initial_metrics.retried_frames == 0);
     VF_CHECK(connection.acknowledge(snapshot.revision) == ErrorCode::SUCCESS &&
              connection.last_acknowledged_revision() == snapshot.revision);
     ObservationSessionHello snapshot_resume;
@@ -245,6 +249,7 @@ int main() {
              connection.pending_frames() == 1 &&
              connection.state() ==
                  ObservationTransportConnectionState::SYNCHRONIZING);
+    VF_CHECK(connection.metrics().retried_frames == 1);
     complete = false;
     complete = false;
     VF_CHECK(connection.send_next(sink, complete) == ErrorCode::SUCCESS &&
@@ -282,6 +287,7 @@ int main() {
     oversized_batch.frames.resize(OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1);
     VF_CHECK(connection.begin(oversized_batch) == ErrorCode::INVALID_ARGUMENT &&
              connection.state() == ObservationTransportConnectionState::LIVE);
+    VF_CHECK(connection.metrics().rejected_batches >= 3);
 
     ObservationTransportPublisher reconnect_publisher(host);
     ObservationTransportBatch reconnect_batch;

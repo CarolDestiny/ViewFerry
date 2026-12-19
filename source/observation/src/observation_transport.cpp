@@ -2,6 +2,7 @@
 
 #include <view_ferry/observation_transport.hpp>
 
+#include <limits>
 #include <utility>
 
 namespace view_ferry {
@@ -178,21 +179,25 @@ namespace view_ferry {
             (batch.decision != ObservationSessionDecision::SNAPSHOT &&
              batch.decision != ObservationSessionDecision::CHANGES) ||
             batch.window == OBSERVATION_ROOT) {
+            ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
         }
         if (batch.frames.size() > OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+            ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
         }
         std::size_t batch_bytes = 0;
         for (const auto& frame : batch.frames) {
             if (frame.size() > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES -
                                   batch_bytes) {
+                ++metrics_.rejected_batches;
                 return ErrorCode::INVALID_ARGUMENT;
             }
             batch_bytes += frame.size();
         }
         if (batch.decision == ObservationSessionDecision::SNAPSHOT &&
             batch.frames.size() != 1) {
+            ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
         }
         if (batch.decision == ObservationSessionDecision::CHANGES &&
@@ -222,6 +227,7 @@ namespace view_ferry {
                          ? header.kind != ObservationWireFrameKind::SNAPSHOT
                          : header.kind != ObservationWireFrameKind::CHANGE) ||
                     (have_previous && header.revision <= previous_revision)) {
+                    ++metrics_.rejected_batches;
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 next_frames.push_back(frame);
@@ -265,6 +271,7 @@ namespace view_ferry {
         const auto& frame = frames_[next_frame_];
         const auto send_result = sink.send_frame(frame.data(), frame.size());
         if (send_result != ErrorCode::SUCCESS) {
+            ++metrics_.retried_frames;
             next.error = send_result;
             next.status = ObservationTransportSendStatus::RETRY_SAME_FRAME;
             next.pending_frames = pending_frames();
@@ -273,6 +280,13 @@ namespace view_ferry {
         }
         ++next_frame_;
         last_sent_revision_ = revisions_[next_frame_ - 1];
+        ++metrics_.delivered_frames;
+        if (metrics_.delivered_bytes >
+            (std::numeric_limits<std::size_t>::max)() - frame.size()) {
+            metrics_.delivered_bytes = (std::numeric_limits<std::size_t>::max)();
+        } else {
+            metrics_.delivered_bytes += frame.size();
+        }
         next.complete = next_frame_ == frames_.size();
         next.pending_frames = pending_frames();
         next.status = next.complete

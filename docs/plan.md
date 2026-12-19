@@ -92,6 +92,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Convert a connection acknowledgement into a reconnect hello and verify that later publishing excludes acknowledged changes.
 - [x] Expose transport-neutral send diagnostics that distinguish retrying the same frame from reconnecting a closed session.
 - [x] Bound a connection batch by frame count and complete-frame bytes before copying pending storage.
+- [x] Expose connection-local delivery, retry, and rejection counters without making network claims.
 - [x] Reject controller actions carrying a stale observed revision before recording or callback notification.
 - [x] Expose callback invocation and error results without rewriting a committed observation action.
 - [x] Define repeated callback notification as an explicit at-least-once attempt and cover it with a test.

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W87, bounded transport batches
+- **Work unit** — W88, connection-local delivery metrics
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `ae84ecc Classify observation transport send failures`
-- **Status** — The transport connection rejects batches over 1,024 frames or 64 MiB before copying pending storage.
+- **Base commit** — `f97ae3f Bound observation transport batches`
+- **Status** — The transport connection now exposes local delivered-byte, retry, and rejected-batch counters without claiming network throughput.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -407,6 +407,15 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 36/36 registered tests.
 - Linux Debug passed 19/19 registered tests.
 - Linux Release passed 19/19 registered tests.
+- Added `ObservationTransportMetrics` and `metrics()` for delivered frames and
+  bytes, retry attempts, and rejected batches.
+- Extended `observation.transport` to check counters after successful delivery,
+  sink failure, and invalid batch rejection.
+- Windows Debug targeted transport test passed after the metrics change.
+- Windows Debug passed 36/36 registered tests in the preceding full run.
+- Windows Release passed 36/36 registered tests in the preceding full run.
+- Linux Debug passed 19/19 registered tests in the preceding full run.
+- Linux Release passed 19/19 registered tests in the preceding full run.
 - Added public batch limits for frame count and complete-frame bytes.
 - `begin()` checks both limits before frame validation and copying. The
   transport test covers an oversized frame-count batch and preserves the live
@@ -509,9 +518,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W87 adds bounded connection batches. The next unit should add a small metrics
-surface for delivered, retried, and rejected frames without coupling it to a
-specific transport implementation.
+W88 adds connection-local delivery metrics. The next unit should review the
+complete observation transport API for naming and output-preservation
+consistency before starting a real transport implementation.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

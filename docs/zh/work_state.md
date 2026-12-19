@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W87，有界传输批次
+- **工作单元** — W88，连接级交付统计
 - **分支** — `feature/continuous-development`
-- **基准提交** — `ae84ecc Classify observation transport send failures`
-- **状态** — 传输连接在复制待发送存储前拒绝超过 1,024 帧或 64 MiB 的批次。
+- **基准提交** — `f97ae3f Bound observation transport batches`
+- **状态** — 传输连接现在提供已交付字节、重试和拒绝批次的本地统计，不宣称网络吞吐率。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -318,6 +318,13 @@
 - Windows Release 完整注册测试通过 36/36。
 - Linux Debug 完整注册测试通过 19/19。
 - Linux Release 完整注册测试通过 19/19。
+- 增加 `ObservationTransportMetrics` 和 `metrics()`，统计已交付帧和字节、重试次数以及被拒绝批次。
+- 扩展 `observation.transport`，检查成功交付、sink 失败和无效批次拒绝后的统计。
+- metrics 修改后的 Windows Debug 传输定向测试通过。
+- 前一次完整运行的 Windows Debug 通过 36/36。
+- 前一次完整运行的 Windows Release 通过 36/36。
+- 前一次完整运行的 Linux Debug 通过 19/19。
+- 前一次完整运行的 Linux Release 通过 19/19。
 - 增加公开的帧数和完整帧字节数批次上限。
 - `begin()` 在帧校验和复制前检查两个上限。传输测试覆盖超出帧数的批次，并验证拒绝后连接仍保持 live。
 - Windows Debug 完整注册测试通过 36/36。
@@ -369,8 +376,7 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W87 已经加入有界连接批次。下一单元应增加交付、重试和拒绝帧的小型统计接口，
-同时不绑定具体传输实现。
+W88 已经加入连接级交付统计。下一单元应在开始真实传输实现前，复核完整观察传输 API 的命名和输出保留一致性。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

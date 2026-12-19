@@ -59,6 +59,10 @@ frame bytes. The limit applies before frame copies or wire decoding, so a
 producer receives a bounded `INVALID_ARGUMENT` result instead of growing the
 connection's pending storage without a policy.
 
+`metrics()` returns transport-neutral counters for delivered frames and bytes,
+retry attempts, and rejected batches. They describe this connection object
+only. They do not claim network throughput or include transport overhead.
+
 `ObservationTransportPublisher` connects an `ObservationHost` to that seam for
 the in-memory stage. It takes a viewer hello, captures the current host
 snapshot, runs `observation_session_decide()`, and encodes either the snapshot

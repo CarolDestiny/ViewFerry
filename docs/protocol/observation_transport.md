@@ -119,3 +119,8 @@ explicit session-layer steps around the publisher.
 `begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
 checks this bound before copying or decoding frames, giving a producer a
 bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.
+
+`metrics()` exposes connection-local counters for delivered frames and bytes,
+retry attempts, and rejected batches. These counters are observations of this
+delivery object. They are not network-throughput claims and exclude transport
+overhead.

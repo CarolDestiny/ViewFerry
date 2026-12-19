@@ -57,6 +57,13 @@ namespace view_ferry {
         std::size_t pending_frames = 0;
     };
 
+    struct ObservationTransportMetrics {
+        std::size_t delivered_frames = 0;
+        std::size_t delivered_bytes = 0;
+        std::size_t retried_frames = 0;
+        std::size_t rejected_batches = 0;
+    };
+
     class ObservationTransportPublisher {
     public:
         explicit ObservationTransportPublisher(
@@ -113,6 +120,9 @@ namespace view_ferry {
         ObservationRevision last_acknowledged_revision() const noexcept {
             return last_acknowledged_revision_;
         }
+        ObservationTransportMetrics metrics() const noexcept {
+            return metrics_;
+        }
 
     private:
         ObservationTransportConnectionState state_ =
@@ -123,6 +133,7 @@ namespace view_ferry {
         std::size_t next_frame_ = 0;
         ObservationRevision last_sent_revision_ = 0;
         ObservationRevision last_acknowledged_revision_ = 0;
+        ObservationTransportMetrics metrics_;
     };
 }  // namespace view_ferry
 
