@@ -83,6 +83,9 @@ namespace view_ferry {
         ErrorCode changes_since(
             ObservationRevision after,
             std::vector<ObservationChange>& result) const noexcept;
+        ErrorCode snapshot_and_changes_since(
+            ObservationRevision after, ObservationSnapshot& snapshot,
+            std::vector<ObservationChange>& changes) const noexcept;
         ObservationRevision revision() const noexcept;
 
     private:

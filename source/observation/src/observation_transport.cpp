@@ -54,11 +54,14 @@ namespace view_ferry {
             }
         } else {
             std::vector<ObservationChange> changes;
-            const auto changes_result = host_->changes_since(
-                hello.last_revision, changes);
-            if (changes_result != ErrorCode::SUCCESS) {
-                return changes_result;
+            ObservationSnapshot paired_snapshot;
+            const auto paired_result = host_->snapshot_and_changes_since(
+                hello.last_revision, paired_snapshot, changes);
+            if (paired_result != ErrorCode::SUCCESS) {
+                return paired_result;
             }
+            current = std::move(paired_snapshot);
+            next_decision.revision = current.revision;
             for (const auto& change : changes) {
                 std::vector<std::uint8_t> frame;
                 const auto encode_result = observation_wire_encode_change(
@@ -73,15 +76,6 @@ namespace view_ferry {
                 }
             }
 
-            ObservationSnapshot after_changes;
-            const auto after_result = host_->snapshot(after_changes);
-            if (after_result != ErrorCode::SUCCESS) {
-                return after_result;
-            }
-            if (after_changes.window != current.window ||
-                after_changes.revision != current.revision) {
-                return ErrorCode::INVALID_STATE;
-            }
         }
 
         batch = std::move(next_batch);

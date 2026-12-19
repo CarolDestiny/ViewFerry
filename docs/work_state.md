@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W82, in-memory observation publisher
+- **Work unit** — W83, atomic host snapshot and history handoff
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `d597ea0 Add transport-neutral observation frame seam`
-- **Status** — An in-memory publisher now turns a host hello and current `ObservationHost` state into a validated snapshot or change batch for the transport seam.
+- **Base commit** — `fb865eb Connect observation host publisher`
+- **Status** — The host now provides one locked snapshot-and-history handoff, and the publisher uses it to build a consistent change batch during concurrent updates.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -412,6 +412,16 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 36/36 registered tests.
 - Linux Debug passed 19/19 registered tests.
 - Linux Release passed 19/19 registered tests.
+- Added `ObservationHost::snapshot_and_changes_since()` with output preservation
+  on invalid revisions and allocation failure.
+- Changed the publisher to use the paired host handoff instead of two separate
+  reads, so a normal host update does not create a false retry error.
+- Extended `observation.transport` with a writer thread and repeated paired
+  reads. Every returned history batch ends at its snapshot revision.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `ObservationTransportPublisher::prepare()` to capture host state, run
   the session decision, and encode either a snapshot or retained changes.
 - Change preparation reads the host snapshot again after collecting history.
@@ -460,9 +470,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W82 connects an in-memory host publisher to the transport seam. The next unit
-should add an explicit publisher test for a concurrent host revision and then
-separate access-filtered publishing from the full-state path.
+W83 makes the host snapshot and history handoff atomic for the publisher. The
+next unit should separate access-filtered publishing from the full-state path
+and define how a filtered change stream obtains its baseline.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

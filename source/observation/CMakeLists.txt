@@ -18,6 +18,8 @@ target_compile_features(view_ferry_observation PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_observation PUBLIC ViewFerry::error)
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    find_package(Threads REQUIRED)
+
     add_library(vf_observation_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_observation_header_test PRIVATE ViewFerry::observation)
 
@@ -47,7 +49,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 
     add_executable(vf_observation_transport_test test/transport.cpp)
     target_link_libraries(vf_observation_transport_test
-        PRIVATE ViewFerry::observation)
+        PRIVATE ViewFerry::observation Threads::Threads)
     add_test(NAME observation.transport COMMAND vf_observation_transport_test)
 
     add_executable(vf_observation_session_replay_test test/session_replay.cpp)
@@ -62,7 +64,6 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_test(NAME observation.session_access
         COMMAND vf_observation_session_access_test)
 
-    find_package(Threads REQUIRED)
     add_executable(vf_observation_thread_safety_test test/thread_safety.cpp)
     target_link_libraries(vf_observation_thread_safety_test
         PRIVATE ViewFerry::observation Threads::Threads)

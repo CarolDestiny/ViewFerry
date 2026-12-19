@@ -97,8 +97,8 @@ perform host reads, authorization, retries, or application callbacks.
 `ObservationTransportPublisher` is the current in-memory host adapter. It takes
 an `ObservationHost` and a viewer hello, captures a host snapshot, applies the
 session decision, and encodes the selected snapshot or retained changes into a
-batch. When preparing changes it reads the host snapshot again after collecting
-history. A changed window or revision returns `INVALID_STATE` and leaves the
-caller output unchanged, so the caller can retry without sending a partial
-batch. The publisher does not apply access filtering or execute actions. Those
-decisions remain explicit session-layer steps around the publisher.
+batch. When preparing changes it uses one host-locked operation to obtain the
+current snapshot and history together. The resulting batch therefore remains
+internally consistent while the host continues to accept changes. The publisher
+does not apply access filtering or execute actions. Those decisions remain
+explicit session-layer steps around the publisher.

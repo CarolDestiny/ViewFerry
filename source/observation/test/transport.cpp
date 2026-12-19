@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdint>
+#include <atomic>
+#include <limits>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -48,6 +51,48 @@ int main() {
     ObservationChange change;
     VF_CHECK(host.attach(OBSERVATION_ROOT, "button", identity, change) ==
              ErrorCode::SUCCESS);
+
+    std::atomic<bool> writer_done(false);
+    std::thread writer([&host, &identity, &writer_done]() {
+        ObservationChange writer_change;
+        for (unsigned index = 0; index != 64; ++index) {
+            if (host.set_property(identity, "worker",
+                                  std::to_string(index), writer_change) !=
+                ErrorCode::SUCCESS) {
+                break;
+            }
+        }
+        writer_done.store(true, std::memory_order_release);
+    });
+    bool paired_ok = true;
+    while (!writer_done.load(std::memory_order_acquire)) {
+        ObservationSnapshot paired_snapshot;
+        std::vector<ObservationChange> paired_changes;
+        if (host.snapshot_and_changes_since(
+                0, paired_snapshot, paired_changes) != ErrorCode::SUCCESS ||
+            paired_changes.empty() ||
+            paired_changes.back().revision != paired_snapshot.revision) {
+            paired_ok = false;
+            break;
+        }
+    }
+    writer.join();
+    ObservationSnapshot final_paired_snapshot;
+    std::vector<ObservationChange> final_paired_changes;
+    VF_CHECK(host.snapshot_and_changes_since(
+                 0, final_paired_snapshot, final_paired_changes) ==
+                 ErrorCode::SUCCESS &&
+             paired_ok && !final_paired_changes.empty() &&
+             final_paired_changes.back().revision ==
+                 final_paired_snapshot.revision);
+    ObservationSnapshot preserved_snapshot = final_paired_snapshot;
+    std::vector<ObservationChange> preserved_changes = final_paired_changes;
+    VF_CHECK(host.snapshot_and_changes_since(
+                 (std::numeric_limits<ObservationRevision>::max)(),
+                 final_paired_snapshot, final_paired_changes) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             final_paired_snapshot.revision == preserved_snapshot.revision &&
+             final_paired_changes.size() == preserved_changes.size());
 
     ObservationTransportPublisher publisher(host);
     ObservationTransportBatch published_snapshot;
