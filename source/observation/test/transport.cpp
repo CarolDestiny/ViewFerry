@@ -418,5 +418,46 @@ int main() {
                  ErrorCode::INVALID_ARGUMENT &&
              large_batch.frames.empty() &&
              large_decision.decision == ObservationSessionDecision::REJECTED);
+
+    ObservationHost frame_host;
+    ObservationIdentity frame_identity = OBSERVATION_ROOT;
+    ObservationChange first_frame_change;
+    ObservationChange second_frame_change;
+    VF_CHECK(frame_host.attach(OBSERVATION_ROOT, "button", frame_identity,
+                               first_frame_change) == ErrorCode::SUCCESS &&
+             frame_host.set_property(frame_identity, "text", "first",
+                                     first_frame_change) == ErrorCode::SUCCESS &&
+             frame_host.set_property(frame_identity, "text", "second",
+                                     second_frame_change) == ErrorCode::SUCCESS);
+    ObservationSnapshot frame_snapshot;
+    VF_CHECK(frame_host.snapshot(frame_snapshot) == ErrorCode::SUCCESS);
+    std::vector<std::uint8_t> first_frame;
+    std::vector<std::uint8_t> second_frame;
+    VF_CHECK(observation_wire_encode_change(frame_snapshot.window,
+                                            first_frame_change, first_frame) ==
+                 ErrorCode::SUCCESS &&
+             observation_wire_encode_change(frame_snapshot.window,
+                                            second_frame_change,
+                                            second_frame) == ErrorCode::SUCCESS);
+    ObservationTransportBatch frame_batch;
+    frame_batch.decision = ObservationSessionDecision::CHANGES;
+    frame_batch.window = frame_snapshot.window;
+    frame_batch.frames.push_back(first_frame);
+    frame_batch.frames.push_back(second_frame);
+    ObservationTransportConnection frame_connection;
+    RecordingSink frame_sink;
+    VF_CHECK(frame_connection.begin(frame_batch) == ErrorCode::SUCCESS);
+    ObservationTransportSendResult first_send;
+    ObservationTransportSendResult second_send;
+    VF_CHECK(frame_connection.send_next(frame_sink, first_send) ==
+                 ErrorCode::SUCCESS &&
+             first_send.status == ObservationTransportSendStatus::DELIVERED &&
+             !first_send.complete && frame_sink.frames.size() == 1 &&
+             frame_sink.frames[0] == first_frame);
+    VF_CHECK(frame_connection.send_next(frame_sink, second_send) ==
+                 ErrorCode::SUCCESS &&
+             second_send.status == ObservationTransportSendStatus::COMPLETE &&
+             second_send.complete && frame_sink.frames.size() == 2 &&
+             frame_sink.frames[1] == second_frame);
     return 0;
 }

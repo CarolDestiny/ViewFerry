@@ -96,6 +96,10 @@ no delivered frame. This interface is a testable boundary for future sockets,
 named pipes, or embedded transports. It does not
 perform host reads, authorization, retries, or application callbacks.
 
+The sink call boundary is one complete encoded frame. A multi-frame batch makes
+one sink call per frame in increasing revision order, with no concatenation or
+partial-frame contract at this layer.
+
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected
