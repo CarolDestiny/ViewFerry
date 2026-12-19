@@ -54,4 +54,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::observation Threads::Threads)
     add_test(NAME observation.thread_safety
         COMMAND vf_observation_thread_safety_test)
+
+    add_executable(vf_observation_session_concurrency_test
+        test/session_concurrency.cpp)
+    target_link_libraries(vf_observation_session_concurrency_test
+        PRIVATE ViewFerry::observation Threads::Threads)
+    add_test(NAME observation.session_concurrency
+        COMMAND vf_observation_session_concurrency_test)
 endif()

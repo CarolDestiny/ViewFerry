@@ -84,8 +84,11 @@ or a hidden target. Only a visible controller request reaches a future host
 executor. This decision function has no application callback side effect.
 
 The in-memory executor takes a fresh host snapshot and records an `ACTION`
-change only after the request is accepted. Rejected requests do not advance the
-host revision. Application callbacks remain a later integration step.
+change only after the request is accepted. The revision check and append use
+`ObservationHost::record_action_if_revision()` as one host-locked operation, so
+two controllers with the same expected revision cannot both commit an action.
+Rejected requests do not advance the host revision. Application callbacks
+remain a later integration step.
 
 The callback handoff is an explicit `ObservationActionHandler` interface. The
 caller notifies it after recording the accepted action. A handler error is

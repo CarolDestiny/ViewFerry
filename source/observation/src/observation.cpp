@@ -270,6 +270,38 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode ObservationHost::record_action_if_revision(
+        ObservationIdentity identity, const std::string& action,
+        ObservationRevision expected_revision,
+        ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (impl_->current_revision != expected_revision) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (action.empty() || !has_control(impl_->controls, identity)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationChange next;
+        try {
+            next.kind = ObservationChangeKind::ACTION;
+            next.window = impl_->window_identity;
+            next.identity = identity;
+            next.action = action;
+            if (!next_revision(impl_->current_revision, next.revision)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            impl_->changes.push_back(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        impl_->current_revision = next.revision;
+        change = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationHost::subscribe(
         ObservationSnapshot& result, ObservationRevision& cursor) const noexcept {
         if (!impl_) {

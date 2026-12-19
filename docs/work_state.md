@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W71, serialize ObservationHost access
+- **Work unit** — W72, atomically guard action revisions
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `641cd46 Preserve recorded action notification boundaries`
-- **Status** — Public `ObservationHost` operations now serialize through an internal mutex and preserve consecutive history under concurrent readers and writers.
+- **Base commit** — `3d50690 Serialize concurrent observation host access`
+- **Status** — Session action execution now compares the expected revision and appends the action under one host lock, so concurrent controllers cannot both commit the same observed revision.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -345,12 +345,25 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 31/31 registered tests.
 - Linux Debug passed 14/14 registered tests.
 - Linux Release passed 14/14 registered tests.
+- Added `ObservationHost::record_action_if_revision()` for an atomic expected
+  revision check and action append.
+- Updated `observation_session_execute_action()` to use the guarded append and
+  convert a concurrent revision mismatch into the structured `STALE_STATE`
+  decision without changing the caller's action output.
+- Added `observation.session_concurrency` with two simultaneous controller
+  requests carrying the same expected revision. Exactly one commits an action,
+  one receives `STALE_STATE`, and history advances once.
+- Documented the atomic revision boundary in the observation and session
+  protocol pages in both languages.
+- Windows Debug passed 32/32 registered tests.
+- Windows Release passed 32/32 registered tests.
+- Linux Debug passed 15/15 registered tests.
+- Linux Release passed 15/15 registered tests.
 ## Next work unit
 
-W71 serializes each public `ObservationHost` operation. The next unit should
-make session action revision validation and action recording atomic, because a
-fresh snapshot followed by a separate `record_action()` can still admit two
-controllers that observed the same revision.
+W72 makes the session revision check and action append atomic. The next unit
+should audit and test `ObservationReplica` concurrent apply and snapshot access
+before it is used as a multi-threaded remote viewer state.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

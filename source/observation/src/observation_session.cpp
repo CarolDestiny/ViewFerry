@@ -247,14 +247,19 @@ namespace view_ferry {
         }
 
         ObservationChange next_change;
-        const auto record_result = host.record_action(
-            request.identity, request.action, next_change);
+        const auto record_result = host.record_action_if_revision(
+            request.identity, request.action, request.expected_revision,
+            next_change);
         if (record_result != ErrorCode::SUCCESS) {
             next_decision.accepted = false;
             next_decision.rejection =
-                ObservationSessionActionRejection::TARGET_UNAVAILABLE;
+                record_result == ErrorCode::INVALID_STATE
+                    ? ObservationSessionActionRejection::STALE_STATE
+                    : ObservationSessionActionRejection::TARGET_UNAVAILABLE;
             decision = next_decision;
-            return record_result;
+            return record_result == ErrorCode::INVALID_STATE
+                       ? ErrorCode::SUCCESS
+                       : record_result;
         }
         decision = next_decision;
         change = std::move(next_change);

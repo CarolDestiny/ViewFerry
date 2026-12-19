@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W71，串行化 ObservationHost 访问
+- **工作单元** — W72，原子保护动作版本
 - **分支** — `feature/continuous-development`
-- **基准提交** — `641cd46 Preserve recorded action notification boundaries`
-- **状态** — `ObservationHost` 的公开操作现在通过内部互斥量串行化，并在并发读写下保持连续变化历史。
+- **基准提交** — `3d50690 Serialize concurrent observation host access`
+- **状态** — session 动作执行现在在同一个主机锁中比较预期版本并追加动作，因此并发 controller 不会都提交同一个观察版本。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -261,10 +261,20 @@
 - Windows Release 完整注册测试通过 31/31。
 - Linux Debug 完整注册测试通过 14/14。
 - Linux Release 完整注册测试通过 14/14。
+- 增加 `ObservationHost::record_action_if_revision()`，把预期版本校验和动作追加放在一个原子操作中。
+- 让 `observation_session_execute_action()` 使用受保护的追加操作，并把并发版本不匹配转换为结构化的
+  `STALE_STATE` 决定，同时不修改调用方的动作输出。
+- 增加 `observation.session_concurrency`，让两个同时携带同一预期版本的 controller 请求竞争。
+  恰好一个提交动作，另一个得到 `STALE_STATE`，历史只推进一次。
+- 用双语观察文档和会话协议文档说明原子版本边界。
+- Windows Debug 完整注册测试通过 32/32。
+- Windows Release 完整注册测试通过 32/32。
+- Linux Debug 完整注册测试通过 15/15。
+- Linux Release 完整注册测试通过 15/15。
 ## 下一工作单元
 
-W71 串行化了每个公开的 `ObservationHost` 操作。下一单元应让 session 的动作版本校验和动作记录具备原子性，
-因为先获取新快照再单独调用 `record_action()` 仍可能让两个看到同一版本的 controller 都通过。
+W72 让 session 的版本校验和动作追加具备原子性。下一单元应审计并测试 `ObservationReplica` 的并发应用和快照访问，
+再把它用于多线程远程观察者状态。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，
