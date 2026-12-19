@@ -77,12 +77,19 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             PRIVATE ViewFerry::main_windows ViewFerry::button)
         add_test(NAME main_windows.observation_actions
             COMMAND vf_main_windows_observation_actions_test)
+        add_executable(vf_main_windows_observation_replacement_test
+            test/observation_replacement.cpp)
+        target_link_libraries(vf_main_windows_observation_replacement_test
+            PRIVATE ViewFerry::main_windows ViewFerry::button)
+        add_test(NAME main_windows.observation_replacement
+            COMMAND vf_main_windows_observation_replacement_test)
         set_tests_properties(main_windows.lifecycle main_windows.two_windows
             main_windows.repeated_lifecycle main_windows.user_close
             main_windows.creation_failure main_windows.placement control.lifecycle
             main_windows.observation_attachment
             main_windows.observation_control_values
             main_windows.observation_actions
+            main_windows.observation_replacement
             PROPERTIES TIMEOUT 10)
     endif()
 endif()
