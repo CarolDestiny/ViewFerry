@@ -13,6 +13,10 @@
 #include <view_ferry/observation_wire.hpp>
 
 namespace view_ferry {
+    constexpr std::size_t OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES = 1024;
+    constexpr std::size_t OBSERVATION_TRANSPORT_MAX_BATCH_BYTES =
+        64u * 1024u * 1024u;
+
     enum class ObservationTransportConnectionState : std::uint8_t {
         NEW,
         SYNCHRONIZING,

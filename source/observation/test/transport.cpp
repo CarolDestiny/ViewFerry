@@ -278,6 +278,10 @@ int main() {
     rejected.rejection = ObservationSessionRejection::WINDOW_UNAVAILABLE;
     rejected.frames.clear();
     VF_CHECK(connection.begin(rejected) == ErrorCode::INVALID_ARGUMENT);
+    ObservationTransportBatch oversized_batch = change_batch;
+    oversized_batch.frames.resize(OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1);
+    VF_CHECK(connection.begin(oversized_batch) == ErrorCode::INVALID_ARGUMENT &&
+             connection.state() == ObservationTransportConnectionState::LIVE);
 
     ObservationTransportPublisher reconnect_publisher(host);
     ObservationTransportBatch reconnect_batch;

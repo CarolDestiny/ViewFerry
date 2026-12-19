@@ -40,6 +40,8 @@
 
 带诊断输出的 `send_next()` 重载会返回 `ObservationTransportSendResult`。`DELIVERED` 表示已经推进一帧但批次还有剩余，`COMPLETE` 表示批次已经进入 live，`RETRY_SAME_FRAME` 表示 sink 失败且当前帧仍待发送，`RECONNECT_REQUIRED` 表示连接尚未开始或已经关闭。结果还会报告待发送帧数量，同时保留原有错误码接口。
 
+`begin()` 会把一个批次限制为最多 1,024 帧和 64 MiB 完整帧字节。限制在复制帧和解析线路封装之前执行，因此生产者会得到有界的 `INVALID_ARGUMENT`，不会在连接中无策略地增长待发送存储。
+
 `ObservationTransportPublisher` 在进程内阶段把 `ObservationHost` 接到这个接口。它接收观察者 hello，捕获当前主机快照，运行 `observation_session_decide()`，再通过一次主机加锁交接取得快照和保留变化。即使主机在准备期间推进，这个成对结果仍保持一致。访问过滤和动作权限仍由调用方在这个发布者外显式处理。
 
 接受 `ObservationSessionAccessPolicy` 的重载会在编码前过滤快照。共享关闭时，原本会继续发送变化的 prepare 调用会发送空快照。选择控件时，发布者使用 `snapshot_at(last_revision)` 作为基线过滤变化。如果隐藏版本会制造缺口，发布者会发送新的过滤快照，不会发送不完整的变化流。

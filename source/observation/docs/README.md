@@ -54,6 +54,11 @@ is still pending, and `RECONNECT_REQUIRED` means the connection is new or
 closed. The result also reports the pending frame count while the original
 error-code-only overload remains available.
 
+`begin()` limits an accepted batch to 1,024 frames and 64 MiB of complete
+frame bytes. The limit applies before frame copies or wire decoding, so a
+producer receives a bounded `INVALID_ARGUMENT` result instead of growing the
+connection's pending storage without a policy.
+
 `ObservationTransportPublisher` connects an `ObservationHost` to that seam for
 the in-memory stage. It takes a viewer hello, captures the current host
 snapshot, runs `observation_session_decide()`, and encodes either the snapshot

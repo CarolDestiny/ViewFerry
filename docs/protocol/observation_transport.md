@@ -115,3 +115,7 @@ current snapshot and history together. The resulting batch therefore remains
 internally consistent while the host continues to accept changes. The publisher
 does not apply access filtering or execute actions. Those decisions remain
 explicit session-layer steps around the publisher.
+
+`begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
+checks this bound before copying or decoding frames, giving a producer a
+bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.

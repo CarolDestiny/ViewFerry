@@ -180,6 +180,17 @@ namespace view_ferry {
             batch.window == OBSERVATION_ROOT) {
             return ErrorCode::INVALID_ARGUMENT;
         }
+        if (batch.frames.size() > OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        std::size_t batch_bytes = 0;
+        for (const auto& frame : batch.frames) {
+            if (frame.size() > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES -
+                                  batch_bytes) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            batch_bytes += frame.size();
+        }
         if (batch.decision == ObservationSessionDecision::SNAPSHOT &&
             batch.frames.size() != 1) {
             return ErrorCode::INVALID_ARGUMENT;

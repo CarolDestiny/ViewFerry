@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W86, send failure diagnostics
+- **Work unit** — W87, bounded transport batches
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `8ce3fe3 Add acknowledgement-based reconnect cursor`
-- **Status** — The transport connection now reports whether a failed send can retry the same frame or requires a new connection.
+- **Base commit** — `ae84ecc Classify observation transport send failures`
+- **Status** — The transport connection rejects batches over 1,024 frames or 64 MiB before copying pending storage.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -407,6 +407,14 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 36/36 registered tests.
 - Linux Debug passed 19/19 registered tests.
 - Linux Release passed 19/19 registered tests.
+- Added public batch limits for frame count and complete-frame bytes.
+- `begin()` checks both limits before frame validation and copying. The
+  transport test covers an oversized frame-count batch and preserves the live
+  connection state after rejection.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `ObservationTransportSendResult` and `ObservationTransportSendStatus`.
   Sink failures report `RETRY_SAME_FRAME` with the pending count, while new or
   closed connections report `RECONNECT_REQUIRED`.
@@ -501,9 +509,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W86 adds explicit send failure diagnostics. The next unit should define a
-bounded connection-level queue policy so a producer cannot silently grow an
-unlimited pending frame batch.
+W87 adds bounded connection batches. The next unit should add a small metrics
+surface for delivered, retried, and rejected frames without coupling it to a
+specific transport implementation.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

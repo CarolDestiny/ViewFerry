@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W86，发送失败诊断
+- **工作单元** — W87，有界传输批次
 - **分支** — `feature/continuous-development`
-- **基准提交** — `8ce3fe3 Add acknowledgement-based reconnect cursor`
-- **状态** — 传输连接现在会报告发送失败是可以重试当前帧，还是必须建立新连接。
+- **基准提交** — `ae84ecc Classify observation transport send failures`
+- **状态** — 传输连接在复制待发送存储前拒绝超过 1,024 帧或 64 MiB 的批次。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -318,6 +318,12 @@
 - Windows Release 完整注册测试通过 36/36。
 - Linux Debug 完整注册测试通过 19/19。
 - Linux Release 完整注册测试通过 19/19。
+- 增加公开的帧数和完整帧字节数批次上限。
+- `begin()` 在帧校验和复制前检查两个上限。传输测试覆盖超出帧数的批次，并验证拒绝后连接仍保持 live。
+- Windows Debug 完整注册测试通过 36/36。
+- Windows Release 完整注册测试通过 36/36。
+- Linux Debug 完整注册测试通过 19/19。
+- Linux Release 完整注册测试通过 19/19。
 - 增加 `ObservationTransportSendResult` 和 `ObservationTransportSendStatus`。sink 失败返回 `RETRY_SAME_FRAME` 与待发送数量，新连接或已关闭连接返回 `RECONNECT_REQUIRED`。
 - 保留原有 `ErrorCode` 和布尔完成状态重载，调用方不需要诊断时仍可使用。
 - 扩展 `observation.transport`，断言两种失败分类。
@@ -363,8 +369,8 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W86 已经加入明确的发送失败诊断。下一单元应定义有界的连接级队列策略，
-避免生产者让待发送帧批次无界增长。
+W87 已经加入有界连接批次。下一单元应增加交付、重试和拒绝帧的小型统计接口，
+同时不绑定具体传输实现。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，
