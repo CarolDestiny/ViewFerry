@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::TextEdit` is the first logical text value control. It owns a UTF-8 value and follows the queue, ownership, and attachment rules of [`Control`](../../control/docs/README.md).
+`view_ferry::TextEdit` is the first logical text value control. It owns a committed UTF-8 value and follows the queue, ownership, and attachment rules of [`Control`](../../control/docs/README.md).
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 
 ## Current scope
 
-This milestone implements value storage, synchronous cross-thread reads and writes, and a basic single-line Unicode presentation on the Windows Direct2D backend. It does not yet implement caret movement, selection, scrolling, input-method composition, undo, or native clipboard behavior.
+This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard editing, selection, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Caret movement, Delete, scrolling, undo, and a richer composition candidate presentation remain open.
 
 ## API
 
@@ -38,13 +38,15 @@ After attachment, reads and writes run synchronously on the owning window thread
 
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. A solid caret is drawn at the end while the control is focused. Blinking is not implemented yet.
 
-The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight. There is no Delete key behavior or IME composition yet.
+The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight. There is no Delete key behavior yet.
+
+Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
 On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
 
 ## Verification
 
 - [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.
-- On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, and value preservation after detachment.
+- On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
 
-The control now has basic text presentation. User editing will be added through a separate contract.
+The control now has basic text presentation and local editing. Candidate-window placement, richer IME attributes, and scrolling remain separate work.

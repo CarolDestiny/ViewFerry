@@ -26,6 +26,16 @@ namespace view_ferry {
             }
             return offset;
         }
+
+        std::size_t code_point_count(const std::string& text) noexcept {
+            std::size_t count = 0;
+            for (unsigned char byte : text) {
+                if ((byte & 0xc0u) != 0x80u) {
+                    ++count;
+                }
+            }
+            return count;
+        }
     }  // namespace
 
     ErrorCode TextEdit::Impl::paint(Control& control,
@@ -60,10 +70,29 @@ namespace view_ferry {
         if (client.right <= 12 || client.bottom <= 8) {
             return ErrorCode::SUCCESS;
         }
-        if (state.value.size() > INT_MAX) {
+        std::string display_value;
+        const std::string* presented = &state.value;
+        std::size_t composition_caret = state.selection_end;
+        if (state.composition_active) {
+            const auto start = byte_offset(state.value, state.selection_start);
+            const auto end = byte_offset(state.value, state.selection_end);
+            try {
+                display_value.reserve(state.value.size() - (end - start) +
+                                      state.composition.size());
+                display_value.append(state.value, 0, start);
+                display_value.append(state.composition);
+                display_value.append(state.value, end, std::string::npos);
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            presented = &display_value;
+            composition_caret = state.selection_start +
+                                code_point_count(state.composition);
+        }
+        if (presented->size() > INT_MAX) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-        const int length = static_cast<int>(state.value.size());
+        const int length = static_cast<int>(presented->size());
         std::unique_ptr<wchar_t[]> text;
         int count = 0;
         if (length > 0) {
@@ -73,7 +102,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
             count = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(), length,
+                CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(), length,
                 text.get(), length);
             if (!count) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
@@ -112,7 +141,8 @@ namespace view_ferry {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
-        if (focused && state.selection_start != state.selection_end && layout) {
+        if (focused && !state.composition_active &&
+            state.selection_start != state.selection_end && layout) {
             const auto start_byte =
                 byte_offset(state.value, state.selection_start);
             const auto end_byte = byte_offset(state.value, state.selection_end);
@@ -157,11 +187,31 @@ namespace view_ferry {
         if (focused) {
             float caret_x = text_bounds.left;
             if (count > 0) {
-                DWRITE_TEXT_METRICS metrics = {};
-                if (FAILED(layout->GetMetrics(&metrics))) {
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                if (state.composition_active) {
+                    const auto caret_byte =
+                        byte_offset(*presented, composition_caret);
+                    const int caret_utf16 = MultiByteToWideChar(
+                        CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
+                        static_cast<int>(caret_byte), nullptr, 0);
+                    if (caret_utf16 < 0) {
+                        return ErrorCode::WINDOW_OPERATION_FAILED;
+                    }
+                    FLOAT point_x = 0.0f;
+                    FLOAT point_y = 0.0f;
+                    DWRITE_HIT_TEST_METRICS caret_metrics = {};
+                    if (FAILED(layout->HitTestTextPosition(
+                            static_cast<UINT32>(caret_utf16), FALSE, &point_x,
+                            &point_y, &caret_metrics))) {
+                        return ErrorCode::WINDOW_OPERATION_FAILED;
+                    }
+                    caret_x += point_x;
+                } else {
+                    DWRITE_TEXT_METRICS metrics = {};
+                    if (FAILED(layout->GetMetrics(&metrics))) {
+                        return ErrorCode::WINDOW_OPERATION_FAILED;
+                    }
+                    caret_x += metrics.widthIncludingTrailingWhitespace;
                 }
-                caret_x += metrics.widthIncludingTrailingWhitespace;
             }
             caret_x = (std::min)(caret_x, text_bounds.right - 1.0f);
             brush.Reset();

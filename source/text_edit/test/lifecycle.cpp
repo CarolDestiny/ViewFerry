@@ -6,6 +6,7 @@
 #include <thread>
 
 #include <windows.h>
+#include <imm.h>
 
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/text_edit.hpp>
@@ -93,7 +94,22 @@ int main() {
     SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
              result == updated.substr(1) + "!\xe7\x95\x8c");
+    const HIMC composition_context = ImmCreateContext();
+    VF_CHECK(composition_context != nullptr);
+    const HIMC previous_context = ImmAssociateContext(edit.child,
+                                                      composition_context);
+    SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
+             result == updated.substr(1) + "!\xe7\x95\x8c");
+    SendMessageW(edit.child, WM_IME_ENDCOMPOSITION, 0, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
+             result == updated.substr(1) + "!\xe7\x95\x8c");
+    SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
     VF_CHECK(other.focus() == ErrorCode::SUCCESS);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
+             result == updated.substr(1) + "!\xe7\x95\x8c");
+    ImmAssociateContext(edit.child, previous_context);
+    ImmDestroyContext(composition_context);
     VF_CHECK(edit.focus_lost > 0);
     VF_CHECK(edit.focus() == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(edit) == ErrorCode::SUCCESS);

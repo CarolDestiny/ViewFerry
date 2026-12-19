@@ -32,6 +32,8 @@ private:
     ErrorCode on_create() noexcept final;
     void on_key_down(const KeyEvent& event) noexcept final;
     void on_text_input(const TextInputEvent& event) noexcept final;
+    void on_text_composition(const TextCompositionEvent& event) noexcept final;
+    void on_cancel_interaction() noexcept final;
 };
 
 #endif  // VIEW_FERRY_TEXT_EDIT_HPP_

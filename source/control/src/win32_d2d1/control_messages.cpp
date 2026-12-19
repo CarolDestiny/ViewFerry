@@ -2,11 +2,66 @@
 
 #include <windows.h>
 #include <windowsx.h>
+#include <imm.h>
+
+#include <memory>
+#include <new>
+#include <string>
 
 #include "../control_backend.hpp"
 
 namespace view_ferry {
     namespace control_detail {
+        namespace {
+            bool read_ime_string(HIMC context, DWORD index,
+                                 std::string& result) noexcept {
+                const LONG bytes = ImmGetCompositionStringW(context, index,
+                                                            nullptr, 0);
+                if (bytes < 0 || (bytes % static_cast<LONG>(sizeof(wchar_t))) !=
+                                     0) {
+                    return false;
+                }
+                const auto length = static_cast<std::size_t>(bytes) /
+                                    sizeof(wchar_t);
+                std::unique_ptr<wchar_t[]> wide;
+                if (length != 0) {
+                    wide.reset(new (std::nothrow) wchar_t[length]);
+                    if (!wide) {
+                        return false;
+                    }
+                    const LONG read = ImmGetCompositionStringW(
+                        context, index, wide.get(), static_cast<DWORD>(bytes));
+                    if (read != bytes) {
+                        return false;
+                    }
+                }
+                if (length == 0) {
+                    result.clear();
+                    return true;
+                }
+                const int required = WideCharToMultiByte(
+                    CP_UTF8, WC_ERR_INVALID_CHARS, wide.get(),
+                    static_cast<int>(length), nullptr, 0, nullptr, nullptr);
+                if (required <= 0) {
+                    return false;
+                }
+                try {
+                    result.resize(static_cast<std::size_t>(required));
+                } catch (...) {
+                    return false;
+                }
+                const int written = WideCharToMultiByte(
+                    CP_UTF8, WC_ERR_INVALID_CHARS, wide.get(),
+                    static_cast<int>(length), &result[0], required, nullptr,
+                    nullptr);
+                if (written != required) {
+                    result.clear();
+                    return false;
+                }
+                return true;
+            }
+        }  // namespace
+
         LRESULT CALLBACK Backend::window_proc(HWND hwnd, UINT message, WPARAM w,
                                               LPARAM l) noexcept {
             if (message == WM_NCCREATE) {
@@ -152,6 +207,31 @@ namespace view_ferry {
                         !(code_point >= 0xd800u && code_point <= 0xdfffu)) {
                         control.on_text_input({code_point});
                     }
+                    return 0;
+                }
+                case WM_IME_COMPOSITION: {
+                    HIMC context = ImmGetContext(hwnd);
+                    if (!context) {
+                        return 0;
+                    }
+                    std::string text;
+                    if ((l & GCS_RESULTSTR) != 0 &&
+                        read_ime_string(context, GCS_RESULTSTR, text)) {
+                        control.on_text_composition(
+                            {TextCompositionPhase::COMMIT, text});
+                    }
+                    if ((l & GCS_COMPSTR) != 0 &&
+                        read_ime_string(context, GCS_COMPSTR, text)) {
+                        control.on_text_composition(
+                            {TextCompositionPhase::UPDATE, text});
+                    }
+                    ImmReleaseContext(hwnd, context);
+                    return 0;
+                }
+                case WM_IME_ENDCOMPOSITION: {
+                    const std::string empty;
+                    control.on_text_composition(
+                        {TextCompositionPhase::CANCEL, empty});
                     return 0;
                 }
             }

@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W17，加入文本剪贴板命令
+- **工作单元** — W18，加入输入法组合支持
 - **分支** — `feature/continuous-development`
-- **基线提交** — `bb61176 Render text edit selection`
-- **状态** — `TextEdit` 现在在 Windows 上公开复制、剪切和粘贴命令。剪贴板操作会通过所属 UI 线程并使用 `CF_UNICODETEXT`。聚焦生命周期测试锁住剪贴板，只验证失败投递，不改变用户当前剪贴板。
+- **基线提交** — `05e899b Add text edit clipboard commands`
+- **状态** — `Control` 现在把 Windows 输入法组合更新和结果作为临时 UTF-8 事件分发。`TextEdit` 把预览文字和已提交值分开，在当前选区上按顺序提交结果，并在取消、失焦和状态替换时清除预览。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -44,6 +44,9 @@
 - 加入 DirectWrite 文本布局测量和焦点光标线。生命周期测试把焦点切换到第二个文本控件再切回，覆盖失焦和重绘路径。
 - 加入 `set_selection()` 和 `selection()`，使用左闭右开 Unicode 码点范围。生命周期测试覆盖有效和非法范围、文本输入替换以及 Backspace 删除。
 - 通过 UTF-8 码点边界到 DirectWrite UTF-16 命中测量的映射加入焦点选区绘制。长文本继续由已有文本区域裁剪。
+- 在控件回调契约中加入 `TextCompositionPhase` 和 `TextCompositionEvent`。Windows 后端把 `GCS_RESULTSTR` 和 `GCS_COMPSTR` 转成 UTF-8；两者同时出现时先发送结果，再发送新的预览。
+- 加入 `TextEdit` 组合状态。预览更新只影响 DirectWrite 呈现，提交会替换当前码点选区并移动插入点。取消、失焦、`set_text()` 和 `set_selection()` 会清除未提交预览。
+- 扩展 Windows 生命周期测试，关联 IME 上下文，发送空预览、`WM_IME_ENDCOMPOSITION` 和失焦取消，并确认已提交值保持不变。
 - 加入 `copy_selection()`、`cut_selection()` 和 `paste()`。剪切和粘贴会替换逻辑选区，剪贴板占用或格式失败返回 `WINDOW_OPERATION_FAILED`。
 - 加入锁定剪贴板测试路径，覆盖复制、剪切和粘贴失败，不覆盖现有剪贴板内容。
 - 在 Windows 上重新配置并构建 Debug 和 Release 预设。
@@ -55,7 +58,7 @@
 - 操作系统 — Windows
 - 构建预设 — `debug`、`release`
 - 生成器 — Ninja
-- 结果 — 每个预设的 13 个测试全部通过
+- 结果 — 每个预设的 16 个测试全部通过
 - 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
 检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
@@ -67,13 +70,13 @@
 - 压力测试记录了进程资源变化，但还没有区分运行时一次性分配和持续增长，也没有设定资源预算。
 - 当前覆盖的是窗口类注册失败。原生窗口分配失败和线程启动失败还需要独立的注入点或系统级测试。
 - 几何测试运行在主 Win32 后端和当前显示器拓扑上。DPI 感知选择和跨会话恢复位置仍待处理。
-- 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区和 Windows 剪贴板命令。IME、DPI 行为、字体度量和位置恢复仍待处理。
+- 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区、Windows 剪贴板命令和基础 IME 组合。候选窗口定位、IME 属性、DPI 行为、字体度量和位置恢复仍待处理。
 - 文本编辑、布局、远程状态同步、远程操作和 agent 接入仍在路线图中。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 ## 下一工作单元
 
-为 `TextEdit` 加入输入法组合支持。定义组合文本和提交顺序，让已提交 UTF-8 值在 IME 提交前保持不变，再测试取消和失焦。
+为 `TextEdit` 加入 Delete 键编辑，保持现有 Unicode 码点选区语义、错误处理和焦点约定。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

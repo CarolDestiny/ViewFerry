@@ -22,7 +22,7 @@
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
 | 焦点 | [`focus()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
-| 回调 | [`on_draw()`](#回调)、鼠标、键盘和文本回调 | 处理重绘和原始输入事件 |
+| 回调 | [`on_draw()`](#回调)、鼠标、键盘、文本和组合回调 | 处理重绘和原始输入事件 |
 
 ## 调用约定
 
@@ -49,6 +49,8 @@ namespace view_ferry {
     struct MouseEvent;
     struct KeyEvent;
     struct TextInputEvent;
+    enum class TextCompositionPhase;
+    struct TextCompositionEvent;
 }  // namespace view_ferry
 ```
 
@@ -116,10 +118,13 @@ ErrorCode is_attached(bool& attached) const noexcept;
 | `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码及是否重复按下。 |
 | `void on_key_up(const KeyEvent&) noexcept` | 接收释放的 Win32 虚拟键码；`repeat` 为 `false`。 |
 | `void on_text_input(const TextInputEvent&) noexcept` | 接收从 `WM_CHAR` 解码的 Unicode 标量值，代理对会合并为一个码点。 |
+| `void on_text_composition(const TextCompositionEvent&) noexcept` | 接收输入法预览、已提交文本或取消通知。 |
 
 `MouseButton` 的值为 `NONE`、`LEFT`、`MIDDLE` 或 `RIGHT`。自定义控件解释原始输入并定义更高层语义。例如，按钮自行判断按下和释放是否构成点击；`Control` 不会合成点击事件。
 
 `TextInputEvent::code_point` 是 Unicode 标量值。控件通过原始键盘事件和文本事件分别接收输入。基类忽略文本输入，控件需要重写回调来启用它。Windows 后端丢弃没有前导代理项的低代理项，并把没有后续低代理项的高代理项报告为 U+FFFD。
+
+`TextCompositionEvent::text` 是只在回调期间有效的临时 UTF-8 字符串。`TextCompositionPhase::UPDATE` 替换当前预览，`COMMIT` 表示应写入已提交值的文本，`CANCEL` 丢弃预览。如果 Windows 的一次组合消息同时包含结果字符串和组合字符串，后端先发送 `COMMIT`，再发送 `UPDATE`。基类忽略组合事件。控件应在收到 `COMMIT` 前把预览文字和已提交值分开保存。
 
 ## 使用示例
 

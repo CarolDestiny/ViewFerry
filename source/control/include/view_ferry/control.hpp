@@ -4,6 +4,7 @@
 #define VIEW_FERRY_CONTROL_HPP_
 
 #include <cstdint>
+#include <string>
 
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
@@ -17,6 +18,8 @@ namespace view_ferry {
     struct MouseEvent;
     struct KeyEvent;
     struct TextInputEvent;
+    enum class TextCompositionPhase;
+    struct TextCompositionEvent;
 
     namespace control_detail {
         struct Backend;
@@ -54,6 +57,13 @@ struct view_ferry::KeyEvent {
 
 struct view_ferry::TextInputEvent {
     std::uint32_t code_point;
+};
+
+enum class view_ferry::TextCompositionPhase { UPDATE, COMMIT, CANCEL };
+
+struct view_ferry::TextCompositionEvent {
+    TextCompositionPhase phase;
+    const std::string& text;
 };
 
 class view_ferry::Control {
@@ -99,6 +109,7 @@ protected:
     virtual void on_key_down(const KeyEvent&) noexcept {}
     virtual void on_key_up(const KeyEvent&) noexcept {}
     virtual void on_text_input(const TextInputEvent&) noexcept {}
+    virtual void on_text_composition(const TextCompositionEvent&) noexcept {}
 
 private:
     friend struct control_detail::Backend;

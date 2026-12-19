@@ -56,6 +56,8 @@ namespace view_ferry {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 state.value.swap(value);
+                state.composition.clear();
+                state.composition_active = false;
                 state.selection_start = state.selection_end =
                     code_point_count(state.value);
                 state.refresh();
@@ -113,6 +115,8 @@ namespace view_ferry {
                 }
                 state.selection_start = start;
                 state.selection_end = end;
+                state.composition.clear();
+                state.composition_active = false;
                 state.refresh();
                 return ErrorCode::SUCCESS;
             }

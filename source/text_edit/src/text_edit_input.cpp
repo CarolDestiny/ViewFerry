@@ -75,6 +75,8 @@ namespace view_ferry {
 
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
+        impl_->composition.clear();
+        impl_->composition_active = false;
         if (event.repeat || event.key != VK_BACK) {
             return;
         }
@@ -107,6 +109,8 @@ namespace view_ferry {
 
     void TextEdit::on_text_input(const TextInputEvent& event) noexcept {
 #ifdef _WIN32
+        impl_->composition.clear();
+        impl_->composition_active = false;
         if (event.code_point < 0x20u || event.code_point == 0x7fu ||
             event.code_point > 0x10ffffu ||
             (event.code_point >= 0xd800u && event.code_point <= 0xdfffu)) {

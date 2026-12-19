@@ -8,6 +8,7 @@ add_library(view_ferry_text_edit
     src/text_edit_impl.hpp
     src/text_edit_text.cpp
     src/text_edit_input.cpp
+    src/text_edit_composition.cpp
     src/text_edit_clipboard.cpp)
 add_library(ViewFerry::text_edit ALIAS view_ferry_text_edit)
 target_include_directories(view_ferry_text_edit PUBLIC
@@ -31,7 +32,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     if(WIN32)
         add_executable(vf_text_edit_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_text_edit_lifecycle_test PRIVATE
-            ViewFerry::text_edit ViewFerry::main_windows)
+            ViewFerry::text_edit ViewFerry::main_windows imm32)
         add_test(NAME text_edit.lifecycle COMMAND vf_text_edit_lifecycle_test)
         set_tests_properties(text_edit.lifecycle PROPERTIES TIMEOUT 10)
     endif()

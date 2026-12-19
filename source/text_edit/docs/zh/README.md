@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文**
 
-`view_ferry::TextEdit` 是首个逻辑文本值控件。它拥有一个 UTF-8 值，并遵循 [`Control`](../../../control/docs/zh/README.md) 的消息队列、所有权和挂载规则。
+`view_ferry::TextEdit` 是首个逻辑文本值控件。它拥有一个已提交的 UTF-8 值，并遵循 [`Control`](../../../control/docs/zh/README.md) 的消息队列、所有权和挂载规则。
 
 | 头文件 | 命名空间 | CMake 目标 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 
 ## 当前范围
 
-本单元实现值存储、跨线程同步读写，以及 Windows Direct2D 后端中的基础单行 Unicode 呈现。暂不实现光标移动、选区、滚动、输入法组合、撤销或原生剪贴板行为。
+本单元实现值存储、跨线程同步读写、单行 Unicode 呈现、键盘编辑、选区、Windows 剪贴板命令，以及 Windows Direct2D 后端中的基础输入法组合。光标移动、Delete、滚动、撤销和更丰富的组合呈现仍待实现。
 
 ## 接口
 
@@ -38,13 +38,15 @@ namespace view_ferry {
 
 Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 DirectWrite 绘制值。首版呈现使用左对齐、垂直居中的单行文字，并根据焦点改变边框颜色。超出可见宽度的内容会被裁剪，获得焦点时会在末尾绘制实心光标，暂不闪烁。
 
-首版键盘策略让插入点始终位于值的末尾。`set_text()` 会把插入点放到末尾，可打印 Unicode 输入会追加一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。获得焦点的控件会绘制选区高亮，当前没有 Delete 键行为或输入法组合。
+首版键盘策略让插入点始终位于值的末尾。`set_text()` 会把插入点放到末尾，可打印 Unicode 输入会追加一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。获得焦点的控件会绘制选区高亮，当前没有 Delete 键行为。
+
+Windows 输入法组合更新会以临时文字显示，并替换当前选区。组合进行期间，`text()` 仍返回已提交值。结果字符串按照键盘输入的替换规则提交，然后移动插入点。组合更新不会修改已提交值。失去焦点、系统取消、`set_text()` 或 `set_selection()` 会丢弃未提交组合。如果一次消息同时包含输入法结果和新的组合预览，后端先处理结果，再处理预览。
 
 Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`，`paste()` 读取同一格式并替换当前选区。剪贴板访问在所属 UI 线程执行。空选区复制和剪切会成功且不改变值。剪贴板被占用或格式不可用时返回 `WINDOW_OPERATION_FAILED`。
 
 ## 验证
 
 - [`test/text.cpp`](../test/text.cpp) 覆盖 UTF-8 值、空字符串、无效序列和失败更新保留旧值。
-- Windows 下的 [`test/lifecycle.cpp`](../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新和卸载后保留值。
+- Windows 下的 [`test/lifecycle.cpp`](../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新、键盘输入、选区、剪贴板失败处理、输入法取消和卸载后保留值。
 
-当前控件已经具备基础文本呈现，用户编辑会通过独立契约加入。
+当前控件已经具备基础文本呈现和本地编辑。候选窗口定位、更丰富的输入法属性和滚动仍属于后续工作。

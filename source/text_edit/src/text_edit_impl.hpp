@@ -19,6 +19,8 @@ struct view_ferry::TextEdit::Impl {
 
     control_detail::Backend& host;
     std::string value;
+    std::string composition;
+    bool composition_active = false;
     std::size_t selection_start = 0;
     std::size_t selection_end = 0;
     void refresh() noexcept;
