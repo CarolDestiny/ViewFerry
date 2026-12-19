@@ -78,6 +78,10 @@
 `forbidden_actions` 会用 `ACTION_NOT_ALLOWED` 拒绝匹配的 controller 请求。结构化动作结果
 会报告拒绝，不追加动作，也不调用回调。
 
+远程输入策略首版从按钮动作开始。`allow_focus` 和 `allow_text_editing` 默认是 `false`，
+因此 `focus`、`set_text`、`text_input` 和 `set_selection` 请求会被拒绝，直到后续协议明确
+它们的同步语义。本地 TextEdit 的焦点、选择、组合输入、撤销和重做仍属于本地控件行为。
+
 带 handler 的 `observation_session_execute_action()` 会返回
 `ObservationSessionActionResult`，其中包含接受或拒绝决定、已记录变化、`recorded` 标志、
 回调是否调用以及回调错误。回调出错会返回给调用方，但已接受的变化仍然保持提交。

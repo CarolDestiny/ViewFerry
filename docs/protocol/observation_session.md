@@ -107,6 +107,12 @@ leaking the value or silently creating a revision gap.
 `ACTION_NOT_ALLOWED`. The structured action result reports the rejection and
 does not append an action or invoke the callback.
 
+Remote input policy starts with button actions. `allow_focus` and
+`allow_text_editing` default to false, so `focus`, `set_text`, `text_input`, and
+`set_selection` requests are rejected until a later protocol explicitly defines
+their synchronization semantics. Local TextEdit focus, selection, composition,
+undo, and redo remain local control behavior.
+
 The handler overload of `observation_session_execute_action()` returns an
 `ObservationSessionActionResult`. It carries the accepted or rejected decision,
 the recorded change, a `recorded` flag, and callback invocation and error

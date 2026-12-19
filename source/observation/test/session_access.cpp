@@ -434,5 +434,29 @@ int main() {
                  ObservationSessionActionRejection::ACTION_NOT_ALLOWED &&
              !structured_result.recorded && !structured_result.dispatch.invoked &&
              handler.calls == 0 && host.revision() == forbidden_before);
+
+    host_request.action = "focus";
+    host_request.expected_revision = host.revision();
+    structured_result.recorded = true;
+    const auto focus_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, handler,
+                 structured_result) == ErrorCode::SUCCESS &&
+             !structured_result.decision.accepted &&
+             structured_result.decision.rejection ==
+                 ObservationSessionActionRejection::ACTION_NOT_ALLOWED &&
+             !structured_result.recorded && host.revision() == focus_before);
+
+    host_request.action = "set_text";
+    host_request.expected_revision = host.revision();
+    structured_result.recorded = true;
+    const auto text_edit_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, handler,
+                 structured_result) == ErrorCode::SUCCESS &&
+             !structured_result.decision.accepted &&
+             structured_result.decision.rejection ==
+                 ObservationSessionActionRejection::ACTION_NOT_ALLOWED &&
+             !structured_result.recorded && host.revision() == text_edit_before);
     return 0;
 }

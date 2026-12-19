@@ -556,6 +556,17 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W116 started at `2026-12-20 01:11:22` with `Get-Date`.
+- Added explicit remote input policy fields. Focus and text editing actions are
+  rejected by default, while local TextEdit behavior remains independent.
+- Added regression coverage for `focus` and `set_text` requests with no host
+  revision or callback side effect.
+- Marked the focus and text-editing policy roadmap item complete in both
+  language pages.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W114 started at `2026-12-20 01:06:09` with `Get-Date`.
 - Added hidden-property filtering and forbidden-action policy fields. Filtered
   snapshots and queries omit hidden properties, hidden-property changes require
@@ -715,8 +726,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W116 should define the first focus and text-editing policy boundary for remote
-clients, keeping local TextEdit behavior independent from remote action support.
+W117 should close the remaining action lifecycle gap around host shutdown, with
+an explicit result that leaves no committed action after the host is closed.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

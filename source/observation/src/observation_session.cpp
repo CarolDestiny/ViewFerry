@@ -101,6 +101,19 @@ namespace view_ferry {
             }
             return false;
         }
+
+        bool policy_disallows_input_action(
+            const ObservationSessionAccessPolicy& policy,
+            const std::string& action) noexcept {
+            if (action == "focus") {
+                return !policy.allow_focus;
+            }
+            if (action == "set_text" || action == "text_input" ||
+                action == "set_selection") {
+                return !policy.allow_text_editing;
+            }
+            return false;
+        }
     }  // namespace
 
     ErrorCode observation_session_decide(
@@ -251,6 +264,12 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
         if (policy_forbids_action(policy, request.action)) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::ACTION_NOT_ALLOWED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        if (policy_disallows_input_action(policy, request.action)) {
             ObservationSessionActionDecision next;
             next.rejection = ObservationSessionActionRejection::ACTION_NOT_ALLOWED;
             result = next;

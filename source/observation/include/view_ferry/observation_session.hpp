@@ -77,6 +77,8 @@ namespace view_ferry {
         std::vector<ObservationIdentity> visible_controls;
         std::vector<std::string> hidden_properties;
         std::vector<std::string> forbidden_actions;
+        bool allow_focus = false;
+        bool allow_text_editing = false;
     };
 
     struct ObservationSessionActionRequest {
