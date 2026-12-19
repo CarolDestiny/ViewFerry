@@ -36,6 +36,9 @@ int main() {
     Probe button;
     MainWindows window;
     ObservationSnapshot snapshot;
+    ObservationSnapshot baseline;
+    ObservationReplica replica;
+    ObservationRevision cursor = 0;
     std::vector<ObservationChange> changes;
 
     VF_CHECK(button.set_text("ready") == ErrorCode::SUCCESS);
@@ -43,8 +46,11 @@ int main() {
     VF_CHECK(window.attach(button) == ErrorCode::SUCCESS);
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
     VF_CHECK(button.focus() == ErrorCode::SUCCESS && button.child != nullptr);
-    VF_CHECK(window.observation_snapshot(snapshot) == ErrorCode::SUCCESS &&
-             snapshot.revision == 8 && snapshot.controls.size() == 1);
+    VF_CHECK(window.observation_subscribe(baseline, cursor) ==
+                 ErrorCode::SUCCESS &&
+             cursor == 8 && baseline.revision == cursor &&
+             baseline.controls.size() == 1 &&
+             replica.apply_snapshot(baseline) == ErrorCode::SUCCESS);
 
     SendMessageW(button.child, WM_KEYDOWN, VK_SPACE, 0);
     SendMessageW(button.child, WM_KEYUP, VK_SPACE, 0);
@@ -61,6 +67,10 @@ int main() {
              changes[1].property_name == "text" &&
              changes[1].property_value == "clicked" &&
              changes[1].revision == 10);
+    for (const auto& change : changes) {
+        VF_CHECK(replica.apply_change(change) == ErrorCode::SUCCESS);
+    }
+    VF_CHECK(replica.revision() == 10);
 
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     return 0;

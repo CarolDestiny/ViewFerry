@@ -59,6 +59,8 @@ public:
     ErrorCode join() noexcept;
 
     ErrorCode observation_snapshot(ObservationSnapshot& result) const noexcept;
+    ErrorCode observation_subscribe(ObservationSnapshot& result,
+                                    ObservationRevision& cursor) const noexcept;
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;

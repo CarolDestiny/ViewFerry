@@ -59,6 +59,10 @@ ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
         ObservationSnapshot&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::observation_subscribe(
+        ObservationSnapshot&, ObservationRevision&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::observation_changes(
         ObservationRevision, std::vector<ObservationChange>&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;

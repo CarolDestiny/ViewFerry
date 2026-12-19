@@ -244,6 +244,23 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode ObservationHost::subscribe(
+        ObservationSnapshot& result, ObservationRevision& cursor) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        ObservationSnapshot next;
+        try {
+            next.revision = impl_->current_revision;
+            next.controls = impl_->controls;
+            result = std::move(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        cursor = result.revision;
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationHost::changes_since(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept {

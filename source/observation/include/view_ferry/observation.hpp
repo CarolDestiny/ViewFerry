@@ -72,6 +72,8 @@ namespace view_ferry {
         ErrorCode record_action(ObservationIdentity identity,
                                 const std::string& action,
                                 ObservationChange& change) noexcept;
+        ErrorCode subscribe(ObservationSnapshot& result,
+                            ObservationRevision& cursor) const noexcept;
         ErrorCode snapshot(ObservationSnapshot& result) const noexcept;
         ErrorCode changes_since(
             ObservationRevision after,

@@ -31,6 +31,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         control_detail::Request* request = nullptr;
         std::uint64_t generation = 0;
         ObservationSnapshot* output_observation = nullptr;
+        ObservationRevision* output_observation_cursor = nullptr;
         std::vector<ObservationChange>* output_changes = nullptr;
         ObservationRevision observation_after = 0;
         std::condition_variable condition;

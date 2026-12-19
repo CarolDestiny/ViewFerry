@@ -16,7 +16,7 @@
 
 `ObservationReplica::apply_snapshot()` 替换本地状态，并接受快照之后的下一个版本。`apply_change()` 只接受下一个连续版本。已经处理过的旧版本会被忽略。缺口、未知目标、重复身份或无效父级返回 `INVALID_STATE`，并保持副本不变。
 
-`ObservationHost::changes_since(after, result)` 按版本顺序复制保留的变化。传入大于当前版本的值会被拒绝。主机会在自身生命周期内保留这些变化，因此调用方可以先建立快照，再读取该版本之后的变化。
+`ObservationHost::subscribe(snapshot, cursor)` 会在一次操作中复制快照和精确的版本游标。调用方随后可以使用 `changes_since(cursor, result)`，并连续应用返回的每个变化。主机会在自身生命周期内保留这些变化，因此调用方完成交接期间发生的变化仍然可用。
 
 模块只保存逻辑身份和值，不保存指针、HWND、设备资源或回调。它是进程内模型，不决定线上编码或传输方式。
 

@@ -31,7 +31,7 @@
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
 | 窗口 | [`wait_closed()`](#wait_closed) | 等待原生窗口销毁 |
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
-| 观察 | [`observation_snapshot()`](#观察) | 读取当前逻辑控件树 |
+| 观察 | [`observation_subscribe()`](#观察) | 获取快照和版本游标 |
 | 观察 | [`observation_changes()`](#观察) | 读取某版本之后的变化 |
 
 ## 调用约定
@@ -83,6 +83,9 @@ public:
     ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
     ErrorCode observation_snapshot(ObservationSnapshot& result) const noexcept;
+    ErrorCode observation_subscribe(
+        ObservationSnapshot& result,
+        ObservationRevision& cursor) const noexcept;
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
@@ -192,6 +195,8 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### 观察
 
 `observation_snapshot()` 和 `observation_changes()` 为当前窗口提供进程内观察模型。它们在所属 UI 线程执行，并在请求的状态复制完成后返回。成功挂载的控件会得到主机分配的身份。控件类型来自 `Control::observation_type()`，默认值为 `"control"`。内置 Button 和 TextEdit 分别报告 `"button"` 与 `"text_edit"`。
+
+`observation_subscribe()` 会在同一个串行 UI 命令路径上获取逻辑控件树和版本游标。随后调用 `observation_changes(cursor, result)`，即可收到所有更大版本的保留变化。运行时会保留这些历史，因此基线和后续查询之间发生的变化不会丢失。在观察者上应用动作或属性记录不会调用应用回调。
 
 第一次挂载产生版本一。显式卸载，以及关闭窗口导致的销毁，都会发布 `REMOVE` 变化。`observation_changes(after, result)` 按顺序返回所有版本大于 `after` 的保留变化。传入大于当前版本的版本号返回 `INVALID_ARGUMENT`，失败时保持结果不变。当前实现会把全部进程内变化保留到 `MainWindows` 运行时析构。
 

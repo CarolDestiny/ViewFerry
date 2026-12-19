@@ -30,6 +30,7 @@ namespace view_ferry {
             case CommandType::QUERY_STATE:
                 return handle_query_state(command.state_result);
             case CommandType::QUERY_OBSERVATION_SNAPSHOT:
+            case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
             case CommandType::QUERY_OBSERVATION_CHANGES:
                 return handle_observation(command);
             case CommandType::ATTACH_CONTROL:
@@ -47,6 +48,14 @@ namespace view_ferry {
                 return ErrorCode::INVALID_ARGUMENT;
             }
             return observation.snapshot(*command.output_observation);
+        }
+        if (command.type == CommandType::QUERY_OBSERVATION_SUBSCRIBE) {
+            if (!command.output_observation ||
+                !command.output_observation_cursor) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            return observation.subscribe(*command.output_observation,
+                                         *command.output_observation_cursor);
         }
         if (!command.output_changes) {
             return ErrorCode::INVALID_ARGUMENT;

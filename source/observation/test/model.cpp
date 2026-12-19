@@ -51,6 +51,11 @@ int main() {
         change.revision == 4 && change.kind == ObservationChangeKind::ACTION);
     VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS &&
              snapshot.revision == 4 && snapshot.controls.size() == 2);
+    ObservationSnapshot baseline;
+    ObservationRevision cursor = 99;
+    VF_CHECK(host.subscribe(baseline, cursor) == ErrorCode::SUCCESS &&
+             cursor == 4 && baseline.revision == cursor &&
+             baseline.controls.size() == 2);
     std::vector<ObservationChange> history;
     VF_CHECK(host.changes_since(2, history) == ErrorCode::SUCCESS &&
              history.size() == 2 && history[0].revision == 3 &&
