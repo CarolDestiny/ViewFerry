@@ -82,6 +82,10 @@ recorded the accepted action. Invalid change kinds are rejected before the
 handler runs, and a handler error is returned to the caller without changing
 the stored observation record.
 
+Action requests carry `expected_revision`. A controller request whose expected
+revision differs from the fresh host snapshot is rejected as `STALE_STATE`
+before `record_action()` or the callback handoff runs.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

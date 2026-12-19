@@ -69,6 +69,7 @@ namespace view_ferry {
         ObservationSessionClientRole role =
             ObservationSessionClientRole::READ_ONLY;
         ObservationIdentity window = OBSERVATION_ROOT;
+        ObservationRevision expected_revision = 0;
         ObservationIdentity identity = OBSERVATION_ROOT;
         std::string action;
     };
@@ -78,6 +79,7 @@ namespace view_ferry {
         READ_ONLY,
         SHARING_DISABLED,
         WINDOW_UNAVAILABLE,
+        STALE_STATE,
         TARGET_UNAVAILABLE,
         TARGET_NOT_VISIBLE,
     };

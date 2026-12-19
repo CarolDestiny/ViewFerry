@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W66，定义操作回调交接
+- **工作单元** — W67，拒绝过期操作版本
 - **分支** — `feature/continuous-development`
-- **基准提交** — `55a6422 Record validated observation actions`
-- **状态** — 观察会话现在在逻辑动作记录后提供明确的回调交接接口。
+- **基准提交** — `11e8a98 Add observation action callback handoff`
+- **状态** — controller 操作请求现在携带预期版本，过期请求会在主机记录或回调通知前拒绝。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -221,9 +221,11 @@
 - 增加 `ObservationActionHandler` 和 `observation_session_notify_action()`。主机记录 `ACTION` 变化后才通知 handler，
   无效变化类型在 handler 运行前拒绝，handler 错误返回给调用方且不改写观察状态。
 - 扩展 `observation.session_access`，加入记录 handler、无效变化校验和 handler 错误覆盖。
+- 为操作请求增加 `expected_revision` 和 `STALE_STATE` 拒绝原因。执行适配器会在记录动作前与主机新快照比较。
+- 扩展 `observation.session_access`，验证过期请求不会改变主机版本、动作输出或回调路径。
 ## 下一工作单元
 
-W66 增加了逻辑动作记录后的回调交接。下一工作单元应在主机边界测试过期快照和回调失败，并保持已提交观察变化与业务结果分离。
+W67 增加了逻辑动作记录前的过期版本拒绝。下一工作单元应测试回调失败，并定义应用如何报告失败而不改写已提交的观察请求。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。

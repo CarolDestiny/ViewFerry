@@ -92,6 +92,10 @@ caller notifies it after recording the accepted action. A handler error is
 reported to the caller and does not rewrite the already committed logical
 observation change.
 
+Every controller request carries the revision it observed. The host compares it
+with a fresh snapshot and rejects a mismatch as `STALE_STATE` before recording
+or notifying the handler.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

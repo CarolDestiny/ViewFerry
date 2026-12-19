@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W66, define the action callback handoff
+- **Work unit** — W67, reject stale action revisions
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `55a6422 Record validated observation actions`
-- **Status** — The observation session now exposes an explicit callback handoff after a logical action is recorded.
+- **Base commit** — `11e8a98 Add observation action callback handoff`
+- **Status** — Controller action requests now carry an expected revision and stale requests are rejected before host recording or callback notification.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -281,11 +281,16 @@ The check covers the drawing, layout, control, main window, button, observation,
   observation state.
 - Extended `observation.session_access` with a recording handler, invalid
   change validation, and handler-error coverage.
+- Added `expected_revision` to action requests and the `STALE_STATE` rejection.
+  The executor compares it with a fresh host snapshot before recording an
+  action.
+- Extended `observation.session_access` to verify a stale request leaves the
+  host revision, action output, and callback path unchanged.
 ## Next work unit
 
-W66 adds the callback handoff after logical action recording. The next unit
-should test stale snapshots and callback failures at the host boundary, while
-keeping committed observation changes and application outcomes distinct.
+W67 adds stale revision rejection before logical action recording. The next
+unit should test callback failures and define how an application reports a
+failed callback without rewriting a committed observation request.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

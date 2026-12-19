@@ -186,6 +186,12 @@ namespace view_ferry {
             result = next;
             return ErrorCode::SUCCESS;
         }
+        if (request.expected_revision != snapshot.revision) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::STALE_STATE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
         if (!find_session_control(snapshot, request.identity)) {
             ObservationSessionActionDecision next;
             next.rejection = ObservationSessionActionRejection::TARGET_UNAVAILABLE;

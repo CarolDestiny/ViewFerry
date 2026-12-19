@@ -141,6 +141,7 @@ int main() {
     ObservationSessionActionRequest request;
     request.role = ObservationSessionClientRole::READ_ONLY;
     request.window = 7;
+    request.expected_revision = source.revision;
     request.identity = 2;
     request.action = "click";
     ObservationSessionActionDecision decision;
@@ -175,6 +176,7 @@ int main() {
     ObservationSessionActionRequest host_request;
     host_request.role = ObservationSessionClientRole::CONTROLLER;
     host_request.window = host_snapshot.window;
+    host_request.expected_revision = host_snapshot.revision;
     host_request.identity = button_identity;
     host_request.action = "click";
     ObservationChange action_change;
@@ -220,6 +222,7 @@ int main() {
              action_change.action == "sentinel");
 
     host_request.role = ObservationSessionClientRole::CONTROLLER;
+    host_request.expected_revision = rejected_before;
     VF_CHECK(observation_session_execute_action(
                  host, host_request, host_policy, decision, action_change) ==
              ErrorCode::SUCCESS);
@@ -227,5 +230,18 @@ int main() {
              decision.rejection ==
                  ObservationSessionActionRejection::TARGET_NOT_VISIBLE &&
              host.revision() == rejected_before);
+
+    host_request.identity = button_identity;
+    host_request.expected_revision = action_before;
+    action_change.revision = 101;
+    action_change.action = "sentinel";
+    const auto stale_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection == ObservationSessionActionRejection::STALE_STATE &&
+             host.revision() == stale_before && action_change.revision == 101 &&
+             action_change.action == "sentinel");
     return 0;
 }
