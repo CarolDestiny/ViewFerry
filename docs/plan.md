@@ -88,7 +88,8 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Define a callback handoff after logical action recording and keep handler failures separate from observation state.
 - [x] Reject controller actions carrying a stale observed revision before recording or callback notification.
 - [x] Expose callback invocation and error results without rewriting a committed observation action.
-- [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
+- [x] Define repeated callback notification as an explicit at-least-once attempt and cover it with a test.
+- [x] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 
 **Pass criteria.** The client reproduces the sample UI without the application's business logic. The host sends no window screenshots. Inspect the actual payload for a single field change and report traffic for each scenario. Set numerical bandwidth goals after the first measurements.

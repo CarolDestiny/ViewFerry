@@ -64,6 +64,10 @@
 并保存它返回的 `ErrorCode`。因此，回调出错时已经提交的动作仍然是可观察的，
 调用方可以单独报告集成失败。无效变化会保持 dispatch 结果不变，也不会调用 handler。
 
+这个边界的通知有意保持无状态，并采用至少一次尝试语义。使用同一个
+`ObservationChange` 再次调用函数会再次调用 handler。需要重试交付的应用应按变化的窗口和版本去重，
+或让 handler 本身具备幂等性。
+
 操作请求携带 `expected_revision`。如果 controller 请求的预期版本与主机新快照不同，会以 `STALE_STATE` 拒绝，
 不会运行 `record_action()` 或回调交接。
 

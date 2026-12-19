@@ -235,6 +235,16 @@ int main() {
              unchanged.callback_error == ErrorCode::OUT_OF_MEMORY &&
              handler.calls == 4);
 
+    handler.result = ErrorCode::SUCCESS;
+    ObservationSessionActionDispatchResult repeated_dispatch;
+    VF_CHECK(observation_session_notify_action(action_change, handler,
+                                               repeated_dispatch) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(repeated_dispatch.invoked &&
+             repeated_dispatch.callback_error == ErrorCode::SUCCESS &&
+             handler.calls == 5 && handler.identity == button_identity &&
+             handler.action == committed_action);
+
     ObservationIdentity secret_identity = OBSERVATION_ROOT;
     VF_CHECK(host.attach(OBSERVATION_ROOT, "secret", secret_identity,
                          host_change) == ErrorCode::SUCCESS);

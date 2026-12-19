@@ -99,6 +99,12 @@ unchanged, while a valid action with a callback error remains committed in the
 observation stream. Callback failure is therefore reported as an integration
 outcome and is not treated as a state rollback.
 
+Notification itself is stateless and uses at-least-once attempt semantics. A
+second call with the same `ObservationChange` invokes the handler again. A
+caller that retries delivery must deduplicate by the change window and revision
+or provide an idempotent handler. The session boundary does not invent a
+delivery identity or silently suppress a repeated application callback.
+
 Every controller request carries the revision it observed. The host compares it
 with a fresh snapshot and rejects a mismatch as `STALE_STATE` before recording
 or notifying the handler.

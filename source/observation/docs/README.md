@@ -88,6 +88,11 @@ a callback error therefore remains an observable committed action while the
 caller can report the integration failure separately. Invalid changes leave the
 dispatch result unchanged and never invoke the handler.
 
+Notification is intentionally stateless and at-least-once at this boundary.
+Calling the function again with the same `ObservationChange` invokes the handler
+again. Applications that retry delivery must deduplicate by the change window
+and revision, or make their handler idempotent.
+
 Action requests carry `expected_revision`. A controller request whose expected
 revision differs from the fresh host snapshot is rejected as `STALE_STATE`
 before `record_action()` or the callback handoff runs.
