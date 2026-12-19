@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W78, reconnect path bandwidth fixture
+- **Work unit** — W79, reconnect decision boundary checks
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `54f212e Measure observation subscription handoff`
-- **Status** — The fixture now compares session-selected retained changes with a fresh snapshot after the retained-history boundary moves past the cursor.
+- **Base commit** — `efe527f Measure observation reconnect paths`
+- **Status** — The measurement fixture now covers the exact retained-history boundary and verifies rejected session decisions without changing valid byte totals.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -421,11 +421,18 @@ The check covers the drawing, layout, control, main window, button, observation,
   handoff totals remain separately recorded as 137 and 249 bytes.
 - The first snapshot-size expectation was corrected after observing the longer
   `State 02` value. The final fixture and documentation agree on 54/82.
+- Added boundary assertions for the exact `first_retained_revision - 1`
+  cursor, the first cursor outside the retained range, unsupported protocol
+  versions, and unavailable windows. Rejected decisions do not encode frames.
+- Windows Debug passed 35/35 registered tests.
+- Windows Release passed 35/35 registered tests.
+- Linux Debug passed 18/18 registered tests.
+- Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W78 records both session-selected reconnect paths. The next unit should add
-invalid and boundary decision cases to the measurement fixture without mixing
-rejected requests into the valid byte totals.
+W79 records valid reconnect bytes and keeps rejected decisions out of those
+totals. The next unit should move from measurement fixtures toward a transport
+adapter boundary, while preserving the current in-memory session contract.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

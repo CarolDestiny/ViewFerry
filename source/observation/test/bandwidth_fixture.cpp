@@ -198,5 +198,30 @@ int main() {
                 reconnect_snapshot_payload_bytes);
     std::printf("bandwidth_fixture_reconnect_snapshot_frame_bytes=%zu\n",
                 frame.size());
+
+    ObservationSessionHello boundary_hello = retained_hello;
+    boundary_hello.last_revision = retained_host.first_retained_revision - 1;
+    VF_CHECK(observation_session_decide(boundary_hello, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::CHANGES);
+    boundary_hello.last_revision = retained_host.first_retained_revision - 2;
+    VF_CHECK(observation_session_decide(boundary_hello, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::SNAPSHOT);
+
+    ObservationSessionHello unsupported_version = retained_hello;
+    unsupported_version.protocol_version = 2;
+    VF_CHECK(observation_session_decide(unsupported_version, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::REJECTED &&
+             decision.rejection ==
+                 ObservationSessionRejection::UNSUPPORTED_VERSION);
+    ObservationSessionHello unavailable_window = retained_hello;
+    unavailable_window.requested_window = handoff_snapshot.window + 1;
+    VF_CHECK(observation_session_decide(unavailable_window, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::REJECTED &&
+             decision.rejection ==
+                 ObservationSessionRejection::WINDOW_UNAVAILABLE);
     return 0;
 }
