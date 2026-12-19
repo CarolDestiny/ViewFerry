@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W83, atomic host snapshot and history handoff
+- **Work unit** — W84, access-filtered transport publishing
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `fb865eb Connect observation host publisher`
-- **Status** — The host now provides one locked snapshot-and-history handoff, and the publisher uses it to build a consistent change batch during concurrent updates.
+- **Base commit** — `e3c0903 Make observation host handoff atomic`
+- **Status** — The publisher can reconstruct a viewer baseline, filter visible controls, and fall back to a filtered snapshot when hidden revisions would create a gap.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -399,6 +399,19 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 35/35 registered tests.
 - Linux Debug passed 18/18 registered tests.
 - Linux Release passed 18/18 registered tests.
+- Added `ObservationHost::snapshot_at()` by replaying the retained logical
+  change log into a replica. Future revisions are rejected without changing
+  the output snapshot.
+- Added an access-policy overload to `ObservationTransportPublisher::prepare()`.
+  Sharing-disabled sessions send an empty snapshot, while visible-control
+  sessions filter changes against the historical viewer baseline.
+- Hidden revisions now trigger a filtered snapshot fallback rather than a
+  revision gap. The transport test covers the selected control, hidden control,
+  and sharing-disabled paths.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `ObservationTransportConnection`, `ObservationTransportBatch`, and
   `ObservationTransportSink` as a transport-neutral frame delivery seam.
 - `begin()` validates complete wire frames, decision-specific frame kinds,
@@ -470,9 +483,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W83 makes the host snapshot and history handoff atomic for the publisher. The
-next unit should separate access-filtered publishing from the full-state path
-and define how a filtered change stream obtains its baseline.
+W84 adds access-filtered publishing and its historical baseline. The next unit
+should add a transport-neutral batch acknowledgment path that reconnects from
+the last applied revision without resending already acknowledged frames.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

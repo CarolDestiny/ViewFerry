@@ -47,6 +47,11 @@ namespace view_ferry {
                           ObservationTransportBatch& batch,
                           ObservationSessionDecisionResult& decision) const
             noexcept;
+        ErrorCode prepare(
+            const ObservationSessionHello& hello,
+            const ObservationSessionAccessPolicy& policy,
+            ObservationTransportBatch& batch,
+            ObservationSessionDecisionResult& decision) const noexcept;
 
     private:
         const ObservationHost* host_;

@@ -21,6 +21,8 @@
 
 `ObservationHost::subscribe(snapshot, cursor)` 会在一次操作中复制快照和精确的版本游标。调用方随后可以使用 `changes_since(cursor, result)`，并连续应用返回的每个变化。主机会在自身生命周期内保留这些变化，因此调用方完成交接期间发生的变化仍然可用。
 
+`ObservationHost::snapshot_at(revision, result)` 会根据保留的变化日志重建历史快照。访问过滤发布需要用它取得观察者真正拥有的基线，再判断一批变化是否可以继续发送。这个操作在主机锁内完成，未来版本返回 `INVALID_ARGUMENT`。
+
 `ObservationHost` 使用内部互斥量串行化公开操作。同一个主机上的并发读写会得到各自一致的结果，
 获准变化仍按主机加锁顺序获得连续版本。`ObservationReplica` 也为 `apply_snapshot()`、`apply_change()`、
 `snapshot()` 和 `revision()` 提供同样的保护。所有调用完成前，两个对象都必须保持存活。
@@ -35,6 +37,8 @@
 `ObservationTransportConnection` 是第一个与传输方式无关的交付接口。调用方根据会话决定和已经编码的观察帧构造 `ObservationTransportBatch`。`begin()` 会在复制批次前校验决定、帧类型、窗口身份、完整的线协议封装和递增的修订号顺序。`send_next()` 每次向 `ObservationTransportSink` 交付一个完整帧。sink 失败时当前帧保持待发送状态，调用方可以重试同一帧或关闭连接。所有帧成功交付后连接从 `SYNCHRONIZING` 进入 `LIVE`，后续 `acknowledge()` 记录传输层确认的最高修订号。这个接口不选择 socket、管道、线程或重试策略。
 
 `ObservationTransportPublisher` 在进程内阶段把 `ObservationHost` 接到这个接口。它接收观察者 hello，捕获当前主机快照，运行 `observation_session_decide()`，再通过一次主机加锁交接取得快照和保留变化。即使主机在准备期间推进，这个成对结果仍保持一致。访问过滤和动作权限仍由调用方在这个发布者外显式处理。
+
+接受 `ObservationSessionAccessPolicy` 的重载会在编码前过滤快照。共享关闭时，原本会继续发送变化的 prepare 调用会发送空快照。选择控件时，发布者使用 `snapshot_at(last_revision)` 作为基线过滤变化。如果隐藏版本会制造缺口，发布者会发送新的过滤快照，不会发送不完整的变化流。
 
 可复现的尺寸基线记录在[观察载荷测量](../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
 

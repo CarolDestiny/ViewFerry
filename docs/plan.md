@@ -88,6 +88,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Define a callback handoff after logical action recording and keep handler failures separate from observation state.
 - [x] Add a transport-neutral frame delivery seam with ordered validation and retry-safe sink handoff.
 - [x] Connect an in-memory `ObservationHost` publisher to the session decision and frame seam.
+- [x] Reconstruct a viewer baseline for access-filtered publishing and fall back to a filtered snapshot across hidden revisions.
 - [x] Reject controller actions carrying a stale observed revision before recording or callback notification.
 - [x] Expose callback invocation and error results without rewriting a committed observation action.
 - [x] Define repeated callback notification as an explicit at-least-once attempt and cover it with a test.

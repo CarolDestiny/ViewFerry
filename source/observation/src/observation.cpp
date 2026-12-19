@@ -374,6 +374,41 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode ObservationHost::snapshot_at(
+        ObservationRevision revision, ObservationSnapshot& result) const
+        noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (revision > impl_->current_revision) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationSnapshot initial;
+        initial.window = impl_->window_identity;
+        initial.revision = 0;
+        ObservationReplica replica;
+        if (replica.apply_snapshot(initial) != ErrorCode::SUCCESS) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        for (const auto& change : impl_->changes) {
+            if (change.revision > revision) {
+                break;
+            }
+            const auto apply_result = replica.apply_change(change);
+            if (apply_result != ErrorCode::SUCCESS) {
+                return ErrorCode::INVALID_STATE;
+            }
+        }
+        ObservationSnapshot next;
+        const auto snapshot_result = replica.snapshot(next);
+        if (snapshot_result != ErrorCode::SUCCESS) {
+            return snapshot_result;
+        }
+        result = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationHost::snapshot(
         ObservationSnapshot& result) const noexcept {
         if (!impl_) {

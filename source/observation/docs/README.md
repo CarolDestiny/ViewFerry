@@ -21,6 +21,11 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 `ObservationHost::subscribe(snapshot, cursor)` copies a snapshot and its exact revision cursor as one operation. The caller can then use `changes_since(cursor, result)` and apply every returned change consecutively. The host keeps this history in memory for its own lifetime, so changes that occur after the baseline remain available while the caller completes the handoff.
 
+`ObservationHost::snapshot_at(revision, result)` reconstructs a historical
+snapshot from the retained change log. It is used by access-filtered publishing
+to evaluate a change batch against the viewer's actual baseline. The operation
+is host-locked and returns `INVALID_ARGUMENT` for a future revision.
+
 `ObservationHost` serializes its public operations with an internal mutex. Concurrent readers and writers on the same host receive consistent individual results, and accepted changes still receive one consecutive revision in host lock order. `ObservationReplica` applies the same protection to `apply_snapshot()`, `apply_change()`, `snapshot()`, and `revision()`. Both objects must remain alive until all callers finish. Concurrent replica changes still have to arrive in consecutive revision order because the model rejects gaps.
 
 The module stores logical identities and values only. It does not store pointers, HWND values, device resources, or callbacks. It is an in-memory model and does not select a wire encoding or transport.
@@ -48,6 +53,13 @@ or the retained changes. For a change batch it reads the host snapshot again
   consistent even when the host advances while it is being prepared. Access
   filtering and action permission
 remain explicit session-layer operations around this publisher.
+
+The overload that accepts `ObservationSessionAccessPolicy` filters snapshots
+before encoding. A disabled sharing policy sends an empty snapshot on every
+prepare call that would otherwise continue changes. A selected-control policy
+filters changes against `snapshot_at(last_revision)`. If a hidden revision
+would create a gap, the publisher sends a new filtered snapshot instead of an
+incomplete change stream.
 
 The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
 

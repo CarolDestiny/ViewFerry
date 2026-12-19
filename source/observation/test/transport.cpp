@@ -159,8 +159,53 @@ int main() {
              published_decision.decision == ObservationSessionDecision::CHANGES &&
              empty_published_changes.frames.empty());
 
+    const auto restricted_baseline_revision = change.revision;
+    ObservationIdentity hidden_identity = OBSERVATION_ROOT;
+    VF_CHECK(host.attach(OBSERVATION_ROOT, "button", hidden_identity, change) ==
+             ErrorCode::SUCCESS &&
+             host.set_property(hidden_identity, "text", "hidden", change) ==
+                 ErrorCode::SUCCESS);
+    ObservationSnapshot baseline;
+    VF_CHECK(host.snapshot_at(restricted_baseline_revision, baseline) ==
+                 ErrorCode::SUCCESS &&
+             baseline.revision == restricted_baseline_revision &&
+             baseline.controls.size() == 1 &&
+             baseline.controls[0].identity == identity);
+    ObservationSessionAccessPolicy restricted_policy;
+    restricted_policy.sharing_enabled = true;
+    restricted_policy.visible_controls.push_back(identity);
+    ObservationSessionHello restricted_hello = current_hello;
+    restricted_hello.last_revision = restricted_baseline_revision;
+    ObservationTransportBatch restricted_batch;
+    VF_CHECK(publisher.prepare(restricted_hello, restricted_policy,
+                               restricted_batch, published_decision) ==
+                 ErrorCode::SUCCESS &&
+             published_decision.decision ==
+                 ObservationSessionDecision::SNAPSHOT &&
+             restricted_batch.frames.size() == 1);
+    ObservationSnapshot restricted_snapshot;
+    VF_CHECK(observation_wire_decode_snapshot(
+                 restricted_batch.frames[0].data(),
+                 restricted_batch.frames[0].size(), restricted_snapshot) ==
+                 ErrorCode::SUCCESS &&
+             restricted_snapshot.controls.size() == 1 &&
+             restricted_snapshot.controls[0].identity == identity);
+    ObservationSessionAccessPolicy disabled_policy;
+    ObservationTransportBatch disabled_batch;
+    VF_CHECK(publisher.prepare(restricted_hello, disabled_policy,
+                               disabled_batch, published_decision) ==
+                 ErrorCode::SUCCESS &&
+             published_decision.decision ==
+                 ObservationSessionDecision::SNAPSHOT &&
+             disabled_batch.frames.size() == 1);
+    ObservationSnapshot disabled_snapshot;
+    VF_CHECK(observation_wire_decode_snapshot(
+                 disabled_batch.frames[0].data(), disabled_batch.frames[0].size(),
+                 disabled_snapshot) == ErrorCode::SUCCESS &&
+             disabled_snapshot.controls.empty());
+
     ObservationSessionHello invalid_hello = current_hello;
-    invalid_hello.last_revision = change.revision + 1;
+    invalid_hello.last_revision = host.revision() + 1;
     ObservationTransportBatch rejected_batch;
     VF_CHECK(publisher.prepare(invalid_hello, rejected_batch,
                                published_decision) == ErrorCode::SUCCESS &&
