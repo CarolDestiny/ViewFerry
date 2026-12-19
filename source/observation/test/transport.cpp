@@ -268,8 +268,8 @@ int main() {
     VF_CHECK(connection.begin(empty_changes) == ErrorCode::SUCCESS &&
              connection.state() == ObservationTransportConnectionState::LIVE &&
              connection.pending_frames() == 0 &&
-             connection.last_sent_revision() == change.revision &&
-             connection.last_acknowledged_revision() == change.revision);
+             connection.last_sent_revision() == 0 &&
+             connection.last_acknowledged_revision() == 0);
     complete = false;
     VF_CHECK(connection.send_next(sink, complete) == ErrorCode::SUCCESS &&
              complete);

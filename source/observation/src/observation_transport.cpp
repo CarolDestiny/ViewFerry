@@ -206,6 +206,8 @@ namespace view_ferry {
             frames_.clear();
             revisions_.clear();
             next_frame_ = 0;
+            last_sent_revision_ = 0;
+            last_acknowledged_revision_ = 0;
             state_ = ObservationTransportConnectionState::LIVE;
             return ErrorCode::SUCCESS;
         }

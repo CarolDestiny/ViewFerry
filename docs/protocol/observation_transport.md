@@ -90,8 +90,10 @@ When the sink returns an error, the connection keeps the same frame pending and
 does not advance its cursor. A successful call advances exactly one frame. An
 empty change batch is already live because there is no frame to deliver. The
 connection exposes `NEW`, `SYNCHRONIZING`, `LIVE`, and `CLOSED` states and keeps
-the last sent and acknowledged revisions separate. This interface is a testable
-boundary for future sockets, named pipes, or embedded transports. It does not
+the last sent and acknowledged revisions separate. Beginning a new empty change
+batch clears both revision cursors because it establishes a live connection with
+no delivered frame. This interface is a testable boundary for future sockets,
+named pipes, or embedded transports. It does not
 perform host reads, authorization, retries, or application callbacks.
 
 After an acknowledgement, `make_resume_hello()` creates a session hello from
