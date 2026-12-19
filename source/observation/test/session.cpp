@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <view_ferry/observation_session.hpp>
+#include <view_ferry/observation_wire.hpp>
 
 #define VF_CHECK(expression)                                              \
     do {                                                                  \
@@ -90,6 +91,30 @@ int main() {
              !support[1].supported);
     VF_CHECK(snapshot.controls[1].type == "waveform" &&
              snapshot.controls[0].properties[0].value == "Download");
+
+    snapshot.revision = 10;
+    std::vector<std::uint8_t> frame;
+    const auto snapshot_result = observation_wire_encode_snapshot(snapshot, frame);
+    if (snapshot_result != ErrorCode::SUCCESS) {
+        std::fprintf(stderr, "snapshot encode error %u\n",
+                     static_cast<unsigned>(snapshot_result));
+        return 1;
+    }
+    VF_CHECK(frame.size() == 114);
+    const auto snapshot_wire_bytes = frame.size();
+    ObservationChange property;
+    property.window = 42;
+    property.revision = 11;
+    property.identity = 1;
+    property.kind = ObservationChangeKind::PROPERTY;
+    property.property_name = "text";
+    property.property_value = "x";
+    VF_CHECK(observation_wire_encode_change(42, property, frame) ==
+             ErrorCode::SUCCESS && frame.size() == 50);
+    const auto property_change_wire_bytes = frame.size();
+    std::printf("session_snapshot_wire_bytes=%zu\n", snapshot_wire_bytes);
+    std::printf("session_property_change_wire_bytes=%zu\n",
+                property_change_wire_bytes);
 
     ObservationSessionControlSupport previous_support = {9, true};
     support.assign(1, previous_support);

@@ -227,11 +227,14 @@ The check covers the drawing, layout, control, main window, button, observation,
   snapshot type and properties untouched.
 - Extended `observation.session` to cover supported and unknown control types
   and to verify invalid control input leaves the support result unchanged.
+- Extended the session fixture through the wire encoder. The two-control
+  snapshot is 114 bytes and a one-property change is 50 bytes, including the
+  28-byte frame header.
 ## Next work unit
 
-W57 is complete. The next unit should expose the session decision and control
-support results in a small host/viewer fixture, then measure the byte size of a
-minimal snapshot and one property change through the existing wire encoder.
+W58 is complete. The next unit should add a host-side observation publisher
+fixture that captures a snapshot and consecutive changes through one
+subscription handoff, then verify a viewer replica recovers after a gap.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
