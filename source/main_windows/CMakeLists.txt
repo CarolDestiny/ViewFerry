@@ -12,6 +12,7 @@ if(WIN32)
         src/win32_d2d1/main_windows_title.cpp
         src/win32_d2d1/main_windows_geometry.cpp
         src/win32_d2d1/main_windows_close.cpp
+        src/win32_d2d1/main_windows_observation.cpp
         src/win32_d2d1/main_windows_state.cpp
         src/win32_d2d1/main_windows_thread.cpp)
 else()
@@ -21,7 +22,8 @@ add_library(ViewFerry::main_windows ALIAS view_ferry_main_windows)
 target_include_directories(view_ferry_main_windows PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_main_windows PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_main_windows PUBLIC ViewFerry::error ViewFerry::control)
+target_link_libraries(view_ferry_main_windows PUBLIC
+    ViewFerry::error ViewFerry::control ViewFerry::observation)
 target_include_directories(view_ferry_main_windows PRIVATE ../control/src)
 if(WIN32)
     target_link_libraries(view_ferry_main_windows PUBLIC user32)
@@ -56,9 +58,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_executable(vf_control_lifecycle_test test/controls.cpp)
         target_link_libraries(vf_control_lifecycle_test PRIVATE ViewFerry::main_windows)
         add_test(NAME control.lifecycle COMMAND vf_control_lifecycle_test)
+        add_executable(vf_main_windows_observation_attachment_test
+            test/observation_attachment.cpp)
+        target_link_libraries(vf_main_windows_observation_attachment_test
+            PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.observation_attachment
+            COMMAND vf_main_windows_observation_attachment_test)
         set_tests_properties(main_windows.lifecycle main_windows.two_windows
             main_windows.repeated_lifecycle main_windows.user_close
             main_windows.creation_failure main_windows.placement control.lifecycle
+            main_windows.observation_attachment
             PROPERTIES TIMEOUT 10)
     endif()
 endif()

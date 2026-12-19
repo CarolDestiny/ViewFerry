@@ -36,6 +36,8 @@ A second genuine click should run the callback again even if the result text sta
 
 [main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses the CPU renderer as a deterministic source and presents its BGRA surface through a Direct2D HWND render target. Native platform drawing remains an explicit control-level extension.
 
+[observation](../source/observation/docs/README.md) provides the platform-independent in-process state model. `MainWindows` assigns an identity to each successful control attachment and exposes a snapshot plus retained ordered changes. This integration is still limited to logical control types and attachment removal. Geometry, text values, actions and a unique identity for each top-level window remain follow-up work.
+
 ## Proposed behavior for the first release
 
 The Win32 message loop in `MainWindows` handles window lifecycle, attachment and detachment requests. Resource management and concurrent access follow the [coding standards](coding_standards.md).
@@ -121,7 +123,7 @@ The first observation contract uses a host-assigned 64-bit attachment identity a
 - An observer applies only the next expected revision. A missing revision, a host restart, or an unknown control identity requires a fresh snapshot. A repeated revision is ignored after the first accepted application.
 - Replaying a snapshot or a property change updates observer state only. It never calls the host application callback, emits a second user action, or reuses a native window handle.
 
-This contract is an internal design target for the first in-memory observer. It does not yet expose a public wire format or transport API. The implementation should measure snapshot size, one-property change size, action record size, and resynchronization cost before choosing an encoding.
+The first in-process integration now assigns attachment identities through `MainWindows` and publishes add and remove changes on its serialized UI command path. This contract remains an internal design target for the first in-memory observer. It does not yet expose a public wire format or transport API. The implementation should measure snapshot size, one-property change size, action record size, and resynchronization cost before choosing an encoding.
 
 ### Connect remote clients
 

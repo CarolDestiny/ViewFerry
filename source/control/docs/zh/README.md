@@ -18,6 +18,7 @@
 | 可见性 | [`show()`](#可见性和启用状态) / [`hide()`](#可见性和启用状态) / [`is_visible()`](#可见性和启用状态) | 设置或查询控件可见性 |
 | 启用状态 | [`enable()`](#可见性和启用状态) / [`disable()`](#可见性和启用状态) / [`is_enabled()`](#可见性和启用状态) | 设置或查询是否分发输入回调 |
 | 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
+| 观察 | [`observation_type()`](#观察类型) | 报告逻辑控件类型 |
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
@@ -82,6 +83,10 @@ ErrorCode is_attached(bool& attached) const noexcept;
 ```
 
 可见性查询返回控件自身的设置，不代表祖先窗口当前是否使它显示在屏幕上。`is_attached()` 查询是否关联原生子窗口。
+
+### 观察类型
+
+`const char* observation_type() const noexcept` 返回进程内观察模型使用的稳定逻辑类型。基类实现返回 `"control"`。派生控件可以用静态字符串重写受保护的 `on_observation_type()` 钩子。返回的指针由控件借用，必须在控件整个生命周期内有效。
 
 ### 挂载与寿命
 

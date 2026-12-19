@@ -46,6 +46,11 @@ namespace view_ferry {
 
     void MainWindows::Impl::on_window_destroyed() noexcept {
         window = nullptr;
+        for (const auto& binding : observation_bindings) {
+            ObservationChange change;
+            observation.detach(binding.identity, change);
+        }
+        observation_bindings.clear();
         if (state == MainWindowsState::READY) {
             state = MainWindowsState::CLOSING;
         }

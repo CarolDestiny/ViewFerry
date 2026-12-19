@@ -91,9 +91,11 @@ public:
     ErrorCode invalidate() noexcept;
     ErrorCode focus() noexcept;
     ErrorCode is_focused(bool& focused) const noexcept;
+    const char* observation_type() const noexcept;
 
 protected:
     Control() noexcept;
+    virtual const char* on_observation_type() const noexcept { return "control"; }
     virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
     virtual void on_destroy() noexcept {}
     virtual void on_draw(const ControlDrawEvent&) noexcept {}

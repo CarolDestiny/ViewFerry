@@ -18,6 +18,7 @@
 | Visibility | [`show()`](#visibility-and-enabled-state) / [`hide()`](#visibility-and-enabled-state) / [`is_visible()`](#visibility-and-enabled-state) | Set or query the child's visibility |
 | Enabled state | [`enable()`](#visibility-and-enabled-state) / [`disable()`](#visibility-and-enabled-state) / [`is_enabled()`](#visibility-and-enabled-state) | Set or query whether input callbacks are enabled |
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
+| Observation | [`observation_type()`](#observation-type) | Report the logical control type |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
@@ -82,6 +83,10 @@ ErrorCode is_attached(bool& attached) const noexcept;
 ```
 
 The visibility query reports the control's own setting, not whether an ancestor currently makes it visible on screen. `is_attached()` reports whether a native child window is bound.
+
+### Observation type
+
+`const char* observation_type() const noexcept` returns the stable logical type used by the in-process observation model. The base implementation returns `"control"`. A derived control can override the protected `on_observation_type()` hook with a static string literal. The returned pointer is borrowed and must remain valid for the lifetime of the control.
 
 ### Attachment and lifetime
 

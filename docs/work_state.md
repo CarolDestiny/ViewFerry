@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W28, implement the in-process observation model
+- **Work unit** — W29, connect observation to MainWindows attachments
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `c2bfe73 Define in-process observation semantics`
-- **Status** — The new platform-independent `observation` module models host identities, snapshots, consecutive changes, action records, and replica resynchronization without invoking application callbacks.
+- **Base commit** — `1e03a59 Add in-process observation model`
+- **Status** — MainWindows now assigns observation identities to successful control attachments and exposes a UI-thread snapshot plus ordered retained changes. Explicit detachment and native window closure publish removal records.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -68,6 +68,12 @@ This page is the recovery point for continuous development. Update it at the end
 - Added the `observation` module with `ObservationHost` and `ObservationReplica`. It supports attachment and subtree removal, property changes, action records, snapshot replacement, duplicate revision suppression, and gap detection.
 - Added `observation.model` and a public-header test. The model test covers tree relationships, property and action ordering, stale updates, a missing revision, and recovery through a fresh snapshot.
 - Registered the module in the root source tree and README. The implementation remains independent of Win32, Direct2D, networking, and control callbacks.
+- Added `Control::observation_type()` with a default `control` type and built-in `button` and `text_edit` type names.
+- Added `ObservationHost::changes_since()` with retained in-memory history and invalid-future-revision checks.
+- Connected `MainWindows::attach()` and `detach()` to `ObservationHost`. A successful attachment receives a stable identity for that runtime, and the binding is removed on explicit detach or top-level window destruction.
+- Added `MainWindows::observation_snapshot()` and `observation_changes()` public queries. They use the existing serialized UI command path and keep result outputs unchanged on failure.
+- Added `main_windows.observation_attachment`, covering empty snapshots, logical type names, add/remove revisions, reattachment with a new identity, and removal caused by `close()`.
+- Updated the module, control, MainWindows and design documentation in English and Simplified Chinese. Marked the shutdown path and control-identity work as completed in the roadmap.
 
 ## Verification
 
@@ -76,7 +82,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 16 of 16 tests passed in each preset
+- Result — 20 of 20 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -89,12 +95,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, connecting the observer model to real window attachments, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Layout, property publication beyond attachment lifecycle, snapshot-to-subscription handoff, remote state synchronization, remote actions, and agent access remain roadmap work.
+- The current MainWindows snapshot uses the observation module's default window identity `1`. A unique identity allocator for multiple top-level windows remains open before transport work.
+- Observation history is retained without a size limit for the runtime lifetime. Geometry, text, enabled state, and user actions are not yet published automatically from control operations.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Connect observer identity and change publication to MainWindows attachments.
+Publish selected control properties through the MainWindows observation path.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

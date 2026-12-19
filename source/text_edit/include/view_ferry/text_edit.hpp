@@ -26,6 +26,11 @@ public:
     ErrorCode undo() noexcept;
     ErrorCode redo() noexcept;
 
+protected:
+    const char* on_observation_type() const noexcept override {
+        return "text_edit";
+    }
+
 private:
     struct Impl;
     Impl* impl_;

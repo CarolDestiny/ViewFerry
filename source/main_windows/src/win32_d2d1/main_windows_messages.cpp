@@ -29,12 +29,30 @@ namespace view_ferry {
                 return handle_geometry(command);
             case CommandType::QUERY_STATE:
                 return handle_query_state(command.state_result);
+            case CommandType::QUERY_OBSERVATION_SNAPSHOT:
+            case CommandType::QUERY_OBSERVATION_CHANGES:
+                return handle_observation(command);
             case CommandType::ATTACH_CONTROL:
             case CommandType::DETACH_CONTROL:
             case CommandType::CONTROL_REQUEST:
                 return handle_control(command);
         }
         return ErrorCode::INVALID_STATE;
+    }
+
+    ErrorCode MainWindows::Impl::handle_observation(
+        Command& command) const noexcept {
+        if (command.type == CommandType::QUERY_OBSERVATION_SNAPSHOT) {
+            if (!command.output_observation) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            return observation.snapshot(*command.output_observation);
+        }
+        if (!command.output_changes) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        return observation.changes_since(command.observation_after,
+                                         *command.output_changes);
     }
 
     LRESULT CALLBACK MainWindows::Impl::window_proc(HWND hwnd, UINT message,

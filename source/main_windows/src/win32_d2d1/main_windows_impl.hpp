@@ -5,6 +5,7 @@
 
 #include <condition_variable>
 #include <mutex>
+#include <vector>
 #include <view_ferry/main_windows.hpp>
 
 #include "control_backend.hpp"
@@ -29,6 +30,9 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         control_detail::Backend* control = nullptr;
         control_detail::Request* request = nullptr;
         std::uint64_t generation = 0;
+        ObservationSnapshot* output_observation = nullptr;
+        std::vector<ObservationChange>* output_changes = nullptr;
+        ObservationRevision observation_after = 0;
         std::condition_variable condition;
         std::mutex mutex;
         bool complete = false;
@@ -61,6 +65,13 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_title(Command& command) noexcept;
     ErrorCode handle_geometry(Command& command) noexcept;
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
+    ErrorCode handle_observation(Command& command) const noexcept;
+    struct ObservationBinding {
+        control_detail::Backend* control = nullptr;
+        ObservationIdentity identity = OBSERVATION_ROOT;
+    };
+    ObservationBinding* find_observation_binding(
+        control_detail::Backend* control) noexcept;
 
     std::condition_variable startup_condition;
     std::condition_variable closed_condition;
@@ -74,6 +85,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     // Only the UI thread reads or changes the native window and its state.
     HWND window = nullptr;
     MainWindowsState state = MainWindowsState::CONSTRUCTING;
+    ObservationHost observation;
+    std::vector<ObservationBinding> observation_bindings;
 };
 
 #endif  // VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_

@@ -31,6 +31,8 @@
 | Window | [`close()`](#close) | Request that the window begin closing |
 | Window | [`wait_closed()`](#wait_closed) | Wait until the native window has been destroyed |
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
+| Observation | [`observation_snapshot()`](#observation) | Read the current logical control tree |
+| Observation | [`observation_changes()`](#observation) | Read changes after a revision |
 
 ## Usage notes
 
@@ -80,6 +82,10 @@ public:
     ErrorCode close() noexcept;
     ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
+    ErrorCode observation_snapshot(ObservationSnapshot& result) const noexcept;
+    ErrorCode observation_changes(
+        ObservationRevision after,
+        std::vector<ObservationChange>& result) const noexcept;
     MainWindowsState state() const noexcept;
 };
 ```
@@ -182,6 +188,14 @@ Reads the client area size in pixels. Output references remain unchanged when th
 ### `join()`
 
 Waits for the window's UI thread to exit after a runtime destruction request. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine resources and the message loop have been released.
+
+### Observation
+
+`observation_snapshot()` and `observation_changes()` expose the in-process observation model for this window. They run on the owning UI thread and return after the requested state has been copied. A successfully attached control receives a host-assigned identity. Its type is the value returned by `Control::observation_type()`, which defaults to `"control"`. The built-in Button and TextEdit controls report `"button"` and `"text_edit"`.
+
+The first attachment starts at revision one. Explicit detachment and destruction caused by closing the window publish a `REMOVE` change. `observation_changes(after, result)` returns every retained change with a revision greater than `after`, in order. Passing a revision greater than the current revision returns `INVALID_ARGUMENT`. The result remains unchanged when the call fails. The current implementation keeps the complete in-memory history until the `MainWindows` runtime is destructed.
+
+Observation data contains logical identities and control types. It does not contain pointers, HWND values, device resources, or application callbacks. The default snapshot window identity is currently `1`; a multi-window identity allocator remains open before remote transport is introduced.
 
 ## Example
 

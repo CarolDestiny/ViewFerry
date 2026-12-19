@@ -44,6 +44,11 @@ namespace view_ferry {
         return result;
     }
 
+    const char* Control::observation_type() const noexcept {
+        const char* type = on_observation_type();
+        return type && type[0] != '\0' ? type : "control";
+    }
+
     ErrorCode Backend::query_attachment(Request& request) noexcept {
 #ifdef _WIN32
         request.flag = window != nullptr;

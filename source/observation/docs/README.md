@@ -16,6 +16,8 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 `ObservationReplica::apply_snapshot()` replaces its local state and accepts the next revision after the snapshot. `apply_change()` accepts the next consecutive revision. A repeated older revision is ignored. A gap, unknown target, duplicate identity, or invalid parent returns `INVALID_STATE` and leaves the replica unchanged.
 
+`ObservationHost::changes_since(after, result)` copies retained changes in revision order. It rejects a value greater than the current revision. The host keeps this history in memory for its own lifetime so a caller can establish a snapshot and then read the changes after that revision.
+
 The module stores logical identities and values only. It does not store pointers, HWND values, device resources, or callbacks. It is an in-memory model and does not select a wire encoding or transport.
 
 ## Errors and ownership

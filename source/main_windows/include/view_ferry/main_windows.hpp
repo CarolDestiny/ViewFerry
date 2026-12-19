@@ -4,9 +4,11 @@
 #define VIEW_FERRY_MAIN_WINDOWS_HPP_
 
 #include <string>
+#include <vector>
 
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/observation.hpp>
 
 namespace view_ferry {
     enum class MainWindowsState : unsigned int;
@@ -55,6 +57,11 @@ public:
     ErrorCode close() noexcept;
     ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
+
+    ErrorCode observation_snapshot(ObservationSnapshot& result) const noexcept;
+    ErrorCode observation_changes(
+        ObservationRevision after,
+        std::vector<ObservationChange>& result) const noexcept;
 
     MainWindowsState state() const noexcept;
 

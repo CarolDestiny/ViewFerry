@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W28，实现进程内观察模型
+- **工作单元** — W29，把观察模型接入 MainWindows 挂载流程
 - **分支** — `feature/continuous-development`
-- **基线提交** — `c2bfe73 Define in-process observation semantics`
-- **状态** — 新的跨平台 `observation` 模块现在可以建模主机身份、快照、连续变化、动作记录和副本重新同步，而且不会调用业务回调。
+- **基线提交** — `1e03a59 Add in-process observation model`
+- **状态** — MainWindows 现在会为成功挂载的控件分配观察身份，并通过 UI 线程快照和按顺序保留的变化对外提供观察结果。显式卸载和原生窗口关闭都会发布移除记录。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -68,6 +68,12 @@
 - 加入 `observation` 模块，提供 `ObservationHost` 和 `ObservationReplica`。支持挂载和子树移除、属性变化、动作记录、快照替换、重复版本抑制和版本缺口检测。
 - 加入 `observation.model` 和公开头文件测试。模型测试覆盖树关系、属性与动作顺序、旧更新、缺失版本，以及通过新快照恢复。
 - 在源码树和根 README 中登记该模块。实现暂时独立于 Win32、Direct2D、网络和控件回调。
+- 为 `Control` 加入 `observation_type()`，默认类型为 `control`，内置 Button 和 TextEdit 分别报告 `button` 与 `text_edit`。
+- 为 `ObservationHost` 加入 `changes_since()`，保留进程内变化历史并拒绝大于当前版本的查询。
+- 把 `MainWindows::attach()`、`detach()` 接到 `ObservationHost`。成功挂载在该运行时内获得稳定身份，显式卸载和顶级窗口销毁都会解除观察绑定。
+- 加入 `MainWindows::observation_snapshot()` 和 `observation_changes()` 公开查询。它们复用现有串行 UI 命令路径，失败时保持输出不变。
+- 加入 `main_windows.observation_attachment`，覆盖空快照、逻辑类型、新增／移除版本、重新挂载获得新身份，以及 `close()` 触发的移除。
+- 用中英文补齐模块、Control、MainWindows 和设计文档，并在路线图中勾选关闭路径和控件身份工作。
 
 ## 验证结果
 
@@ -76,7 +82,7 @@
 - 操作系统 — Windows
 - 构建预设 — `debug`、`release`
 - 生成器 — Ninja
-- 结果 — 每个预设的 16 个测试全部通过
+- 结果 — 每个预设的 20 个测试全部通过
 - 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
 检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
@@ -89,12 +95,14 @@
 - 当前覆盖的是窗口类注册失败。原生窗口分配失败和线程启动失败还需要独立的注入点或系统级测试。
 - 几何测试运行在主 Win32 后端和当前显示器拓扑上。DPI 感知选择和跨会话恢复位置仍待处理。
 - 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区、水平滚动、撤销和重做、Windows 剪贴板命令和基础 IME 组合。候选窗口定位、IME 属性、DPI 行为、字体度量、历史上限和位置恢复仍待处理。
-- 布局、把观察模型连接到真实窗口挂载、远程状态同步、远程操作和 agent 接入仍在路线图中。
+- 布局、超出挂载生命周期的属性发布、快照到订阅的交接、远程状态同步、远程操作和 agent 接入仍在路线图中。
+- 当前 MainWindows 快照使用观察模块默认的窗口身份 `1`。在接入传输前仍需为多个顶级窗口分配唯一身份。
+- 观察历史在运行时生命周期内无限保留。几何、文本、启用状态和用户动作还不会自动发布到观察流。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 ## 下一工作单元
 
-把观察身份和变化发布连接到 MainWindows 挂载流程。
+通过 MainWindows 观察路径发布选定的控件属性。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

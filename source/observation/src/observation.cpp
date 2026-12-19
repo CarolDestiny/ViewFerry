@@ -98,6 +98,7 @@ namespace view_ferry {
         ObservationIdentity next_identity = 1;
         ObservationRevision current_revision = 0;
         std::vector<ObservationControl> controls;
+        std::vector<ObservationChange> changes;
     };
 
     ObservationHost::ObservationHost() noexcept
@@ -128,19 +129,21 @@ namespace view_ferry {
             next.identity = control.identity;
             next.parent = parent;
             next.type = type;
+            if (!next_revision(impl_->current_revision, next.revision)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            impl_->changes.push_back(next);
             impl_->controls.push_back(std::move(control));
         } catch (...) {
+            if (!impl_->changes.empty() &&
+                impl_->changes.back().revision == next.revision) {
+                impl_->changes.pop_back();
+            }
             return ErrorCode::OUT_OF_MEMORY;
         }
-        ObservationRevision revision = 0;
-        if (!next_revision(impl_->current_revision, revision)) {
-            impl_->controls.pop_back();
-            return ErrorCode::INVALID_STATE;
-        }
-        impl_->current_revision = revision;
-        next.revision = revision;
         identity = next.identity;
         change = std::move(next);
+        impl_->current_revision = change.revision;
         ++impl_->next_identity;
         return ErrorCode::SUCCESS;
     }
@@ -157,13 +160,16 @@ namespace view_ferry {
         ObservationChange next;
         next.kind = ObservationChangeKind::REMOVE;
         next.identity = identity;
-        ObservationRevision revision = 0;
-        if (!next_revision(impl_->current_revision, revision)) {
+        if (!next_revision(impl_->current_revision, next.revision)) {
             return ErrorCode::INVALID_STATE;
         }
+        try {
+            impl_->changes.push_back(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         erase_subtree(impl_->controls, identity);
-        impl_->current_revision = revision;
-        next.revision = revision;
+        impl_->current_revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -184,6 +190,10 @@ namespace view_ferry {
             next.identity = identity;
             next.property_name = name;
             next.property_value = value;
+            if (!next_revision(impl_->current_revision, next.revision)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            impl_->changes.push_back(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -196,15 +206,14 @@ namespace view_ferry {
             }
             control->properties.push_back({name, value});
         } catch (...) {
+            if (!impl_->changes.empty() &&
+                impl_->changes.back().revision == next.revision) {
+                impl_->changes.pop_back();
+            }
             return ErrorCode::OUT_OF_MEMORY;
         }
     committed:
-        ObservationRevision revision = 0;
-        if (!next_revision(impl_->current_revision, revision)) {
-            return ErrorCode::INVALID_STATE;
-        }
-        impl_->current_revision = revision;
-        next.revision = revision;
+        impl_->current_revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -223,16 +232,38 @@ namespace view_ferry {
             next.kind = ObservationChangeKind::ACTION;
             next.identity = identity;
             next.action = action;
+            if (!next_revision(impl_->current_revision, next.revision)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            impl_->changes.push_back(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        ObservationRevision revision = 0;
-        if (!next_revision(impl_->current_revision, revision)) {
-            return ErrorCode::INVALID_STATE;
-        }
-        impl_->current_revision = revision;
-        next.revision = revision;
+        impl_->current_revision = next.revision;
         change = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationHost::changes_since(
+        ObservationRevision after,
+        std::vector<ObservationChange>& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (after > impl_->current_revision) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        std::vector<ObservationChange> next;
+        try {
+            for (const auto& change : impl_->changes) {
+                if (change.revision > after) {
+                    next.push_back(change);
+                }
+            }
+            result = std::move(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         return ErrorCode::SUCCESS;
     }
 

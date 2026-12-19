@@ -45,7 +45,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Implement a minimal Button with UTF-8 text, mouse and keyboard activation, cancellation, and a private Windows Direct2D appearance. Preserve the raw input and public custom-drawing APIs for later work.
 - [x] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
 - [x] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
-- [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
+- [x] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
 
 **Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely. The first Button and its tested mouse/keyboard activation path are implemented; text editing and the typed field connection remain open.
 
@@ -53,7 +53,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Demo.** Enter text before connecting an in-process observer. Then edit the text, click the button, and remove a control. The observer receives only a snapshot and change records.
 
-- [ ] Assign an identity to each control attachment. Distinguish additions, property changes, removals, and user actions.
+- [x] Assign an identity to each control attachment. Distinguish additions, property changes, removals, and user actions.
 - [ ] Keep updating during the transition from snapshot creation to subscription. Check for consecutive revisions.
 - [ ] Drop a change record and recover with a fresh snapshot. After replacing a button, verify the new button never receives a click for the old one.
 

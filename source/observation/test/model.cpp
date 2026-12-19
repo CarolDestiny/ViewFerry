@@ -51,6 +51,12 @@ int main() {
         change.revision == 4 && change.kind == ObservationChangeKind::ACTION);
     VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS &&
              snapshot.revision == 4 && snapshot.controls.size() == 2);
+    std::vector<ObservationChange> history;
+    VF_CHECK(host.changes_since(2, history) == ErrorCode::SUCCESS &&
+             history.size() == 2 && history[0].revision == 3 &&
+             history[1].revision == 4);
+    VF_CHECK(host.changes_since(5, history) == ErrorCode::INVALID_ARGUMENT &&
+             history.size() == 2);
     VF_CHECK(replica.apply_snapshot(snapshot) == ErrorCode::SUCCESS &&
              replica.revision() == 4);
 

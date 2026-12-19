@@ -22,6 +22,8 @@ namespace view_ferry {
             SET_SIZE,
             QUERY_SIZE,
             QUERY_STATE,
+            QUERY_OBSERVATION_SNAPSHOT,
+            QUERY_OBSERVATION_CHANGES,
             ATTACH_CONTROL,
             DETACH_CONTROL,
             CONTROL_REQUEST,

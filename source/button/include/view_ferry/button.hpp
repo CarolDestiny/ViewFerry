@@ -29,6 +29,9 @@ public:
 protected:
     // Called on the owner UI thread after the press has ended.
     virtual void on_click(const ButtonClickEvent& event) noexcept;
+    const char* on_observation_type() const noexcept override {
+        return "button";
+    }
 
 private:
     struct Impl;

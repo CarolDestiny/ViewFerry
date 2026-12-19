@@ -55,6 +55,14 @@ ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
     ErrorCode MainWindows::join() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::observation_snapshot(
+        ObservationSnapshot&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::observation_changes(
+        ObservationRevision, std::vector<ObservationChange>&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     MainWindowsState MainWindows::state() const noexcept {
         return MainWindowsState::EMPTY;
     }
