@@ -37,5 +37,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::text_edit ViewFerry::main_windows imm32)
         add_test(NAME text_edit.lifecycle COMMAND vf_text_edit_lifecycle_test)
         set_tests_properties(text_edit.lifecycle PROPERTIES TIMEOUT 10)
+
+        add_executable(vf_text_edit_button_connection_test
+            test/button_connection.cpp)
+        target_link_libraries(vf_text_edit_button_connection_test PRIVATE
+            ViewFerry::text_edit ViewFerry::button ViewFerry::main_windows)
+        add_test(NAME text_edit.button_connection
+            COMMAND vf_text_edit_button_connection_test)
+        set_tests_properties(text_edit.button_connection PROPERTIES TIMEOUT 10)
     endif()
 endif()

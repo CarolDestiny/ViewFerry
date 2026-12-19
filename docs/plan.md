@@ -44,7 +44,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 - [x] Implement a minimal Button with UTF-8 text, mouse and keyboard activation, cancellation, and a private Windows Direct2D appearance. Preserve the raw input and public custom-drawing APIs for later work.
 - [x] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
-- [ ] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
+- [x] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
 - [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
 
 **Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely. The first Button and its tested mouse/keyboard activation path are implemented; text editing and the typed field connection remain open.

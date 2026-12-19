@@ -52,5 +52,6 @@ Successful value changes create local history entries. `undo()` and `redo()` syn
 
 - [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
+- On Windows, [`test/button_connection.cpp`](../test/button_connection.cpp) derives a button that stores a typed `TextEdit&`, reads the field from its click callback, and verifies the callback runs on the owner UI thread without an untyped application pointer.
 
-The control now has basic text presentation, local editing, and automatic horizontal scrolling. Candidate-window placement, richer IME attributes, and undo remain separate work.
+The control now has basic text presentation, local editing, automatic horizontal scrolling, and local undo and redo. Candidate-window placement and richer IME attributes remain separate work.

@@ -19,6 +19,11 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
     add_executable(view_ferry_button_demo examples/button_demo.cpp)
     target_link_libraries(view_ferry_button_demo PRIVATE
         ViewFerry::button ViewFerry::main_windows)
+
+    add_executable(view_ferry_text_edit_button_demo
+        examples/text_edit_button_demo.cpp)
+    target_link_libraries(view_ferry_text_edit_button_demo PRIVATE
+        ViewFerry::button ViewFerry::main_windows ViewFerry::text_edit)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)

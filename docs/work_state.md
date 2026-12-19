@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W24, add undo and redo
+- **Work unit** — W25, add typed Button to TextEdit connection
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `c8030a0 Add text edit horizontal scrolling`
-- **Status** — `TextEdit` now records committed value changes locally and restores them through synchronous undo and redo operations, including Ctrl+Z and Ctrl+Y on Windows.
+- **Base commit** — `c225b12 Add text edit undo and redo`
+- **Status** — A derived Button can store a typed `TextEdit&` and read it from its click callback without an untyped application pointer.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -60,6 +60,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Added local history snapshots for text replacement, keyboard deletion, composition commits, cut, and paste. A new value change clears the redo branch, empty history returns `INVALID_STATE`, and history allocation failure leaves the edit accepted without a corresponding entry.
 - Added `KeyEvent::control` in the control contract. The Windows backend reads Control on the owning UI thread, and TextEdit maps Ctrl+Z and Ctrl+Y to the same history operations as the public methods.
 - Extended `text_edit.lifecycle` to verify public undo and redo, keyboard redo, and value restoration after each operation.
+- Added `text_edit.button_connection`. It derives a button with a typed `TextEdit&`, attaches both controls to one window, activates the button with Space, and verifies the callback reads the field on the owning UI thread.
+- Added `view_ferry_text_edit_button_demo`, which demonstrates the same typed composition pattern in a small application.
 
 ## Verification
 
@@ -81,12 +83,12 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Layout, shutdown-time callback behavior, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Connect a derived Button to a TextEdit through a typed application reference.
+Verify control detachment and callbacks that arrive during window shutdown.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
