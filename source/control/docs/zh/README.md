@@ -22,7 +22,7 @@
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
 | 焦点 | [`focus()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
-| 回调 | [`on_draw()`](#回调)、鼠标和键盘回调 | 处理重绘和原始输入事件 |
+| 回调 | [`on_draw()`](#回调)、鼠标、键盘和文本回调 | 处理重绘和原始输入事件 |
 
 ## 调用约定
 
@@ -48,6 +48,7 @@ namespace view_ferry {
     enum class MouseButton;
     struct MouseEvent;
     struct KeyEvent;
+    struct TextInputEvent;
 }  // namespace view_ferry
 ```
 
@@ -114,8 +115,11 @@ ErrorCode is_attached(bool& attached) const noexcept;
 | `void on_cancel_interaction() noexcept` | 系统取消、失焦、隐藏、禁用或销毁时清除临时交互。可能重复通知。 |
 | `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码及是否重复按下。 |
 | `void on_key_up(const KeyEvent&) noexcept` | 接收释放的 Win32 虚拟键码；`repeat` 为 `false`。 |
+| `void on_text_input(const TextInputEvent&) noexcept` | 接收从 `WM_CHAR` 解码的 Unicode 标量值，代理对会合并为一个码点。 |
 
 `MouseButton` 的值为 `NONE`、`LEFT`、`MIDDLE` 或 `RIGHT`。自定义控件解释原始输入并定义更高层语义。例如，按钮自行判断按下和释放是否构成点击；`Control` 不会合成点击事件。
+
+`TextInputEvent::code_point` 是 Unicode 标量值。控件通过原始键盘事件和文本事件分别接收输入。基类忽略文本输入，控件需要重写回调来启用它。Windows 后端丢弃没有前导代理项的低代理项，并把没有后续低代理项的高代理项报告为 U+FFFD。
 
 ## 使用示例
 

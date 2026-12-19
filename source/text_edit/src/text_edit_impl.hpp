@@ -17,6 +17,7 @@ struct view_ferry::TextEdit::Impl {
 
     control_detail::Backend& host;
     std::string value;
+    bool caret_at_end = true;
     void refresh() noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

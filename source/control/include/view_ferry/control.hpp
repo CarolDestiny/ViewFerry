@@ -3,6 +3,8 @@
 #ifndef VIEW_FERRY_CONTROL_HPP_
 #define VIEW_FERRY_CONTROL_HPP_
 
+#include <cstdint>
+
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
 
@@ -14,6 +16,7 @@ namespace view_ferry {
     enum class MouseButton;
     struct MouseEvent;
     struct KeyEvent;
+    struct TextInputEvent;
 
     namespace control_detail {
         struct Backend;
@@ -47,6 +50,10 @@ struct view_ferry::MouseEvent {
 struct view_ferry::KeyEvent {
     unsigned int key;
     bool repeat;
+};
+
+struct view_ferry::TextInputEvent {
+    std::uint32_t code_point;
 };
 
 class view_ferry::Control {
@@ -91,6 +98,7 @@ protected:
     virtual void on_cancel_interaction() noexcept {}
     virtual void on_key_down(const KeyEvent&) noexcept {}
     virtual void on_key_up(const KeyEvent&) noexcept {}
+    virtual void on_text_input(const TextInputEvent&) noexcept {}
 
 private:
     friend struct control_detail::Backend;

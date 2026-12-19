@@ -76,6 +76,7 @@ namespace view_ferry {
             bool destroying = false;
             bool painting = false;
             bool tracking_mouse = false;
+            wchar_t pending_high_surrogate = 0;
             bool accepts_input() const noexcept;
             bool contains(ControlPosition point) const noexcept;
             void track_pointer(ControlPosition point) noexcept;

@@ -18,9 +18,18 @@
         }                                                                 \
     } while (false)
 
+namespace {
+    struct Probe final : view_ferry::TextEdit {
+        HWND child = nullptr;
+
+    protected:
+        void on_focus_gained() noexcept override { child = GetFocus(); }
+    };
+}
+
 int main() {
     using namespace view_ferry;
-    TextEdit edit;
+    Probe edit;
     MainWindows window;
     const std::string initial = "before attach";
     const std::string updated = "worker update \xe4\xb8\x96\xe7\x95\x8c";
@@ -28,6 +37,7 @@ int main() {
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(edit) == ErrorCode::SUCCESS);
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
+    VF_CHECK(edit.focus() == ErrorCode::SUCCESS && edit.child != nullptr);
     Sleep(30);
 
     std::atomic<bool> worker_ok{false};
@@ -41,9 +51,18 @@ int main() {
     std::string result;
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS);
     VF_CHECK(result == updated);
+    SendMessageW(edit.child, WM_CHAR, L'!', 0);
+    SendMessageW(edit.child, WM_CHAR, L'界', 0);
+    SendMessageW(edit.child, WM_CHAR, 0xd83c, 0);
+    SendMessageW(edit.child, WM_CHAR, 0xdf0d, 0);
+    const std::string with_input = updated + "!\xe7\x95\x8c\xf0\x9f\x8c\x8d";
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == with_input);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
+             result == updated + "!\xe7\x95\x8c");
     VF_CHECK(window.detach(edit) == ErrorCode::SUCCESS);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS);
-    VF_CHECK(result == updated);
+    VF_CHECK(result == updated + "!\xe7\x95\x8c");
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     return 0;
 }

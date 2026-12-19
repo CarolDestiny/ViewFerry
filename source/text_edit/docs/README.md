@@ -33,6 +33,8 @@ After attachment, reads and writes run synchronously on the owning window thread
 
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. No caret is drawn yet.
 
+The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. There is no selection, Delete key behavior, or IME composition yet.
+
 ## Verification
 
 - [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.

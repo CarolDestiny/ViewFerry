@@ -24,6 +24,8 @@ private:
     Impl* impl_;
 
     ErrorCode on_create() noexcept final;
+    void on_key_down(const KeyEvent& event) noexcept final;
+    void on_text_input(const TextInputEvent& event) noexcept final;
 };
 
 #endif  // VIEW_FERRY_TEXT_EDIT_HPP_

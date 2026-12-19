@@ -126,6 +126,34 @@ namespace view_ferry {
                         control.on_key_up({static_cast<unsigned>(w), false});
                     }
                     return 0;
+                case WM_CHAR: {
+                    const auto unit = static_cast<wchar_t>(w);
+                    if (unit >= 0xd800 && unit <= 0xdbff) {
+                        pending_high_surrogate = unit;
+                        return 0;
+                    }
+                    std::uint32_t code_point = unit;
+                    if (unit >= 0xdc00 && unit <= 0xdfff) {
+                        if (!pending_high_surrogate) {
+                            return 0;
+                        }
+                        code_point =
+                            0x10000u +
+                            ((static_cast<std::uint32_t>(pending_high_surrogate) -
+                              0xd800u)
+                             << 10) +
+                            (static_cast<std::uint32_t>(unit) - 0xdc00u);
+                        pending_high_surrogate = 0;
+                    } else if (pending_high_surrogate) {
+                        pending_high_surrogate = 0;
+                        control.on_text_input({0xfffdu});
+                    }
+                    if (code_point <= 0x10ffffu &&
+                        !(code_point >= 0xd800u && code_point <= 0xdfffu)) {
+                        control.on_text_input({code_point});
+                    }
+                    return 0;
+                }
             }
             return DefWindowProcW(hwnd, message, w, l);
         }

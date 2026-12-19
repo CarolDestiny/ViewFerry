@@ -6,7 +6,8 @@ add_library(view_ferry_text_edit
     docs/zh/README.md
     src/text_edit.cpp
     src/text_edit_impl.hpp
-    src/text_edit_text.cpp)
+    src/text_edit_text.cpp
+    src/text_edit_input.cpp)
 add_library(ViewFerry::text_edit ALIAS view_ferry_text_edit)
 target_include_directories(view_ferry_text_edit PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")

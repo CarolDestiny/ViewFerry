@@ -22,7 +22,7 @@
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
 | Focus | [`focus()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
-| Callbacks | [`on_draw()`](#callbacks), mouse and key callbacks | Handle paint and raw input events |
+| Callbacks | [`on_draw()`](#callbacks), mouse, key and text callbacks | Handle paint and raw input events |
 
 ## Usage notes
 
@@ -48,6 +48,7 @@ namespace view_ferry {
     enum class MouseButton;
     struct MouseEvent;
     struct KeyEvent;
+    struct TextInputEvent;
 }  // namespace view_ferry
 ```
 
@@ -114,8 +115,11 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 | `void on_cancel_interaction() noexcept` | Clear transient input on system cancellation, focus loss, hide, disable or destruction. Notifications may repeat. |
 | `void on_key_down(const KeyEvent&) noexcept` | Receives the Win32 virtual key code and whether this is a repeated press. |
 | `void on_key_up(const KeyEvent&) noexcept` | Receives the released Win32 virtual key code; `repeat` is false. |
+| `void on_text_input(const TextInputEvent&) noexcept` | Receives a decoded Unicode scalar from `WM_CHAR`. Surrogate pairs arrive as one code point. |
 
 `MouseButton` is `NONE`, `LEFT`, `MIDDLE`, or `RIGHT`. A custom control interprets raw input and defines higher-level semantics. For example, a button decides whether a press/release sequence constitutes a click; `Control` does not synthesize click events.
+
+`TextInputEvent::code_point` is a Unicode scalar value. Control callbacks receive printable and control input through separate raw key and text events. The base callback ignores text input, so controls opt in by overriding it. The Windows backend drops an unmatched low surrogate and reports an unmatched high surrogate as U+FFFD.
 
 ## Example
 
