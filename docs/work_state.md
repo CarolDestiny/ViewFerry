@@ -735,10 +735,22 @@ W100 defines queue close linearization and producer-side close races.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
 
+- W118 started at `2026-12-20 01:17:35` with `Get-Date`.
+- Added the Windows-only `drawing.d2d1` test. It renders the shared rounded
+  geometry and clipping scene through an independent `ID2D1DCRenderTarget`,
+  checks BGRA colors, untouched transparency, edge alpha, and DirectWrite text
+  metrics, and keeps HWND presentation as a separate test.
+- Marked the multi-renderer visual scene roadmap item complete in both language
+  pages.
+- Windows Debug passed 39/39 registered tests.
+- Windows Release passed 39/39 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
+
 ## Next work unit
 
-The current action lifecycle roadmap is complete. The remaining roadmap work is
-the multi-renderer visual scene comparison.
+The roadmap checklist is complete. Future work should select the next product
+milestone without rewriting the completed acceptance evidence.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
