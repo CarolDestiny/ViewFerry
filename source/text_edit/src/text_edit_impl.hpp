@@ -26,10 +26,18 @@ struct view_ferry::TextEdit::Impl {
     std::size_t selection_anchor = 0;
     bool selection_extending = false;
     bool selection_reversed = false;
+    bool dragging = false;
+    std::size_t drag_anchor = 0;
     void refresh() noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+    static bool ensure_text_layout(
+        Impl& state,
+        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
+    static bool point_to_code_point(Impl& state, ControlPosition point,
+                                   std::size_t& result) noexcept;
+    static void update_drag_selection(Impl& state, ControlPosition point) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
 #endif
 };

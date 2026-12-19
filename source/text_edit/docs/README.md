@@ -10,7 +10,7 @@
 
 ## Current scope
 
-This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard editing, selection, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Mouse selection, scrolling, undo, and a richer composition candidate presentation remain open.
+This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Scrolling, undo, and a richer composition candidate presentation remain open.
 
 ## API
 
@@ -40,7 +40,7 @@ On Windows, an attached `TextEdit` draws its value with DirectWrite inside the e
 
 The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
 
-Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
+Mouse dragging uses DirectWrite hit testing to map client pixels to Unicode code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
 On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
 

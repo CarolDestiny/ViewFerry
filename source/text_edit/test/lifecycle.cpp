@@ -42,6 +42,7 @@ int main() {
     const std::string initial = "before attach";
     const std::string updated = "worker update \xe4\xb8\x96\xe7\x95\x8c";
     VF_CHECK(edit.set_text(initial) == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_size({240, 40}) == ErrorCode::SUCCESS);
     VF_CHECK(other.set_position({0, 50}) == ErrorCode::SUCCESS);
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(edit) == ErrorCode::SUCCESS);
@@ -126,6 +127,14 @@ int main() {
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == 0);
+    VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_text("abcd") == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 20));
+    SendMessageW(edit.child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(220, 20));
+    SendMessageW(edit.child, WM_LBUTTONUP, 0, MAKELPARAM(220, 20));
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == 4);
     VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
     VF_CHECK(composition_context != nullptr);

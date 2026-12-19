@@ -30,6 +30,10 @@ private:
     Impl* impl_;
 
     ErrorCode on_create() noexcept final;
+    void on_mouse_down(const MouseEvent& event) noexcept final;
+    void on_mouse_move(const MouseEvent& event) noexcept final;
+    void on_mouse_up(const MouseEvent& event) noexcept final;
+    void on_mouse_capture_lost() noexcept final;
     void on_key_down(const KeyEvent& event) noexcept final;
     void on_text_input(const TextInputEvent& event) noexcept final;
     void on_text_composition(const TextCompositionEvent& event) noexcept final;

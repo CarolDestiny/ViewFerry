@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W21, add Shift selection extension
+- **Work unit** — W22, add mouse drag selection
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a208916 Add text edit arrow movement`
-- **Status** — `KeyEvent` now carries Shift state on Windows. `TextEdit` tracks an explicit selection anchor and extends or contracts the Unicode code-point range with Shift plus either arrow.
+- **Base commit** — `19b3c05 Add shift text selection`
+- **Status** — `TextEdit` now maps left-button drag positions through DirectWrite hit testing and updates a Unicode code-point selection while the control owns mouse capture.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -53,6 +53,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Added forward Delete editing. The lifecycle test covers a caret deletion and a selected-range deletion, including restoration of the existing text state before the IME checks.
 - Added left and right arrow movement. The lifecycle test covers movement in both directions, collapse of a selected range, and restoration of the text state before the IME checks.
 - Added Shift state to `KeyEvent` and selection-anchor tracking to `TextEdit`. Existing non-shift movement and editing reset the anchor before subsequent selection extension.
+- Added mouse press, move, release, and capture-loss handling to `TextEdit`. The lifecycle test resizes the control, drags across an ASCII value, and verifies the full code-point range.
 
 ## Verification
 
@@ -79,7 +80,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Add mouse press and drag selection using the existing control pointer callbacks.
+Add horizontal scrolling for values wider than the text edit client area.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

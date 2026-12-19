@@ -175,13 +175,13 @@ namespace view_ferry {
                         control.on_key_down(
                             {static_cast<unsigned>(w),
                              (l & (1L << 30)) != 0,
-                             (GetKeyState(VK_SHIFT) & 0x8000) != 0});
+                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0});
                     }
                     return 0;
                 case WM_KEYUP:
                     if (enabled) {
                         control.on_key_up({static_cast<unsigned>(w), false,
-                                           (GetKeyState(VK_SHIFT) & 0x8000) !=
+                                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) !=
                                                0});
                     }
                     return 0;
