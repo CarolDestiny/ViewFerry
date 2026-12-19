@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W97 reviews the bounded in-process queue sink.
+W98 reviews queue consumer close-state diagnostics.
 
 ## Completed in this unit
 
@@ -540,13 +540,14 @@ W97 reviews the bounded in-process queue sink.
   batch validation and passed accepted and over-limit validation tests.
 - W96 started at `2026-12-20 00:04:31` with `Get-Date`. It added the two-frame
   complete-frame regression and passed the full Windows suites.
-- W97 started at `2026-12-20 00:10:37` with `Get-Date`.
-- Added `ObservationTransportQueueSink`, a bounded thread-safe in-process sink
-  with `send_frame()`, `pop_frame()`, `close()`, and queue metrics.
-- Added queue integration coverage for producer delivery, consumer extraction,
-  capacity rejection, close rejection, and retry-safe connection behavior.
-- Documented that the queue is a fixture and embedded-adapter utility. It does
-  not choose a socket library or define network semantics.
+- W97 started at `2026-12-20 00:10:37` with `Get-Date`. It added the bounded
+  queue sink and producer-consumer integration coverage.
+- W98 started at `2026-12-20 00:20:21` with `Get-Date`.
+- Added `ObservationTransportQueuePopResult` with `FRAME`, `EMPTY`, and
+  `CLOSED` statuses. Empty open and empty closed queues retain the same
+  `INVALID_STATE` error while exposing different recovery decisions.
+- Added output-preservation tests for both consumer failure states.
+- Updated the transport protocol pages with the queue consumer contract.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -555,9 +556,9 @@ W97 reviews the bounded in-process queue sink.
 
 ## Next work unit
 
-W98 should add a queue consumer-side closed-state result that distinguishes an
-empty open queue from an empty closed queue, while preserving output objects on
-both failures.
+W99 should add a small queue concurrency test with one producer and one
+consumer, proving that frame copies and pending-byte accounting remain
+consistent under concurrent calls.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

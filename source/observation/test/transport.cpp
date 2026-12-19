@@ -473,6 +473,13 @@ int main() {
     std::vector<std::uint8_t> queued_frame;
     VF_CHECK(queue_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
              queued_frame == first_frame && queue_sink.pending_frames() == 0);
+    ObservationTransportQueuePopResult queue_pop;
+    queued_frame = {9, 9};
+    VF_CHECK(queue_sink.pop_frame(queued_frame, queue_pop) ==
+                 ErrorCode::INVALID_STATE &&
+             queue_pop.error == ErrorCode::INVALID_STATE &&
+             queue_pop.status == ObservationTransportQueuePopStatus::EMPTY &&
+             queued_frame == std::vector<std::uint8_t>({9, 9}));
     VF_CHECK(queue_connection.send_next(queue_sink, queue_second_send) ==
                  ErrorCode::SUCCESS && queue_second_send.complete &&
              queue_sink.pending_frames() == 1);
@@ -484,6 +491,11 @@ int main() {
              queue_sink.close() == ErrorCode::INVALID_STATE &&
              queue_sink.send_frame(first_frame.data(), first_frame.size()) ==
                  ErrorCode::INVALID_STATE);
+    queued_frame = {7};
+    VF_CHECK(queue_sink.pop_frame(queued_frame, queue_pop) ==
+                 ErrorCode::INVALID_STATE &&
+             queue_pop.status == ObservationTransportQueuePopStatus::CLOSED &&
+             queued_frame == std::vector<std::uint8_t>({7}));
 
     ObservationTransportQueueSink full_sink(1, first_frame.size());
     VF_CHECK(full_sink.send_frame(first_frame.data(), first_frame.size()) ==

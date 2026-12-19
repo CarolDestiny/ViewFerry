@@ -94,6 +94,9 @@ namespace view_ferry {
         ErrorCode send_frame(const std::uint8_t* bytes,
                              std::size_t size) noexcept override;
         ErrorCode pop_frame(std::vector<std::uint8_t>& result) noexcept;
+        ErrorCode pop_frame(
+            std::vector<std::uint8_t>& result,
+            struct ObservationTransportQueuePopResult& status) noexcept;
         ErrorCode close() noexcept;
 
         bool is_closed() const noexcept;
@@ -107,6 +110,19 @@ namespace view_ferry {
         std::size_t max_bytes_;
         std::size_t pending_bytes_ = 0;
         bool closed_ = false;
+    };
+
+    enum class ObservationTransportQueuePopStatus : std::uint8_t {
+        FRAME,
+        EMPTY,
+        CLOSED,
+    };
+
+    struct ObservationTransportQueuePopResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        ObservationTransportQueuePopStatus status =
+            ObservationTransportQueuePopStatus::EMPTY;
+        std::size_t pending_frames = 0;
     };
 
     enum class ObservationTransportSendStatus : std::uint8_t {

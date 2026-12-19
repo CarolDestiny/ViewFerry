@@ -33,19 +33,38 @@ namespace view_ferry {
 
     ErrorCode ObservationTransportQueueSink::pop_frame(
         std::vector<std::uint8_t>& result) noexcept {
+        ObservationTransportQueuePopResult status;
+        return pop_frame(result, status);
+    }
+
+    ErrorCode ObservationTransportQueueSink::pop_frame(
+        std::vector<std::uint8_t>& result,
+        ObservationTransportQueuePopResult& status) noexcept {
+        ObservationTransportQueuePopResult next_status;
         std::lock_guard<std::mutex> lock(mutex_);
         if (frames_.empty()) {
-            return ErrorCode::INVALID_STATE;
+            next_status.error = ErrorCode::INVALID_STATE;
+            next_status.status =
+                closed_ ? ObservationTransportQueuePopStatus::CLOSED
+                        : ObservationTransportQueuePopStatus::EMPTY;
+            status = next_status;
+            return next_status.error;
         }
-        std::vector<std::uint8_t> next;
+        std::vector<std::uint8_t> next_frame;
         try {
-            next = std::move(frames_.front());
+            next_frame = std::move(frames_.front());
         } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+            next_status.error = ErrorCode::OUT_OF_MEMORY;
+            status = next_status;
+            status.error = ErrorCode::OUT_OF_MEMORY;
+            return status.error;
         }
-        pending_bytes_ -= next.size();
+        pending_bytes_ -= next_frame.size();
         frames_.pop_front();
-        result = std::move(next);
+        result = std::move(next_frame);
+        status = next_status;
+        status.status = ObservationTransportQueuePopStatus::FRAME;
+        status.pending_frames = frames_.size();
         return ErrorCode::SUCCESS;
     }
 

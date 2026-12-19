@@ -106,6 +106,11 @@ queue, `pop_frame()` transfers one frame to a consumer, and `close()` rejects
 future producer calls. Queue capacity failures are returned to the connection,
 which keeps the current frame pending for retry.
 
+The diagnostic `pop_frame()` overload distinguishes `FRAME`, `EMPTY`, and
+`CLOSED`. An empty open queue and an empty closed queue both return
+`INVALID_STATE`, while the status explains whether a consumer should wait or
+tear down its connection. A failed pop leaves the caller's frame unchanged.
+
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected
