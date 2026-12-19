@@ -67,6 +67,13 @@
 控件类型及已发布属性。它复用连接打开状态检查，返回 `WINDOW_UNAVAILABLE`、
 `TARGET_UNAVAILABLE` 或 `CONNECTION_CLOSED`，且不会改变主机状态。
 
+`ObservationSessionAccessPolicy::hidden_properties` 会从过滤快照和查询中移除指定属性。
+隐藏属性发生变化时，过滤变化批次会失效，调用方需要重新获取过滤快照，既不泄露数值，
+也不静默制造版本缺口。
+
+`forbidden_actions` 会用 `ACTION_NOT_ALLOWED` 拒绝匹配的 controller 请求。结构化动作结果
+会报告拒绝，不追加动作，也不调用回调。
+
 带 handler 的 `observation_session_execute_action()` 会返回
 `ObservationSessionActionResult`，其中包含接受或拒绝决定、已记录变化、`recorded` 标志、
 回调是否调用以及回调错误。回调出错会返回给调用方，但已接受的变化仍然保持提交。

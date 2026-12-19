@@ -93,6 +93,15 @@ properties. It reuses the same open-connection check and reports
 `WINDOW_UNAVAILABLE`, `TARGET_UNAVAILABLE`, or `CONNECTION_CLOSED` without
 changing host state.
 
+`ObservationSessionAccessPolicy::hidden_properties` removes named properties
+from filtered snapshots and queries. A change to a hidden property makes the
+filtered change batch invalid, requiring a new filtered snapshot instead of
+leaking the value or silently creating a revision gap.
+
+`forbidden_actions` rejects matching controller requests with
+`ACTION_NOT_ALLOWED`. The structured action result reports the rejection and
+does not append an action or invoke the callback.
+
 The handler overload of `observation_session_execute_action()` returns an
 `ObservationSessionActionResult`. It carries the accepted or rejected decision,
 the recorded change, a `recorded` flag, and callback invocation and error

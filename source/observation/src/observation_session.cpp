@@ -79,6 +79,28 @@ namespace view_ferry {
             ObservationIdentity identity) noexcept {
             return find_session_control(snapshot, identity) != nullptr;
         }
+
+        bool policy_hides_property(
+            const ObservationSessionAccessPolicy& policy,
+            const std::string& name) noexcept {
+            for (const auto& hidden : policy.hidden_properties) {
+                if (hidden == name) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool policy_forbids_action(
+            const ObservationSessionAccessPolicy& policy,
+            const std::string& action) noexcept {
+            for (const auto& forbidden : policy.forbidden_actions) {
+                if (forbidden == action) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }  // namespace
 
     ErrorCode observation_session_decide(
@@ -224,6 +246,12 @@ namespace view_ferry {
             result = next;
             return ErrorCode::SUCCESS;
         }
+        if (policy_forbids_action(policy, request.action)) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::ACTION_NOT_ALLOWED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
         ObservationSessionActionDecision next;
         next.accepted = true;
         result = next;
@@ -233,6 +261,7 @@ namespace view_ferry {
     ErrorCode observation_session_query_control(
         const ObservationHost& host,
         const ObservationSessionQueryRequest& request,
+        const ObservationSessionAccessPolicy& policy,
         ObservationSessionQueryResult& result) noexcept {
         if (request.window == OBSERVATION_ROOT ||
             request.identity == OBSERVATION_ROOT) {
@@ -256,7 +285,13 @@ namespace view_ferry {
             result = next;
             return ErrorCode::SUCCESS;
         }
-        const auto* control = find_session_control(snapshot, request.identity);
+        ObservationSnapshot visible;
+        const auto filter_result = observation_session_filter_snapshot(
+            snapshot, policy, visible);
+        if (filter_result != ErrorCode::SUCCESS) {
+            return filter_result;
+        }
+        const auto* control = find_session_control(visible, request.identity);
         if (control == nullptr) {
             next.rejection =
                 ObservationSessionQueryRejection::TARGET_UNAVAILABLE;
@@ -396,7 +431,14 @@ namespace view_ferry {
                 for (const auto& control : snapshot.controls) {
                     if (policy_selects(policy, control.identity) ||
                         policy_requires(snapshot, policy, control.identity)) {
-                        next.controls.push_back(control);
+                        ObservationControl visible_control = control;
+                        visible_control.properties.clear();
+                        for (const auto& property : control.properties) {
+                            if (!policy_hides_property(policy, property.name)) {
+                                visible_control.properties.push_back(property);
+                            }
+                        }
+                        next.controls.push_back(std::move(visible_control));
                     }
                 }
             }
@@ -482,6 +524,10 @@ namespace view_ferry {
                                                           change.identity);
                 }
                 if (!visible_change) {
+                    return ErrorCode::INVALID_STATE;
+                }
+                if (change.kind == ObservationChangeKind::PROPERTY &&
+                    policy_hides_property(policy, change.property_name)) {
                     return ErrorCode::INVALID_STATE;
                 }
                 next.push_back(change);

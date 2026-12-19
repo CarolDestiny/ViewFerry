@@ -68,6 +68,8 @@ namespace view_ferry {
     struct ObservationSessionAccessPolicy {
         bool sharing_enabled = false;
         std::vector<ObservationIdentity> visible_controls;
+        std::vector<std::string> hidden_properties;
+        std::vector<std::string> forbidden_actions;
     };
 
     struct ObservationSessionActionRequest {
@@ -90,6 +92,7 @@ namespace view_ferry {
         STALE_STATE,
         TARGET_UNAVAILABLE,
         TARGET_NOT_VISIBLE,
+        ACTION_NOT_ALLOWED,
     };
 
     struct ObservationSessionActionDecision {
@@ -167,6 +170,7 @@ namespace view_ferry {
     ErrorCode observation_session_query_control(
         const ObservationHost& host,
         const ObservationSessionQueryRequest& request,
+        const ObservationSessionAccessPolicy& policy,
         ObservationSessionQueryResult& result) noexcept;
 
     ErrorCode observation_session_execute_action(

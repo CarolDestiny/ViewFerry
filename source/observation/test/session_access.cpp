@@ -102,6 +102,21 @@ int main() {
                                                 filtered) == ErrorCode::SUCCESS);
     VF_CHECK(filtered.size() == 1 && filtered[0].revision == 13);
 
+    ObservationSessionAccessPolicy hidden_property = visible_button;
+    hidden_property.hidden_properties.push_back("text");
+    ObservationSnapshot hidden_snapshot;
+    VF_CHECK(observation_session_filter_snapshot(source, hidden_property,
+                                                 hidden_snapshot) ==
+                 ErrorCode::SUCCESS &&
+             hidden_snapshot.controls.size() == 2 &&
+             hidden_snapshot.controls[1].properties.empty());
+    std::vector<ObservationChange> hidden_property_changes;
+    hidden_property_changes.push_back(visible_change);
+    VF_CHECK(observation_session_filter_changes(
+                 source, hidden_property_changes, hidden_property, filtered) ==
+             ErrorCode::INVALID_STATE && filtered.size() == 1 &&
+             filtered[0].revision == 13);
+
     ObservationChange hidden_change = visible_change;
     hidden_change.revision = 14;
     hidden_change.identity = 3;
@@ -127,6 +142,8 @@ int main() {
     ObservationIdentity button_identity = OBSERVATION_ROOT;
     VF_CHECK(host.attach(panel_identity, "button", button_identity,
                          host_change) == ErrorCode::SUCCESS);
+    VF_CHECK(host.set_property(button_identity, "secret", "value",
+                               host_change) == ErrorCode::SUCCESS);
     ObservationSessionAccessPolicy host_policy;
     host_policy.sharing_enabled = true;
     host_policy.visible_controls.push_back(button_identity);
@@ -137,6 +154,15 @@ int main() {
     VF_CHECK(cursor == host.revision() && subscribed.controls.size() == 2 &&
              subscribed.controls[0].identity == panel_identity &&
              subscribed.controls[1].identity == button_identity);
+    ObservationSessionAccessPolicy hidden_host_policy = host_policy;
+    hidden_host_policy.hidden_properties.push_back("secret");
+    ObservationSnapshot hidden_subscribed;
+    ObservationRevision hidden_cursor = 0;
+    VF_CHECK(observation_session_subscribe(host, hidden_host_policy,
+                                           hidden_subscribed, hidden_cursor) ==
+                 ErrorCode::SUCCESS &&
+             hidden_subscribed.controls.size() == 2 &&
+             hidden_subscribed.controls[1].properties.empty());
 
     ObservationSessionActionRequest request;
     request.role = ObservationSessionClientRole::READ_ONLY;
@@ -339,17 +365,22 @@ int main() {
     query_request.window = after_detach.window;
     query_request.identity = button_identity;
     ObservationSessionQueryResult query_result;
-    VF_CHECK(observation_session_query_control(host, query_request,
+    VF_CHECK(observation_session_query_control(host, query_request, host_policy,
                                                query_result) ==
                  ErrorCode::SUCCESS &&
              query_result.found && query_result.rejection ==
                                        ObservationSessionQueryRejection::NONE &&
              query_result.control.identity == button_identity &&
              query_result.control.type == "button");
+    VF_CHECK(observation_session_query_control(host, query_request,
+                                               hidden_host_policy,
+                                               query_result) ==
+                 ErrorCode::SUCCESS && query_result.found &&
+             query_result.control.properties.empty());
     query_request.connection_state = ObservationSessionConnectionState::CLOSED;
     query_result.found = true;
     query_result.control.type = "sentinel";
-    VF_CHECK(observation_session_query_control(host, query_request,
+    VF_CHECK(observation_session_query_control(host, query_request, host_policy,
                                                query_result) ==
                  ErrorCode::SUCCESS && !query_result.found &&
              query_result.rejection ==
@@ -387,5 +418,21 @@ int main() {
              structured_result.decision.rejection ==
                  ObservationSessionActionRejection::READ_ONLY &&
              handler.calls == 0 && host.revision() == structured_before + 1);
+
+    ObservationSessionAccessPolicy forbidden_policy = host_policy;
+    forbidden_policy.forbidden_actions.push_back("click");
+    host_request.role = ObservationSessionClientRole::CONTROLLER;
+    host_request.expected_revision = host.revision();
+    structured_result.recorded = true;
+    handler.calls = 0;
+    const auto forbidden_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, forbidden_policy, handler,
+                 structured_result) == ErrorCode::SUCCESS &&
+             !structured_result.decision.accepted &&
+             structured_result.decision.rejection ==
+                 ObservationSessionActionRejection::ACTION_NOT_ALLOWED &&
+             !structured_result.recorded && !structured_result.dispatch.invoked &&
+             handler.calls == 0 && host.revision() == forbidden_before);
     return 0;
 }
