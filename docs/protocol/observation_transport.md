@@ -118,6 +118,11 @@ cursor unchanged. The caller can drain the closed queue's accepted frames and
 retry the same connection against a replacement sink. A successful replacement
 sink delivery advances the cursor normally.
 
+When a bounded queue rejects a frame because it is full, the connection reports
+`RETRY_SAME_FRAME`, increments its retry counter, and leaves the frame pending.
+After a consumer removes an earlier frame, the same `send_next()` call can be
+retried and the connection advances in order.
+
 The queue serializes producer and consumer calls with its own mutex. It keeps
 FIFO order and updates pending frame and byte counts while frames are copied in
 and removed. It does not block a consumer waiting for data. A consumer can

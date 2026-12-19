@@ -577,6 +577,31 @@ int main() {
              full_sink.send_frame(second_frame.data(), second_frame.size()) ==
                  ErrorCode::INVALID_ARGUMENT && full_sink.pending_frames() == 1);
 
+    const std::size_t pressure_bytes =
+        first_frame.size() > second_frame.size() ? first_frame.size()
+                                                 : second_frame.size();
+    ObservationTransportQueueSink pressure_sink(1, pressure_bytes);
+    ObservationTransportConnection pressure_connection;
+    VF_CHECK(pressure_connection.begin(frame_batch) == ErrorCode::SUCCESS);
+    ObservationTransportSendResult pressure_send;
+    VF_CHECK(pressure_connection.send_next(pressure_sink, pressure_send) ==
+                 ErrorCode::SUCCESS && pressure_send.pending_frames == 1 &&
+             pressure_sink.pending_frames() == 1);
+    VF_CHECK(pressure_connection.send_next(pressure_sink, pressure_send) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             pressure_send.status ==
+                 ObservationTransportSendStatus::RETRY_SAME_FRAME &&
+             pressure_send.pending_frames == 1 &&
+             pressure_connection.pending_frames() == 1 &&
+             pressure_connection.metrics().retried_frames == 1);
+    VF_CHECK(pressure_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == first_frame && pressure_sink.pending_frames() == 0);
+    VF_CHECK(pressure_connection.send_next(pressure_sink, pressure_send) ==
+                 ErrorCode::SUCCESS && pressure_send.complete &&
+             pressure_connection.pending_frames() == 0 &&
+             pressure_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == second_frame);
+
     ObservationTransportQueueSink concurrent_sink(8, 8);
     std::atomic<bool> producer_done(false);
     std::atomic<bool> concurrent_failure(false);
