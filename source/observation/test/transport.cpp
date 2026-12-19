@@ -502,5 +502,57 @@ int main() {
                  ErrorCode::SUCCESS &&
              full_sink.send_frame(second_frame.data(), second_frame.size()) ==
                  ErrorCode::INVALID_ARGUMENT && full_sink.pending_frames() == 1);
+
+    ObservationTransportQueueSink concurrent_sink(8, 8);
+    std::atomic<bool> producer_done(false);
+    std::atomic<bool> concurrent_failure(false);
+    std::vector<std::uint8_t> consumed;
+    std::thread producer([&concurrent_sink, &producer_done,
+                          &concurrent_failure]() {
+        for (unsigned index = 0; index != 256; ++index) {
+            const std::uint8_t byte = static_cast<std::uint8_t>(index);
+            for (;;) {
+                const auto result = concurrent_sink.send_frame(&byte, 1);
+                if (result == ErrorCode::SUCCESS) {
+                    break;
+                }
+                if (result != ErrorCode::INVALID_ARGUMENT) {
+                    concurrent_failure.store(true, std::memory_order_release);
+                    producer_done.store(true, std::memory_order_release);
+                    return;
+                }
+                std::this_thread::yield();
+            }
+        }
+        producer_done.store(true, std::memory_order_release);
+    });
+    std::thread consumer([&concurrent_sink, &producer_done,
+                          &concurrent_failure, &consumed]() {
+        while (!producer_done.load(std::memory_order_acquire) ||
+               concurrent_sink.pending_frames() != 0) {
+            std::vector<std::uint8_t> frame;
+            const auto result = concurrent_sink.pop_frame(frame);
+            if (result == ErrorCode::SUCCESS) {
+                if (frame.size() != 1) {
+                    concurrent_failure.store(true, std::memory_order_release);
+                    return;
+                }
+                consumed.push_back(frame[0]);
+            } else if (result != ErrorCode::INVALID_STATE) {
+                concurrent_failure.store(true, std::memory_order_release);
+                return;
+            } else {
+                std::this_thread::yield();
+            }
+        }
+    });
+    producer.join();
+    consumer.join();
+    VF_CHECK(!concurrent_failure.load(std::memory_order_acquire) &&
+             consumed.size() == 256 && concurrent_sink.pending_frames() == 0 &&
+             concurrent_sink.pending_bytes() == 0);
+    for (std::size_t index = 0; index != consumed.size(); ++index) {
+        VF_CHECK(consumed[index] == static_cast<std::uint8_t>(index));
+    }
     return 0;
 }

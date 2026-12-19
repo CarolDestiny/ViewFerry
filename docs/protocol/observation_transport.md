@@ -106,6 +106,11 @@ queue, `pop_frame()` transfers one frame to a consumer, and `close()` rejects
 future producer calls. Queue capacity failures are returned to the connection,
 which keeps the current frame pending for retry.
 
+The queue serializes producer and consumer calls with its own mutex. It keeps
+FIFO order and updates pending frame and byte counts while frames are copied in
+and removed. It does not block a consumer waiting for data. A consumer can
+retry `EMPTY` or use another event mechanism supplied by its adapter.
+
 The diagnostic `pop_frame()` overload distinguishes `FRAME`, `EMPTY`, and
 `CLOSED`. An empty open queue and an empty closed queue both return
 `INVALID_STATE`, while the status explains whether a consumer should wait or

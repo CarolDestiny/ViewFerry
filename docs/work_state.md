@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W98 reviews queue consumer close-state diagnostics.
+W99 reviews concurrent queue producer-consumer behavior.
 
 ## Completed in this unit
 
@@ -542,12 +542,15 @@ W98 reviews queue consumer close-state diagnostics.
   complete-frame regression and passed the full Windows suites.
 - W97 started at `2026-12-20 00:10:37` with `Get-Date`. It added the bounded
   queue sink and producer-consumer integration coverage.
-- W98 started at `2026-12-20 00:20:21` with `Get-Date`.
-- Added `ObservationTransportQueuePopResult` with `FRAME`, `EMPTY`, and
-  `CLOSED` statuses. Empty open and empty closed queues retain the same
-  `INVALID_STATE` error while exposing different recovery decisions.
-- Added output-preservation tests for both consumer failure states.
-- Updated the transport protocol pages with the queue consumer contract.
+- W98 started at `2026-12-20 00:20:21` with `Get-Date`. It added queue consumer
+  statuses and output-preservation tests.
+- W99 started at `2026-12-20 00:23:41` with `Get-Date`.
+- Added one-producer and one-consumer queue coverage for 256 ordered one-byte
+  frames under an eight-frame capacity.
+- The producer retries capacity pressure, the consumer retries an empty queue,
+  and the final FIFO sequence and pending-byte count are checked.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -556,9 +559,9 @@ W98 reviews queue consumer close-state diagnostics.
 
 ## Next work unit
 
-W99 should add a small queue concurrency test with one producer and one
-consumer, proving that frame copies and pending-byte accounting remain
-consistent under concurrent calls.
+W100 should add a producer-side close race test and define the exact result when
+`close()` overlaps a queued frame submission, keeping accepted frames and
+rejected submissions distinguishable.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
