@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W5, verify user-initiated close and join cleanup
+- **Work unit** — W6, verify creation failure recovery
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `621d3aa Add repeated main window lifecycle regression`
-- **Status** — User-initiated close coverage is implemented and passes Debug and Release. A posted `WM_CLOSE` destroys the native window, leaves the runtime queryable until `destruct()`, and permits a subsequent construction.
+- **Base commit** — `f5bc4c8 Test user initiated main window close`
+- **Status** — Controlled window-class collision coverage is implemented and passes Debug and Release. A failed construction returns its registration error, leaves no runtime object or window behind, and succeeds after the conflicting class is removed.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -26,6 +26,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Recorded one Debug run with user objects `1 -> 2`, GDI objects `0 -> 9`, and committed bytes `1,241,088 -> 2,084,864`. The Release run reported user objects `1 -> 2`, GDI objects `0 -> 9`, and committed bytes `1,253,376 -> 2,072,576`.
 - The resource sample shows a one-time increase in this process. It is an observation only and does not establish a leak or a stable resource budget.
 - Added `main_windows.user_close`. It records the native UI thread, posts `WM_CLOSE`, checks the `CLOSING` state and the rejected title update, then verifies `destruct()` joins the UI thread and the same object can construct again.
+- Added `main_windows.creation_failure`. It registers a conflicting class with the same name, checks `WINDOW_CLASS_REGISTRATION_FAILED`, removes the conflict, and verifies a later construction and clean destruction.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -35,7 +36,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 12 of 12 tests passed in each preset
+- Result — 13 of 13 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -43,16 +44,16 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 ## Known limitations
 
 - The first release remains a local Windows GUI library.
-- The automated two-window, repeated lifecycle, and user-close checks exist. The interactive demo has a build check, but its manual window observations are still open.
+- The automated two-window, repeated lifecycle, user-close, and creation-failure checks exist. The interactive demo has a build check, but its manual window observations are still open.
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
-- Creation-failure injection and recovery are not covered yet.
+- The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Window titles are currently the only top-level text property. Position, size, DPI behavior, and font metrics remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add a controlled window-creation failure seam for tests. Verify the returned error code, UI thread cleanup, and successful construction after the failure is removed.
+Define synchronous top-level window geometry access. Add position and client-size contracts with Win32 implementation tests, keeping the API independent of renderer details.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
