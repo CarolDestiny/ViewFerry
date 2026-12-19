@@ -63,6 +63,10 @@
 每个动作请求都携带 `OPEN` 或 `CLOSED` 连接状态。关闭连接会返回
 `CONNECTION_CLOSED`，不会记录动作，避免断连后重放业务副作用。
 
+第一个查询接口是 `observation_session_query_control()`。它接收窗口和逻辑控件身份，返回
+控件类型及已发布属性。它复用连接打开状态检查，返回 `WINDOW_UNAVAILABLE`、
+`TARGET_UNAVAILABLE` 或 `CONNECTION_CLOSED`，且不会改变主机状态。
+
 进程内执行适配器会先获取主机新快照，请求获准后才记录 `ACTION` 变化。
 版本校验和追加通过 `ObservationHost::record_action_if_revision()` 在同一个主机锁操作中完成，
 因此携带同一个预期版本的两个 controller 不会都提交动作。被拒绝请求不会推进主机版本，

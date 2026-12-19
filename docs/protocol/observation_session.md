@@ -87,6 +87,12 @@ Each action request carries an `OPEN` or `CLOSED` connection state. A closed
 connection is rejected as `CONNECTION_CLOSED` before action recording. This
 keeps a disconnect from replaying an application side effect.
 
+The first query surface is `observation_session_query_control()`. It accepts a
+window and logical control identity and returns the control type and published
+properties. It reuses the same open-connection check and reports
+`WINDOW_UNAVAILABLE`, `TARGET_UNAVAILABLE`, or `CONNECTION_CLOSED` without
+changing host state.
+
 The in-memory executor takes a fresh host snapshot and records an `ACTION`
 change only after the request is accepted. The revision check and append use
 `ObservationHost::record_action_if_revision()` as one host-locked operation, so

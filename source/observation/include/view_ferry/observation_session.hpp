@@ -98,6 +98,28 @@ namespace view_ferry {
             ObservationSessionActionRejection::NONE;
     };
 
+    struct ObservationSessionQueryRequest {
+        ObservationSessionConnectionState connection_state =
+            ObservationSessionConnectionState::OPEN;
+        ObservationIdentity window = OBSERVATION_ROOT;
+        ObservationIdentity identity = OBSERVATION_ROOT;
+    };
+
+    enum class ObservationSessionQueryRejection : std::uint8_t {
+        NONE,
+        CONNECTION_CLOSED,
+        WINDOW_UNAVAILABLE,
+        TARGET_UNAVAILABLE,
+    };
+
+    struct ObservationSessionQueryResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        ObservationSessionQueryRejection rejection =
+            ObservationSessionQueryRejection::NONE;
+        bool found = false;
+        ObservationControl control;
+    };
+
     class ObservationActionHandler {
     public:
         virtual ~ObservationActionHandler() noexcept {}
@@ -133,6 +155,11 @@ namespace view_ferry {
         const ObservationSnapshot& snapshot,
         const ObservationSessionAccessPolicy& policy,
         ObservationSessionActionDecision& result) noexcept;
+
+    ErrorCode observation_session_query_control(
+        const ObservationHost& host,
+        const ObservationSessionQueryRequest& request,
+        ObservationSessionQueryResult& result) noexcept;
 
     ErrorCode observation_session_execute_action(
         ObservationHost& host,

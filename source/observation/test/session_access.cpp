@@ -334,5 +334,26 @@ int main() {
                  ObservationSessionActionRejection::CONNECTION_CLOSED &&
              host.revision() == closed_before && action_change.revision == 103 &&
              action_change.action == "sentinel");
+
+    ObservationSessionQueryRequest query_request;
+    query_request.window = after_detach.window;
+    query_request.identity = button_identity;
+    ObservationSessionQueryResult query_result;
+    VF_CHECK(observation_session_query_control(host, query_request,
+                                               query_result) ==
+                 ErrorCode::SUCCESS &&
+             query_result.found && query_result.rejection ==
+                                       ObservationSessionQueryRejection::NONE &&
+             query_result.control.identity == button_identity &&
+             query_result.control.type == "button");
+    query_request.connection_state = ObservationSessionConnectionState::CLOSED;
+    query_result.found = true;
+    query_result.control.type = "sentinel";
+    VF_CHECK(observation_session_query_control(host, query_request,
+                                               query_result) ==
+                 ErrorCode::SUCCESS && !query_result.found &&
+             query_result.rejection ==
+                 ObservationSessionQueryRejection::CONNECTION_CLOSED &&
+             query_result.control.type.empty());
     return 0;
 }

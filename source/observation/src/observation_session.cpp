@@ -230,6 +230,49 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_session_query_control(
+        const ObservationHost& host,
+        const ObservationSessionQueryRequest& request,
+        ObservationSessionQueryResult& result) noexcept {
+        if (request.window == OBSERVATION_ROOT ||
+            request.identity == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationSessionQueryResult next;
+        if (request.connection_state ==
+            ObservationSessionConnectionState::CLOSED) {
+            next.rejection = ObservationSessionQueryRejection::CONNECTION_CLOSED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        ObservationSnapshot snapshot;
+        const auto snapshot_result = host.snapshot(snapshot);
+        if (snapshot_result != ErrorCode::SUCCESS) {
+            return snapshot_result;
+        }
+        if (request.window != snapshot.window) {
+            next.rejection =
+                ObservationSessionQueryRejection::WINDOW_UNAVAILABLE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        const auto* control = find_session_control(snapshot, request.identity);
+        if (control == nullptr) {
+            next.rejection =
+                ObservationSessionQueryRejection::TARGET_UNAVAILABLE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        try {
+            next.found = true;
+            next.control = *control;
+            result = std::move(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode observation_session_execute_action(
         ObservationHost& host,
         const ObservationSessionActionRequest& request,
