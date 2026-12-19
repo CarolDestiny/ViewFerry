@@ -60,6 +60,10 @@
 `ObservationActionHandler` 和 `observation_session_notify_action()` 单独定义回调交接。主机记录获准操作后，
 调用方再通知 handler。无效变化类型会在 handler 运行前拒绝，handler 错误返回给调用方，不改变已经保存的观察记录。
 
+传入 `ObservationSessionActionDispatchResult` 的重载还会报告 handler 是否被调用，
+并保存它返回的 `ErrorCode`。因此，回调出错时已经提交的动作仍然是可观察的，
+调用方可以单独报告集成失败。无效变化会保持 dispatch 结果不变，也不会调用 handler。
+
 操作请求携带 `expected_revision`。如果 controller 请求的预期版本与主机新快照不同，会以 `STALE_STATE` 拒绝，
 不会运行 `record_action()` 或回调交接。
 

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W67, reject stale action revisions
+- **Work unit** — W68, expose action callback outcomes
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `11e8a98 Add observation action callback handoff`
-- **Status** — Controller action requests now carry an expected revision and stale requests are rejected before host recording or callback notification.
+- **Base commit** — `329567b Reject stale observation actions`
+- **Status** — Accepted observation actions can report callback invocation and callback errors without rewriting the already committed action change.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -286,17 +286,39 @@ The check covers the drawing, layout, control, main window, button, observation,
   action.
 - Extended `observation.session_access` to verify a stale request leaves the
   host revision, action output, and callback path unchanged.
+- Added `ObservationSessionActionDispatchResult` and a three-argument
+  `observation_session_notify_action()` overload. It reports whether the handler
+  was invoked and stores the callback `ErrorCode`.
+- Kept the two-argument notification API as a compatibility wrapper over the
+  result-bearing overload.
+- Extended `observation.session_access` to verify successful dispatch, callback
+  failure, committed action preservation, and unchanged dispatch output for an
+  invalid change.
+- Updated the observation module and session protocol documents in English and
+  Simplified Chinese. The plan now records callback outcome reporting as done.
+- Focused Debug check passed `observation.session_access`.
+- Windows Debug passed 30/30 registered tests.
+- Windows Release passed 30/30 registered tests.
+- Linux Debug passed 13/13 registered tests through WSL using the existing
+  `/mnt/d/project/ViewFerry` build path.
+- Linux Release passed 13/13 registered tests through WSL using the existing
+  `/mnt/d/project/ViewFerry` build path.
+- Invalid change kind remains rejected before the handler, while a handler
+  returning `INVALID_STATE` reports that error with `invoked == true` and leaves
+  the committed `ObservationChange` unchanged.
 ## Next work unit
 
-W67 adds stale revision rejection before logical action recording. The next
-unit should test callback failures and define how an application reports a
-failed callback without rewriting a committed observation request.
+W68 adds an explicit callback dispatch result while preserving the existing
+return-code API. The next unit should define duplicate-notification semantics
+for a committed action, then test whether repeated delivery is intentionally
+allowed or requires a delivery identity.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session
-handshake. Before closing the next unit, record the exact commands, test output,
-thread observations, failure paths, and the next single work item here and in
-the Chinese page.
+handshake. The dispatch result reports one invocation attempt only. Before
+closing the next unit, record the exact commands, test output, thread
+observations, failure paths, and the next single work item here and in the
+Chinese page.
 
 ## Work unit protocol
 

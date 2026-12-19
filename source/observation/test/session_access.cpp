@@ -205,6 +205,36 @@ int main() {
              ErrorCode::INVALID_STATE);
     VF_CHECK(handler.calls == 2);
 
+    ObservationSessionActionDispatchResult dispatch;
+    dispatch.invoked = true;
+    dispatch.callback_error = ErrorCode::INVALID_ARGUMENT;
+    handler.result = ErrorCode::SUCCESS;
+    VF_CHECK(observation_session_notify_action(action_change, handler,
+                                               dispatch) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(dispatch.invoked &&
+             dispatch.callback_error == ErrorCode::SUCCESS &&
+             handler.calls == 3);
+    const auto committed_revision = action_change.revision;
+    const auto committed_action = action_change.action;
+    handler.result = ErrorCode::INVALID_STATE;
+    VF_CHECK(observation_session_notify_action(action_change, handler,
+                                               dispatch) ==
+             ErrorCode::INVALID_STATE);
+    VF_CHECK(dispatch.invoked &&
+             dispatch.callback_error == ErrorCode::INVALID_STATE &&
+             action_change.revision == committed_revision &&
+             action_change.action == committed_action && handler.calls == 4);
+    ObservationSessionActionDispatchResult unchanged;
+    unchanged.invoked = true;
+    unchanged.callback_error = ErrorCode::OUT_OF_MEMORY;
+    VF_CHECK(observation_session_notify_action(invalid_action, handler,
+                                               unchanged) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(unchanged.invoked &&
+             unchanged.callback_error == ErrorCode::OUT_OF_MEMORY &&
+             handler.calls == 4);
+
     ObservationIdentity secret_identity = OBSERVATION_ROOT;
     VF_CHECK(host.attach(OBSERVATION_ROOT, "secret", secret_identity,
                          host_change) == ErrorCode::SUCCESS);

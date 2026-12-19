@@ -82,6 +82,12 @@ recorded the accepted action. Invalid change kinds are rejected before the
 handler runs, and a handler error is returned to the caller without changing
 the stored observation record.
 
+The overload that accepts `ObservationSessionActionDispatchResult` also reports
+whether the handler was invoked and stores its `ErrorCode`. A valid action with
+a callback error therefore remains an observable committed action while the
+caller can report the integration failure separately. Invalid changes leave the
+dispatch result unchanged and never invoke the handler.
+
 Action requests carry `expected_revision`. A controller request whose expected
 revision differs from the fresh host snapshot is rejected as `STALE_STATE`
 before `record_action()` or the callback handoff runs.

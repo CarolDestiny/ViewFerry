@@ -264,11 +264,23 @@ namespace view_ferry {
     ErrorCode observation_session_notify_action(
         const ObservationChange& change,
         ObservationActionHandler& handler) noexcept {
+        ObservationSessionActionDispatchResult result;
+        return observation_session_notify_action(change, handler, result);
+    }
+
+    ErrorCode observation_session_notify_action(
+        const ObservationChange& change,
+        ObservationActionHandler& handler,
+        ObservationSessionActionDispatchResult& result) noexcept {
         if (change.kind != ObservationChangeKind::ACTION ||
             change.identity == OBSERVATION_ROOT || change.action.empty()) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-        return handler.on_action(change.identity, change.action);
+        ObservationSessionActionDispatchResult next;
+        next.invoked = true;
+        next.callback_error = handler.on_action(change.identity, change.action);
+        result = next;
+        return next.callback_error;
     }
 
     ErrorCode observation_session_filter_snapshot(

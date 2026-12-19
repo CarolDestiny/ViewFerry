@@ -66,6 +66,11 @@
 回调交接使用明确的 `ObservationActionHandler` 接口。调用方记录获准操作后再通知它，handler 错误返回给调用方，
 不会改写已经提交的逻辑观察变化。
 
+需要明确交接结果的调用方可以使用带有
+`ObservationSessionActionDispatchResult` 的重载。它记录 handler 是否被调用以及
+回调返回的 `ErrorCode`。无效变化保持该结果不变，合法动作即使回调出错也仍保留在
+观察流中。回调失败被视为集成结果，不会触发状态回滚。
+
 每个 controller 请求都携带它看到的版本。主机会把它与新快照比较，版本不一致时以 `STALE_STATE` 拒绝，
 不会记录操作，也不会通知 handler。
 

@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W67，拒绝过期操作版本
+- **工作单元** — W68，暴露动作回调结果
 - **分支** — `feature/continuous-development`
-- **基准提交** — `11e8a98 Add observation action callback handoff`
-- **状态** — controller 操作请求现在携带预期版本，过期请求会在主机记录或回调通知前拒绝。
+- **基准提交** — `329567b Reject stale observation actions`
+- **状态** — 已接受的观察动作现在可以报告回调是否调用及回调错误，同时不改写已经提交的动作变化。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -223,12 +223,26 @@
 - 扩展 `observation.session_access`，加入记录 handler、无效变化校验和 handler 错误覆盖。
 - 为操作请求增加 `expected_revision` 和 `STALE_STATE` 拒绝原因。执行适配器会在记录动作前与主机新快照比较。
 - 扩展 `observation.session_access`，验证过期请求不会改变主机版本、动作输出或回调路径。
+- 增加 `ObservationSessionActionDispatchResult` 和带三个参数的
+  `observation_session_notify_action()` 重载，报告 handler 是否被调用并保存回调 `ErrorCode`。
+- 保留两个参数的通知接口，并让它复用带结果的重载。
+- 扩展 `observation.session_access`，覆盖成功交接、回调失败、已提交动作保持不变，以及无效变化时 dispatch 输出保持不变。
+- 用英文和简体中文更新观察模块文档和会话协议文档，路线图也记录回调结果报告已经完成。
+- 定向 Debug 检查通过 `observation.session_access`。
+- Windows Debug 完整注册测试通过 30/30。
+- Windows Release 完整注册测试通过 30/30。
+- Linux Debug 通过 WSL 使用已有的 `/mnt/d/project/ViewFerry` 构建路径，完整测试通过 13/13。
+- Linux Release 通过 WSL 使用已有的 `/mnt/d/project/ViewFerry` 构建路径，完整测试通过 13/13。
+- 无效变化类型仍会在 handler 运行前拒绝。handler 返回 `INVALID_STATE` 时报告该错误并令
+  `invoked == true`，已提交的 `ObservationChange` 保持不变。
 ## 下一工作单元
 
-W67 增加了逻辑动作记录前的过期版本拒绝。下一工作单元应测试回调失败，并定义应用如何报告失败而不改写已提交的观察请求。
+W68 增加了明确的回调 dispatch 结果，同时保留原有返回码接口。下一单元应定义已提交动作的重复通知语义，
+再测试重复交付是有意允许，还是需要加入交付身份。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
-下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
+dispatch 结果只报告一次调用尝试。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，
+并同步更新本页英文版本。
 
 ## 工作单元流程
 

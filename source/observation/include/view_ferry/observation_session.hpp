@@ -98,6 +98,11 @@ namespace view_ferry {
                                     const std::string& action) noexcept = 0;
     };
 
+    struct ObservationSessionActionDispatchResult {
+        bool invoked = false;
+        ErrorCode callback_error = ErrorCode::SUCCESS;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -131,6 +136,11 @@ namespace view_ferry {
     ErrorCode observation_session_notify_action(
         const ObservationChange& change,
         ObservationActionHandler& handler) noexcept;
+
+    ErrorCode observation_session_notify_action(
+        const ObservationChange& change,
+        ObservationActionHandler& handler,
+        ObservationSessionActionDispatchResult& result) noexcept;
 
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,

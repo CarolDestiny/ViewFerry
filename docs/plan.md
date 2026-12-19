@@ -87,6 +87,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Record an accepted action in host order while keeping rejected requests out of the observation action stream.
 - [x] Define a callback handoff after logical action recording and keep handler failures separate from observation state.
 - [x] Reject controller actions carrying a stale observed revision before recording or callback notification.
+- [x] Expose callback invocation and error results without rewriting a committed observation action.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

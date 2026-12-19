@@ -92,6 +92,13 @@ caller notifies it after recording the accepted action. A handler error is
 reported to the caller and does not rewrite the already committed logical
 observation change.
 
+Callers that need an explicit dispatch outcome can use the overload returning
+`ObservationSessionActionDispatchResult`. It records whether the handler was
+invoked and the callback `ErrorCode`. An invalid change leaves that result
+unchanged, while a valid action with a callback error remains committed in the
+observation stream. Callback failure is therefore reported as an integration
+outcome and is not treated as a state rollback.
+
 Every controller request carries the revision it observed. The host compares it
 with a fresh snapshot and rejects a mismatch as `STALE_STATE` before recording
 or notifying the handler.
