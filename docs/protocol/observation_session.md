@@ -90,6 +90,10 @@ two controllers with the same expected revision cannot both commit an action.
 Rejected requests do not advance the host revision. Application callbacks
 remain a later integration step.
 
+If a control is detached after a viewer's baseline was created, a request using
+the current revision is rejected as `TARGET_UNAVAILABLE`. The executor leaves
+the caller's change output untouched and does not append a host action.
+
 The callback handoff is an explicit `ObservationActionHandler` interface. The
 caller notifies it after recording the accepted action. A handler error is
 reported to the caller and does not rewrite the already committed logical

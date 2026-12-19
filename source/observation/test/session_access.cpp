@@ -302,5 +302,22 @@ int main() {
              decision.rejection == ObservationSessionActionRejection::STALE_STATE &&
              host.revision() == stale_before && action_change.revision == 101 &&
              action_change.action == "sentinel");
+
+    VF_CHECK(host.detach(secret_identity, host_change) == ErrorCode::SUCCESS);
+    ObservationSnapshot after_detach;
+    VF_CHECK(host.snapshot(after_detach) == ErrorCode::SUCCESS);
+    host_request.identity = secret_identity;
+    host_request.expected_revision = after_detach.revision;
+    action_change.revision = 102;
+    action_change.action = "sentinel";
+    const auto unavailable_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection ==
+                 ObservationSessionActionRejection::TARGET_UNAVAILABLE &&
+             host.revision() == unavailable_before &&
+             action_change.revision == 102 && action_change.action == "sentinel");
     return 0;
 }

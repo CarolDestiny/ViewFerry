@@ -556,6 +556,14 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W108 started at `2026-12-20 00:52:02` with `Get-Date`.
+- Added a detached-target action regression. After the host removes a control,
+  a request using the current revision returns `TARGET_UNAVAILABLE`, preserves
+  the caller's change output, and leaves the host revision unchanged.
+- Windows Debug passed 37/37 registered tests.
+- Windows Release passed 37/37 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W107 started at `2026-12-20 00:50:47` with `Get-Date`.
 - Expanded `observation.session_concurrency` from two competing controllers to
   32 concurrent requests. Exactly one action is accepted at the host revision,
@@ -632,8 +640,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W108 should add explicit stale-target and disconnected-request coverage around
-the session action boundary without changing host state.
+W109 should add explicit action rejection coverage for a closed session boundary
+once a connection lifecycle type exists. The current session API has no
+disconnect state, so this remains an open integration item.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
