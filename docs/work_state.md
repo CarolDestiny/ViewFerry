@@ -50,7 +50,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests currently use the primary Win32 backend. DPI scaling, multi-monitor coordinate policy, and restoration of placement across sessions remain open.
-- Window titles are currently the only top-level text property. Position, size, DPI behavior, and font metrics remain open work.
+- Window titles and basic position/size are available. DPI behavior, multi-monitor policy, and font metrics remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
