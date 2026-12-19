@@ -55,6 +55,16 @@ namespace view_ferry {
         bool supported = false;
     };
 
+    enum class ObservationSessionClientRole : std::uint8_t {
+        READ_ONLY,
+        CONTROLLER,
+    };
+
+    struct ObservationSessionAccessPolicy {
+        bool sharing_enabled = false;
+        std::vector<ObservationIdentity> visible_controls;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -68,6 +78,14 @@ namespace view_ferry {
         const ObservationSnapshot& snapshot,
         const std::vector<std::string>& supported_types,
         std::vector<ObservationSessionControlSupport>& result) noexcept;
+
+    bool observation_session_role_can_act(
+        ObservationSessionClientRole role) noexcept;
+
+    ErrorCode observation_session_filter_snapshot(
+        const ObservationSnapshot& snapshot,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSnapshot& result) noexcept;
 }  // namespace view_ferry
 
 #endif  // VIEW_FERRY_OBSERVATION_SESSION_HPP_

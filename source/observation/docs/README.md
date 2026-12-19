@@ -44,6 +44,17 @@ can be shown as a placeholder without losing inspectable state. Invalid
 control identities or empty types return `INVALID_ARGUMENT` and leave the
 result vector unchanged.
 
+`ObservationSessionAccessPolicy` keeps sharing opt-in at the session boundary.
+`observation_session_filter_snapshot()` returns an empty control tree while
+sharing is disabled. When sharing is enabled, an empty `visible_controls` list
+means all controls. A non-empty list selects controls by identity and includes
+their ancestors so the resulting tree remains valid. Invalid or duplicate
+identities return `INVALID_ARGUMENT` without changing the result. The policy
+is an in-memory boundary and does not authorize transport connections.
+
+`ObservationSessionClientRole::READ_ONLY` cannot act. The controller role is a
+permission decision only. No action channel is implemented by this module.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

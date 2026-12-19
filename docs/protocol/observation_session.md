@@ -57,6 +57,19 @@ Capability names are advisory for presentation. They do not grant permission
 to invoke actions. The first session has no viewer action messages, so every
 viewer is read-only.
 
+## Sharing policy
+
+Sharing is an explicit host decision. A host may keep the session disabled, or
+enable it and select visible controls by identity. Selecting a child also
+includes its ancestors so the viewer receives a valid control tree. An empty
+selection after enabling sharing means all controls. The policy filters logical
+snapshots and does not expose a hidden control through a screenshot.
+
+The in-memory model distinguishes `READ_ONLY` and `CONTROLLER` roles. A
+read-only role never passes the action-permission check. The controller role
+only records a future permission decision. This stage still has no remote
+action channel and does not execute actions.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

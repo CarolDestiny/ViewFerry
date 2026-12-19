@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <cstdio>
+#include <vector>
+#include <view_ferry/observation_session.hpp>
+
+#define VF_CHECK(expression)                                              \
+    do {                                                                  \
+        if (!(expression)) {                                              \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #expression); \
+            return 1;                                                     \
+        }                                                                 \
+    } while (false)
+
+int main() {
+    using namespace view_ferry;
+    ObservationSnapshot source;
+    source.window = 7;
+    source.revision = 12;
+    source.controls.push_back({1, OBSERVATION_ROOT, "panel", {}});
+    source.controls.push_back({2, 1, "button", {{"text", "Run"}}});
+    source.controls.push_back({3, 1, "secret", {{"text", "Hidden"}}});
+
+    ObservationSnapshot result;
+    result.window = 99;
+    result.controls.push_back({9, OBSERVATION_ROOT, "old", {}});
+    ObservationSessionAccessPolicy disabled;
+    VF_CHECK(observation_session_filter_snapshot(source, disabled, result) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(result.window == 7 && result.revision == 12 &&
+             result.controls.empty());
+
+    ObservationSessionAccessPolicy selected;
+    selected.sharing_enabled = true;
+    selected.visible_controls.push_back(2);
+    VF_CHECK(observation_session_filter_snapshot(source, selected, result) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(result.controls.size() == 2 && result.controls[0].identity == 1 &&
+             result.controls[1].identity == 2 &&
+             result.controls[1].properties[0].value == "Run");
+
+    selected.visible_controls.clear();
+    VF_CHECK(observation_session_filter_snapshot(source, selected, result) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(result.controls.size() == 3);
+
+    ObservationSessionAccessPolicy invalid = selected;
+    invalid.visible_controls.push_back(OBSERVATION_ROOT);
+    const auto previous = result;
+    VF_CHECK(observation_session_filter_snapshot(source, invalid, result) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(result.controls.size() == previous.controls.size() &&
+             result.window == previous.window);
+
+    invalid.visible_controls.clear();
+    invalid.visible_controls.push_back(2);
+    invalid.visible_controls.push_back(2);
+    VF_CHECK(observation_session_filter_snapshot(source, invalid, result) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(result.controls.size() == previous.controls.size());
+
+    invalid.visible_controls.clear();
+    invalid.visible_controls.push_back(42);
+    VF_CHECK(observation_session_filter_snapshot(source, invalid, result) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(result.controls.size() == previous.controls.size());
+
+    VF_CHECK(!observation_session_role_can_act(
+        ObservationSessionClientRole::READ_ONLY));
+    VF_CHECK(observation_session_role_can_act(
+        ObservationSessionClientRole::CONTROLLER));
+    return 0;
+}

@@ -5,6 +5,75 @@
 #include <utility>
 
 namespace view_ferry {
+    namespace {
+        const ObservationControl* find_session_control(
+            const ObservationSnapshot& snapshot,
+            ObservationIdentity identity) noexcept {
+            for (const auto& control : snapshot.controls) {
+                if (control.identity == identity) {
+                    return &control;
+                }
+            }
+            return nullptr;
+        }
+
+        bool valid_session_snapshot(
+            const ObservationSnapshot& snapshot) noexcept {
+            if (snapshot.window == OBSERVATION_ROOT) {
+                return false;
+            }
+            for (std::size_t i = 0; i < snapshot.controls.size(); ++i) {
+                const auto& control = snapshot.controls[i];
+                if (control.identity == OBSERVATION_ROOT ||
+                    control.type.empty() ||
+                    (control.parent != OBSERVATION_ROOT &&
+                     !find_session_control(snapshot, control.parent))) {
+                    return false;
+                }
+                for (std::size_t j = 0; j < i; ++j) {
+                    if (snapshot.controls[j].identity == control.identity) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        bool policy_selects(
+            const ObservationSessionAccessPolicy& policy,
+            ObservationIdentity identity) noexcept {
+            if (policy.visible_controls.empty()) {
+                return true;
+            }
+            for (const auto selected : policy.visible_controls) {
+                if (selected == identity) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool policy_requires(
+            const ObservationSnapshot& snapshot,
+            const ObservationSessionAccessPolicy& policy,
+            ObservationIdentity identity) noexcept {
+            for (const auto selected : policy.visible_controls) {
+                const ObservationControl* control =
+                    find_session_control(snapshot, selected);
+                while (control) {
+                    if (control->identity == identity) {
+                        return true;
+                    }
+                    if (control->parent == OBSERVATION_ROOT) {
+                        break;
+                    }
+                    control = find_session_control(snapshot, control->parent);
+                }
+            }
+            return false;
+        }
+    }  // namespace
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -77,6 +146,50 @@ namespace view_ferry {
                 next.push_back(support);
             }
             result.swap(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    bool observation_session_role_can_act(
+        ObservationSessionClientRole role) noexcept {
+        return role == ObservationSessionClientRole::CONTROLLER;
+    }
+
+    ErrorCode observation_session_filter_snapshot(
+        const ObservationSnapshot& snapshot,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSnapshot& result) noexcept {
+        if (!valid_session_snapshot(snapshot)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        for (std::size_t i = 0; i < policy.visible_controls.size(); ++i) {
+            const auto identity = policy.visible_controls[i];
+            if (identity == OBSERVATION_ROOT ||
+                !find_session_control(snapshot, identity)) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            for (std::size_t j = 0; j < i; ++j) {
+                if (policy.visible_controls[j] == identity) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+            }
+        }
+
+        ObservationSnapshot next;
+        try {
+            next.window = snapshot.window;
+            next.revision = snapshot.revision;
+            if (policy.sharing_enabled) {
+                for (const auto& control : snapshot.controls) {
+                    if (policy_selects(policy, control.identity) ||
+                        policy_requires(snapshot, policy, control.identity)) {
+                        next.controls.push_back(control);
+                    }
+                }
+            }
+            result = std::move(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }

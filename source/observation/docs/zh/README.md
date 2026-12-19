@@ -38,6 +38,13 @@
 它不会修改快照中的原始类型和属性，因此不支持控件可以显示占位符，同时保留可查看状态。控件身份无效或类型为空时返回
 `INVALID_ARGUMENT`，结果向量保持不变。
 
+`ObservationSessionAccessPolicy` 让共享在会话边界上显式开启。共享关闭时，
+`observation_session_filter_snapshot()` 返回空控件树。共享打开且 `visible_controls` 为空时表示所有控件，
+填入身份后只选择这些控件，并自动包含它们的祖先以保持树有效。身份无效或重复时返回 `INVALID_ARGUMENT`，
+结果保持不变。该策略只是进程内边界，不会授权传输连接。
+
+`ObservationSessionClientRole::READ_ONLY` 不能执行操作。controller 角色只表示权限判断，模块目前没有操作通道。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

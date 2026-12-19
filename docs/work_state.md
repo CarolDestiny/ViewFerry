@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W60, close out the observation publisher replay fixture
+- **Work unit** — W61, define session sharing and visibility policy
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a7b2173 Measure observation session wire payloads`
-- **Status** — The host-side session replay fixture is documented and ready to commit. It verifies one subscription baseline, consecutive changes, a dropped-change rejection, and fresh-snapshot recovery.
+- **Base commit** — `286c611 Verify observation replica gap recovery`
+- **Status** — The session boundary now has an in-memory sharing policy, visible-control snapshot filtering, and explicit read-only versus controller permission evaluation.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -238,6 +238,18 @@ The check covers the drawing, layout, control, main window, button, observation,
   recovers by applying a fresh host snapshot.
 - Registered the replay fixture in the observation module CTest list. The
   focused test passed in Windows Debug and Linux Debug.
+- Added `ObservationSessionAccessPolicy` and
+  `observation_session_filter_snapshot()`. Sharing is disabled by default,
+  an enabled empty selection shares all controls, and a selected control pulls
+  in its ancestors to preserve a valid tree.
+- Added `ObservationSessionClientRole` and the read-only action permission
+  check. This records the future authorization decision without adding an
+  action channel or executing application callbacks.
+- Added `observation.session_access` coverage for disabled sharing, selected
+  descendants, all-control sharing, invalid and duplicate selections, output
+  preservation, and role permissions.
+- Updated the observation API and protocol pages in English and Simplified
+  Chinese. The policy is explicitly described as an in-memory boundary.
 ## Next work unit
 
 W60 closes the in-process publisher replay fixture. The next unit should
@@ -245,9 +257,10 @@ define an explicit sharing and visibility policy so a host can choose which
 content enters an observation session without adding a transport or action
 channel yet.
 
-The replay fixture does not open sockets, serialize a session handshake, or
-authorize remote actions. Its gap recovery uses the existing host snapshot and
-replica APIs in one process. Before closing the next unit, record the exact
+The policy does not yet filter a live `ObservationHost` change stream, open
+sockets, serialize a session handshake, or authorize remote actions. A future
+host adapter must apply the same visibility decision to snapshots and changes
+without creating revision gaps. Before closing the next unit, record the exact
 commands, test output, thread observations, failure paths, and the next single
 work item here and in the Chinese page.
 
