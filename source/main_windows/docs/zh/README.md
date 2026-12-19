@@ -200,7 +200,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 第一次挂载产生版本一。显式卸载，以及关闭窗口导致的销毁，都会发布 `REMOVE` 变化。`observation_changes(after, result)` 按顺序返回所有版本大于 `after` 的保留变化。传入大于当前版本的版本号返回 `INVALID_ARGUMENT`，失败时保持结果不变。当前实现会把全部进程内变化保留到 `MainWindows` 运行时析构。
 
-观察数据包含逻辑身份、控件类型，以及基础的 `x`、`y`、`width`、`height`、`visible` 和 `enabled` 属性。这些属性会在挂载时初始化，并由对应的 Control 操作更新。内置 Button 和 TextEdit 还会把当前 UTF-8 值作为 `text` 属性发布，既覆盖挂载时的初始值，也覆盖公开请求或本地编辑路径产生的值变化。一次完成的 Button 激活会在应用回调执行前发布稳定的 `click` 动作，因此回调产生的属性变化会获得更晚的版本。它不包含指针、HWND、设备资源或应用回调。当前快照的默认窗口身份为 `1`，接入远程传输前仍需补充多窗口身份分配器。
+观察数据包含逻辑身份、控件类型，以及基础的 `x`、`y`、`width`、`height`、`visible` 和 `enabled` 属性。这些属性会在挂载时初始化，并由对应的 Control 操作更新。内置 Button 和 TextEdit 还会把当前 UTF-8 值作为 `text` 属性发布，既覆盖挂载时的初始值，也覆盖公开请求或本地编辑路径产生的值变化。一次完成的 Button 激活会在应用回调执行前发布稳定的 `click` 动作，因此回调产生的属性变化会获得更晚的版本。它不包含指针、HWND、设备资源或应用回调。每个 ObservationHost 都会获得进程内非零窗口身份，因此不同 MainWindows 实例产生的快照可以区分。
 
 ## 使用示例
 

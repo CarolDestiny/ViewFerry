@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <new>
 #include <utility>
@@ -8,6 +9,18 @@
 
 namespace view_ferry {
     namespace {
+        std::atomic<ObservationIdentity> next_window_identity(1);
+
+        ObservationIdentity allocate_window_identity() noexcept {
+            auto identity = next_window_identity.fetch_add(
+                1, std::memory_order_relaxed);
+            if (identity == OBSERVATION_ROOT) {
+                identity = next_window_identity.fetch_add(
+                    1, std::memory_order_relaxed);
+            }
+            return identity;
+        }
+
         bool has_control(const std::vector<ObservationControl>& controls,
                          ObservationIdentity identity) noexcept {
             for (const auto& control : controls) {
@@ -95,6 +108,9 @@ namespace view_ferry {
     }  // namespace
 
     struct ObservationHost::Impl {
+        Impl() noexcept : window_identity(allocate_window_identity()) {}
+
+        ObservationIdentity window_identity = OBSERVATION_ROOT;
         ObservationIdentity next_identity = 1;
         ObservationRevision current_revision = 0;
         std::vector<ObservationControl> controls;
@@ -251,6 +267,7 @@ namespace view_ferry {
         }
         ObservationSnapshot next;
         try {
+            next.window = impl_->window_identity;
             next.revision = impl_->current_revision;
             next.controls = impl_->controls;
             result = std::move(next);
@@ -291,6 +308,7 @@ namespace view_ferry {
         }
         ObservationSnapshot next;
         try {
+            next.window = impl_->window_identity;
             next.revision = impl_->current_revision;
             next.controls = impl_->controls;
         } catch (...) {

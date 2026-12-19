@@ -28,14 +28,19 @@ namespace {
 int main() {
     using namespace view_ferry;
     ObservationHost host;
+    ObservationHost second_host;
     ObservationReplica replica;
     ObservationSnapshot snapshot;
+    ObservationSnapshot second_snapshot;
     ObservationChange change;
     ObservationIdentity field = 0;
     ObservationIdentity button = 0;
 
     VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS &&
              snapshot.revision == 0 && snapshot.controls.empty());
+    VF_CHECK(second_host.snapshot(second_snapshot) == ErrorCode::SUCCESS &&
+             second_snapshot.window != OBSERVATION_ROOT &&
+             second_snapshot.window != snapshot.window);
     VF_CHECK(host.attach(OBSERVATION_ROOT, "text_edit", field, change) ==
                  ErrorCode::SUCCESS &&
              change.kind == ObservationChangeKind::ADD &&
