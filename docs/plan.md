@@ -102,7 +102,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Serialize replica apply and snapshot operations and verify concurrent viewer reads during ordered replay.
 - [x] Verify filtered subscription snapshots and exact cursors remain paired during concurrent host updates.
 - [x] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
-- [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
+- [x] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 
 **Pass criteria.** The client reproduces the sample UI without the application's business logic. The host sends no window screenshots. Inspect the actual payload for a single field change and report traffic for each scenario. Set numerical bandwidth goals after the first measurements.
 

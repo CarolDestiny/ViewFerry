@@ -556,6 +556,24 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W110 started at `2026-12-20 00:58:28` with `Get-Date`.
+- Recorded one Windows Debug sample for all five transport measurement labels
+  in the English and Chinese measurement pages: 13 microseconds for initial
+  connection, 5 for 1,000 idle calls, 4 for one-line edit, 131 for 32 progress
+  updates, and 2 for reconnection. These are local samples only.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
+- W109 started at `2026-12-20 00:54:45` with `Get-Date`.
+- Added `observation.transport_measurements` with separate initial connection,
+  idle, one-line edit, continuous progress, and reconnection timing cases. It
+  reports samples without performance thresholds or network claims.
+- Marked the transport measurement roadmap item complete in both language pages.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W108 started at `2026-12-20 00:52:02` with `Get-Date`.
 - Added a detached-target action regression. After the host removes a control,
   a request using the current revision returns `TARGET_UNAVAILABLE`, preserves
@@ -640,9 +658,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W109 should add explicit action rejection coverage for a closed session boundary
-once a connection lifecycle type exists. The current session API has no
-disconnect state, so this remains an open integration item.
+W111 should decide whether the remaining remote action and agent items need a
+connection lifecycle abstraction before implementation. Keep the current
+in-process transport boundary explicit while that decision remains open.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
