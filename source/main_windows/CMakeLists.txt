@@ -37,10 +37,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_executable(vf_main_windows_two_windows_test test/two_windows.cpp)
         target_link_libraries(vf_main_windows_two_windows_test PRIVATE ViewFerry::main_windows)
         add_test(NAME main_windows.two_windows COMMAND vf_main_windows_two_windows_test)
+        add_executable(vf_main_windows_repeated_lifecycle_test
+            test/repeated_lifecycle.cpp)
+        target_link_libraries(vf_main_windows_repeated_lifecycle_test
+            PRIVATE ViewFerry::main_windows psapi)
+        add_test(NAME main_windows.repeated_lifecycle
+            COMMAND vf_main_windows_repeated_lifecycle_test)
         add_executable(vf_control_lifecycle_test test/controls.cpp)
         target_link_libraries(vf_control_lifecycle_test PRIVATE ViewFerry::main_windows)
         add_test(NAME control.lifecycle COMMAND vf_control_lifecycle_test)
         set_tests_properties(main_windows.lifecycle main_windows.two_windows
-            control.lifecycle PROPERTIES TIMEOUT 10)
+            main_windows.repeated_lifecycle control.lifecycle PROPERTIES TIMEOUT 10)
     endif()
 endif()

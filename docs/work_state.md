@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W3, add synchronous window title access
+- **Work unit** — W4, repeat MainWindows creation and closure
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `d821ef5 Add two-window lifecycle demo`
-- **Status** — UTF-8 title access is implemented and passes Debug and Release. The automated checks cover worker-thread calls and calls from the owning UI thread.
+- **Base commit** — `b587574 Add synchronous main window titles`
+- **Status** — Repeated lifecycle coverage is implemented and passes Debug and Release. Twelve iterations create and close three windows each, while the test records UI thread IDs and process resource observations.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -22,6 +22,9 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `view_ferry_two_windows_demo`, which prints the caller counter, reports both lifecycle states, closes the first window, keeps reporting the second, and then cleans up.
 - Added synchronous `set_title()` and `title()` operations with UTF-8 conversion, invalid-input handling, and module documentation in both languages.
 - Verified title reads and writes from the caller thread and from a control callback running on the window's UI thread.
+- Added `main_windows.repeated_lifecycle`. It runs 12 groups of three windows, checks that every group leaves no registered ViewFerry window, and records 36 distinct UI thread IDs.
+- Recorded one Debug run with user objects `1 -> 2`, GDI objects `0 -> 9`, and committed bytes `1,241,088 -> 2,084,864`. The Release run reported user objects `1 -> 2`, GDI objects `0 -> 9`, and committed bytes `1,253,376 -> 2,072,576`.
+- The resource sample shows a one-time increase in this process. It is an observation only and does not establish a leak or a stable resource budget.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -31,7 +34,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 10 of 10 tests passed in each preset
+- Result — 11 of 11 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -39,14 +42,15 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 ## Known limitations
 
 - The first release remains a local Windows GUI library.
-- The automated two-window lifecycle check exists. The interactive demo has a build check, but its manual window observations are still open.
+- The automated two-window and repeated lifecycle checks exist. The interactive demo has a build check, but its manual window observations are still open.
+- The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - Window titles are currently the only top-level text property. Position, size, DPI behavior, and font metrics remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add a repeated create and close stress check and record thread, handle, and memory observations for a group of windows.
+Add a user-initiated close and join regression. Post `WM_CLOSE` to a test window, verify that the owning UI thread remains usable until `destruct()`, and check that a subsequent construction succeeds.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
