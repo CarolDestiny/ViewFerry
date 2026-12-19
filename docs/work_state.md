@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W1, verify independent two-window lifecycles
+- **Work unit** — W2, add the interactive two-window demonstration
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `28ccfa0 Document continuous development work state`
-- **Status** — The automated two-window acceptance test is implemented and passes in Debug and Release.
+- **Base commit** — `7675875 Verify independent main window lifecycles`
+- **Status** — The interactive demo is implemented and builds in Debug. Full automated tests still pass. A manual run remains for the next check because this environment rejected launching the GUI process from the shell.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -19,6 +19,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `main_windows.two_windows` under the main_windows module.
 - Constructed two windows from a worker thread while the caller continued its own counter.
 - Verified distinct UI thread IDs, independent closure, continued visibility operations on the second window, and clean destruction of both runtimes.
+- Added `view_ferry_two_windows_demo`, which prints the caller counter, reports both lifecycle states, closes the first window, keeps reporting the second, and then cleans up.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -36,13 +37,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 ## Known limitations
 
 - The first release remains a local Windows GUI library.
-- The automated two-window lifecycle check exists. The interactive acceptance demo and recorded thread observations remain open.
+- The automated two-window lifecycle check exists. The interactive demo has a build check, but its manual window observations are still open.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add the interactive two-window example from Stage 1 of the [roadmap](plan.md). It should print a counter while two windows are open, close one window, show that the other remains responsive, and then shut down both runtimes with recorded results.
+Run the interactive two-window demo manually and record the observed window threads, close order, and final exit result. Then begin the next Stage 1 item, synchronous title updates and reads.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
