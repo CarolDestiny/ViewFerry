@@ -125,6 +125,32 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Pass criteria.** Agent actions and local clicks invoke the same application callback. Read-only identities cannot act. Responses exclude restricted content. Verify the behavior before choosing an integration protocol.
 
+## Stage 7 · Build the general desktop control library
+
+The remote observation roadmap is complete for the current in-process scope.
+The next execution phase turns the small control prototype into a reusable
+desktop control library. The detailed design and phase order are maintained in
+the [control library plan](plans/control_library.md).
+
+- [ ] Establish child ownership, focus traversal, input routing, and the
+  thread-safe editable model seam.
+- [ ] Add foundation controls including `Label`, `Image`, `Separator`, and
+  `ProgressBar`.
+- [ ] Add form controls including `CheckBox`, `RadioButton`, `ToggleSwitch`,
+  `Slider`, and `ComboBox`.
+- [ ] Add composition controls including `Panel`, `ScrollView`, `TabView`, and
+  `Toolbar`.
+- [ ] Add `ListView`, menus, dialogs, and `StatusBar`.
+- [ ] Build settings and download task examples from public controls and model
+  interfaces.
+- [ ] Verify every public control with lifecycle, interaction, model,
+  observation, rendering, and public-header tests.
+
+**Pass criteria.** A general desktop settings and task application can be
+built from public modules. Worker-thread model mutations update controls safely,
+observation retains every logical revision, and the full Windows Debug and
+Release suites pass with the C++11 and C++17 public-header checks.
+
 ## Independent follow-up work
 
 | Direction | When to start | How to evaluate it |

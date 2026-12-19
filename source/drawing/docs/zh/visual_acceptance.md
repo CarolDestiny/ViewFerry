@@ -2,7 +2,7 @@
 
 [English](../visual_acceptance.md) · **简体中文**
 
-[绘制接口](README.md) · [项目阶段计划](../../../docs/zh/plan.md)
+[绘制接口](README.md) · [项目阶段计划](../../../../docs/zh/plan.md)
 
 绘制契约把可移植场景行为与原生呈现分开。仓库包含 CPU 参考绘制器、Windows Direct2D
 离屏绘制器，以及面向 HWND 控件的 Win32 Direct2D 呈现器。

@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W88，连接级交付统计
+- **工作单元** — 控件库基础准备
 - **分支** — `feature/continuous-development`
-- **基准提交** — `f97ae3f Bound observation transport batches`
-- **状态** — 传输连接现在提供已交付字节、重试和拒绝批次的本地统计，不宣称网络吞吐率。
+- **基准提交** — `ef6343b Add simulated download demo`
+- **状态** — 当前进程内范围的远程观察路线已经完成。仓库正在整理为通用桌面控件库阶段做准备，已确定的设计记录在 `docs/plans/control_library.md`。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成

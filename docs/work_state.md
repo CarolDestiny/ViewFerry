@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W88, connection-local delivery metrics
+- **Work unit** — Control library foundation preparation
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `f97ae3f Bound observation transport batches`
-- **Status** — The transport connection now exposes local delivered-byte, retry, and rejected-batch counters without claiming network throughput.
+- **Base commit** — `ef6343b Add simulated download demo`
+- **Status** — The remote observation roadmap is complete for the current in-process scope. The repository is being organized for the general desktop control library phase. The accepted design is recorded in `docs/plans/control_library.md`.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit

@@ -52,8 +52,8 @@ Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`�
 
 ## 验证
 
-- [`test/text.cpp`](../test/text.cpp) 覆盖 UTF-8 值、空字符串、无效序列和失败更新保留旧值。
-- Windows 下的 [`test/lifecycle.cpp`](../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新、键盘输入、选区、剪贴板失败处理、输入法取消和卸载后保留值。
-- Windows 下的 [`test/button_connection.cpp`](../test/button_connection.cpp) 派生一个保存有类型 `TextEdit&` 的按钮，在点击回调中读取编辑框，并验证不需要无类型的业务指针。
+- [`test/text.cpp`](../../test/text.cpp) 覆盖 UTF-8 值、空字符串、无效序列和失败更新保留旧值。
+- Windows 下的 [`test/lifecycle.cpp`](../../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新、键盘输入、选区、剪贴板失败处理、输入法取消和卸载后保留值。
+- Windows 下的 [`test/button_connection.cpp`](../../test/button_connection.cpp) 派生一个保存有类型 `TextEdit&` 的按钮，在点击回调中读取编辑框，并验证不需要无类型的业务指针。
 
 当前控件已经具备基础文本呈现、本地编辑、自动水平滚动以及本地撤销和重做。候选窗口定位和更丰富的输入法属性仍属于后续工作。

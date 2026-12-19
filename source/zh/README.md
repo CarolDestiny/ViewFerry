@@ -1,0 +1,55 @@
+# 源码模块
+
+[English](../README.md) · **简体中文**
+
+源码目录按独立模块组织。每个已经实现的模块都把公共头文件放在
+`include/view_ferry`，实现放在 `src`，测试放在 `test`，公开文档放在 `docs`。
+
+## 当前模块层次
+
+| 层次 | 模块 | 作用 |
+| --- | --- | --- |
+| 公共基础 | `error` | 所有公共接口共享的错误码 |
+| 绘制 | `drawing` | 可移植绘制操作和渲染器检查 |
+| 几何 | `layout` | 与平台无关的约束解析 |
+| 控件运行时 | `control` | 控件寿命、输入、焦点、状态和绘制回调 |
+| 顶级窗口 | `main_windows` | UI 线程、Win32 窗口、控件挂载和观察所有权 |
+| 内置控件 | `button`、`text_edit` | 基于 `Control` 的交互控件 |
+| 观察 | `observation` | 快照、变化、会话和与传输无关的帧 |
+
+## 下一个模块接口
+
+`model` 为控件库第一阶段预留。它将包含可编辑的值模型和项目模型接口、带
+版本的变化以及线程安全的订阅寿命。目录骨架已经建立，后续实现无需重新调整
+源码布局。公共接口完成前，它不会注册到 CMake。
+
+## 依赖方向
+
+```text
+error
+  ↓
+drawing   layout   observation
+  ↓         ↓          ↓
+control  ─────────── main_windows
+  ↓
+button  text_edit  future controls
+```
+
+后续的 `model` 模块只依赖 `error`，并且保持独立于 Win32、Direct2D 和具体控件。
+控件可以依赖模型接口，模型不能依赖控件或窗口实现。
+
+## 新增模块
+
+新增模块前先建立以下目录形状，再添加 CMake 目标。
+
+```text
+source/<module>/
+├── include/view_ferry/<module>.hpp
+├── src/
+├── test/
+├── docs/README.md
+└── docs/zh/README.md
+```
+
+只有在模块具有可使用的公共接口、独立 CMake 目标和公共头文件测试后，才把它
+注册到 `source/CMakeLists.txt`。

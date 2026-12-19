@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口。绘制接口以跨平台视觉一致为目标，当前由 CPU 参考实现绘制。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑和模拟下载器示例。下一阶段按照[控件库计划](../plans/control_library.md)构建通用桌面控件库。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -19,7 +19,7 @@
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向和预留的 `model` 接口。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/button.hpp>
@@ -30,7 +30,7 @@
 #include <view_ferry/main_windows.hpp>
 ```
 
-接入已有项目和新增模块的步骤见[开发规范](CONTRIBUTING.md)。要在 Windows 上运行[工具链检查](../../toolchain/)，从仓库根目录执行以下三条命令。
+接入已有项目和新增模块的步骤见[开发规范](CONTRIBUTING.md)。[示例](../../examples/docs/zh/README.md)中包含模拟下载窗口。要在 Windows 上运行[工具链检查](../../toolchain/)，从仓库根目录执行以下三条命令。
 
 ```powershell
 cmake --preset debug
@@ -38,7 +38,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-接下来进入[阶段计划](plan.md)里的第一阶段。第一次演示要验证工作线程打开的两个窗口能各自响应、各自关闭，同时原程序继续工作。
+接下来进入[阶段计划](plan.md)里的第七阶段，先建立控件树和通用模型接口，再丰富通用桌面控件。
 
 [设计稿](design.md)记录线程、控件寿命、远程同步和 Agent 如何衔接，也标出哪些做法还可以换。
 

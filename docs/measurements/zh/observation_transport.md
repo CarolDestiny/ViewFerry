@@ -12,7 +12,7 @@
 连接建立和队列交付。空闲情况只测量已经 live 连接上的重复 `send_next()`。
 
 程序位于
-[`source/observation/test/transport_measurements.cpp`](../../source/observation/test/transport_measurements.cpp)，
+[`source/observation/test/transport_measurements.cpp`](../../../source/observation/test/transport_measurements.cpp)，
 注册名是 `observation.transport_measurements`。它输出微秒耗时，不设置性能阈值。数值只是
 当前环境样本，不代表网络吞吐或延迟。
 
