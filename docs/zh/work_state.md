@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W36，校验观察线路封装
+- **工作单元** — W37，解码观察线路载荷
 - **分支** — `feature/continuous-development`
-- **基线提交** — `322a71f Specify observation wire envelope`
-- **状态** — observation 模块现在可以校验第一版固定帧头和声明的载荷长度，不增加传输依赖。
+- **基线提交** — `ce3acc7 Validate observation wire frames`
+- **状态** — observation 模块现在可以把第一版快照和变化载荷解码到现有逻辑模型对象，不调用业务回调。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -102,6 +102,8 @@
 - 加入 `observation_wire_decode_header()` 与 `observation_wire_validate_frame()`，失败时保持输出不变。
 - 加入 `observation.wire`，覆盖有效帧、保留标志、截断、错误 Magic、载荷上限和版本处理。
 - 空初始快照保留版本零合法，同时拒绝根窗口身份。
+- 加入快照和变化载荷解码器，校验 UTF-8、字段边界、身份，并在失败时保持输出不变。
+- 扩展 `observation.wire`，覆盖一个控件的快照和 click 动作变化。
 
 ## 验证结果
 
@@ -130,7 +132,7 @@
 
 ## 下一工作单元
 
-定义快照和变化帧的语义载荷解码，同时不耦合套接字。
+加入有界编码器，闭合进程内快照和变化帧的往返。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

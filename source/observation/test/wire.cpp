@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <algorithm>
+#include <string>
+#include <vector>
 #include <view_ferry/observation_wire.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -14,10 +17,57 @@
     } while (false)
 
 namespace {
+    void write_u32(std::uint8_t* bytes, std::uint32_t value) noexcept {
+        for (unsigned index = 0; index != 4; ++index) {
+            bytes[index] = static_cast<std::uint8_t>(value >> (index * 8));
+        }
+    }
+
     void write_u64(std::uint8_t* bytes, std::uint64_t value) noexcept {
         for (unsigned index = 0; index != 8; ++index) {
             bytes[index] = static_cast<std::uint8_t>(value >> (index * 8));
         }
+    }
+
+    void append_u32(std::vector<std::uint8_t>& bytes,
+                    std::uint32_t value) {
+        const auto offset = bytes.size();
+        bytes.resize(offset + 4);
+        write_u32(bytes.data() + offset, value);
+    }
+
+    void append_u64(std::vector<std::uint8_t>& bytes,
+                    std::uint64_t value) {
+        const auto offset = bytes.size();
+        bytes.resize(offset + 8);
+        write_u64(bytes.data() + offset, value);
+    }
+
+    void append_string(std::vector<std::uint8_t>& bytes,
+                       const std::string& value) {
+        append_u32(bytes, static_cast<std::uint32_t>(value.size()));
+        bytes.insert(bytes.end(), value.begin(), value.end());
+    }
+
+    std::vector<std::uint8_t> make_frame(
+        view_ferry::ObservationWireFrameKind kind,
+        const std::vector<std::uint8_t>& payload, std::uint64_t window,
+        std::uint64_t revision) {
+        std::vector<std::uint8_t> frame(
+            view_ferry::OBSERVATION_WIRE_HEADER_SIZE + payload.size());
+        frame[0] = 'V';
+        frame[1] = 'F';
+        frame[2] = 'O';
+        frame[3] = 'B';
+        frame[4] = 1;
+        frame[6] = static_cast<std::uint8_t>(kind);
+        write_u32(frame.data() + 8,
+                  static_cast<std::uint32_t>(payload.size()));
+        write_u64(frame.data() + 12, window);
+        write_u64(frame.data() + 20, revision);
+        std::copy(payload.begin(), payload.end(),
+                  frame.begin() + view_ferry::OBSERVATION_WIRE_HEADER_SIZE);
+        return frame;
     }
 }
 
@@ -57,5 +107,39 @@ int main() {
     frame[0] = 'X';
     VF_CHECK(observation_wire_decode_header(frame, sizeof(frame), header) ==
              ErrorCode::INVALID_ARGUMENT);
+
+    std::vector<std::uint8_t> snapshot_payload;
+    append_u32(snapshot_payload, 1);
+    append_u64(snapshot_payload, 1);
+    append_u64(snapshot_payload, OBSERVATION_ROOT);
+    append_string(snapshot_payload, "button");
+    append_u32(snapshot_payload, 1);
+    append_string(snapshot_payload, "text");
+    append_string(snapshot_payload, "Save");
+    const auto snapshot_frame = make_frame(
+        ObservationWireFrameKind::SNAPSHOT, snapshot_payload, 1, 4);
+    ObservationSnapshot snapshot;
+    VF_CHECK(observation_wire_decode_snapshot(
+                 snapshot_frame.data(), snapshot_frame.size(), snapshot) ==
+                 ErrorCode::SUCCESS &&
+             snapshot.window == 1 && snapshot.revision == 4 &&
+             snapshot.controls.size() == 1 &&
+             snapshot.controls[0].type == "button" &&
+             snapshot.controls[0].properties[0].value == "Save");
+
+    std::vector<std::uint8_t> change_payload;
+    change_payload.push_back(static_cast<std::uint8_t>(
+        ObservationChangeKind::ACTION));
+    append_u64(change_payload, 1);
+    append_string(change_payload, "click");
+    const auto change_frame = make_frame(
+        ObservationWireFrameKind::CHANGE, change_payload, 1, 5);
+    ObservationChange change;
+    VF_CHECK(observation_wire_decode_change(change_frame.data(),
+                                            change_frame.size(), change) ==
+                 ErrorCode::SUCCESS &&
+             change.revision == 5 && change.identity == 1 &&
+             change.kind == ObservationChangeKind::ACTION &&
+             change.action == "click");
     return 0;
 }

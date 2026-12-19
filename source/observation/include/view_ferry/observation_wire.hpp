@@ -32,6 +32,12 @@ namespace view_ferry {
     ErrorCode observation_wire_validate_frame(
         const std::uint8_t* bytes, std::size_t size,
         ObservationWireFrameHeader& result) noexcept;
+    ErrorCode observation_wire_decode_snapshot(
+        const std::uint8_t* bytes, std::size_t size,
+        ObservationSnapshot& result) noexcept;
+    ErrorCode observation_wire_decode_change(
+        const std::uint8_t* bytes, std::size_t size,
+        ObservationChange& result) noexcept;
 }  // namespace view_ferry
 
 #endif  // VIEW_FERRY_OBSERVATION_WIRE_HPP_

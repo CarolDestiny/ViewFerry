@@ -25,6 +25,8 @@
 
 `observation_wire_decode_header()` 会校验固定帧头，并在失败时保持输出不变。`observation_wire_validate_frame()` 还会检查声明的完整载荷是否存在。两个函数都会拒绝错误 Magic、版本、类型、保留标志、根窗口身份和超过 16 MiB 的载荷。空初始快照仍允许使用版本零。
 
+`observation_wire_decode_snapshot()` 和 `observation_wire_decode_change()` 会在替换输出对象前校验帧类型、UTF-8 字符串、字段边界、身份和快照关系。它们不会调用业务回调。版本零只允许作为空快照开始，变化帧使用版本零时会被拒绝。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

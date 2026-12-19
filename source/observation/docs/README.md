@@ -25,6 +25,8 @@ The first transport boundary is described in the [observation wire envelope](../
 
 `observation_wire_decode_header()` validates the fixed header and leaves its output unchanged on failure. `observation_wire_validate_frame()` additionally checks that the complete declared payload is present. Both functions reject invalid magic, version, kind, reserved flags, root window identities, and payloads over 16 MiB. Revision zero remains valid for an empty initial snapshot.
 
+`observation_wire_decode_snapshot()` and `observation_wire_decode_change()` validate the declared frame kind, UTF-8 strings, field boundaries, identities, and snapshot relationships before replacing their output objects. They do not invoke application callbacks. A change frame with revision zero is rejected because only an empty snapshot may start at that revision.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.
