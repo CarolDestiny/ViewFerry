@@ -19,6 +19,7 @@ First, verify that a running application can open and close windows at any time.
 - [ ] Run the same visual scenes on each renderer. Check geometry, text metrics, clipping, colors and edge coverage. Verify native presentation separately.
 - [ ] Open a second window. Test closing from the UI, requesting closure from code, waiting for exit, and cleaning up after a failure.
 - [x] Repeatedly create and close groups of windows. Record thread IDs, GUI resource counts, and committed memory observations.
+- [x] Verify a user-initiated close leaves the runtime queryable until `destruct()` joins the UI thread, then construct again.
 
 ### Acceptance checks
 
