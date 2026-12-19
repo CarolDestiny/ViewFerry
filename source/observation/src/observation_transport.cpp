@@ -186,6 +186,7 @@ namespace view_ferry {
         }
         if (batch.decision == ObservationSessionDecision::CHANGES &&
             batch.frames.empty()) {
+            window_ = batch.window;
             frames_.clear();
             revisions_.clear();
             next_frame_ = 0;
@@ -223,6 +224,7 @@ namespace view_ferry {
 
         frames_.swap(next_frames);
         revisions_.swap(next_revisions);
+        window_ = batch.window;
         next_frame_ = 0;
         last_sent_revision_ = 0;
         last_acknowledged_revision_ = 0;
@@ -268,6 +270,20 @@ namespace view_ferry {
             return ErrorCode::INVALID_STATE;
         }
         last_acknowledged_revision_ = revision;
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationTransportConnection::make_resume_hello(
+        ObservationSessionHello& result) const noexcept {
+        if (state_ == ObservationTransportConnectionState::NEW ||
+            window_ == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_STATE;
+        }
+        ObservationSessionHello next;
+        next.requested_window = window_;
+        next.last_window = window_;
+        next.last_revision = last_acknowledged_revision_;
+        result = next;
         return ErrorCode::SUCCESS;
     }
 

@@ -75,6 +75,8 @@ namespace view_ferry {
         ErrorCode send_next(ObservationTransportSink& sink,
                             bool& complete) noexcept;
         ErrorCode acknowledge(ObservationRevision revision) noexcept;
+        ErrorCode make_resume_hello(ObservationSessionHello& result) const
+            noexcept;
         ErrorCode close() noexcept;
 
         ObservationTransportConnectionState state() const noexcept {
@@ -94,6 +96,7 @@ namespace view_ferry {
             ObservationTransportConnectionState::NEW;
         std::vector<std::vector<std::uint8_t>> frames_;
         std::vector<ObservationRevision> revisions_;
+        ObservationIdentity window_ = OBSERVATION_ROOT;
         std::size_t next_frame_ = 0;
         ObservationRevision last_sent_revision_ = 0;
         ObservationRevision last_acknowledged_revision_ = 0;

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W84, access-filtered transport publishing
+- **Work unit** — W85, acknowledgement-based reconnect cursor
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `e3c0903 Make observation host handoff atomic`
-- **Status** — The publisher can reconstruct a viewer baseline, filter visible controls, and fall back to a filtered snapshot when hidden revisions would create a gap.
+- **Base commit** — `25fb5a6 Add access-filtered observation publishing`
+- **Status** — A connection can now produce a reconnect hello from its highest acknowledged revision, and the publisher resumes from that cursor.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -399,6 +399,14 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 35/35 registered tests.
 - Linux Debug passed 18/18 registered tests.
 - Linux Release passed 18/18 registered tests.
+- Added `ObservationTransportConnection::make_resume_hello()` from the selected
+  window and highest monotonic acknowledgement.
+- Extended `observation.transport` to reconnect after an acknowledged batch and
+  verify that no acknowledged change is requested again.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `ObservationHost::snapshot_at()` by replaying the retained logical
   change log into a replica. Future revisions are rejected without changing
   the output snapshot.
@@ -483,9 +491,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W84 adds access-filtered publishing and its historical baseline. The next unit
-should add a transport-neutral batch acknowledgment path that reconnects from
-the last applied revision without resending already acknowledged frames.
+W85 adds the acknowledgement-to-hello reconnect cursor. The next unit should
+define explicit connection close and send-failure diagnostics so a caller can
+distinguish retryable sink failures from a session that must reconnect.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

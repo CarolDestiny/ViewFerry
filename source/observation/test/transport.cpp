@@ -129,6 +129,12 @@ int main() {
              connection.last_sent_revision() == snapshot.revision);
     VF_CHECK(connection.acknowledge(snapshot.revision) == ErrorCode::SUCCESS &&
              connection.last_acknowledged_revision() == snapshot.revision);
+    ObservationSessionHello snapshot_resume;
+    VF_CHECK(connection.make_resume_hello(snapshot_resume) ==
+                 ErrorCode::SUCCESS &&
+             snapshot_resume.requested_window == snapshot.window &&
+             snapshot_resume.last_window == snapshot.window &&
+             snapshot_resume.last_revision == snapshot.revision);
     VF_CHECK(connection.acknowledge(snapshot.revision + 1) ==
                  ErrorCode::INVALID_ARGUMENT &&
              connection.last_acknowledged_revision() == snapshot.revision);
@@ -242,6 +248,10 @@ int main() {
     VF_CHECK(connection.acknowledge(change.revision) == ErrorCode::SUCCESS &&
              connection.acknowledge(snapshot.revision) ==
                  ErrorCode::INVALID_STATE);
+    ObservationSessionHello acknowledged_resume;
+    VF_CHECK(connection.make_resume_hello(acknowledged_resume) ==
+                 ErrorCode::SUCCESS &&
+             acknowledged_resume.last_revision == change.revision);
 
     ObservationTransportBatch empty_changes = change_batch;
     empty_changes.frames.clear();
@@ -263,6 +273,28 @@ int main() {
     rejected.rejection = ObservationSessionRejection::WINDOW_UNAVAILABLE;
     rejected.frames.clear();
     VF_CHECK(connection.begin(rejected) == ErrorCode::INVALID_ARGUMENT);
+
+    ObservationTransportPublisher reconnect_publisher(host);
+    ObservationTransportBatch reconnect_batch;
+    VF_CHECK(reconnect_publisher.prepare(acknowledged_resume,
+                                         reconnect_batch,
+                                         published_decision) ==
+                 ErrorCode::SUCCESS &&
+             published_decision.decision == ObservationSessionDecision::CHANGES &&
+             reconnect_batch.frames.empty());
+    VF_CHECK(host.set_property(identity, "text", "after", change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(reconnect_publisher.prepare(acknowledged_resume, reconnect_batch,
+                                         published_decision) ==
+                 ErrorCode::SUCCESS &&
+             published_decision.decision == ObservationSessionDecision::CHANGES &&
+             reconnect_batch.frames.size() == 1);
+    ObservationWireFrameHeader reconnect_header;
+    VF_CHECK(observation_wire_decode_header(
+                 reconnect_batch.frames[0].data(),
+                 reconnect_batch.frames[0].size(), reconnect_header) ==
+                 ErrorCode::SUCCESS &&
+             reconnect_header.revision > acknowledged_resume.last_revision);
 
     VF_CHECK(connection.close() == ErrorCode::SUCCESS &&
              connection.state() == ObservationTransportConnectionState::CLOSED &&

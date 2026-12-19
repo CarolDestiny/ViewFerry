@@ -45,6 +45,8 @@ advances the connection from `SYNCHRONIZING` to `LIVE`, and a later
 `acknowledge()` records the highest revision the selected transport confirms.
 No socket, pipe, thread, or retry policy is selected by this interface.
 
+After a successful acknowledgement, `ObservationTransportConnection::make_resume_hello()` creates a session hello carrying the connection window and the highest acknowledged revision. A new publisher can use that hello to request only later changes. The helper reports `INVALID_STATE` before a connection has selected a window.
+
 `ObservationTransportPublisher` connects an `ObservationHost` to that seam for
 the in-memory stage. It takes a viewer hello, captures the current host
 snapshot, runs `observation_session_decide()`, and encodes either the snapshot

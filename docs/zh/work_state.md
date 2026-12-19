@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W84，访问过滤的传输发布
+- **工作单元** — W85，基于确认版本的重连游标
 - **分支** — `feature/continuous-development`
-- **基准提交** — `e3c0903 Make observation host handoff atomic`
-- **状态** — 发布者现在可以重建观察者基线、过滤可见控件，并在隐藏版本会制造缺口时回退到过滤快照。
+- **基准提交** — `25fb5a6 Add access-filtered observation publishing`
+- **状态** — 连接现在可以根据最高确认版本生成重连 hello，发布者会从该游标继续。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -318,6 +318,12 @@
 - Windows Release 完整注册测试通过 36/36。
 - Linux Debug 完整注册测试通过 19/19。
 - Linux Release 完整注册测试通过 19/19。
+- 增加 `ObservationTransportConnection::make_resume_hello()`，根据选定窗口和单调递增的最高确认版本生成 hello。
+- 扩展 `observation.transport`，在批次确认后重连，并验证已确认的变化不会再次被请求。
+- Windows Debug 完整注册测试通过 36/36。
+- Windows Release 完整注册测试通过 36/36。
+- Linux Debug 完整注册测试通过 19/19。
+- Linux Release 完整注册测试通过 19/19。
 - 增加 `ObservationTransportConnection`、`ObservationTransportBatch` 和
   `ObservationTransportSink`，作为与传输方式无关的帧交付接口。
 - `begin()` 在复制批次前校验完整线协议帧、决定对应的帧类型、窗口身份和严格递增的修订号。
@@ -350,8 +356,8 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W84 已经加入访问过滤发布和历史基线。下一单元应增加与传输方式无关的批次确认路径，
-让重连从最后应用版本继续而不重发已经确认的帧。
+W85 已经加入从确认版本生成重连 hello 的游标。下一单元应定义明确的连接关闭和发送失败诊断，
+让调用方区分可重试的 sink 失败与必须重连的会话状态。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

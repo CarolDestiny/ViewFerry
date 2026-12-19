@@ -94,6 +94,11 @@ the last sent and acknowledged revisions separate. This interface is a testable
 boundary for future sockets, named pipes, or embedded transports. It does not
 perform host reads, authorization, retries, or application callbacks.
 
+After an acknowledgement, `make_resume_hello()` creates a session hello from
+the connection window and highest acknowledged revision. A new publisher can
+use this hello to request only later changes. A connection that has not selected
+a window cannot create a resume hello.
+
 `ObservationTransportPublisher` is the current in-memory host adapter. It takes
 an `ObservationHost` and a viewer hello, captures a host snapshot, applies the
 session decision, and encodes the selected snapshot or retained changes into a

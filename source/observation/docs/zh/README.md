@@ -36,6 +36,8 @@
 
 `ObservationTransportConnection` 是第一个与传输方式无关的交付接口。调用方根据会话决定和已经编码的观察帧构造 `ObservationTransportBatch`。`begin()` 会在复制批次前校验决定、帧类型、窗口身份、完整的线协议封装和递增的修订号顺序。`send_next()` 每次向 `ObservationTransportSink` 交付一个完整帧。sink 失败时当前帧保持待发送状态，调用方可以重试同一帧或关闭连接。所有帧成功交付后连接从 `SYNCHRONIZING` 进入 `LIVE`，后续 `acknowledge()` 记录传输层确认的最高修订号。这个接口不选择 socket、管道、线程或重试策略。
 
+确认成功后，`ObservationTransportConnection::make_resume_hello()` 会生成带有连接窗口和最高确认版本的会话 hello。新的发布者可以使用它，只请求之后的变化。连接还没有选定窗口时，该辅助函数返回 `INVALID_STATE`。
+
 `ObservationTransportPublisher` 在进程内阶段把 `ObservationHost` 接到这个接口。它接收观察者 hello，捕获当前主机快照，运行 `observation_session_decide()`，再通过一次主机加锁交接取得快照和保留变化。即使主机在准备期间推进，这个成对结果仍保持一致。访问过滤和动作权限仍由调用方在这个发布者外显式处理。
 
 接受 `ObservationSessionAccessPolicy` 的重载会在编码前过滤快照。共享关闭时，原本会继续发送变化的 prepare 调用会发送空快照。选择控件时，发布者使用 `snapshot_at(last_revision)` 作为基线过滤变化。如果隐藏版本会制造缺口，发布者会发送新的过滤快照，不会发送不完整的变化流。
