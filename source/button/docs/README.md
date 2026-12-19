@@ -20,6 +20,8 @@ The owning window rejects a synchronous `close()` request while a button callbac
 
 When the parent exposes its observation stream, the button publishes its label as the logical `text` property. The initial label is published during attachment, and later changes are published after the value has been accepted. Replaying this property changes observer state only and never invokes `on_click()`.
 
+Each completed mouse or keyboard activation publishes the `click` action before `on_click()` runs. The action is a record of the local user event. Applying the record on an observer never calls the application callback.
+
 `ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The Windows backend draws the default button with Direct2D and DirectWrite. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
 
 ## Activation rules

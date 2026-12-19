@@ -57,6 +57,22 @@ namespace view_ferry {
         return control.on_observation_attached();
     }
 
+    ErrorCode Backend::publish_action(const char* action) noexcept {
+#ifdef _WIN32
+        if (!owner) {
+            return ErrorCode::SUCCESS;
+        }
+        try {
+            return owner->publish_action(*this, action);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+#else
+        (void)action;
+        return ErrorCode::SUCCESS;
+#endif
+    }
+
     ErrorCode Control::is_attached(bool& attached) const noexcept {
         Request request(&Backend::query_attachment);
         const auto result = Backend::run(backend_, request);

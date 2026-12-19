@@ -53,6 +53,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode publish_property(control_detail::Backend& backend,
                                const char* name,
                                const std::string& value) noexcept override;
+    ErrorCode publish_action(control_detail::Backend& backend,
+                             const char* action) noexcept override;
     ErrorCode publish_initial_properties(
         control_detail::Backend& backend) noexcept;
     ErrorCode handle_control(Command& command) noexcept;

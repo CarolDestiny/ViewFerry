@@ -28,6 +28,19 @@ namespace view_ferry {
         return observation.set_property(binding->identity, name, value, change);
     }
 
+    ErrorCode MainWindows::Impl::publish_action(
+        control_detail::Backend& backend, const char* action) noexcept {
+        if (!action || !action[0]) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        auto* binding = find_observation_binding(&backend);
+        if (!binding) {
+            return ErrorCode::SUCCESS;
+        }
+        ObservationChange change;
+        return observation.record_action(binding->identity, action, change);
+    }
+
     ErrorCode MainWindows::Impl::publish_initial_properties(
         control_detail::Backend& backend) noexcept {
         try {

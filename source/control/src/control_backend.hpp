@@ -32,6 +32,8 @@ namespace view_ferry {
         virtual ErrorCode publish_property(
             Backend& backend, const char* name,
             const std::string& value) noexcept = 0;
+        virtual ErrorCode publish_action(Backend& backend,
+                                         const char* action) noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
             struct Activity {
@@ -65,6 +67,7 @@ namespace view_ferry {
             ErrorCode query_focus(Request& request) noexcept;
             ErrorCode publish_property(const char* name,
                                        const std::string& value) noexcept;
+            ErrorCode publish_action(const char* action) noexcept;
             ErrorCode notify_observation_attached() noexcept;
 
             Control& control;

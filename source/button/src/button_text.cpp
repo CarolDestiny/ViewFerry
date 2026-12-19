@@ -73,6 +73,10 @@ namespace view_ferry {
         return host.publish_property("text", label);
     }
 
+    void Button::Impl::publish_click() noexcept {
+        (void)host.publish_action("click");
+    }
+
     ErrorCode Button::text(std::string& result) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;

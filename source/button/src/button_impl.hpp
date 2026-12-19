@@ -23,6 +23,7 @@ struct view_ferry::Button::Impl {
 
     void refresh() noexcept;
     ErrorCode publish_text() noexcept;
+    void publish_click() noexcept;
     bool active() const noexcept;
     static Press key(unsigned int code) noexcept;
 #ifdef _WIN32

@@ -71,11 +71,18 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::text_edit)
         add_test(NAME main_windows.observation_control_values
             COMMAND vf_main_windows_observation_control_values_test)
+        add_executable(vf_main_windows_observation_actions_test
+            test/observation_actions.cpp)
+        target_link_libraries(vf_main_windows_observation_actions_test
+            PRIVATE ViewFerry::main_windows ViewFerry::button)
+        add_test(NAME main_windows.observation_actions
+            COMMAND vf_main_windows_observation_actions_test)
         set_tests_properties(main_windows.lifecycle main_windows.two_windows
             main_windows.repeated_lifecycle main_windows.user_close
             main_windows.creation_failure main_windows.placement control.lifecycle
             main_windows.observation_attachment
             main_windows.observation_control_values
+            main_windows.observation_actions
             PROPERTIES TIMEOUT 10)
     endif()
 endif()

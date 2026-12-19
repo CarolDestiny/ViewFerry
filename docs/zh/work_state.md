@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W31，发布 Button 和 TextEdit 值
+- **工作单元** — W32，发布 Button 点击动作
 - **分支** — `feature/continuous-development`
 - **基线提交** — `f4c1100 Publish basic control properties to observation`
-- **状态** — MainWindows 现在会为内置 Button 和 TextEdit 初始化并发布已提交的 UTF-8 `text` 值。公开写入和本地编辑路径沿用所属 UI 线程，并成为有序观察变化。
+- **状态** — MainWindows 现在会在完成的 Button 激活中、应用回调执行前记录稳定的 `click` 动作。回调产生的属性变化因此拥有更晚的观察版本。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -83,6 +83,10 @@
 - 加入 `main_windows.observation_control_values`，覆盖两个内置控件的初始值、逻辑类型、有序版本和后续更新。
 - 当初始属性发布失败时回滚原生挂载和观察绑定，避免失败的 attach 留下仍存活的子窗口。
 - 用中英文更新 MainWindows、Button、TextEdit 和设计文档。
+- 加入从 Control Backend 到 MainWindows 观察模型的内部动作发布辅助方法。
+- 在鼠标或键盘 Button 激活完成后、调用 `on_click()` 之前发布 `click`。
+- 加入 `main_windows.observation_actions`，验证动作身份、顺序、回调执行以及回调产生的文本版本。
+- 用中英文更新 Button、MainWindows 和设计文档。
 
 ## 验证结果
 
@@ -91,7 +95,7 @@
 - 操作系统 — Windows
 - 构建预设 — `debug`、`release`
 - 生成器 — Ninja
-- 结果 — 每个预设的 21 个测试全部通过
+- 结果 — 每个预设的 22 个测试全部通过
 - 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
 检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
@@ -104,14 +108,14 @@
 - 当前覆盖的是窗口类注册失败。原生窗口分配失败和线程启动失败还需要独立的注入点或系统级测试。
 - 几何测试运行在主 Win32 后端和当前显示器拓扑上。DPI 感知选择和跨会话恢复位置仍待处理。
 - 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区、水平滚动、撤销和重做、Windows 剪贴板命令和基础 IME 组合。候选窗口定位、IME 属性、DPI 行为、字体度量、历史上限和位置恢复仍待处理。
-- 布局、动作发布、快照到订阅的交接、远程状态同步、远程操作和 agent 接入仍在路线图中。内置控件的已提交文本值已经可以发布。
+- 布局、快照到订阅的交接、远程状态同步、远程操作和 agent 接入仍在路线图中。内置文本值和 Button 点击动作已经可以进入本地观察流。
 - 当前 MainWindows 快照使用观察模块默认的窗口身份 `1`。在接入传输前仍需为多个顶级窗口分配唯一身份。
 - 观察历史在运行时生命周期内无限保留。所有控件都会发布几何和启用状态，内置 Button 与 TextEdit 还会发布已提交文本。用户动作还不会自动发布到观察流。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 ## 下一工作单元
 
-通过 MainWindows 观察路径发布 Button 点击动作。
+定义进程内观察流的快照到订阅交接。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

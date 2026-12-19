@@ -55,6 +55,7 @@ namespace view_ferry {
         impl_->host.track_pointer(event.position);
         impl_->refresh();
         if (released && inside && impl_->active()) {
+            impl_->publish_click();
             on_click({ButtonClickSource::MOUSE});
         }
 #endif
@@ -94,6 +95,7 @@ namespace view_ferry {
         impl_->press = Impl::Press::NONE;
         impl_->refresh();
         if (impl_->active()) {
+            impl_->publish_click();
             on_click({ButtonClickSource::KEYBOARD});
         }
     }
