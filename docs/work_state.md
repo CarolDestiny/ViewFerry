@@ -556,6 +556,9 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- Marked the limited query, action, and result roadmap item complete in both
+  language pages. The current surface is one control query and one structured
+  action execution result.
 - W113 started at `2026-12-20 01:03:12` with `Get-Date`.
 - Added the handler overload of `observation_session_execute_action()` and
   `ObservationSessionActionResult`. The result combines the decision, recorded

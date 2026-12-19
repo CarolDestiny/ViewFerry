@@ -120,7 +120,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Demo.** An agent locates a button by name and role, invokes an allowed action, and reads the result line without locating anything in a screenshot.
 
-- [ ] Expose a limited set of queries, actions, and results. Reuse host validation for remote actions.
+- [x] Expose a limited set of queries, actions, and results. Reuse host validation for remote actions.
 - [ ] Add a hidden field and a forbidden action. Check that queries, subscriptions, and action results all respect permissions.
 
 **Pass criteria.** Agent actions and local clicks invoke the same application callback. Read-only identities cannot act. Responses exclude restricted content. Verify the behavior before choosing an integration protocol.

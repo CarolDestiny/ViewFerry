@@ -410,6 +410,8 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 - 重建两个配置后，Windows Debug 通过 36/36，Windows Release 通过 36/36。
 - 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
   `/mnt/d/project/ViewFerry`，因此 19 个 Linux 测试没有实际执行。
+- 在两种语言路线图中标记有限查询、动作和结果读取项目已完成。当前公开面是一个控件
+  查询和一个结构化动作执行结果。
 - W113 使用 `Get-Date` 记录开始时间 `2026-12-20 01:03:12`。
 - 增加带 handler 的 `observation_session_execute_action()` 重载和
   `ObservationSessionActionResult`。结果合并决定、已记录变化、recorded 标志、回调调用
