@@ -42,7 +42,7 @@
 - `wait_closed()` blocks until the native window has reached `CLOSING`. It can be used after a user close notification or a programmatic close request without stopping the message loop.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
 - Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
-- Position uses screen coordinates for the outer window. Size uses client-area pixels and rejects zero or values greater than `INT_MAX`.
+- Position uses the active Win32 screen coordinate space for the outer window. Size uses the active backend's client-area units and rejects zero or values greater than `INT_MAX`. The backend does not silently rescale an existing placement when a window moves between monitors.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference
@@ -165,15 +165,15 @@ Waits for the native window's `WM_DESTROY` notification. The call returns `SUCCE
 
 ### `set_position()`
 
-Sets the outer window's top-left corner in screen coordinates. The current outer size is preserved. The operation is synchronous with the UI thread.
+Sets the outer window's top-left corner in the active Win32 screen coordinate space. Negative coordinates are valid on a virtual desktop. The current outer size is preserved. The operation is synchronous with the UI thread.
 
 ### `position()`
 
-Reads the outer window's top-left corner in screen coordinates. Output references remain unchanged when the operation fails.
+Reads the outer window's top-left corner in the active Win32 screen coordinate space. Output references remain unchanged when the operation fails.
 
 ### `set_size()`
 
-Sets the client area size in pixels. The backend adds the native frame and caption dimensions before calling Win32. Zero dimensions and values above `INT_MAX` return `INVALID_ARGUMENT`.
+Sets the client area size in the active backend's client-area units. The backend adds the native frame and caption dimensions before calling Win32. Zero dimensions and values above `INT_MAX` return `INVALID_ARGUMENT`. Applications that need a physical-pixel policy should establish their process DPI policy before constructing windows.
 
 ### `size()`
 
