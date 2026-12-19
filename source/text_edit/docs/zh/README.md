@@ -1,0 +1,39 @@
+# TextEdit 接口
+
+[English](../README.md) · **简体中文**
+
+`view_ferry::TextEdit` 是首个逻辑文本值控件。它拥有一个 UTF-8 值，并遵循 [`Control`](../../../control/docs/zh/README.md) 的消息队列、所有权和挂载规则。
+
+| 头文件 | 命名空间 | CMake 目标 |
+| --- | --- | --- |
+| [`<view_ferry/text_edit.hpp>`](../../include/view_ferry/text_edit.hpp) | `view_ferry` | [`ViewFerry::text_edit`](../../CMakeLists.txt) |
+
+## 当前范围
+
+本单元实现值存储和跨线程同步读写。暂不绘制字形，也不实现光标移动、选区、滚动、输入法组合、撤销或原生剪贴板行为。
+
+## 接口
+
+```cpp
+namespace view_ferry {
+    class TextEdit : public Control {
+    public:
+        TextEdit() noexcept;
+        ~TextEdit() noexcept override;
+
+        ErrorCode set_text(const std::string& text) noexcept;
+        ErrorCode text(std::string& result) const noexcept;
+    };
+}  // namespace view_ferry
+```
+
+`set_text()` 复制有效 UTF-8 值。空字符串有效。挂载前可以设置值，值会跨越挂载、卸载和原生窗口重建继续保留。无效 UTF-8 返回 `INVALID_ARGUMENT` 并保留旧值。分配失败返回 `OUT_OF_MEMORY`。
+
+挂载后，读写会在所属窗口 UI 线程同步执行。`text()` 失败时保持输出原值。远程状态回放只能更新值，不能仅因值变化就调用业务回调。
+
+## 验证
+
+- [`test/text.cpp`](../test/text.cpp) 覆盖 UTF-8 值、空字符串、无效序列和失败更新保留旧值。
+- Windows 下的 [`test/lifecycle.cpp`](../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新和卸载后保留值。
+
+当前控件仍然只是逻辑值层。绘制和用户编辑会通过独立契约加入。

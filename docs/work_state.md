@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W10, define text editing value semantics
+- **Work unit** — W11, implement logical text value storage
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `f0068cc Define main window placement semantics`
-- **Status** — The design now fixes the first text editing value contract before a native edit implementation. It defines UTF-8 ownership, synchronous attached reads and writes, failure preservation, and the boundary between value changes and editing state.
+- **Base commit** — `229bd97 Define text editing value contract`
+- **Status** — `ViewFerry::TextEdit` now stores a logical UTF-8 value and routes attached reads and writes through the owning window thread. Native caret, drawing, selection, and input-method behavior remain intentionally unimplemented.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -34,6 +34,9 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `main_windows.placement`. It enumerates monitor work areas, moves a top-level window to each work-area origin, and verifies the position round trip, including negative virtual-desktop coordinates when present.
 - Documented that the backend preserves the active Win32 coordinate space and does not silently rescale a placement across monitors. Applications that need a physical-pixel policy must establish their process DPI policy before construction.
 - Added a bilingual text editing contract to the design document. The proposed public value surface is `set_text()` and `text()`, with UTF-8 validation and no implicit application callbacks during state replay.
+- Added the `text_edit` module with a public `TextEdit` control, UTF-8 validation, and synchronous `set_text()`/`text()` requests.
+- Added `text_edit.text` for detached values and invalid-update preservation. Added `text_edit.lifecycle` for pre-attachment values, worker-thread updates while attached, and value preservation after detachment.
+- Added the text edit module to the source tree and top-level include documentation.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -55,13 +58,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, and current virtual-desktop placement are available. Text editing, DPI behavior, font metrics, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, and logical text values are available. Text drawing and editing, DPI behavior, font metrics, and placement restoration remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Implement the text editing control's logical UTF-8 value storage and cross-thread `set_text()`/`text()` requests, then test detached and attached behavior before adding native caret or input-method support.
+Add native text presentation to `TextEdit`. Define the first rendering contract for single-line Unicode text, then test invalidation and redraw without claiming caret or input-method support.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

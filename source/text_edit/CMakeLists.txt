@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+
+add_library(view_ferry_text_edit
+    include/view_ferry/text_edit.hpp
+    docs/README.md
+    docs/zh/README.md
+    src/text_edit.cpp
+    src/text_edit_impl.hpp
+    src/text_edit_text.cpp)
+add_library(ViewFerry::text_edit ALIAS view_ferry_text_edit)
+target_include_directories(view_ferry_text_edit PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+target_include_directories(view_ferry_text_edit PRIVATE ../control/src)
+target_compile_features(view_ferry_text_edit PUBLIC cxx_std_11)
+target_link_libraries(view_ferry_text_edit PUBLIC ViewFerry::control)
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    add_library(vf_text_edit_header_test OBJECT test/public_header.cpp)
+    target_link_libraries(vf_text_edit_header_test PRIVATE ViewFerry::text_edit)
+
+    add_executable(vf_text_edit_text_test test/text.cpp)
+    target_link_libraries(vf_text_edit_text_test PRIVATE ViewFerry::text_edit)
+    add_test(NAME text_edit.text COMMAND vf_text_edit_text_test)
+
+    if(WIN32)
+        add_executable(vf_text_edit_lifecycle_test test/lifecycle.cpp)
+        target_link_libraries(vf_text_edit_lifecycle_test PRIVATE
+            ViewFerry::text_edit ViewFerry::main_windows)
+        add_test(NAME text_edit.lifecycle COMMAND vf_text_edit_lifecycle_test)
+        set_tests_properties(text_edit.lifecycle PROPERTIES TIMEOUT 10)
+    endif()
+endif()

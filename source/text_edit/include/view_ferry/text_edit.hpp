@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_TEXT_EDIT_HPP_
+#define VIEW_FERRY_TEXT_EDIT_HPP_
+
+#include <string>
+
+#include <view_ferry/control.hpp>
+
+namespace view_ferry {
+    class TextEdit;
+}  // namespace view_ferry
+
+class view_ferry::TextEdit : public view_ferry::Control {
+public:
+    TextEdit() noexcept;
+    ~TextEdit() noexcept override;
+
+    ErrorCode set_text(const std::string& text) noexcept;
+    ErrorCode text(std::string& result) const noexcept;
+
+private:
+    struct Impl;
+    Impl* impl_;
+
+    ErrorCode on_create() noexcept final;
+};
+
+#endif  // VIEW_FERRY_TEXT_EDIT_HPP_
