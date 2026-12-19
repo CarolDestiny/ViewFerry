@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_TEXT_EDIT_HPP_
 #define VIEW_FERRY_TEXT_EDIT_HPP_
 
+#include <cstddef>
 #include <string>
 
 #include <view_ferry/control.hpp>
@@ -18,6 +19,8 @@ public:
 
     ErrorCode set_text(const std::string& text) noexcept;
     ErrorCode text(std::string& result) const noexcept;
+    ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+    ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
 
 private:
     struct Impl;

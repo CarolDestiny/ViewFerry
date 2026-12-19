@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W14, add focus caret presentation
+- **Work unit** — W15, add text selection state
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `1ab34cf Add minimal text edit keyboard input`
-- **Status** — A focused `TextEdit` now draws a solid caret at the measured end of its clipped single-line value. The caret follows the existing end-of-value insertion policy. Blinking, selection, Delete, scrolling, and IME composition remain unimplemented.
+- **Base commit** — `ef386a4 Add focused text edit caret`
+- **Status** — `TextEdit` now exposes Unicode code-point selection ranges. Text input replaces a selected range, Backspace removes it, and invalid ranges preserve the previous selection. Visual selection, Delete, scrolling, and IME composition remain unimplemented.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -42,6 +42,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `Control::on_text_input()` and `TextInputEvent` with Win32 surrogate-pair decoding from `WM_CHAR`.
 - Added `TextEdit` append-at-end input and UTF-8 code-point Backspace behavior. The lifecycle test covers ASCII, BMP Unicode, a surrogate pair, and deletion of one code point.
 - Added a DirectWrite text layout pass for caret placement and a focus-sensitive caret line. The lifecycle test moves focus to a second text control and back to exercise focus-loss and redraw paths.
+- Added `set_selection()` and `selection()` with left-closed, right-open Unicode code-point ranges. The lifecycle test covers valid and invalid ranges, replacement by text input, and Backspace deletion.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -63,13 +64,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, and focused caret presentation are available. Selection, IME, DPI behavior, font metrics, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, and logical selection state are available. Visual selection, IME, DPI behavior, font metrics, and placement restoration remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add selection state to `TextEdit`. Define a UTF-8 boundary policy for selection ranges and replacement, then test selection replacement before adding clipboard or IME composition.
+Add visual selection rendering to `TextEdit`. Define how the selected range is measured and painted, then test focus loss and long-line clipping before adding clipboard or IME composition.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

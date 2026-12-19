@@ -23,6 +23,8 @@ namespace view_ferry {
 
         ErrorCode set_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
+        ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+        ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -33,7 +35,7 @@ After attachment, reads and writes run synchronously on the owning window thread
 
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. A solid caret is drawn at the end while the control is focused. Blinking is not implemented yet.
 
-The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. There is no selection, Delete key behavior, or IME composition yet.
+The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. There is no visual selection, Delete key behavior, or IME composition yet.
 
 ## Verification
 

@@ -40,26 +40,65 @@ namespace view_ferry {
             return true;
         }
 
-        void erase_last_code_point(std::string& value) noexcept {
-            if (value.empty()) {
-                return;
+        std::size_t byte_offset(const std::string& value,
+                                std::size_t code_point) noexcept {
+            std::size_t count = 0;
+            std::size_t offset = 0;
+            while (offset < value.size() && count < code_point) {
+                ++offset;
+                while (offset < value.size() &&
+                       (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
+                           0x80u) {
+                    ++offset;
+                }
+                ++count;
             }
-            std::size_t start = value.size() - 1;
-            while (start > 0 &&
-                   (static_cast<unsigned char>(value[start]) & 0xc0u) == 0x80u) {
-                --start;
+            return offset;
+        }
+
+        bool replace_range(std::string& value, std::size_t start,
+                           std::size_t end,
+                           const std::string& replacement) noexcept {
+            std::string next;
+            try {
+                next.reserve(value.size() - (end - start) + replacement.size());
+                next.append(value, 0, start);
+                next.append(replacement);
+                next.append(value, end, std::string::npos);
+            } catch (...) {
+                return false;
             }
-            value.erase(start);
+            value.swap(next);
+            return true;
         }
     }  // namespace
 
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.repeat || event.key != VK_BACK || !impl_->caret_at_end ||
-            impl_->value.empty()) {
+        if (event.repeat || event.key != VK_BACK) {
             return;
         }
-        erase_last_code_point(impl_->value);
+        if (impl_->selection_start != impl_->selection_end) {
+            const auto start = byte_offset(impl_->value, impl_->selection_start);
+            const auto end = byte_offset(impl_->value, impl_->selection_end);
+            impl_->value.erase(start, end - start);
+            impl_->selection_end = impl_->selection_start;
+            impl_->refresh();
+            return;
+        }
+        if (impl_->selection_start == 0 || impl_->value.empty()) {
+            return;
+        }
+        const auto caret = byte_offset(impl_->value, impl_->selection_start);
+        std::size_t start = caret - 1;
+        while (start > 0 &&
+               (static_cast<unsigned char>(impl_->value[start]) & 0xc0u) ==
+                   0x80u) {
+            --start;
+        }
+        impl_->value.erase(start, caret - start);
+        --impl_->selection_start;
+        impl_->selection_end = impl_->selection_start;
         impl_->refresh();
 #else
         (void)event;
@@ -70,11 +109,18 @@ namespace view_ferry {
 #ifdef _WIN32
         if (event.code_point < 0x20u || event.code_point == 0x7fu ||
             event.code_point > 0x10ffffu ||
-            (event.code_point >= 0xd800u && event.code_point <= 0xdfffu) ||
-            !impl_->caret_at_end) {
+            (event.code_point >= 0xd800u && event.code_point <= 0xdfffu)) {
             return;
         }
-        if (append_utf8(impl_->value, event.code_point)) {
+        std::string replacement;
+        if (!append_utf8(replacement, event.code_point)) {
+            return;
+        }
+        const auto start = byte_offset(impl_->value, impl_->selection_start);
+        const auto end = byte_offset(impl_->value, impl_->selection_end);
+        if (replace_range(impl_->value, start, end, replacement)) {
+            ++impl_->selection_start;
+            impl_->selection_end = impl_->selection_start;
             impl_->refresh();
         }
 #else

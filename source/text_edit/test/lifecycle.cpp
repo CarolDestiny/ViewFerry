@@ -65,13 +65,30 @@ int main() {
     SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
              result == updated + "!\xe7\x95\x8c");
+    VF_CHECK(edit.set_selection(0, 1) == ErrorCode::SUCCESS);
+    std::size_t selection_start = 99;
+    std::size_t selection_end = 99;
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == 1);
+    VF_CHECK(edit.set_selection(999, 999) == ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == 1);
+    SendMessageW(edit.child, WM_CHAR, L'X', 0);
+    const std::string replaced = "X" + updated.substr(1) + "!\xe7\x95\x8c";
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == replaced);
+    VF_CHECK(edit.set_selection(0, 1) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
+             result == updated.substr(1) + "!\xe7\x95\x8c");
     VF_CHECK(other.focus() == ErrorCode::SUCCESS);
     VF_CHECK(edit.focus_lost > 0);
     VF_CHECK(edit.focus() == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(edit) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(other) == ErrorCode::SUCCESS);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS);
-    VF_CHECK(result == updated + "!\xe7\x95\x8c");
+    VF_CHECK(result == updated.substr(1) + "!\xe7\x95\x8c");
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     return 0;
 }

@@ -23,6 +23,8 @@ namespace view_ferry {
 
         ErrorCode set_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
+        ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+        ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -33,7 +35,7 @@ namespace view_ferry {
 
 Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 DirectWrite 绘制值。首版呈现使用左对齐、垂直居中的单行文字，并根据焦点改变边框颜色。超出可见宽度的内容会被裁剪，获得焦点时会在末尾绘制实心光标，暂不闪烁。
 
-首版键盘策略让插入点始终位于值的末尾。`set_text()` 会把插入点放到末尾，可打印 Unicode 输入会追加一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点。当前没有选区、Delete 键行为或输入法组合。
+首版键盘策略让插入点始终位于值的末尾。`set_text()` 会把插入点放到末尾，可打印 Unicode 输入会追加一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。当前没有选区视觉高亮、Delete 键行为或输入法组合。
 
 ## 验证
 

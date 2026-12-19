@@ -13,11 +13,13 @@
 
 struct view_ferry::TextEdit::Impl {
     struct TextRequest;
+    struct SelectionRequest;
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;
     std::string value;
-    bool caret_at_end = true;
+    std::size_t selection_start = 0;
+    std::size_t selection_end = 0;
     void refresh() noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

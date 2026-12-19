@@ -2,6 +2,8 @@
 
 #include "text_edit_impl.hpp"
 
+#include <cstddef>
+
 namespace view_ferry {
     namespace {
         bool valid_utf8(const std::string& text) noexcept {
@@ -28,6 +30,16 @@ namespace view_ferry {
             }
             return remaining == 0;
         }
+
+        std::size_t code_point_count(const std::string& text) noexcept {
+            std::size_t count = 0;
+            for (unsigned char byte : text) {
+                if ((byte & 0xc0u) != 0x80u) {
+                    ++count;
+                }
+            }
+            return count;
+        }
     }  // namespace
 
     struct TextEdit::Impl::TextRequest final
@@ -44,7 +56,8 @@ namespace view_ferry {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 state.value.swap(value);
-                state.caret_at_end = true;
+                state.selection_start = state.selection_end =
+                    code_point_count(state.value);
                 state.refresh();
                 return ErrorCode::SUCCESS;
             }
@@ -79,6 +92,58 @@ namespace view_ferry {
         const auto status = control_detail::Backend::run(&impl_->host, request);
         if (status == ErrorCode::SUCCESS) {
             result.swap(request.value);
+        }
+        return status;
+    }
+
+    struct TextEdit::Impl::SelectionRequest final
+        : control_detail::ExtensionRequest {
+        explicit SelectionRequest(Impl& state) noexcept : state(state) {}
+
+        Impl& state;
+        std::size_t start = 0;
+        std::size_t end = 0;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            const auto count = code_point_count(state.value);
+            if (write) {
+                if (start > end || end > count) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                state.selection_start = start;
+                state.selection_end = end;
+                state.refresh();
+                return ErrorCode::SUCCESS;
+            }
+            start = state.selection_start;
+            end = state.selection_end;
+            return ErrorCode::SUCCESS;
+        }
+    };
+
+    ErrorCode TextEdit::set_selection(std::size_t start,
+                                      std::size_t end) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::SelectionRequest request(*impl_);
+        request.write = true;
+        request.start = start;
+        request.end = end;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode TextEdit::selection(std::size_t& start,
+                                  std::size_t& end) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::SelectionRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            start = request.start;
+            end = request.end;
         }
         return status;
     }
