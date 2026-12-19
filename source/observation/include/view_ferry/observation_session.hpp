@@ -88,6 +88,14 @@ namespace view_ferry {
             ObservationSessionActionRejection::NONE;
     };
 
+    class ObservationActionHandler {
+    public:
+        virtual ~ObservationActionHandler() noexcept {}
+
+        virtual ErrorCode on_action(ObservationIdentity identity,
+                                    const std::string& action) noexcept = 0;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -117,6 +125,10 @@ namespace view_ferry {
         const ObservationSessionAccessPolicy& policy,
         ObservationSessionActionDecision& decision,
         ObservationChange& change) noexcept;
+
+    ErrorCode observation_session_notify_action(
+        const ObservationChange& change,
+        ObservationActionHandler& handler) noexcept;
 
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,

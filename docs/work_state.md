@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W64, validate observation action requests
+- **Work unit** — W66, define the action callback handoff
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `888f7b9 Adapt filtered observation subscription`
-- **Status** — The session API now validates action requests before execution and returns structured rejection reasons for read-only or hidden targets.
+- **Base commit** — `55a6422 Record validated observation actions`
+- **Status** — The observation session now exposes an explicit callback handoff after a logical action is recorded.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -274,17 +274,24 @@ The check covers the drawing, layout, control, main window, button, observation,
   host revision unchanged for rejected requests.
 - Extended `observation.session_access` to verify accepted action ordering and
   no revision or output mutation for read-only and hidden-target requests.
+- Added `ObservationActionHandler` and
+  `observation_session_notify_action()`. The handler is notified only for an
+  `ACTION` change after host recording. Invalid change kinds are rejected
+  before the handler runs, and handler errors are returned without rewriting
+  observation state.
+- Extended `observation.session_access` with a recording handler, invalid
+  change validation, and handler-error coverage.
 ## Next work unit
 
-W65 adds host-side logical action recording after validation. The next unit
-should define the application callback handoff for an accepted action and test
-that stale or unavailable targets cannot reach that handoff.
+W66 adds the callback handoff after logical action recording. The next unit
+should test stale snapshots and callback failures at the host boundary, while
+keeping committed observation changes and application outcomes distinct.
 
-The executor records logical actions in the in-memory host, but it does not
-invoke application callbacks, coordinate concurrent callers, open sockets, or
-serialize a session handshake. Before closing the next unit, record the exact
-commands, test output, thread observations, failure paths, and the next single
-work item here and in the Chinese page.
+The callback handoff is still a caller-provided in-memory interface. It does
+not coordinate concurrent callers, open sockets, or serialize a session
+handshake. Before closing the next unit, record the exact commands, test output,
+thread observations, failure paths, and the next single work item here and in
+the Chinese page.
 
 ## Work unit protocol
 

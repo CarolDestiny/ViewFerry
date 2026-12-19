@@ -87,6 +87,11 @@ The in-memory executor takes a fresh host snapshot and records an `ACTION`
 change only after the request is accepted. Rejected requests do not advance the
 host revision. Application callbacks remain a later integration step.
 
+The callback handoff is an explicit `ObservationActionHandler` interface. The
+caller notifies it after recording the accepted action. A handler error is
+reported to the caller and does not rewrite the already committed logical
+observation change.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

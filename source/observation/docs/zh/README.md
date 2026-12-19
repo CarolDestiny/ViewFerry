@@ -57,6 +57,9 @@
 `observation_session_execute_action()` 会先获取主机新快照并运行这个决定，只有请求获准时才调用
 `ObservationHost::record_action()`。被拒绝的请求保持动作输出和主机版本不变。它只记录逻辑意图，仍不会调用业务回调。
 
+`ObservationActionHandler` 和 `observation_session_notify_action()` 单独定义回调交接。主机记录获准操作后，
+调用方再通知 handler。无效变化类型会在 handler 运行前拒绝，handler 错误返回给调用方，不改变已经保存的观察记录。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

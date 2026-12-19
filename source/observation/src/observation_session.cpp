@@ -255,6 +255,16 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_session_notify_action(
+        const ObservationChange& change,
+        ObservationActionHandler& handler) noexcept {
+        if (change.kind != ObservationChangeKind::ACTION ||
+            change.identity == OBSERVATION_ROOT || change.action.empty()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        return handler.on_action(change.identity, change.action);
+    }
+
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,
         const ObservationSessionAccessPolicy& policy,

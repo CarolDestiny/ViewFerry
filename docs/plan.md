@@ -85,6 +85,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Adapt the host subscription handoff to return a filtered baseline and its exact revision cursor together.
 - [x] Validate action requests before execution and reject read-only or hidden targets without application side effects.
 - [x] Record an accepted action in host order while keeping rejected requests out of the observation action stream.
+- [x] Define a callback handoff after logical action recording and keep handler failures separate from observation state.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

@@ -76,6 +76,12 @@ decision, and calls `ObservationHost::record_action()` only for an accepted
 request. Rejected requests leave the action output and host revision unchanged.
 This records logical intent and still does not invoke an application callback.
 
+`ObservationActionHandler` and `observation_session_notify_action()` define the
+callback handoff separately. The caller invokes the handler after the host has
+recorded the accepted action. Invalid change kinds are rejected before the
+handler runs, and a handler error is returned to the caller without changing
+the stored observation record.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

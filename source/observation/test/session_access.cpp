@@ -12,6 +12,21 @@
         }                                                                 \
     } while (false)
 
+struct RecordingActionHandler final : view_ferry::ObservationActionHandler {
+    view_ferry::ErrorCode result = view_ferry::ErrorCode::SUCCESS;
+    int calls = 0;
+    view_ferry::ObservationIdentity identity = view_ferry::OBSERVATION_ROOT;
+    std::string action;
+
+    view_ferry::ErrorCode on_action(view_ferry::ObservationIdentity value,
+                                    const std::string& name) noexcept override {
+        ++calls;
+        identity = value;
+        action = name;
+        return result;
+    }
+};
+
 int main() {
     using namespace view_ferry;
     ObservationSnapshot source;
@@ -172,6 +187,21 @@ int main() {
     VF_CHECK(decision.accepted && host.revision() == action_before + 1 &&
              action_change.kind == ObservationChangeKind::ACTION &&
              action_change.action == "click");
+
+    RecordingActionHandler handler;
+    VF_CHECK(observation_session_notify_action(action_change, handler) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(handler.calls == 1 && handler.identity == button_identity &&
+             handler.action == "click");
+    ObservationChange invalid_action = action_change;
+    invalid_action.kind = ObservationChangeKind::PROPERTY;
+    VF_CHECK(observation_session_notify_action(invalid_action, handler) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(handler.calls == 1);
+    handler.result = ErrorCode::INVALID_STATE;
+    VF_CHECK(observation_session_notify_action(action_change, handler) ==
+             ErrorCode::INVALID_STATE);
+    VF_CHECK(handler.calls == 2);
 
     ObservationIdentity secret_identity = OBSERVATION_ROOT;
     VF_CHECK(host.attach(OBSERVATION_ROOT, "secret", secret_identity,
