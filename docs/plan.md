@@ -43,7 +43,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 **Demo.** An application object holds a button, text field, and result line as ordinary members. The user types “你好世界” (“Hello, world”) and clicks the derived button. The button reads the field, updates the result line, and prints the text to the console.
 
 - [x] Implement a minimal Button with UTF-8 text, mouse and keyboard activation, cancellation, and a private Windows Direct2D appearance. Preserve the raw input and public custom-drawing APIs for later work.
-- [ ] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
+- [x] Add basic text editing and display. Start with pasted Unicode text. Verify input method composition, caret placement, selection, and scrolling separately.
 - [ ] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
 - [ ] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
 

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <cstdio>
-#include <atomic>
-#include <string>
-#include <thread>
-
 #include <windows.h>
 #include <imm.h>
 
+#include <atomic>
+#include <cstdio>
+#include <string>
+#include <thread>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/text_edit.hpp>
 
@@ -32,7 +31,7 @@ namespace {
             draw_ok = false;
         }
     };
-}
+}  // namespace
 
 int main() {
     using namespace view_ferry;
@@ -135,21 +134,37 @@ int main() {
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == 4);
+    const std::string long_text = "abcdefghijklmnopqrstuvwxyz0123456789";
+    VF_CHECK(edit.set_size({120, 40}) == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_text(long_text) == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_selection(long_text.size(), long_text.size()) ==
+             ErrorCode::SUCCESS);
+    Sleep(30);
+    SendMessageW(edit.child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(110, 20));
+    SendMessageW(edit.child, WM_LBUTTONUP, 0, MAKELPARAM(110, 20));
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == long_text.size() &&
+             selection_end == long_text.size());
+    SendMessageW(edit.child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(110, 20));
+    SendMessageW(edit.child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(-300, 20));
+    SendMessageW(edit.child, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(0, 20));
+    SendMessageW(edit.child, WM_LBUTTONUP, 0, MAKELPARAM(0, 20));
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == long_text.size());
     VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
     VF_CHECK(composition_context != nullptr);
-    const HIMC previous_context = ImmAssociateContext(edit.child,
-                                                      composition_context);
+    const HIMC previous_context =
+        ImmAssociateContext(edit.child, composition_context);
     SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
-    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == restored);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == restored);
     SendMessageW(edit.child, WM_IME_ENDCOMPOSITION, 0, 0);
-    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == restored);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == restored);
     SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
     VF_CHECK(other.focus() == ErrorCode::SUCCESS);
-    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == restored);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == restored);
     ImmAssociateContext(edit.child, previous_context);
     ImmDestroyContext(composition_context);
     VF_CHECK(edit.focus_lost > 0);

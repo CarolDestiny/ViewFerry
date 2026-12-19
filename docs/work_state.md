@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W22, add mouse drag selection
+- **Work unit** — W23, add horizontal scrolling
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `19b3c05 Add shift text selection`
-- **Status** — `TextEdit` now maps left-button drag positions through DirectWrite hit testing and updates a Unicode code-point selection while the control owns mouse capture.
+- **Base commit** — `0d088f7 Add mouse text selection`
+- **Status** — `TextEdit` now keeps its active caret visible by scrolling the single-line DirectWrite presentation and applying the same offset to mouse hit testing.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -54,6 +54,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Added left and right arrow movement. The lifecycle test covers movement in both directions, collapse of a selected range, and restoration of the text state before the IME checks.
 - Added Shift state to `KeyEvent` and selection-anchor tracking to `TextEdit`. Existing non-shift movement and editing reset the anchor before subsequent selection extension.
 - Added mouse press, move, release, and capture-loss handling to `TextEdit`. The lifecycle test resizes the control, drags across an ASCII value, and verifies the full code-point range.
+- Added an internal horizontal offset for long values. The DirectWrite layout uses a wide single-line surface, the visible text area clips the translated drawing, and the active caret drives offset correction.
+- Applied the same offset to mouse hit testing and drag updates. The lifecycle test places the caret at the end of a long value, verifies a right-edge click remains at the end, and drags outside the left edge before returning to the boundary to select the complete value.
 
 ## Verification
 
@@ -74,13 +76,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, and placement restoration remain open work.
-- Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, undo, and placement restoration remain open work.
+- Layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add horizontal scrolling for values wider than the text edit client area.
+Add undo and redo state for local text edits.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

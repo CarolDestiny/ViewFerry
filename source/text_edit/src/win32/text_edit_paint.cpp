@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <climits>
 #include <memory>
+#include <new>
 
 #include "../text_edit_impl.hpp"
 
@@ -58,11 +59,12 @@ namespace view_ferry {
         }
         target.FillRoundedRectangle(bounds, brush.Get());
         brush.Reset();
-        const bool focused = state.host.window &&
-                             GetFocus() == state.host.window;
-        const auto border = focused ? D2D1::ColorF(0x3978D3)
-                                    : D2D1::ColorF(0xB8C2D0);
-        if (FAILED(target.CreateSolidColorBrush(border, brush.GetAddressOf()))) {
+        const bool focused =
+            state.host.window && GetFocus() == state.host.window;
+        const auto border =
+            focused ? D2D1::ColorF(0x3978D3) : D2D1::ColorF(0xB8C2D0);
+        if (FAILED(
+                target.CreateSolidColorBrush(border, brush.GetAddressOf()))) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
         target.DrawRoundedRectangle(bounds, brush.Get(), focused ? 1.5f : 1.0f);
@@ -86,8 +88,8 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
             presented = &display_value;
-            composition_caret = state.selection_start +
-                                code_point_count(state.composition);
+            composition_caret =
+                state.selection_start + code_point_count(state.composition);
         }
         if (presented->size() > INT_MAX) {
             return ErrorCode::INVALID_ARGUMENT;
@@ -101,9 +103,9 @@ namespace view_ferry {
             if (!text) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            count = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(), length,
-                text.get(), length);
+            count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                        presented->data(), length, text.get(),
+                                        length);
             if (!count) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
@@ -128,101 +130,127 @@ namespace view_ferry {
         format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        const auto text_bounds = D2D1::RectF(
-            10.0f, 3.0f, static_cast<float>(client.right - 10),
-            static_cast<float>(client.bottom - 3));
+        const auto text_bounds =
+            D2D1::RectF(10.0f, 3.0f, static_cast<float>(client.right - 10),
+                        static_cast<float>(client.bottom - 3));
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
         if (count > 0 || focused) {
             if (FAILED(state.write_factory->CreateTextLayout(
                     count > 0 ? text.get() : L"", static_cast<UINT32>(count),
-                    format.Get(), text_bounds.right - text_bounds.left,
+                    format.Get(), 1000000.0f,
                     text_bounds.bottom - text_bounds.top,
                     layout.GetAddressOf()))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
+        float horizontal_offset = 0.0f;
+        if (layout) {
+            const auto caret =
+                state.composition_active
+                    ? composition_caret
+                    : (state.selection_reversed ? state.selection_start
+                                                : state.selection_end);
+            if (!update_horizontal_offset(
+                    state, *presented, caret, *layout.Get(),
+                    text_bounds.right - text_bounds.left)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            horizontal_offset = state.horizontal_offset;
+        }
+        const auto draw_bounds = D2D1::RectF(
+            text_bounds.left - horizontal_offset, text_bounds.top,
+            text_bounds.right - horizontal_offset, text_bounds.bottom);
+        if (!layout) {
+            return ErrorCode::SUCCESS;
+        }
+
+        target.PushAxisAlignedClip(text_bounds,
+                                   D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        const auto draw_failure = [&target](ErrorCode status) noexcept {
+            target.PopAxisAlignedClip();
+            return status;
+        };
         if (focused && !state.composition_active &&
-            state.selection_start != state.selection_end && layout) {
+            state.selection_start != state.selection_end) {
             const auto start_byte =
-                byte_offset(state.value, state.selection_start);
-            const auto end_byte = byte_offset(state.value, state.selection_end);
+                byte_offset(*presented, state.selection_start);
+            const auto end_byte = byte_offset(*presented, state.selection_end);
             const int start_utf16 = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(),
+                CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
                 static_cast<int>(start_byte), nullptr, 0);
             const int end_utf16 = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(),
+                CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
                 static_cast<int>(end_byte), nullptr, 0);
             if (start_utf16 < 0 || end_utf16 < start_utf16) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             DWRITE_HIT_TEST_METRICS metrics = {};
             UINT actual = 0;
             if (FAILED(layout->HitTestTextRange(
                     static_cast<UINT32>(start_utf16),
                     static_cast<UINT32>(end_utf16 - start_utf16), 0.0f, 0.0f,
-                    &metrics, 1, &actual)) || actual == 0) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+                    &metrics, 1, &actual)) ||
+                actual == 0) {
+                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             brush.Reset();
             if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xCFE3FF),
                                                     brush.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             const auto selection = D2D1::RectF(
-                text_bounds.left + metrics.left, text_bounds.top + metrics.top,
-                text_bounds.left + metrics.left + metrics.width,
-                text_bounds.top + metrics.top + metrics.height);
+                draw_bounds.left + metrics.left, draw_bounds.top + metrics.top,
+                draw_bounds.left + metrics.left + metrics.width,
+                draw_bounds.top + metrics.top + metrics.height);
             target.FillRectangle(selection, brush.Get());
         }
         brush.Reset();
         if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x1F2937),
                                                 brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+            return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
         }
         if (count > 0) {
-            target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
-                            text_bounds, brush.Get(),
+            target.DrawText(text.get(), static_cast<UINT32>(count),
+                            format.Get(), draw_bounds, brush.Get(),
                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         if (focused) {
-            float caret_x = text_bounds.left;
+            float caret_x = draw_bounds.left;
+            const auto caret =
+                state.composition_active
+                    ? composition_caret
+                    : (state.selection_reversed ? state.selection_start
+                                                : state.selection_end);
             if (count > 0) {
-                if (state.composition_active) {
-                    const auto caret_byte =
-                        byte_offset(*presented, composition_caret);
-                    const int caret_utf16 = MultiByteToWideChar(
-                        CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
-                        static_cast<int>(caret_byte), nullptr, 0);
-                    if (caret_utf16 < 0) {
-                        return ErrorCode::WINDOW_OPERATION_FAILED;
-                    }
-                    FLOAT point_x = 0.0f;
-                    FLOAT point_y = 0.0f;
-                    DWRITE_HIT_TEST_METRICS caret_metrics = {};
-                    if (FAILED(layout->HitTestTextPosition(
-                            static_cast<UINT32>(caret_utf16), FALSE, &point_x,
-                            &point_y, &caret_metrics))) {
-                        return ErrorCode::WINDOW_OPERATION_FAILED;
-                    }
-                    caret_x += point_x;
-                } else {
-                    DWRITE_TEXT_METRICS metrics = {};
-                    if (FAILED(layout->GetMetrics(&metrics))) {
-                        return ErrorCode::WINDOW_OPERATION_FAILED;
-                    }
-                    caret_x += metrics.widthIncludingTrailingWhitespace;
+                const auto caret_byte = byte_offset(*presented, caret);
+                const int caret_utf16 = MultiByteToWideChar(
+                    CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
+                    static_cast<int>(caret_byte), nullptr, 0);
+                if (caret_utf16 < 0) {
+                    return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
                 }
+                FLOAT point_x = 0.0f;
+                FLOAT point_y = 0.0f;
+                DWRITE_HIT_TEST_METRICS caret_metrics = {};
+                if (FAILED(layout->HitTestTextPosition(
+                        static_cast<UINT32>(caret_utf16), FALSE, &point_x,
+                        &point_y, &caret_metrics))) {
+                    return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
+                }
+                caret_x += point_x;
             }
-            caret_x = (std::min)(caret_x, text_bounds.right - 1.0f);
+            caret_x = (std::max)(text_bounds.left,
+                                 (std::min)(caret_x, text_bounds.right - 1.0f));
             brush.Reset();
             if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x3978D3),
                                                     brush.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             target.DrawLine(D2D1::Point2F(caret_x, text_bounds.top),
                             D2D1::Point2F(caret_x, text_bounds.bottom),
                             brush.Get(), 1.0f);
         }
+        target.PopAxisAlignedClip();
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

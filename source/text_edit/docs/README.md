@@ -10,7 +10,7 @@
 
 ## Current scope
 
-This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Scrolling, undo, and a richer composition candidate presentation remain open.
+This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, horizontal scrolling, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Undo and a richer composition candidate presentation remain open.
 
 ## API
 
@@ -36,7 +36,7 @@ namespace view_ferry {
 
 After attachment, reads and writes run synchronously on the owning window thread. `text()` leaves its output unchanged when it fails. Remote state replay must update the value without invoking an application callback solely because the value changed.
 
-On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. A solid caret is drawn at the end while the control is focused. Blinking is not implemented yet.
+On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width scroll horizontally to keep the active caret visible while the text area remains clipped to the control. A solid caret is drawn at the active insertion point while the control is focused. Blinking is not implemented yet.
 
 The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
 
@@ -49,4 +49,4 @@ On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `past
 - [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
 
-The control now has basic text presentation and local editing. Candidate-window placement, richer IME attributes, and scrolling remain separate work.
+The control now has basic text presentation, local editing, and automatic horizontal scrolling. Candidate-window placement, richer IME attributes, and undo remain separate work.

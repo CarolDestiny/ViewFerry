@@ -28,6 +28,7 @@ struct view_ferry::TextEdit::Impl {
     bool selection_reversed = false;
     bool dragging = false;
     std::size_t drag_anchor = 0;
+    float horizontal_offset = 0.0f;
     void refresh() noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
@@ -36,8 +37,13 @@ struct view_ferry::TextEdit::Impl {
         Impl& state,
         Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
     static bool point_to_code_point(Impl& state, ControlPosition point,
-                                   std::size_t& result) noexcept;
-    static void update_drag_selection(Impl& state, ControlPosition point) noexcept;
+                                    std::size_t& result) noexcept;
+    static bool update_horizontal_offset(Impl& state, const std::string& value,
+                                         std::size_t caret,
+                                         IDWriteTextLayout& layout,
+                                         float viewport_width) noexcept;
+    static void update_drag_selection(Impl& state,
+                                      ControlPosition point) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
 #endif
 };
