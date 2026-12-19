@@ -50,9 +50,16 @@ namespace view_ferry {
         ObservationRevision revision = 0;
     };
 
+    enum class ObservationSessionControlRenderKind : std::uint8_t {
+        NATIVE,
+        UNSUPPORTED_PLACEHOLDER,
+    };
+
     struct ObservationSessionControlSupport {
         ObservationIdentity identity = OBSERVATION_ROOT;
         bool supported = false;
+        ObservationSessionControlRenderKind render_kind =
+            ObservationSessionControlRenderKind::UNSUPPORTED_PLACEHOLDER;
     };
 
     enum class ObservationSessionClientRole : std::uint8_t {

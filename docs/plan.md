@@ -74,7 +74,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 **Demo.** Connect a second machine while the host runs. The client draws the window locally. The host keeps working through a disconnect, and the client displays current state after reconnecting.
 
-- [ ] Start with controls both sides recognize. Clearly mark unsupported custom controls.
+- [x] Start with controls both sides recognize. Clearly mark unsupported custom controls.
 - [x] Define a transport-independent host/viewer session boundary around snapshots and changes, including reconnect recovery and unsupported-control placeholders.
 - [x] Add a transport-independent session decision model for snapshot, change-stream, and rejection selection.
 - [x] Evaluate viewer control capabilities by logical identity while preserving original types and properties for unsupported placeholders.

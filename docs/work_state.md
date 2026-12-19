@@ -701,10 +701,22 @@ W100 defines queue close linearization and producer-side close races.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
 
+ - W115 started at `2026-12-20 01:08:47` with `Get-Date`.
+ - Added `ObservationSessionControlRenderKind` so capability evaluation marks
+   recognized controls as `NATIVE` and unknown controls as
+   `UNSUPPORTED_PLACEHOLDER` while retaining logical identity, type, and policy-
+   filtered properties.
+ - Marked the recognized-control and unsupported-control roadmap item complete
+   in both language pages.
+ - Windows Debug passed 38/38 registered tests.
+ - Windows Release passed 38/38 registered tests.
+ - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+   is unavailable from this Windows shell. Their 19 tests were not executable.
+
 ## Next work unit
 
-W115 should define the smallest recognized-control set for a viewer and add an
-unsupported-control marker that does not expose custom drawing code.
+W116 should define the first focus and text-editing policy boundary for remote
+clients, keeping local TextEdit behavior independent from remote action support.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

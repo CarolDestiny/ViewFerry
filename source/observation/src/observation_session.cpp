@@ -172,6 +172,10 @@ namespace view_ferry {
                 support.identity = control.identity;
                 support.supported = observation_session_type_supported(
                     supported_types, control.type);
+                support.render_kind =
+                    support.supported
+                        ? ObservationSessionControlRenderKind::NATIVE
+                        : ObservationSessionControlRenderKind::UNSUPPORTED_PLACEHOLDER;
                 next.push_back(support);
             }
             result.swap(next);

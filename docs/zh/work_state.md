@@ -531,9 +531,19 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 - 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
   `/mnt/d/project/ViewFerry`，因此 19 个 Linux 测试没有实际执行。
 
+ - W115 使用 `Get-Date` 记录开始时间 `2026-12-20 01:08:47`。
+ - 增加 `ObservationSessionControlRenderKind`。能力评估会把已识别控件标记为 `NATIVE`，把
+   未知控件标记为 `UNSUPPORTED_PLACEHOLDER`，同时保留逻辑身份、类型和按策略过滤后的属性。
+ - 在两种语言路线图中标记已识别控件和 unsupported 控件项目已完成。
+ - Windows Debug 通过 38/38 个注册测试。
+ - Windows Release 通过 38/38 个注册测试。
+ - 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
+   `/mnt/d/project/ViewFerry`，因此 19 个 Linux 测试没有实际执行。
+
 ## 下一工作单元
 
-W115 应定义观察者能识别的最小控件集合，并增加不暴露自定义绘制代码的 unsupported 控件标记。
+W116 应定义远程客户端的首个焦点和文本编辑策略边界，让本地 TextEdit 行为与远程动作支持
+保持独立。
 
 传输层仍然是进程内接口，不打开套接字，不处理部分写入，不负责认证，也不调用应用
 回调。下一单元结束前，记录准确命令、测试输出、失败路径和唯一下一工作项，并同步

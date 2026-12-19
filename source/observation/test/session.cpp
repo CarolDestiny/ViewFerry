@@ -87,8 +87,12 @@ int main() {
     VF_CHECK(observation_session_evaluate_controls(snapshot, supported,
                                                    support) == ErrorCode::SUCCESS);
     VF_CHECK(support.size() == 2 && support[0].identity == 1 &&
-             support[0].supported && support[1].identity == 2 &&
-             !support[1].supported);
+             support[0].supported &&
+             support[0].render_kind ==
+                 ObservationSessionControlRenderKind::NATIVE &&
+             support[1].identity == 2 && !support[1].supported &&
+             support[1].render_kind ==
+                 ObservationSessionControlRenderKind::UNSUPPORTED_PLACEHOLDER);
     VF_CHECK(snapshot.controls[1].type == "waveform" &&
              snapshot.controls[0].properties[0].value == "Download");
 

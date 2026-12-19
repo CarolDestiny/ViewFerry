@@ -57,6 +57,11 @@ Capability names are advisory for presentation. They do not grant permission
 to invoke actions. The first session has no viewer action messages, so every
 viewer is read-only.
 
+`observation_session_evaluate_controls()` returns an explicit render kind for
+each logical identity. A recognized type is `NATIVE`, while an unknown type is
+`UNSUPPORTED_PLACEHOLDER`. The marker carries the original type and properties
+without pretending that custom C++ drawing code can execute on the viewer.
+
 ## Sharing policy
 
 Sharing is an explicit host decision. A host may keep the session disabled, or
