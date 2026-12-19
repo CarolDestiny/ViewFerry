@@ -75,3 +75,21 @@ invoke a UI callback while holding a host observation lock.
 This boundary is intentionally small. A later implementation may map it to
 TCP, named pipes, WebSocket, or another transport without changing the
 observation model or the wire envelope.
+
+## Current in-memory seam
+
+The observation module exposes `ObservationTransportConnection` as a small
+delivery seam before a real transport is selected. The caller supplies an
+`ObservationTransportBatch` containing either one snapshot frame or an ordered
+change-frame batch. `begin()` rejects incomplete wire frames, mixed windows,
+wrong frame kinds, and non-increasing revisions. It copies an accepted batch
+so the caller can release its encoding buffers immediately.
+
+An `ObservationTransportSink` receives one complete frame from `send_next()`.
+When the sink returns an error, the connection keeps the same frame pending and
+does not advance its cursor. A successful call advances exactly one frame. An
+empty change batch is already live because there is no frame to deliver. The
+connection exposes `NEW`, `SYNCHRONIZING`, `LIVE`, and `CLOSED` states and keeps
+the last sent and acknowledged revisions separate. This interface is a testable
+boundary for future sockets, named pipes, or embedded transports. It does not
+perform host reads, authorization, retries, or application callbacks.

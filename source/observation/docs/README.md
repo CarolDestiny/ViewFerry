@@ -9,6 +9,7 @@
 | [`<view_ferry/observation.hpp>`](../include/view_ferry/observation.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_wire.hpp>`](../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_session.hpp>`](../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_transport.hpp>`](../include/view_ferry/observation_transport.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 
 ## Model
 
@@ -27,6 +28,17 @@ The module stores logical identities and values only. It does not store pointers
 The first transport boundary is described in the [observation wire envelope](../../../docs/protocol/observation_wire.md). The host/viewer handshake, reconnect decision, and unsupported-control policy are described in the [observation session boundary](../../../docs/protocol/observation_session.md). These documents define versioned frame and session rules without adding transport dependencies to this module.
 
 The future connection-level responsibilities are outlined in the [observation transport adapter boundary](../../../docs/protocol/observation_transport.md). It keeps connection delivery state separate from the host model and leaves socket selection to a later implementation.
+
+`ObservationTransportConnection` is the first transport-neutral delivery seam.
+The caller builds an `ObservationTransportBatch` from the session decision and
+encoded observation frames. `begin()` validates the decision, frame kind,
+window identity, complete wire envelope, and increasing revision order before
+copying the batch. `send_next()` hands one complete frame to an
+`ObservationTransportSink`. A failed sink call leaves the frame pending, so a
+caller can retry the same frame or close the connection. Successful delivery
+advances the connection from `SYNCHRONIZING` to `LIVE`, and a later
+`acknowledge()` records the highest revision the selected transport confirms.
+No socket, pipe, thread, or retry policy is selected by this interface.
 
 The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
 

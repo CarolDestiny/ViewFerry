@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_OBSERVATION_TRANSPORT_HPP_
+#define VIEW_FERRY_OBSERVATION_TRANSPORT_HPP_
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include <view_ferry/error.hpp>
+#include <view_ferry/observation_session.hpp>
+#include <view_ferry/observation_wire.hpp>
+
+namespace view_ferry {
+    enum class ObservationTransportConnectionState : std::uint8_t {
+        NEW,
+        SYNCHRONIZING,
+        LIVE,
+        CLOSED,
+    };
+
+    struct ObservationTransportBatch {
+        ObservationSessionDecision decision =
+            ObservationSessionDecision::REJECTED;
+        ObservationSessionRejection rejection =
+            ObservationSessionRejection::NONE;
+        ObservationIdentity window = OBSERVATION_ROOT;
+        std::vector<std::vector<std::uint8_t>> frames;
+    };
+
+    class ObservationTransportSink {
+    public:
+        virtual ~ObservationTransportSink() noexcept {}
+
+        virtual ErrorCode send_frame(const std::uint8_t* bytes,
+                                     std::size_t size) noexcept = 0;
+    };
+
+    class ObservationTransportConnection {
+    public:
+        ObservationTransportConnection() noexcept = default;
+        ~ObservationTransportConnection() noexcept = default;
+
+        ObservationTransportConnection(
+            const ObservationTransportConnection&) = delete;
+        ObservationTransportConnection& operator=(
+            const ObservationTransportConnection&) = delete;
+        ObservationTransportConnection(
+            ObservationTransportConnection&&) = delete;
+        ObservationTransportConnection& operator=(
+            ObservationTransportConnection&&) = delete;
+
+        ErrorCode begin(const ObservationTransportBatch& batch) noexcept;
+        ErrorCode send_next(ObservationTransportSink& sink,
+                            bool& complete) noexcept;
+        ErrorCode acknowledge(ObservationRevision revision) noexcept;
+        ErrorCode close() noexcept;
+
+        ObservationTransportConnectionState state() const noexcept {
+            return state_;
+        }
+
+        std::size_t pending_frames() const noexcept;
+        ObservationRevision last_sent_revision() const noexcept {
+            return last_sent_revision_;
+        }
+        ObservationRevision last_acknowledged_revision() const noexcept {
+            return last_acknowledged_revision_;
+        }
+
+    private:
+        ObservationTransportConnectionState state_ =
+            ObservationTransportConnectionState::NEW;
+        std::vector<std::vector<std::uint8_t>> frames_;
+        std::vector<ObservationRevision> revisions_;
+        std::size_t next_frame_ = 0;
+        ObservationRevision last_sent_revision_ = 0;
+        ObservationRevision last_acknowledged_revision_ = 0;
+    };
+}  // namespace view_ferry
+
+#endif  // VIEW_FERRY_OBSERVATION_TRANSPORT_HPP_

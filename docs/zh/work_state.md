@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W80，传输适配层边界文档
+- **工作单元** — W81，与传输无关的帧交付接口
 - **分支** — `feature/continuous-development`
-- **基准提交** — `ac43454 Cover reconnect decision boundaries`
-- **状态** — 一个按钮线路夹具现在分别报告最小快照和一次属性变化的编码载荷字节数与完整帧字节数。
+- **基准提交** — `8bfd55b Document observation transport adapter boundary`
+- **状态** — observation 模块现在提供与传输无关的连接接口，能够校验并按顺序交付线协议帧，同时不选择 socket 实现。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -311,6 +311,15 @@
 - Windows Release 完整注册测试通过 35/35。
 - Linux Debug 完整注册测试通过 18/18。
 - Linux Release 完整注册测试通过 18/18。
+- 增加 `ObservationTransportConnection`、`ObservationTransportBatch` 和
+  `ObservationTransportSink`，作为与传输方式无关的帧交付接口。
+- `begin()` 在复制批次前校验完整线协议帧、决定对应的帧类型、窗口身份和严格递增的修订号。
+- `send_next()` 一次交付一帧。sink 失败时保留当前帧，成功交付后把 `SYNCHRONIZING` 推进为 `LIVE`。
+- 增加 `observation.transport`，覆盖快照交付、空变化批次、sink 失败重试、确认版本单调性、无效批次和关闭连接行为。
+- Windows Debug 完整注册测试通过 36/36。
+- Windows Release 完整注册测试通过 36/36。
+- Linux Debug 完整注册测试通过 19/19。
+- Linux Release 完整注册测试通过 19/19。
 - 增加 `docs/protocol/observation_transport.md` 及其中文翻译，定义连接状态、会话决定映射、帧顺序、失败处理、
   主机生命周期以及传输策略和主机版本权威之间的分离。
 - 从观察模块双语页面链接适配层边界。没有加入生产传输代码或套接字依赖。
@@ -320,8 +329,8 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W80 把传输适配层边界记录为文档。下一单元应把文档中的帧交付步骤变成小型的与传输无关的适配接口或测试接缝，
-同时保留当前进程内会话契约。
+W81 已经落实与传输方式无关的帧交付接口。下一单元应通过进程内发布者，把一次主机会话决定接到这个接口上，
+同时保留当前会话和线路协议契约。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

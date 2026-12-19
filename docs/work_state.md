@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W80, transport adapter boundary document
+- **Work unit** — W81, transport-neutral frame delivery seam
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `ac43454 Cover reconnect decision boundaries`
-- **Status** — A bilingual protocol note now defines the future connection-level adapter without selecting a socket implementation or changing the observation API.
+- **Base commit** — `8bfd55b Document observation transport adapter boundary`
+- **Status** — The observation module now exposes a transport-neutral connection seam that validates and delivers ordered wire frames without selecting a socket implementation.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -399,6 +399,19 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 35/35 registered tests.
 - Linux Debug passed 18/18 registered tests.
 - Linux Release passed 18/18 registered tests.
+- Added `ObservationTransportConnection`, `ObservationTransportBatch`, and
+  `ObservationTransportSink` as a transport-neutral frame delivery seam.
+- `begin()` validates complete wire frames, decision-specific frame kinds,
+  window identity, and strictly increasing revisions before copying a batch.
+- `send_next()` delivers one frame at a time. Sink failures keep the current
+  frame pending, while successful delivery advances `SYNCHRONIZING` to `LIVE`.
+- Added `observation.transport` for snapshot delivery, empty change batches,
+  retry after a sink failure, acknowledgement monotonicity, invalid batches,
+  and closed-connection behavior.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `docs/protocol/observation_transport.md` and its Chinese translation.
   The note defines connection states, session-decision mapping, frame ordering,
   failure behavior, host lifetime, and the separation between transport policy
@@ -436,10 +449,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W80 records the transport adapter boundary as documentation. The next unit
-should turn the documented frame delivery steps into a small transport-neutral
-adapter interface or test seam, while preserving the current in-memory session
-contract.
+W81 records a transport-neutral frame delivery seam. The next unit should
+connect one host-side session decision to this seam through an in-memory
+publisher, while preserving the current session and wire contracts.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

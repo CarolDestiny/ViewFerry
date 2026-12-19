@@ -9,6 +9,7 @@
 | [`<view_ferry/observation.hpp>`](../../include/view_ferry/observation.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 | [`<view_ferry/observation_wire.hpp>`](../../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 | [`<view_ferry/observation_session.hpp>`](../../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+| [`<view_ferry/observation_transport.hpp>`](../../include/view_ferry/observation_transport.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 
 ## 模型
 
@@ -30,6 +31,8 @@
 第一版传输边界记录在[观察线路封装](../../../docs/protocol/zh/observation_wire.md)中。[观察会话边界](../../../docs/protocol/zh/observation_session.md)说明主机／观察者握手、重连决定和不支持控件策略。这些文档定义带版本的帧头和会话规则，不为该模块加入传输依赖。
 
 未来的连接级职责记录在[观察传输适配层边界](../../../docs/protocol/zh/observation_transport.md)中。它把连接交付状态与主机模型分开，并把套接字选择留给后续实现。
+
+`ObservationTransportConnection` 是第一个与传输方式无关的交付接口。调用方根据会话决定和已经编码的观察帧构造 `ObservationTransportBatch`。`begin()` 会在复制批次前校验决定、帧类型、窗口身份、完整的线协议封装和递增的修订号顺序。`send_next()` 每次向 `ObservationTransportSink` 交付一个完整帧。sink 失败时当前帧保持待发送状态，调用方可以重试同一帧或关闭连接。所有帧成功交付后连接从 `SYNCHRONIZING` 进入 `LIVE`，后续 `acknowledge()` 记录传输层确认的最高修订号。这个接口不选择 socket、管道、线程或重试策略。
 
 可复现的尺寸基线记录在[观察载荷测量](../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
 
