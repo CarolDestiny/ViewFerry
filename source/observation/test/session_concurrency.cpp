@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 #include <thread>
+#include <vector>
 #include <view_ferry/observation_session.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -65,13 +66,16 @@ int main() {
         }
     };
 
-    std::thread first(run_request);
-    std::thread second(run_request);
-    first.join();
-    second.join();
+    std::vector<std::thread> workers;
+    for (unsigned index = 0; index != 32; ++index) {
+        workers.emplace_back(run_request);
+    }
+    for (auto& worker : workers) {
+        worker.join();
+    }
 
     std::vector<ObservationChange> changes;
-    VF_CHECK(failures.load() == 0 && accepted.load() == 1 && stale.load() == 1);
+    VF_CHECK(failures.load() == 0 && accepted.load() == 1 && stale.load() == 31);
     VF_CHECK(host.revision() == baseline.revision + 1 &&
              host.changes_since(baseline.revision, changes) ==
                  ErrorCode::SUCCESS &&

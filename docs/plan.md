@@ -111,7 +111,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 **Demo.** A local user, an interactive client, and a read-only client see the same window. A remote click request produces one line of output on the host. All authorized observers receive the result.
 
 - [ ] Define focus and text editing policies. Start with button actions and enable editing later if needed.
-- [ ] Check target validity, current availability, and permissions. Record concurrent actions in the order the host actually processes them.
+- [x] Check target validity, current availability, and permissions. Record concurrent actions in the order the host actually processes them.
 - [ ] Test stale targets, unauthorized attempts by viewers, disconnects during requests, and host shutdown.
 
 **Pass criteria.** Rejected requests have no application side effects. Two genuine clicks execute in host order. Clients never take over after disconnection or blindly retry actions with unknown outcomes.

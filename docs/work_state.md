@@ -556,6 +556,17 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W107 started at `2026-12-20 00:50:47` with `Get-Date`.
+- Expanded `observation.session_concurrency` from two competing controllers to
+  32 concurrent requests. Exactly one action is accepted at the host revision,
+  the other 31 are rejected as stale, and the retained history contains one
+  action in host order.
+- Marked the target validity, availability, permission, and concurrent ordering
+  roadmap item complete in both language pages.
+- Windows Debug passed 37/37 registered tests.
+- Windows Release passed 37/37 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W106 started at `2026-12-20 00:48:18` with `Get-Date`.
 - Added `observation.transport_header_client`, a C++11 executable that includes
   only the transport header, constructs a batch and queue, and completes a
@@ -621,8 +632,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W107 should inspect the transport test registration for stable names and ensure
-the C++11 header client remains independent of platform window headers.
+W108 should add explicit stale-target and disconnected-request coverage around
+the session action boundary without changing host state.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
