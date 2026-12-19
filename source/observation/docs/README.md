@@ -74,9 +74,12 @@ roles, disabled sharing, and hidden targets with a structured decision. Only a
 visible `CONTROLLER` request is accepted for a later host-side execution step.
 
 `observation_session_execute_action()` takes a fresh host snapshot, runs that
-decision, and calls `ObservationHost::record_action()` only for an accepted
-request. Rejected requests leave the action output and host revision unchanged.
-This records logical intent and still does not invoke an application callback.
+decision, and calls `ObservationHost::record_action_if_revision()` only for an
+accepted request. The revision check and action append are one host-locked
+operation, so two controllers carrying the same expected revision cannot both
+record an action. Rejected requests leave the action output and host revision
+unchanged. This records logical intent and still does not invoke an application
+callback.
 
 `ObservationActionHandler` and `observation_session_notify_action()` define the
 callback handoff separately. The caller invokes the handler after the host has

@@ -58,7 +58,9 @@
 关闭共享和不可见目标。只有可见的 `CONTROLLER` 请求会被接受，后续步骤才可以交给主机执行。
 
 `observation_session_execute_action()` 会先获取主机新快照并运行这个决定，只有请求获准时才调用
-`ObservationHost::record_action()`。被拒绝的请求保持动作输出和主机版本不变。它只记录逻辑意图，仍不会调用业务回调。
+`ObservationHost::record_action_if_revision()`。版本校验和动作追加在同一个主机锁操作中完成，
+因此携带同一个预期版本的两个 controller 不会都记录动作。被拒绝的请求保持动作输出和主机版本不变。
+它只记录逻辑意图，仍不会调用业务回调。
 
 `ObservationActionHandler` 和 `observation_session_notify_action()` 单独定义回调交接。主机记录获准操作后，
 调用方再通知 handler。无效变化类型会在 handler 运行前拒绝，handler 错误返回给调用方，不改变已经保存的观察记录。
