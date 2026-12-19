@@ -1,0 +1,77 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Observation transport adapter boundary
+
+**English** · [简体中文](zh/observation_transport.md)
+
+This document defines the boundary between the transport-independent ViewFerry
+observation model and a future socket, pipe, or embedded transport. It does not
+choose a networking library and does not add a transport dependency to the
+observation module.
+
+## Responsibilities
+
+The adapter owns one connection's delivery state. It accepts a session hello,
+obtains the current `ObservationSessionHostState`, and calls
+`observation_session_decide()` before sending any state. The host remains the
+authority for the window identity, revision order, visibility policy, and
+action permission.
+
+The adapter translates only these logical results into wire frames.
+
+| Session decision | Frames sent |
+| --- | --- |
+| `SNAPSHOT` | One encoded snapshot at the current host revision |
+| `CHANGES` | Every retained change after the viewer's last applied revision |
+| `REJECTED` | No observation frame. The connection receives a diagnostic outcome |
+
+The adapter must keep the snapshot and its subscription cursor from one atomic
+handoff together. It must not read a new snapshot after deciding to send
+changes. A change batch is published in increasing revision order and retains
+the source window identity in every frame.
+
+## Connection state
+
+Each connection has an independent state record.
+
+1. `NEW` accepts one hello and has no viewer state.
+2. `SYNCHRONIZING` owns the selected snapshot or change batch until all frames
+   have been handed to the transport.
+3. `LIVE` records the last revision acknowledged by the viewer, if the chosen
+   transport provides acknowledgements.
+4. `CLOSED` releases connection resources and rejects further sends.
+
+The adapter does not mutate the host when a connection closes. A reconnect
+creates a new connection state and repeats the session decision with the
+viewer's last applied window and revision.
+
+## Ordering and failure
+
+The adapter sends one complete ViewFerry frame at a time. Partial writes are a
+transport concern, while frame boundaries and byte order are defined by the
+[observation wire envelope](observation_wire.md). A failed write does not
+advance the viewer cursor. The adapter either retries the same frame under the
+transport's policy or closes the connection and lets the viewer reconnect.
+
+Malformed hello data, an unsupported protocol version, an unavailable window,
+or an invalid revision produces a diagnostic outcome without observation
+frames. A wire encoding failure also stops that connection and leaves the host
+unchanged. A gap discovered while filtering or collecting changes requires a
+fresh snapshot decision.
+
+Authentication, authorization, encryption, compression, rate limiting,
+heartbeats, and retransmission policy remain outside this boundary. They may
+reject or close a connection, but they must not rewrite host revisions or
+silently discard a logical change.
+
+## Concurrency and ownership
+
+The host supplies per-operation thread safety for its observation methods. The
+adapter must keep the `ObservationHost` alive while it reads a snapshot or
+change batch. Connection objects may be handled on separate transport threads,
+but each connection must serialize its own send order. The adapter must not
+invoke a UI callback while holding a host observation lock.
+
+This boundary is intentionally small. A later implementation may map it to
+TCP, named pipes, WebSocket, or another transport without changing the
+observation model or the wire envelope.

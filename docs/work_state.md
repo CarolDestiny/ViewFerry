@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W79, reconnect decision boundary checks
+- **Work unit** — W80, transport adapter boundary document
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `efe527f Measure observation reconnect paths`
-- **Status** — The measurement fixture now covers the exact retained-history boundary and verifies rejected session decisions without changing valid byte totals.
+- **Base commit** — `ac43454 Cover reconnect decision boundaries`
+- **Status** — A bilingual protocol note now defines the future connection-level adapter without selecting a socket implementation or changing the observation API.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -399,6 +399,12 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 35/35 registered tests.
 - Linux Debug passed 18/18 registered tests.
 - Linux Release passed 18/18 registered tests.
+- Added `docs/protocol/observation_transport.md` and its Chinese translation.
+  The note defines connection states, session-decision mapping, frame ordering,
+  failure behavior, host lifetime, and the separation between transport policy
+  and host-authoritative revisions.
+- Linked the adapter boundary from both observation module pages. No production
+  transport code or socket dependency was introduced.
 - Extended the fixture with eight updates from `text=State 00` through
   `text=State 07`. Every change remains 29 payload bytes and 57 complete-frame
   bytes, for totals of 232 and 456 bytes.
@@ -430,9 +436,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W79 records valid reconnect bytes and keeps rejected decisions out of those
-totals. The next unit should move from measurement fixtures toward a transport
-adapter boundary, while preserving the current in-memory session contract.
+W80 records the transport adapter boundary as documentation. The next unit
+should turn the documented frame delivery steps into a small transport-neutral
+adapter interface or test seam, while preserving the current in-memory session
+contract.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session
