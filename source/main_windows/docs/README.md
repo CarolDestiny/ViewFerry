@@ -47,6 +47,9 @@
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
 - `wait_closed()` blocks until the native window has reached `CLOSING`. It can be used after a user close notification or a programmatic close request without stopping the message loop.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
+- On a non-Windows build, `MainWindows` is an unsupported backend. Its object
+  remains in `EMPTY`, `construct()` returns `WINDOW_CREATION_FAILED`, and
+  operations that require a constructed window return `NOT_CONSTRUCTED`.
 - Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
 - Position uses the active Win32 screen coordinate space for the outer window. Size uses the active backend's client-area units and rejects zero or values greater than `INT_MAX`. The backend does not silently rescale an existing placement when a window moves between monitors.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.

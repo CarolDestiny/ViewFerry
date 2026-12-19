@@ -39,6 +39,19 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
+The non-Windows backend can be checked from a Linux or WSL shell with the
+`linux-debug` or `linux-release` presets. Run them from the repository root.
+
+```bash
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug
+```
+
+This build exercises portable modules and verifies that the unsupported
+`MainWindows` backend returns its documented error codes without creating
+native resources.
+
 The first [roadmap milestone](docs/plan.md) is a demo in which a worker opens two windows. Both should stay responsive and close independently while the original program continues to run.
 
 The [design notes](docs/design.md) describe threading, control lifetimes, synchronization, and agent access. They also identify open decisions.

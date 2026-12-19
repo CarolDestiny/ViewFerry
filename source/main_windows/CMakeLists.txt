@@ -98,5 +98,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             main_windows.observation_replacement
             main_windows.nested_controls
             PROPERTIES TIMEOUT 10)
+    else()
+        add_executable(vf_main_windows_unsupported_test test/unsupported.cpp)
+        target_link_libraries(vf_main_windows_unsupported_test
+            PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.unsupported
+            COMMAND vf_main_windows_unsupported_test)
     endif()
 endif()

@@ -247,4 +247,17 @@ namespace view_ferry {
         impl_->refresh();
     }
 }  // namespace view_ferry
+#else
+
+#include "text_edit_impl.hpp"
+
+namespace view_ferry {
+    void TextEdit::on_mouse_down(const MouseEvent&) noexcept {}
+
+    void TextEdit::on_mouse_move(const MouseEvent&) noexcept {}
+
+    void TextEdit::on_mouse_up(const MouseEvent&) noexcept {}
+
+    void TextEdit::on_mouse_capture_lost() noexcept {}
+}  // namespace view_ferry
 #endif

@@ -151,11 +151,16 @@ This page is the recovery point for continuous development. Update it at the end
 
 Environment details for this check:
 
-- OS — Windows
-- Build presets — `debug`, `release`
+- OS — Windows and Ubuntu 24.04 under WSL2
+- Build presets — `debug`, `release`, and `linux-debug`
 - Generator — Ninja
-- Result — 27 of 27 tests passed in both Debug and Release presets.
-- Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
+- Result — 27 of 27 tests passed in both Windows Debug and Release presets. 10
+  of 10 tests passed in the Linux Debug preset.
+- Commands — `cmake --preset debug`, `cmake --build --preset debug`,
+  `ctest --preset debug --output-on-failure`, the corresponding `release`
+  commands, and under WSL `cmake --preset linux-debug`,
+  `cmake --build --preset linux-debug`, and `ctest --preset linux-debug
+  --output-on-failure`
 
 The check covers the drawing, layout, control, main window, button, observation, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos, platform portability, or future remote behavior.
 
@@ -170,6 +175,8 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
 - Rich layout, remote state synchronization, remote actions, and agent access remain roadmap work. Basic parent-child attachment, snapshot handoff, process-wide window identity, cross-window isolation, and replacement recovery now work in-process. The current byte counts are planning measurements rather than a wire compatibility promise.
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
+- The non-Windows backend is intentionally unsupported. Its smoke test covers
+  error returns and output preservation, not native window behavior.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
@@ -180,9 +187,20 @@ The check covers the drawing, layout, control, main window, button, observation,
 - The focused test observes resulting geometry only. It does not add layout constraints to snapshots or wire frames.
 - Added public-header static assertions for the new layout control methods. The existing C++11 and C++17 consumer tests cover the same include surface.
 - Added `layout` to both root module summaries and added `#include <view_ferry/layout.hpp>` to both getting-started snippets.
+- Added `main_windows.unsupported` for non-Windows builds. It checks the full
+  public `MainWindows` operation surface, stable output arguments, the empty
+  lifecycle state, and the documented unsupported error codes without creating
+  native resources.
+- Added `linux-debug` and `linux-release` configure, build, and test presets.
+- Added non-Windows mouse-handler stubs for `TextEdit` so the portable target
+  links cleanly when no native input backend is present.
+- Documented the Linux or WSL verification path in the root, contributor, and
+  MainWindows pages in both languages.
 ## Next work unit
 
-W52 is complete. The next unit should add an unsupported-backend smoke test when the repository's non-Windows test preset is exercised.
+W53 is complete. The next unit should run the same drawing scenes through each
+available renderer and record geometry, text metrics, clipping, colors, edge
+coverage, and native presentation separately.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

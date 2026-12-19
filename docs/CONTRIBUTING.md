@@ -96,6 +96,21 @@ These commands configure, build, and run the checks. Replace `debug` with `relea
 
 The build compiles each public header separately, checking that you can derive a control and refer to the declared window type. These checks run at compile time. CTest should then report the toolchain tests and the `main_windows.lifecycle` runtime test. The `view_ferry_main_windows_demo` target is available for an interactive window run.
 
+### Getting started on Linux or WSL
+
+The `linux-debug` and `linux-release` presets use the host compiler and build
+the portable modules. The unsupported `MainWindows` backend is compiled and
+checked by `main_windows.unsupported`.
+
+```bash
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug
+```
+
+These presets must run in a Linux or WSL shell. They do not turn a Windows
+compiler into a non-Windows target.
+
 ### Integrating with an existing project
 
 Assume the checkout is in `vendor/ViewFerry` and the parent project already defines an executable called `app`. Link the modules you need.

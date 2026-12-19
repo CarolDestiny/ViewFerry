@@ -146,11 +146,15 @@
 
 本次检查环境如下：
 
-- 操作系统 — Windows
-- 构建预设 — `debug` 和 `release`
+- 操作系统 — Windows 和 WSL2 下的 Ubuntu 24.04
+- 构建预设 — `debug`、`release` 和 `linux-debug`
 - 构建器 — Ninja
-- 结果 — Debug 和 release 预设各有 27 个测试，全部通过
-- 命令 — `cmake --preset debug` 、`cmake --build --preset debug` 、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
+- 结果 — Windows Debug 和 release 预设各有 27 个测试，全部通过。Linux
+  Debug 预设的 10 个测试全部通过。
+- 命令 — `cmake --preset debug`、`cmake --build --preset debug`、
+  `ctest --preset debug --output-on-failure` 及对应的 `release` 命令，
+  以及 WSL 中的 `cmake --preset linux-debug`、`cmake --build --preset linux-debug`、
+  `ctest --preset linux-debug --output-on-failure`
 
 检查覆盖当前注册的 drawing、layout、control、main_windows、button、observation 和 C++11/C++17 工具链测试。交互式示例、跨平台行为和未来的远程功能仍未验证。
 
@@ -165,6 +169,7 @@
 - 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区、水平滚动、撤销和重做、Windows 剪贴板命令和基础 IME 组合。候选窗口定位、IME 属性、DPI 行为、字体度量、历史上限和位置恢复仍待处理。
 - 完整布局、远程状态同步、远程操作和 agent 接入仍在路线图中。基础父子挂载、快照交接、进程内窗口身份、跨窗口隔离和替换恢复已经可用。当前字节数只是规划测量，不构成线路兼容承诺。
 - 观察历史在运行时生命周期内无限保留。所有控件都会发布几何和启用状态，内置 Button 与 TextEdit 还会发布已提交文本。用户动作还不会自动发布到观察流。
+- 非 Windows 后端明确保持不支持。冒烟测试覆盖错误返回和输出保护，不覆盖原生窗口行为。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 - 保存的布局策略属于当前挂载关系。控件卸载后重新挂载时不会带回布局策略。
@@ -175,9 +180,16 @@
 - 该测试只观察解析后的几何属性，没有把布局约束加入快照或线路帧。
 - 在公开头文件测试中加入新布局控制方法的静态断言。现有 C++11 和 C++17 消费方测试覆盖同一套 include 表面。
 - 在两份根入口模块列表中加入 `layout`，并在入门代码中加入 `#include <view_ferry/layout.hpp>`。
+- 增加 `main_windows.unsupported` 非 Windows 冒烟测试。它检查完整的公开
+  `MainWindows` 操作表面、失败时输出参数保持不变、空生命周期状态以及约定的不支持错误码，
+  不创建原生资源。
+- 增加 `linux-debug` 和 `linux-release` 配置、构建和测试预设。
+- 为 `TextEdit` 增加非 Windows 鼠标处理空实现，使没有原生输入后端时便携目标仍能正常链接。
+- 用中英文在根页面、贡献指南和 MainWindows 页面记录 Linux 或 WSL 验证路径。
 ## 下一工作单元
 
-W52 已完成。下一工作单元将在仓库执行非 Windows 测试预设时加入不支持平台冒烟测试。
+W53 已完成。下一工作单元应让每个可用绘制后端运行相同场景，并分别记录几何、文字度量、
+裁剪、颜色、边缘覆盖率和原生呈现结果。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 
