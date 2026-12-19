@@ -20,7 +20,7 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 `ObservationHost::subscribe(snapshot, cursor)` copies a snapshot and its exact revision cursor as one operation. The caller can then use `changes_since(cursor, result)` and apply every returned change consecutively. The host keeps this history in memory for its own lifetime, so changes that occur after the baseline remain available while the caller completes the handoff.
 
-`ObservationHost` serializes its public operations with an internal mutex. Concurrent readers and writers on the same host receive consistent individual results, and accepted changes still receive one consecutive revision in host lock order. The host object itself must remain alive until all callers finish. `ObservationReplica` does not currently promise cross-thread access.
+`ObservationHost` serializes its public operations with an internal mutex. Concurrent readers and writers on the same host receive consistent individual results, and accepted changes still receive one consecutive revision in host lock order. `ObservationReplica` applies the same protection to `apply_snapshot()`, `apply_change()`, `snapshot()`, and `revision()`. Both objects must remain alive until all callers finish. Concurrent replica changes still have to arrive in consecutive revision order because the model rejects gaps.
 
 The module stores logical identities and values only. It does not store pointers, HWND values, device resources, or callbacks. It is an in-memory model and does not select a wire encoding or transport.
 

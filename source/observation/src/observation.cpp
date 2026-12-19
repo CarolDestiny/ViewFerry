@@ -373,6 +373,7 @@ namespace view_ferry {
 
     struct ObservationReplica::Impl {
         ObservationSnapshot state;
+        std::mutex mutex;
     };
 
     ObservationReplica::ObservationReplica() noexcept
@@ -382,9 +383,12 @@ namespace view_ferry {
 
     ErrorCode ObservationReplica::apply_snapshot(
         const ObservationSnapshot& snapshot) noexcept {
-        if (!impl_ || !valid_snapshot(snapshot)) {
-            return impl_ ? ErrorCode::INVALID_ARGUMENT
-                         : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (!valid_snapshot(snapshot)) {
+            return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationSnapshot next;
         try {
@@ -401,6 +405,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         if (change.window != OBSERVATION_ROOT &&
             change.window != impl_->state.window) {
             return ErrorCode::INVALID_STATE;
@@ -464,6 +469,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         try {
             result = impl_->state;
         } catch (...) {
@@ -473,6 +479,10 @@ namespace view_ferry {
     }
 
     ObservationRevision ObservationReplica::revision() const noexcept {
-        return impl_ ? impl_->state.revision : 0;
+        if (!impl_) {
+            return 0;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        return impl_->state.revision;
     }
 }  // namespace view_ferry

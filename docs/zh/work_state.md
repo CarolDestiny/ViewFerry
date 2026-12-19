@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W72，原子保护动作版本
+- **工作单元** — W73，串行化 ObservationReplica 访问
 - **分支** — `feature/continuous-development`
-- **基准提交** — `3d50690 Serialize concurrent observation host access`
-- **状态** — session 动作执行现在在同一个主机锁中比较预期版本并追加动作，因此并发 controller 不会都提交同一个观察版本。
+- **基准提交** — `b68ff30 Document atomic observation action append`
+- **状态** — `ObservationReplica` 现在串行化应用、快照和版本读取，同时保持有序重放语义。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -271,10 +271,17 @@
 - Windows Release 完整注册测试通过 32/32。
 - Linux Debug 完整注册测试通过 15/15。
 - Linux Release 完整注册测试通过 15/15。
+- 给 `ObservationReplica::Impl` 增加内部互斥量，保护 `apply_snapshot()`、`apply_change()`、`snapshot()` 和 `revision()`。
+- 增加 `observation.replica_thread_safety`，使用一个有序重放写线程和一个并发读线程，验证快照单调以及最终属性状态完整。
+- 用双语模块文档和路线图同步说明。副本变化仍必须按连续版本到达，因为缺口是协议错误，互斥量无法修复它。
+- Windows Debug 完整注册测试通过 33/33。
+- Windows Release 完整注册测试通过 33/33。
+- Linux Debug 完整注册测试通过 16/16。
+- Linux Release 完整注册测试通过 16/16。
 ## 下一工作单元
 
-W72 让 session 的版本校验和动作追加具备原子性。下一单元应审计并测试 `ObservationReplica` 的并发应用和快照访问，
-再把它用于多线程远程观察者状态。
+W73 串行化了副本应用和读取操作。下一单元应验证主机订阅在其他线程产生变化时，
+仍从同一个主机状态瞬间返回过滤快照和精确游标。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

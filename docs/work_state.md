@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W72, atomically guard action revisions
+- **Work unit** — W73, serialize ObservationReplica access
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `3d50690 Serialize concurrent observation host access`
-- **Status** — Session action execution now compares the expected revision and appends the action under one host lock, so concurrent controllers cannot both commit the same observed revision.
+- **Base commit** — `b68ff30 Document atomic observation action append`
+- **Status** — `ObservationReplica` now serializes apply, snapshot, and revision operations while preserving ordered replay semantics.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -359,11 +359,23 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 32/32 registered tests.
 - Linux Debug passed 15/15 registered tests.
 - Linux Release passed 15/15 registered tests.
+- Added an internal mutex to `ObservationReplica::Impl` and guarded
+  `apply_snapshot()`, `apply_change()`, `snapshot()`, and `revision()`.
+- Added `observation.replica_thread_safety` with one ordered replay writer and
+  one concurrent reader. It verifies monotonic snapshots and complete final
+  property state.
+- Updated the module and roadmap in both languages. Concurrent replica changes
+  remain required to arrive in consecutive revision order because a gap is a
+  protocol error, not something the mutex can repair.
+- Windows Debug passed 33/33 registered tests.
+- Windows Release passed 33/33 registered tests.
+- Linux Debug passed 16/16 registered tests.
+- Linux Release passed 16/16 registered tests.
 ## Next work unit
 
-W72 makes the session revision check and action append atomic. The next unit
-should audit and test `ObservationReplica` concurrent apply and snapshot access
-before it is used as a multi-threaded remote viewer state.
+W73 serializes replica apply and read operations. The next unit should verify
+that a host subscription returns a filtered snapshot and its exact cursor from
+one host state instant while another thread is producing changes.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session
