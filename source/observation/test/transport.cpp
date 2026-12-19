@@ -365,5 +365,31 @@ int main() {
              preserved_decision.rejection == original_decision.rejection &&
              preserved_decision.window == original_decision.window &&
              preserved_decision.revision == original_decision.revision);
+
+    ObservationHost large_host;
+    ObservationIdentity large_identity = OBSERVATION_ROOT;
+    ObservationChange large_change;
+    VF_CHECK(large_host.attach(OBSERVATION_ROOT, "button", large_identity,
+                               large_change) == ErrorCode::SUCCESS);
+    for (std::size_t index = 0;
+         index != OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1; ++index) {
+        VF_CHECK(large_host.set_property(large_identity, "value",
+                                         std::to_string(index), large_change) ==
+                 ErrorCode::SUCCESS);
+    }
+    ObservationSnapshot large_snapshot;
+    VF_CHECK(large_host.snapshot(large_snapshot) == ErrorCode::SUCCESS);
+    ObservationSessionHello large_hello;
+    large_hello.requested_window = large_snapshot.window;
+    large_hello.last_window = large_snapshot.window;
+    large_hello.last_revision = 1;
+    ObservationTransportPublisher large_publisher(large_host);
+    ObservationTransportBatch large_batch;
+    ObservationSessionDecisionResult large_decision;
+    VF_CHECK(large_publisher.prepare(large_hello, large_batch,
+                                     large_decision) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             large_batch.frames.empty() &&
+             large_decision.decision == ObservationSessionDecision::REJECTED);
     return 0;
 }

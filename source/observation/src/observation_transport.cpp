@@ -148,6 +148,10 @@ namespace view_ferry {
                     return filter_result;
                 }
             }
+            if (visible_changes.size() > OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            std::size_t encoded_bytes = 0;
             for (const auto& change : visible_changes) {
                 std::vector<std::uint8_t> frame;
                 const auto encode_result = observation_wire_encode_change(
@@ -155,6 +159,11 @@ namespace view_ferry {
                 if (encode_result != ErrorCode::SUCCESS) {
                     return encode_result;
                 }
+                if (frame.size() > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES -
+                                      encoded_bytes) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                encoded_bytes += frame.size();
                 try {
                     next_batch.frames.push_back(std::move(frame));
                 } catch (...) {

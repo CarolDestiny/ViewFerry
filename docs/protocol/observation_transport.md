@@ -133,6 +133,10 @@ failure, and allocation failure. A structured `REJECTED` session decision is a
 successful preparation with a replacement diagnostic batch, so it is distinct
 from an error return.
 
+The publisher rejects a change batch larger than 1,024 frames or 64 MiB of
+complete frame bytes before returning it. This keeps the publisher's pending
+batch within the same bound enforced by `ObservationTransportConnection`.
+
 `begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
 checks this bound before copying or decoding frames, giving a producer a
 bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.

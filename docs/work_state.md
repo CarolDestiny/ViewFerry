@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W92 reviews publisher output preservation on failure.
+W93 reviews publisher batch bounds.
 
 ## Completed in this unit
 
@@ -530,11 +530,14 @@ W92 reviews publisher output preservation on failure.
 - W91 started at `2026-12-19 23:44:59` with `Get-Date`. It added
   `ObservationTransportAcknowledgeResult`, preserving the original error-code
   overload, and passed its focused tests.
-- W92 started at `2026-12-19 23:53:55` with `Get-Date`.
-- Added a publisher regression using an invalid UTF-8 property. An encoding
-  failure leaves a pre-populated batch and decision unchanged.
-- Documented the output-preservation rule and distinguished a successful
-  structured `REJECTED` decision from an error return.
+- W92 started at `2026-12-19 23:53:55` with `Get-Date`. It added the invalid
+  UTF-8 publisher regression and documented output preservation.
+- W93 started at `2026-12-19 23:56:01` with `Get-Date`.
+- `ObservationTransportPublisher` now rejects a visible change batch above
+  1,024 frames or 64 MiB of complete frame bytes before returning it.
+- Added a host fixture with 1,025 retained changes and verified that publisher
+  output remains at its default state after the bounded rejection.
+- Documented that publisher and connection use the same batch limits.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -543,9 +546,9 @@ W92 reviews publisher output preservation on failure.
 
 ## Next work unit
 
-W93 should add a bounded publisher batch-size policy before the real transport
-implementation, so a host with many retained changes cannot create an unbounded
-pending frame vector in one preparation call.
+W94 should add a compact transport batch summary API so callers can inspect the
+frame count and complete bytes before calling `begin()`, without exposing the
+connection's internal frame storage.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the
