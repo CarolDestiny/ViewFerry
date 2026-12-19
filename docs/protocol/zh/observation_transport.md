@@ -82,6 +82,8 @@ sink 的一次调用边界就是一个完整的编码帧。多帧批次会按修
 带诊断结果的 `pop_frame()` 重载区分 `FRAME`、`EMPTY` 和 `CLOSED`。开放空队列和关闭空
 队列都会返回 `INVALID_STATE`，但状态会说明消费者应等待还是拆除连接。取帧失败时，调用方
 原有的帧输出保持不变。
+队列状态类型在公开头文件中位于 `ObservationTransportQueueSink` 之前，C++11 调用方可以
+直接命名它们，不依赖带 elaborated type 的前置声明。
 
 确认后，`make_resume_hello()` 会根据连接窗口和最高确认版本生成会话 hello。新的发布者可以用这个 hello 只请求后续变化。还没有选定窗口的连接不能生成重连 hello。
 

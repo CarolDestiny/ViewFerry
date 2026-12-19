@@ -137,6 +137,9 @@ The diagnostic `pop_frame()` overload distinguishes `FRAME`, `EMPTY`, and
 `CLOSED`. An empty open queue and an empty closed queue both return
 `INVALID_STATE`, while the status explains whether a consumer should wait or
 tear down its connection. A failed pop leaves the caller's frame unchanged.
+The queue status types are declared before `ObservationTransportQueueSink` in
+the public header so C++11 callers can name them without relying on an
+elaborated forward declaration.
 
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can

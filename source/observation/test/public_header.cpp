@@ -7,4 +7,6 @@
 struct HeaderProbe final {
     view_ferry::ObservationHost host;
     view_ferry::ObservationReplica replica;
+    view_ferry::ObservationTransportQueuePopResult queue_status;
+    view_ferry::ObservationTransportQueueSink* queue_sink = nullptr;
 };
