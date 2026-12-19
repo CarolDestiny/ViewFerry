@@ -96,5 +96,73 @@ int main() {
                 repeated_payload_bytes);
     std::printf("bandwidth_fixture_repeated_frame_bytes=%zu\n",
                 repeated_frame_bytes);
+
+    ObservationHost handoff_host;
+    ObservationIdentity handoff_identity = OBSERVATION_ROOT;
+    ObservationChange handoff_change;
+    VF_CHECK(handoff_host.attach(OBSERVATION_ROOT, "button",
+                                 handoff_identity, handoff_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(handoff_host.set_property(handoff_identity, "text", "Save",
+                                       handoff_change) == ErrorCode::SUCCESS);
+
+    ObservationSnapshot handoff_snapshot;
+    ObservationRevision cursor = 0;
+    VF_CHECK(handoff_host.subscribe(handoff_snapshot, cursor) ==
+             ErrorCode::SUCCESS);
+    for (unsigned index = 0; index != 3; ++index) {
+        const std::string value =
+            std::string("State 0") + static_cast<char>('0' + index);
+        VF_CHECK(handoff_host.set_property(handoff_identity, "text", value,
+                                           handoff_change) ==
+                 ErrorCode::SUCCESS);
+    }
+
+    std::vector<ObservationChange> handoff_changes;
+    VF_CHECK(handoff_host.changes_since(cursor, handoff_changes) ==
+                 ErrorCode::SUCCESS &&
+             handoff_changes.size() == 3);
+
+    VF_CHECK(observation_wire_encode_snapshot(handoff_snapshot, frame) ==
+             ErrorCode::SUCCESS);
+    const auto handoff_snapshot_frame_bytes = frame.size();
+    std::uint32_t handoff_snapshot_payload_bytes = 0;
+    VF_CHECK(read_payload_size(frame, handoff_snapshot_payload_bytes));
+    VF_CHECK(handoff_snapshot_payload_bytes == 50 &&
+             handoff_snapshot_frame_bytes == 78);
+
+    std::size_t handoff_changes_payload_bytes = 0;
+    std::size_t handoff_changes_frame_bytes = 0;
+    for (const auto& next_change : handoff_changes) {
+        VF_CHECK(observation_wire_encode_change(handoff_snapshot.window,
+                                                next_change,
+                                                frame) == ErrorCode::SUCCESS);
+        std::uint32_t payload_bytes = 0;
+        VF_CHECK(read_payload_size(frame, payload_bytes));
+        VF_CHECK(payload_bytes == 29 && frame.size() == 57);
+        handoff_changes_payload_bytes += payload_bytes;
+        handoff_changes_frame_bytes += frame.size();
+    }
+    VF_CHECK(handoff_changes_payload_bytes == 87 &&
+             handoff_changes_frame_bytes == 171);
+    VF_CHECK(handoff_snapshot_payload_bytes + handoff_changes_payload_bytes ==
+                 137 &&
+             handoff_snapshot_frame_bytes + handoff_changes_frame_bytes ==
+                 249);
+    std::printf("bandwidth_fixture_handoff_snapshot_payload_bytes=%u\n",
+                handoff_snapshot_payload_bytes);
+    std::printf("bandwidth_fixture_handoff_snapshot_frame_bytes=%zu\n",
+                handoff_snapshot_frame_bytes);
+    std::printf("bandwidth_fixture_handoff_change_count=%zu\n",
+                handoff_changes.size());
+    std::printf("bandwidth_fixture_handoff_changes_payload_bytes=%zu\n",
+                handoff_changes_payload_bytes);
+    std::printf("bandwidth_fixture_handoff_changes_frame_bytes=%zu\n",
+                handoff_changes_frame_bytes);
+    std::printf("bandwidth_fixture_handoff_total_payload_bytes=%u\n",
+                handoff_snapshot_payload_bytes +
+                    static_cast<unsigned>(handoff_changes_payload_bytes));
+    std::printf("bandwidth_fixture_handoff_total_frame_bytes=%zu\n",
+                handoff_snapshot_frame_bytes + handoff_changes_frame_bytes);
     return 0;
 }

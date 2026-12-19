@@ -34,3 +34,5 @@
 夹具位于 [`source/observation/test/bandwidth_fixture.cpp`](../../../source/observation/test/bandwidth_fixture.cpp)，每个构建预设都会运行 `observation.bandwidth_fixture`。完整帧一列包含 ViewFerry 线路帧头，但不包含传输封装、压缩、加密、校验和、连接握手以及具体网络实现的额外开销。
 
 同一夹具还会连续应用八次等长更新，从 `text=State 00` 到 `text=State 07`，并为每次变化重新编码。每次更新仍是 29 字节载荷和 57 字节完整帧，序列合计 232 字节载荷和 456 字节完整帧。这是变化流的字节数回归，不是吞吐率测量。
+
+夹具还会覆盖一次订阅交接。它在 `text=Save` 基线调用 `subscribe()`，应用三次等长更新，再调用 `changes_since(cursor)` 并编码返回记录。交接包含一个 50 字节快照载荷和三个各 29 字节的变化载荷，合计 137 字节载荷。ViewFerry 完整帧合计 249 字节，其中快照为 78 字节，变化为 171 字节。

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W76, repeated observation change-size fixture
+- **Work unit** — W77, subscription handoff bandwidth fixture
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `e104fc1 Add deterministic observation bandwidth fixture`
-- **Status** — The bandwidth fixture now re-encodes eight equal-length property updates and reports their aggregate payload and complete-frame bytes.
+- **Base commit** — `0e9c720 Measure repeated observation change frames`
+- **Status** — The fixture now measures a real `subscribe()` and `changes_since(cursor)` handoff as one encoded snapshot plus three encoded changes.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -404,12 +404,20 @@ The check covers the drawing, layout, control, main window, button, observation,
   bytes, for totals of 232 and 456 bytes.
 - Documented the repeated sequence as a byte-count regression rather than a
   throughput claim.
+- Added a subscription-handoff path with a distinct window identity and a
+  separate control identity. It captures the baseline cursor, applies three
+  updates, retrieves the retained changes, and encodes every returned record.
+- The handoff records 50 snapshot payload bytes plus 87 change payload bytes,
+  for 137 payload bytes. Complete frames total 78 plus 171, or 249 bytes.
+- A first targeted run caught an incorrect use of the control identity as the
+  wire window identity. The fixture now uses the subscribed snapshot's window
+  identity, and the cross-identity path passes.
 ## Next work unit
 
-W76 records a deterministic encoded-size baseline for a minimal snapshot, one
-property change, and an eight-change sequence. The next unit should measure a
-complete subscription handoff as one snapshot plus its following changes while
-keeping the snapshot and change components visible separately.
+W77 records a deterministic encoded-size baseline for a complete subscription
+handoff. The next unit should compare a reconnect that can use retained changes
+with one that must send a fresh snapshot, keeping both paths in the same
+measurement vocabulary.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session
