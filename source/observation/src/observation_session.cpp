@@ -164,6 +164,59 @@ namespace view_ferry {
         return role == ObservationSessionClientRole::CONTROLLER;
     }
 
+    ErrorCode observation_session_decide_action(
+        const ObservationSessionActionRequest& request,
+        const ObservationSnapshot& snapshot,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSessionActionDecision& result) noexcept {
+        if (!valid_session_snapshot(snapshot) ||
+            request.window == OBSERVATION_ROOT ||
+            request.identity == OBSERVATION_ROOT || request.action.empty()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        if (request.window != snapshot.window) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::WINDOW_UNAVAILABLE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        if (!observation_session_role_can_act(request.role)) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::READ_ONLY;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        if (!find_session_control(snapshot, request.identity)) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::TARGET_UNAVAILABLE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        if (!policy.sharing_enabled) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::SHARING_DISABLED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+
+        ObservationSnapshot visible;
+        const auto filter_result = observation_session_filter_snapshot(
+            snapshot, policy, visible);
+        if (filter_result != ErrorCode::SUCCESS) {
+            return filter_result;
+        }
+        if (!find_session_control(visible, request.identity)) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::TARGET_NOT_VISIBLE;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
+        ObservationSessionActionDecision next;
+        next.accepted = true;
+        result = next;
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,
         const ObservationSessionAccessPolicy& policy,

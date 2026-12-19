@@ -78,6 +78,11 @@ The in-memory subscription adapter captures the host baseline and its exact
 revision cursor together, after applying visibility filtering. The following
 batch is checked against that baseline before it is published to a viewer.
 
+An action request is validated separately from execution. The host rejects a
+malformed request, an unavailable window, a read-only role, disabled sharing,
+or a hidden target. Only a visible controller request reaches a future host
+executor. This decision function has no application callback side effect.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

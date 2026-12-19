@@ -66,6 +66,11 @@ same policy. It returns the filtered baseline and the host's exact revision
 cursor together, so the caller can request the following full change batch and
 apply the continuity check before sending it.
 
+`observation_session_decide_action()` validates an action request without
+executing it. It rejects malformed requests, unavailable windows, read-only
+roles, disabled sharing, and hidden targets with a structured decision. Only a
+visible `CONTROLLER` request is accepted for a later host-side execution step.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

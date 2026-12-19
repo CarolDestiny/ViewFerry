@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W63, adapt filtered host subscription handoff
+- **Work unit** — W64, validate observation action requests
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `01a52ab Preserve observation revision continuity`
-- **Status** — The session API now adapts `ObservationHost::subscribe()` into a filtered baseline plus the exact host revision cursor.
+- **Base commit** — `888f7b9 Adapt filtered observation subscription`
+- **Status** — The session API now validates action requests before execution and returns structured rejection reasons for read-only or hidden targets.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -263,17 +263,23 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Extended `observation.session_access` with a host containing a parent and a
   selected child. It verifies that the filtered subscription retains the
   ancestor and returns the host revision.
+- Added `ObservationSessionActionRequest`,
+  `ObservationSessionActionRejection`, and
+  `observation_session_decide_action()`. The decision accepts only a visible
+  controller request and never invokes an application callback.
+- Extended `observation.session_access` for read-only rejection, controller
+  acceptance, hidden-target rejection, and unavailable-window rejection.
 ## Next work unit
 
-W63 adds the filtered subscription handoff. The next unit should define a
-transport-independent action request validation boundary that rejects
-read-only clients before any host callback can run.
+W64 adds the action request validation boundary. The next unit should define
+host-side ordering for accepted requests and verify that rejected requests
+produce no observation action record or application callback.
 
-The subscription adapter still runs in process and does not open sockets,
-serialize a session handshake, or authorize remote actions. Change batches
-remain a separate call after the subscription. Before closing the next unit,
-record the exact commands, test output, thread observations, failure paths, and
-the next single work item here and in the Chinese page.
+The action decision remains an in-memory validation boundary. It does not
+execute callbacks, order concurrent requests, open sockets, or serialize a
+session handshake. Before closing the next unit, record the exact commands,
+test output, thread observations, failure paths, and the next single work item
+here and in the Chinese page.
 
 ## Work unit protocol
 

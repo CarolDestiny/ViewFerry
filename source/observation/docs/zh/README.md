@@ -51,6 +51,9 @@
 `observation_session_subscribe()` 把 `ObservationHost::subscribe()` 适配到同一策略，
 同时返回过滤后的基线和主机的精确版本游标。调用方可以据此请求后续完整变化批次，再在发送前检查连续性。
 
+`observation_session_decide_action()` 只校验操作请求，不执行操作。它用结构化决定拒绝格式错误、窗口不可用、只读角色、
+关闭共享和不可见目标。只有可见的 `CONTROLLER` 请求会被接受，后续步骤才可以交给主机执行。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

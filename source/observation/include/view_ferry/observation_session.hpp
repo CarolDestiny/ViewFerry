@@ -65,6 +65,29 @@ namespace view_ferry {
         std::vector<ObservationIdentity> visible_controls;
     };
 
+    struct ObservationSessionActionRequest {
+        ObservationSessionClientRole role =
+            ObservationSessionClientRole::READ_ONLY;
+        ObservationIdentity window = OBSERVATION_ROOT;
+        ObservationIdentity identity = OBSERVATION_ROOT;
+        std::string action;
+    };
+
+    enum class ObservationSessionActionRejection : std::uint8_t {
+        NONE,
+        READ_ONLY,
+        SHARING_DISABLED,
+        WINDOW_UNAVAILABLE,
+        TARGET_UNAVAILABLE,
+        TARGET_NOT_VISIBLE,
+    };
+
+    struct ObservationSessionActionDecision {
+        bool accepted = false;
+        ObservationSessionActionRejection rejection =
+            ObservationSessionActionRejection::NONE;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -81,6 +104,12 @@ namespace view_ferry {
 
     bool observation_session_role_can_act(
         ObservationSessionClientRole role) noexcept;
+
+    ErrorCode observation_session_decide_action(
+        const ObservationSessionActionRequest& request,
+        const ObservationSnapshot& snapshot,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSessionActionDecision& result) noexcept;
 
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,

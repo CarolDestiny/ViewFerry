@@ -122,5 +122,37 @@ int main() {
     VF_CHECK(cursor == host.revision() && subscribed.controls.size() == 2 &&
              subscribed.controls[0].identity == panel_identity &&
              subscribed.controls[1].identity == button_identity);
+
+    ObservationSessionActionRequest request;
+    request.role = ObservationSessionClientRole::READ_ONLY;
+    request.window = 7;
+    request.identity = 2;
+    request.action = "click";
+    ObservationSessionActionDecision decision;
+    VF_CHECK(observation_session_decide_action(request, source, visible_button,
+                                               decision) == ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection == ObservationSessionActionRejection::READ_ONLY);
+
+    request.role = ObservationSessionClientRole::CONTROLLER;
+    VF_CHECK(observation_session_decide_action(request, source, visible_button,
+                                               decision) == ErrorCode::SUCCESS);
+    VF_CHECK(decision.accepted &&
+             decision.rejection == ObservationSessionActionRejection::NONE);
+
+    request.identity = 3;
+    VF_CHECK(observation_session_decide_action(request, source, visible_button,
+                                               decision) == ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection ==
+                 ObservationSessionActionRejection::TARGET_NOT_VISIBLE);
+
+    request.identity = 2;
+    request.window = 99;
+    VF_CHECK(observation_session_decide_action(request, source, visible_button,
+                                               decision) == ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection ==
+                 ObservationSessionActionRejection::WINDOW_UNAVAILABLE);
     return 0;
 }

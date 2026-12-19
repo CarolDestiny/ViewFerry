@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W63，适配过滤后的主机订阅交接
+- **工作单元** — W64，校验观察操作请求
 - **分支** — `feature/continuous-development`
-- **基准提交** — `01a52ab Preserve observation revision continuity`
-- **状态** — 会话接口现在把 `ObservationHost::subscribe()` 适配成过滤后的基线和精确主机版本游标。
+- **基准提交** — `888f7b9 Adapt filtered observation subscription`
+- **状态** — 会话接口现在在执行前校验操作请求，并为只读端或不可见目标返回结构化拒绝原因。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -212,11 +212,14 @@
 - Windows Debug 和 Linux Debug 的定向测试通过。
 - 增加 `observation_session_subscribe()`。它使用现有订阅操作同时捕获主机快照和游标，过滤成功后才发布两个输出。
 - 扩展 `observation.session_access`，使用带父控件和选中子控件的主机，验证过滤订阅保留祖先并返回主机版本。
+- 增加 `ObservationSessionActionRequest`、`ObservationSessionActionRejection` 和 `observation_session_decide_action()`。
+  该决定只接受可见的 controller 请求，不调用业务回调。
+- 扩展 `observation.session_access`，覆盖只读拒绝、controller 接受、不可见目标拒绝和窗口不可用拒绝。
 ## 下一工作单元
 
-W63 增加了过滤后的订阅交接。下一工作单元应定义与传输无关的操作请求校验边界，在主机回调运行前拒绝只读端。
+W64 增加了操作请求校验边界。下一工作单元应定义获准请求在主机侧的处理次序，并验证被拒绝请求不会产生观察动作记录或业务回调。
 
-订阅适配器仍运行在进程内，没有打开套接字，没有序列化会话握手，也没有授权远程操作。变化批次仍在订阅之后单独请求。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
+操作决定仍是进程内校验边界，不执行回调，不安排并发请求，不打开套接字，也不序列化会话握手。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 
 ## 工作单元流程
 
