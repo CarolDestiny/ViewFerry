@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W77, subscription handoff bandwidth fixture
+- **Work unit** — W78, reconnect path bandwidth fixture
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `0e9c720 Measure repeated observation change frames`
-- **Status** — The fixture now measures a real `subscribe()` and `changes_since(cursor)` handoff as one encoded snapshot plus three encoded changes.
+- **Base commit** — `54f212e Measure observation subscription handoff`
+- **Status** — The fixture now compares session-selected retained changes with a fresh snapshot after the retained-history boundary moves past the cursor.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -412,12 +412,20 @@ The check covers the drawing, layout, control, main window, button, observation,
 - A first targeted run caught an incorrect use of the control identity as the
   wire window identity. The fixture now uses the subscribed snapshot's window
   identity, and the cross-identity path passes.
+- Added session decisions for both reconnect outcomes. A covered cursor selects
+  `CHANGES` and measures 87 payload bytes and 171 complete-frame bytes. A
+  cursor outside the retained boundary selects `SNAPSHOT`; the current
+  `State 02` value measures 54 payload bytes and 82 complete-frame bytes.
+- The reconnect comparison totals 141 payload bytes and 253 complete-frame
+  bytes when the current snapshot replaces the three changes. The initial
+  handoff totals remain separately recorded as 137 and 249 bytes.
+- The first snapshot-size expectation was corrected after observing the longer
+  `State 02` value. The final fixture and documentation agree on 54/82.
 ## Next work unit
 
-W77 records a deterministic encoded-size baseline for a complete subscription
-handoff. The next unit should compare a reconnect that can use retained changes
-with one that must send a fresh snapshot, keeping both paths in the same
-measurement vocabulary.
+W78 records both session-selected reconnect paths. The next unit should add
+invalid and boundary decision cases to the measurement fixture without mixing
+rejected requests into the valid byte totals.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

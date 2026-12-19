@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <view_ferry/observation.hpp>
+#include <view_ferry/observation_session.hpp>
 #include <view_ferry/observation_wire.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -164,5 +165,38 @@ int main() {
                     static_cast<unsigned>(handoff_changes_payload_bytes));
     std::printf("bandwidth_fixture_handoff_total_frame_bytes=%zu\n",
                 handoff_snapshot_frame_bytes + handoff_changes_frame_bytes);
+
+    ObservationSessionHostState retained_host = {
+        OBSERVATION_SESSION_PROTOCOL_VERSION, handoff_snapshot.window, 5, 1};
+    ObservationSessionHello retained_hello = {
+        OBSERVATION_SESSION_PROTOCOL_VERSION, handoff_snapshot.window,
+        handoff_snapshot.window, cursor};
+    ObservationSessionDecisionResult decision;
+    VF_CHECK(observation_session_decide(retained_hello, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::CHANGES);
+
+    retained_host.first_retained_revision = 4;
+    VF_CHECK(observation_session_decide(retained_hello, retained_host,
+                                        decision) == ErrorCode::SUCCESS &&
+             decision.decision == ObservationSessionDecision::SNAPSHOT);
+    ObservationSnapshot current_snapshot;
+    VF_CHECK(handoff_host.snapshot(current_snapshot) == ErrorCode::SUCCESS);
+    VF_CHECK(observation_wire_encode_snapshot(current_snapshot, frame) ==
+             ErrorCode::SUCCESS);
+    std::uint32_t reconnect_snapshot_payload_bytes = 0;
+    VF_CHECK(read_payload_size(frame, reconnect_snapshot_payload_bytes));
+    VF_CHECK(reconnect_snapshot_payload_bytes == 54 && frame.size() == 82);
+    VF_CHECK(handoff_changes_payload_bytes + reconnect_snapshot_payload_bytes ==
+                 141 &&
+             handoff_changes_frame_bytes + frame.size() == 253);
+    std::printf("bandwidth_fixture_reconnect_changes_payload_bytes=%zu\n",
+                handoff_changes_payload_bytes);
+    std::printf("bandwidth_fixture_reconnect_changes_frame_bytes=%zu\n",
+                handoff_changes_frame_bytes);
+    std::printf("bandwidth_fixture_reconnect_snapshot_payload_bytes=%u\n",
+                reconnect_snapshot_payload_bytes);
+    std::printf("bandwidth_fixture_reconnect_snapshot_frame_bytes=%zu\n",
+                frame.size());
     return 0;
 }
