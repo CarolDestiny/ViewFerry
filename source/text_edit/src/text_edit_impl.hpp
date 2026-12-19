@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_TEXT_EDIT_IMPL_HPP_
 #define VIEW_FERRY_TEXT_EDIT_IMPL_HPP_
 
+#include <vector>
 #include <view_ferry/text_edit.hpp>
 
 #include "control_backend.hpp"
@@ -15,6 +16,12 @@ struct view_ferry::TextEdit::Impl {
     struct TextRequest;
     struct SelectionRequest;
     struct ClipboardRequest;
+    struct HistoryEntry {
+        std::string value;
+        std::size_t selection_start = 0;
+        std::size_t selection_end = 0;
+    };
+    struct HistoryRequest;
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;
@@ -29,7 +36,11 @@ struct view_ferry::TextEdit::Impl {
     bool dragging = false;
     std::size_t drag_anchor = 0;
     float horizontal_offset = 0.0f;
+    std::vector<HistoryEntry> undo_stack;
+    std::vector<HistoryEntry> redo_stack;
     void refresh() noexcept;
+    void record_history() noexcept;
+    ErrorCode move_history(bool redo) noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;

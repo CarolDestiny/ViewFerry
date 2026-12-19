@@ -10,7 +10,7 @@
 
 ## 当前范围
 
-本单元实现值存储、跨线程同步读写、单行 Unicode 呈现、键盘和鼠标编辑、选区、水平滚动、Windows 剪贴板命令，以及 Windows Direct2D 后端中的基础输入法组合。撤销和更丰富的组合呈现仍待实现。
+本单元实现值存储、跨线程同步读写、单行 Unicode 呈现、键盘和鼠标编辑、选区、水平滚动、撤销和重做、Windows 剪贴板命令，以及 Windows Direct2D 后端中的基础输入法组合。更丰富的组合呈现仍待实现。
 
 ## 接口
 
@@ -28,6 +28,8 @@ namespace view_ferry {
         ErrorCode copy_selection() noexcept;
         ErrorCode cut_selection() noexcept;
         ErrorCode paste() noexcept;
+        ErrorCode undo() noexcept;
+        ErrorCode redo() noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -43,6 +45,8 @@ Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 D
 鼠标拖动会使用 DirectWrite 命中测试把客户区像素映射到 Unicode 码点边界。按下左键后拖动会选中锚点和当前位置之间的范围，即使指针移出文字本身也会继续更新。Windows 输入法组合更新会以临时文字显示，并替换当前选区。组合进行期间，`text()` 仍返回已提交值。结果字符串按照键盘输入的替换规则提交，然后移动插入点。组合更新不会修改已提交值。失去焦点、系统取消、`set_text()` 或 `set_selection()` 会丢弃未提交组合。如果一次消息同时包含输入法结果和新的组合预览，后端先处理结果，再处理预览。
 
 Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`，`paste()` 读取同一格式并替换当前选区。剪贴板访问在所属 UI 线程执行。空选区复制和剪切会成功且不改变值。剪贴板被占用或格式不可用时返回 `WINDOW_OPERATION_FAILED`。
+
+成功的值变化会创建本地历史记录。`undo()` 和 `redo()` 会在所属 UI 线程同步恢复值和选区。历史为空时返回 `INVALID_STATE`。新的值变化会清除重做分支。Windows 下 Ctrl+Z 和 Ctrl+Y 会分发同样的操作。历史分配失败不会拒绝底层编辑，因此单次变化可能没有历史记录。
 
 ## 验证
 

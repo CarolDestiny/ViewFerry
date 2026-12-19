@@ -8,7 +8,8 @@
 
 namespace view_ferry {
     namespace {
-        bool append_utf8(std::string& value, std::uint32_t code_point) noexcept {
+        bool append_utf8(std::string& value,
+                         std::uint32_t code_point) noexcept {
             char encoded[4] = {};
             std::size_t count = 0;
             if (code_point <= 0x7fu) {
@@ -20,13 +21,16 @@ namespace view_ferry {
                 count = 2;
             } else if (code_point <= 0xffffu) {
                 encoded[0] = static_cast<char>(0xe0u | (code_point >> 12));
-                encoded[1] = static_cast<char>(0x80u | ((code_point >> 6) & 0x3fu));
+                encoded[1] =
+                    static_cast<char>(0x80u | ((code_point >> 6) & 0x3fu));
                 encoded[2] = static_cast<char>(0x80u | (code_point & 0x3fu));
                 count = 3;
             } else if (code_point <= 0x10ffffu) {
                 encoded[0] = static_cast<char>(0xf0u | (code_point >> 18));
-                encoded[1] = static_cast<char>(0x80u | ((code_point >> 12) & 0x3fu));
-                encoded[2] = static_cast<char>(0x80u | ((code_point >> 6) & 0x3fu));
+                encoded[1] =
+                    static_cast<char>(0x80u | ((code_point >> 12) & 0x3fu));
+                encoded[2] =
+                    static_cast<char>(0x80u | ((code_point >> 6) & 0x3fu));
                 encoded[3] = static_cast<char>(0x80u | (code_point & 0x3fu));
                 count = 4;
             } else {
@@ -75,6 +79,16 @@ namespace view_ferry {
 
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
+        if (event.control && !event.repeat &&
+            (event.key == 'Z' || event.key == 'z')) {
+            impl_->move_history(false);
+            return;
+        }
+        if (event.control && !event.repeat &&
+            (event.key == 'Y' || event.key == 'y')) {
+            impl_->move_history(true);
+            return;
+        }
         impl_->composition.clear();
         impl_->composition_active = false;
         if (event.key != VK_BACK && event.key != VK_DELETE &&
@@ -91,9 +105,9 @@ namespace view_ferry {
                     impl_->selection_extending = true;
                     impl_->selection_reversed = false;
                 }
-                std::size_t caret =
-                    impl_->selection_reversed ? impl_->selection_start
-                                              : impl_->selection_end;
+                std::size_t caret = impl_->selection_reversed
+                                        ? impl_->selection_start
+                                        : impl_->selection_end;
                 if (event.key == VK_LEFT) {
                     if (caret > 0) {
                         --caret;
@@ -125,10 +139,10 @@ namespace view_ferry {
                 } else if (impl_->selection_start != impl_->selection_end) {
                     impl_->selection_start = impl_->selection_end;
                 } else {
-                    const auto caret = byte_offset(impl_->value,
-                                                   impl_->selection_start);
-                    const auto next = byte_offset(impl_->value,
-                                                  impl_->selection_start + 1);
+                    const auto caret =
+                        byte_offset(impl_->value, impl_->selection_start);
+                    const auto next =
+                        byte_offset(impl_->value, impl_->selection_start + 1);
                     if (next != caret) {
                         ++impl_->selection_start;
                         impl_->selection_end = impl_->selection_start;
@@ -142,8 +156,10 @@ namespace view_ferry {
             return;
         }
         if (impl_->selection_start != impl_->selection_end) {
-            const auto start = byte_offset(impl_->value, impl_->selection_start);
+            const auto start =
+                byte_offset(impl_->value, impl_->selection_start);
             const auto end = byte_offset(impl_->value, impl_->selection_end);
+            impl_->record_history();
             impl_->value.erase(start, end - start);
             impl_->selection_end = impl_->selection_start;
             impl_->selection_anchor = impl_->selection_start;
@@ -163,15 +179,17 @@ namespace view_ferry {
                        0x80u) {
                 --start;
             }
+            impl_->record_history();
             impl_->value.erase(start, caret - start);
             --impl_->selection_start;
             impl_->selection_end = impl_->selection_start;
         } else {
-            const auto next = byte_offset(impl_->value,
-                                          impl_->selection_start + 1);
+            const auto next =
+                byte_offset(impl_->value, impl_->selection_start + 1);
             if (next == caret) {
                 return;
             }
+            impl_->record_history();
             impl_->value.erase(caret, next - caret);
         }
         impl_->selection_end = impl_->selection_start;
@@ -199,6 +217,7 @@ namespace view_ferry {
         }
         const auto start = byte_offset(impl_->value, impl_->selection_start);
         const auto end = byte_offset(impl_->value, impl_->selection_end);
+        impl_->record_history();
         if (replace_range(impl_->value, start, end, replacement)) {
             ++impl_->selection_start;
             impl_->selection_end = impl_->selection_start;

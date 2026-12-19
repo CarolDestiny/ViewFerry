@@ -5,7 +5,6 @@
 
 #include <cstddef>
 #include <string>
-
 #include <view_ferry/control.hpp>
 
 namespace view_ferry {
@@ -24,6 +23,8 @@ public:
     ErrorCode copy_selection() noexcept;
     ErrorCode cut_selection() noexcept;
     ErrorCode paste() noexcept;
+    ErrorCode undo() noexcept;
+    ErrorCode redo() noexcept;
 
 private:
     struct Impl;

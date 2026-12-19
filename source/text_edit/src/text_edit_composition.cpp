@@ -98,6 +98,7 @@ namespace view_ferry {
 
         const auto start = byte_offset(impl_->value, impl_->selection_start);
         const auto end = byte_offset(impl_->value, impl_->selection_end);
+        impl_->record_history();
         if (!replace_range(impl_->value, start, end, event.text)) {
             return;
         }

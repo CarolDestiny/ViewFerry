@@ -5,7 +5,6 @@
 
 #include <cstdint>
 #include <string>
-
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
 
@@ -54,6 +53,7 @@ struct view_ferry::KeyEvent {
     unsigned int key;
     bool repeat;
     bool shift;
+    bool control;
 };
 
 struct view_ferry::TextInputEvent {

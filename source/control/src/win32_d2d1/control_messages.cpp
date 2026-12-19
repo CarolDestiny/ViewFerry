@@ -15,14 +15,14 @@ namespace view_ferry {
         namespace {
             bool read_ime_string(HIMC context, DWORD index,
                                  std::string& result) noexcept {
-                const LONG bytes = ImmGetCompositionStringW(context, index,
-                                                            nullptr, 0);
-                if (bytes < 0 || (bytes % static_cast<LONG>(sizeof(wchar_t))) !=
-                                     0) {
+                const LONG bytes =
+                    ImmGetCompositionStringW(context, index, nullptr, 0);
+                if (bytes < 0 ||
+                    (bytes % static_cast<LONG>(sizeof(wchar_t))) != 0) {
                     return false;
                 }
-                const auto length = static_cast<std::size_t>(bytes) /
-                                    sizeof(wchar_t);
+                const auto length =
+                    static_cast<std::size_t>(bytes) / sizeof(wchar_t);
                 std::unique_ptr<wchar_t[]> wide;
                 if (length != 0) {
                     wide.reset(new (std::nothrow) wchar_t[length]);
@@ -50,10 +50,10 @@ namespace view_ferry {
                 } catch (...) {
                     return false;
                 }
-                const int written = WideCharToMultiByte(
-                    CP_UTF8, WC_ERR_INVALID_CHARS, wide.get(),
-                    static_cast<int>(length), &result[0], required, nullptr,
-                    nullptr);
+                const int written =
+                    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+                                        wide.get(), static_cast<int>(length),
+                                        &result[0], required, nullptr, nullptr);
                 if (written != required) {
                     result.clear();
                     return false;
@@ -173,16 +173,17 @@ namespace view_ferry {
                 case WM_KEYDOWN:
                     if (enabled) {
                         control.on_key_down(
-                            {static_cast<unsigned>(w),
-                             (l & (1L << 30)) != 0,
-                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0});
+                            {static_cast<unsigned>(w), (l & (1L << 30)) != 0,
+                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
+                             (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
                     }
                     return 0;
                 case WM_KEYUP:
                     if (enabled) {
-                        control.on_key_up({static_cast<unsigned>(w), false,
-                                           (GetAsyncKeyState(VK_SHIFT) & 0x8000) !=
-                                               0});
+                        control.on_key_up(
+                            {static_cast<unsigned>(w), false,
+                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
+                             (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
                     }
                     return 0;
                 case WM_CHAR: {
@@ -198,7 +199,8 @@ namespace view_ferry {
                         }
                         code_point =
                             0x10000u +
-                            ((static_cast<std::uint32_t>(pending_high_surrogate) -
+                            ((static_cast<std::uint32_t>(
+                                  pending_high_surrogate) -
                               0xd800u)
                              << 10) +
                             (static_cast<std::uint32_t>(unit) - 0xdc00u);

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W23, add horizontal scrolling
+- **Work unit** — W24, add undo and redo
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `0d088f7 Add mouse text selection`
-- **Status** — `TextEdit` now keeps its active caret visible by scrolling the single-line DirectWrite presentation and applying the same offset to mouse hit testing.
+- **Base commit** — `c8030a0 Add text edit horizontal scrolling`
+- **Status** — `TextEdit` now records committed value changes locally and restores them through synchronous undo and redo operations, including Ctrl+Z and Ctrl+Y on Windows.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -56,6 +56,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Added mouse press, move, release, and capture-loss handling to `TextEdit`. The lifecycle test resizes the control, drags across an ASCII value, and verifies the full code-point range.
 - Added an internal horizontal offset for long values. The DirectWrite layout uses a wide single-line surface, the visible text area clips the translated drawing, and the active caret drives offset correction.
 - Applied the same offset to mouse hit testing and drag updates. The lifecycle test places the caret at the end of a long value, verifies a right-edge click remains at the end, and drags outside the left edge before returning to the boundary to select the complete value.
+- Added `undo()` and `redo()` to the public `TextEdit` API. History requests use the existing owner-thread queue and restore both the committed value and selection.
+- Added local history snapshots for text replacement, keyboard deletion, composition commits, cut, and paste. A new value change clears the redo branch, empty history returns `INVALID_STATE`, and history allocation failure leaves the edit accepted without a corresponding entry.
+- Added `KeyEvent::control` in the control contract. The Windows backend reads Control on the owning UI thread, and TextEdit maps Ctrl+Z and Ctrl+Y to the same history operations as the public methods.
+- Extended `text_edit.lifecycle` to verify public undo and redo, keyboard redo, and value restoration after each operation.
 
 ## Verification
 
@@ -76,13 +80,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, undo, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
 - Layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add undo and redo state for local text edits.
+Connect a derived Button to a TextEdit through a typed application reference.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -153,6 +153,19 @@ int main() {
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == long_text.size());
+    VF_CHECK(edit.set_text("abc") == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_selection(1, 1) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_CHAR, L'X', 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "aXbc");
+    VF_CHECK(edit.undo() == ErrorCode::SUCCESS);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "abc");
+    VF_CHECK(edit.redo() == ErrorCode::SUCCESS);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "aXbc");
+    VF_CHECK(edit.undo() == ErrorCode::SUCCESS);
+    keybd_event(VK_CONTROL, 0, 0, 0);
+    SendMessageW(edit.child, WM_KEYDOWN, 'Y', 0);
+    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "aXbc");
     VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
     VF_CHECK(composition_context != nullptr);

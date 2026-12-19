@@ -42,8 +42,7 @@ namespace view_ferry {
 
 #ifdef _WIN32
         ErrorCode utf8_to_wide(const std::string& value, std::size_t start,
-                               std::size_t end,
-                               std::wstring& result) noexcept {
+                               std::size_t end, std::wstring& result) noexcept {
             if (end < start || end > value.size() ||
                 end - start > static_cast<std::size_t>(INT_MAX)) {
                 return ErrorCode::INVALID_ARGUMENT;
@@ -59,10 +58,10 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            if (count > 0 &&
-                MultiByteToWideChar(
-                    CP_UTF8, MB_ERR_INVALID_CHARS, value.data() + start,
-                    static_cast<int>(end - start), &result[0], count) != count) {
+            if (count > 0 && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                                 value.data() + start,
+                                                 static_cast<int>(end - start),
+                                                 &result[0], count) != count) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             return ErrorCode::SUCCESS;
@@ -84,10 +83,9 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            return WideCharToMultiByte(
-                       CP_UTF8, WC_ERR_INVALID_CHARS, value,
-                       static_cast<int>(length), &result[0], count, nullptr,
-                       nullptr) == count
+            return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value,
+                                       static_cast<int>(length), &result[0],
+                                       count, nullptr, nullptr) == count
                        ? ErrorCode::SUCCESS
                        : ErrorCode::WINDOW_OPERATION_FAILED;
         }
@@ -111,7 +109,8 @@ namespace view_ferry {
             }
             std::memcpy(target, value.c_str(), bytes);
             GlobalUnlock(storage);
-            if (!EmptyClipboard() || !SetClipboardData(CF_UNICODETEXT, storage)) {
+            if (!EmptyClipboard() ||
+                !SetClipboardData(CF_UNICODETEXT, storage)) {
                 GlobalFree(storage);
                 CloseClipboard();
                 return ErrorCode::WINDOW_OPERATION_FAILED;
@@ -167,6 +166,7 @@ namespace view_ferry {
                 } catch (...) {
                     return ErrorCode::OUT_OF_MEMORY;
                 }
+                state.record_history();
                 state.value.swap(next);
                 state.selection_start += code_point_count(value);
                 state.selection_end = state.selection_start;
@@ -191,6 +191,7 @@ namespace view_ferry {
             if (copied != ErrorCode::SUCCESS || operation == Operation::COPY) {
                 return copied;
             }
+            state.record_history();
             state.value.erase(start, end - start);
             state.selection_end = state.selection_start;
             state.selection_anchor = state.selection_start;
@@ -209,7 +210,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::ClipboardRequest request(*impl_, Impl::ClipboardRequest::Operation::COPY);
+        Impl::ClipboardRequest request(*impl_,
+                                       Impl::ClipboardRequest::Operation::COPY);
         return control_detail::Backend::run(&impl_->host, request);
     }
 
@@ -217,7 +219,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::ClipboardRequest request(*impl_, Impl::ClipboardRequest::Operation::CUT);
+        Impl::ClipboardRequest request(*impl_,
+                                       Impl::ClipboardRequest::Operation::CUT);
         return control_detail::Backend::run(&impl_->host, request);
     }
 
@@ -225,7 +228,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::ClipboardRequest request(*impl_, Impl::ClipboardRequest::Operation::PASTE);
+        Impl::ClipboardRequest request(
+            *impl_, Impl::ClipboardRequest::Operation::PASTE);
         return control_detail::Backend::run(&impl_->host, request);
     }
 }  // namespace view_ferry

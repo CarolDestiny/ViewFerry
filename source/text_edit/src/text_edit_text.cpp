@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include "text_edit_impl.hpp"
-
 #include <cstddef>
+
+#include "text_edit_impl.hpp"
 
 namespace view_ferry {
     namespace {
@@ -54,6 +54,9 @@ namespace view_ferry {
             if (write) {
                 if (!valid_utf8(value)) {
                     return ErrorCode::INVALID_ARGUMENT;
+                }
+                if (state.value != value) {
+                    state.record_history();
                 }
                 state.value.swap(value);
                 state.composition.clear();

@@ -10,7 +10,7 @@
 
 ## Current scope
 
-This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, horizontal scrolling, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. Undo and a richer composition candidate presentation remain open.
+This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. A richer composition candidate presentation remains open.
 
 ## API
 
@@ -28,6 +28,8 @@ namespace view_ferry {
         ErrorCode copy_selection() noexcept;
         ErrorCode cut_selection() noexcept;
         ErrorCode paste() noexcept;
+        ErrorCode undo() noexcept;
+        ErrorCode redo() noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -43,6 +45,8 @@ The first keyboard policy keeps the insertion point at the end of the value. `se
 Mouse dragging uses DirectWrite hit testing to map client pixels to Unicode code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
 On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
+
+Successful value changes create local history entries. `undo()` and `redo()` synchronously restore the value and selection on the owning UI thread. An empty history returns `INVALID_STATE`. A new value change clears the redo branch. Ctrl+Z and Ctrl+Y dispatch the same operations on Windows. History allocation failure does not reject the underlying edit, so an individual change may have no history entry.
 
 ## Verification
 

@@ -10,6 +10,7 @@ add_library(view_ferry_text_edit
     src/text_edit_input.cpp
     src/text_edit_composition.cpp
     src/text_edit_mouse.cpp
+    src/text_edit_history.cpp
     src/text_edit_clipboard.cpp)
 add_library(ViewFerry::text_edit ALIAS view_ferry_text_edit)
 target_include_directories(view_ferry_text_edit PUBLIC
