@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W70, preserve recorded action boundaries
+- **Work unit** — W71, serialize ObservationHost access
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `5900107 Define repeated action notification semantics`
-- **Status** — A committed action remains the exact callback input even if the host records another change before notification.
+- **Base commit** — `641cd46 Preserve recorded action notification boundaries`
+- **Status** — Public `ObservationHost` operations now serialize through an internal mutex and preserve consecutive history under concurrent readers and writers.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -329,12 +329,28 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release full suite passed 30/30 after the change.
 - Linux Debug full suite passed 13/13 after the change.
 - Linux Release full suite passed 13/13 after the change.
+- Added an internal mutex to `ObservationHost::Impl` and guarded attach,
+  detach, property updates, action recording, subscriptions, history reads,
+  snapshots, and revision reads.
+- Added `observation.thread_safety` with four writer threads and one reader
+  thread. It verifies every accepted property update receives a unique
+  consecutive revision and the final snapshot and history contain all updates.
+- Documented the host's per-operation thread-safety guarantee and the separate
+  lifetime requirement. `ObservationReplica` remains without a cross-thread
+  guarantee.
+- The first reader assertion was corrected because `snapshot()` and
+  `changes_since()` are separate operations and may legitimately observe
+  different instants. The final test checks each result's own consistency.
+- Windows Debug passed 31/31 registered tests.
+- Windows Release passed 31/31 registered tests.
+- Linux Debug passed 14/14 registered tests.
+- Linux Release passed 14/14 registered tests.
 ## Next work unit
 
-W70 makes the recorded-change boundary explicit. The next unit should audit and
-test `ObservationHost` concurrent access, because its current in-memory model
-has one mutable implementation object and the action/session paths can be
-called from more than one application thread.
+W71 serializes each public `ObservationHost` operation. The next unit should
+make session action revision validation and action recording atomic, because a
+fresh snapshot followed by a separate `record_action()` can still admit two
+controllers that observed the same revision.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

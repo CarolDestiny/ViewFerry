@@ -20,6 +20,9 @@
 
 `ObservationHost::subscribe(snapshot, cursor)` 会在一次操作中复制快照和精确的版本游标。调用方随后可以使用 `changes_since(cursor, result)`，并连续应用返回的每个变化。主机会在自身生命周期内保留这些变化，因此调用方完成交接期间发生的变化仍然可用。
 
+`ObservationHost` 使用内部互斥量串行化公开操作。同一个主机上的并发读写会得到各自一致的结果，
+获准变化仍按主机加锁顺序获得连续版本。所有调用完成前，主机对象必须保持存活。`ObservationReplica` 当前不承诺跨线程访问。
+
 模块只保存逻辑身份和值，不保存指针、HWND、设备资源或回调。它是进程内模型，不决定线上编码或传输方式。
 
 第一版传输边界记录在[观察线路封装](../../../docs/protocol/zh/observation_wire.md)中。[观察会话边界](../../../docs/protocol/zh/observation_session.md)说明主机／观察者握手、重连决定和不支持控件策略。这些文档定义带版本的帧头和会话规则，不为该模块加入传输依赖。

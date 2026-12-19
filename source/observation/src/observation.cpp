@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <limits>
+#include <mutex>
 #include <new>
 #include <utility>
 #include <view_ferry/observation.hpp>
@@ -115,6 +116,7 @@ namespace view_ferry {
         ObservationRevision current_revision = 0;
         std::vector<ObservationControl> controls;
         std::vector<ObservationChange> changes;
+        std::mutex mutex;
     };
 
     ObservationHost::ObservationHost() noexcept
@@ -129,6 +131,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         if (type.empty() ||
             (parent != OBSERVATION_ROOT &&
              !has_control(impl_->controls, parent)) ||
@@ -170,6 +173,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         if (identity == OBSERVATION_ROOT ||
             !has_control(impl_->controls, identity)) {
             return ErrorCode::INVALID_STATE;
@@ -198,6 +202,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         auto* control = find_control(impl_->controls, identity);
         if (!control || name.empty()) {
             return ErrorCode::INVALID_ARGUMENT;
@@ -243,6 +248,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         if (action.empty() || !has_control(impl_->controls, identity)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
@@ -269,6 +275,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         ObservationSnapshot next;
         try {
             next.window = impl_->window_identity;
@@ -288,6 +295,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         if (after > impl_->current_revision) {
             return ErrorCode::INVALID_ARGUMENT;
         }
@@ -310,6 +318,7 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
         ObservationSnapshot next;
         try {
             next.window = impl_->window_identity;
@@ -323,7 +332,11 @@ namespace view_ferry {
     }
 
     ObservationRevision ObservationHost::revision() const noexcept {
-        return impl_ ? impl_->current_revision : 0;
+        if (!impl_) {
+            return 0;
+        }
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        return impl_->current_revision;
     }
 
     struct ObservationReplica::Impl {

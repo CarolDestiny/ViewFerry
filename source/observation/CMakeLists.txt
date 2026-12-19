@@ -47,4 +47,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::observation)
     add_test(NAME observation.session_access
         COMMAND vf_observation_session_access_test)
+
+    find_package(Threads REQUIRED)
+    add_executable(vf_observation_thread_safety_test test/thread_safety.cpp)
+    target_link_libraries(vf_observation_thread_safety_test
+        PRIVATE ViewFerry::observation Threads::Threads)
+    add_test(NAME observation.thread_safety
+        COMMAND vf_observation_thread_safety_test)
 endif()

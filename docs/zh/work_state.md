@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W70，保持已记录动作边界
+- **工作单元** — W71，串行化 ObservationHost 访问
 - **分支** — `feature/continuous-development`
-- **基准提交** — `5900107 Define repeated action notification semantics`
-- **状态** — 即使主机在通知前又记录了变化，已经提交的动作仍作为原样回调输入。
+- **基准提交** — `641cd46 Preserve recorded action notification boundaries`
+- **状态** — `ObservationHost` 的公开操作现在通过内部互斥量串行化，并在并发读写下保持连续变化历史。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -251,10 +251,20 @@
 - Windows Release 修改后完整测试通过 30/30。
 - Linux Debug 修改后完整测试通过 13/13。
 - Linux Release 修改后完整测试通过 13/13。
+- 给 `ObservationHost::Impl` 增加内部互斥量，保护挂载、移除、属性更新、动作记录、订阅、历史读取、快照和版本读取。
+- 增加 `observation.thread_safety`，使用四个写线程和一个读线程，验证每次属性更新获得唯一连续版本，
+  最终快照和历史包含全部更新。
+- 记录主机按单次操作提供的线程安全保证和独立的对象生命周期要求。`ObservationReplica` 仍不承诺跨线程访问。
+- 第一次读线程断言被修正，因为 `snapshot()` 和 `changes_since()` 是独立操作，可能合法地观察到不同瞬间；
+  最终测试分别验证每个结果自身的一致性。
+- Windows Debug 完整注册测试通过 31/31。
+- Windows Release 完整注册测试通过 31/31。
+- Linux Debug 完整注册测试通过 14/14。
+- Linux Release 完整注册测试通过 14/14。
 ## 下一工作单元
 
-W70 明确了已记录变化的边界。下一单元应审计并测试 `ObservationHost` 的并发访问，因为它当前只有一个可变的进程内实现，
-而动作和会话路径可能从多个应用线程调用。
+W71 串行化了每个公开的 `ObservationHost` 操作。下一单元应让 session 的动作版本校验和动作记录具备原子性，
+因为先获取新快照再单独调用 `record_action()` 仍可能让两个看到同一版本的 controller 都通过。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，
