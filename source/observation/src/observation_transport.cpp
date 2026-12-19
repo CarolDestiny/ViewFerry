@@ -26,6 +26,49 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_transport_validate_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchValidationResult& result) noexcept {
+        ObservationTransportBatchValidationResult next;
+        if (batch.rejection != ObservationSessionRejection::NONE) {
+            next.reason =
+                ObservationTransportBatchValidationReason::SESSION_REJECTED;
+        } else if (batch.decision != ObservationSessionDecision::SNAPSHOT &&
+                   batch.decision != ObservationSessionDecision::CHANGES) {
+            next.reason =
+                ObservationTransportBatchValidationReason::INVALID_DECISION;
+        } else if (batch.window == OBSERVATION_ROOT) {
+            next.reason =
+                ObservationTransportBatchValidationReason::MISSING_WINDOW;
+        } else {
+            ObservationTransportBatchSummary summary;
+            if (observation_transport_summarize_batch(batch, summary) !=
+                ErrorCode::SUCCESS) {
+                next.reason =
+                    ObservationTransportBatchValidationReason::TOO_MANY_BYTES;
+            } else if (summary.frame_count >
+                       OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+                next.reason =
+                    ObservationTransportBatchValidationReason::TOO_MANY_FRAMES;
+            } else if (summary.complete_frame_bytes >
+                       OBSERVATION_TRANSPORT_MAX_BATCH_BYTES) {
+                next.reason =
+                    ObservationTransportBatchValidationReason::TOO_MANY_BYTES;
+            } else if (batch.decision == ObservationSessionDecision::SNAPSHOT &&
+                       summary.frame_count != 1) {
+                next.reason = ObservationTransportBatchValidationReason::
+                    SNAPSHOT_FRAME_COUNT;
+            } else {
+                next.accepted = true;
+            }
+        }
+        if (!next.accepted) {
+            next.error = ErrorCode::INVALID_ARGUMENT;
+        }
+        result = next;
+        return next.error;
+    }
+
     ErrorCode ObservationTransportPublisher::prepare(
         const ObservationSessionHello& hello,
         ObservationTransportBatch& batch,
@@ -204,17 +247,9 @@ namespace view_ferry {
             state_ == ObservationTransportConnectionState::SYNCHRONIZING) {
             return ErrorCode::INVALID_STATE;
         }
-        if (batch.rejection != ObservationSessionRejection::NONE ||
-            (batch.decision != ObservationSessionDecision::SNAPSHOT &&
-             batch.decision != ObservationSessionDecision::CHANGES) ||
-            batch.window == OBSERVATION_ROOT) {
-            ++metrics_.rejected_batches;
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        ObservationTransportBatchSummary summary;
-        if (observation_transport_summarize_batch(batch, summary) !=
-                ErrorCode::SUCCESS ||
-            !summary.within_limits) {
+        ObservationTransportBatchValidationResult validation;
+        if (observation_transport_validate_batch(batch, validation) !=
+            ErrorCode::SUCCESS) {
             ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
         }

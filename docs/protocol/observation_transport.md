@@ -142,6 +142,11 @@ frame bytes, and whether both limits are satisfied. It does not decode frames
 or expose connection state, so a caller can perform a cheap admission check
 before calling `begin()`.
 
+`observation_transport_validate_batch()` adds the first metadata-level reason
+for rejection, such as a missing window, an unsupported decision, an exceeded
+frame limit, or an invalid snapshot count. It does not validate wire headers,
+frame kinds, windows, or revision order. `begin()` still performs those checks.
+
 `begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
 checks this bound before copying or decoding frames, giving a producer a
 bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.

@@ -376,7 +376,7 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 当前工作单元
 
-W94 复核了传输批次摘要接口。
+W95 复核了传输批次的元数据层校验。
 
 ## 本单元已完成
 
@@ -391,13 +391,15 @@ W94 复核了传输批次摘要接口。
   发布者回归测试，并记录输出保留规则。
 - W93 使用 `Get-Date` 记录开始时间 `2026-12-19 23:56:01`，限制发布者变化批次，
   并通过了 1,025 个变化的回归测试。
-- W94 使用 `Get-Date` 记录开始时间 `2026-12-19 23:59:19`。
-- 增加 `ObservationTransportBatchSummary` 和
-  `observation_transport_summarize_batch()`，返回帧数、完整帧字节数和上限准入结果，
-  不暴露连接内部存储。
-- `ObservationTransportConnection::begin()` 复用摘要结果，让发布者、调用方准入检查和
-  连接校验使用同一套字节统计。
-- 扩展 `observation.transport`，覆盖正常和超限摘要。
+- W94 使用 `Get-Date` 记录开始时间 `2026-12-19 23:59:19`，增加批次摘要并通过正常
+  和超限摘要测试。
+- W95 使用 `Get-Date` 记录开始时间 `2026-12-20 00:01:34`。
+- 增加 `ObservationTransportBatchValidationResult` 和
+  `observation_transport_validate_batch()`，在解析线协议头或复制帧前返回第一个
+  元数据层原因。
+- `ObservationTransportConnection::begin()` 复用这个结果，同时继续完整校验帧类型、
+  窗口和修订顺序。
+- 扩展 `observation.transport`，覆盖正常和超限校验。
 - 定向 `observation.transport` 测试通过。
 - 重建两个配置后，Windows Debug 通过 36/36，Windows Release 通过 36/36。
 - 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
@@ -405,8 +407,8 @@ W94 复核了传输批次摘要接口。
 
 ## 下一工作单元
 
-W95 应增加传输批次校验结果，在不解析或复制帧的情况下返回首个拒绝原因，然后让
-`begin()` 使用它提供更精确的诊断。
+W96 应增加仅用于测试的 sink，记录帧边界并确认一次成功的 `send_next()` 不会交付部分帧
+或拼接帧。
 
 传输层仍然是进程内接口，不打开套接字，不处理部分写入，不负责认证，也不调用应用
 回调。下一单元结束前，记录准确命令、测试输出、失败路径和唯一下一工作项，并同步

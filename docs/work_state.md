@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W94 reviews the transport batch summary API.
+W95 reviews metadata-level transport batch validation.
 
 ## Completed in this unit
 
@@ -534,13 +534,15 @@ W94 reviews the transport batch summary API.
   UTF-8 publisher regression and documented output preservation.
 - W93 started at `2026-12-19 23:56:01` with `Get-Date`. It bounded publisher
   change batches and passed the 1,025-change regression.
-- W94 started at `2026-12-19 23:59:19` with `Get-Date`.
-- Added `ObservationTransportBatchSummary` and
-  `observation_transport_summarize_batch()` for frame count, complete bytes,
-  and limit admission without exposing connection storage.
-- Reused the summary in `ObservationTransportConnection::begin()` so publisher,
-  caller admission, and connection validation use one byte-count calculation.
-- Extended `observation.transport` with accepted and over-limit summaries.
+- W94 started at `2026-12-19 23:59:19` with `Get-Date`. It added the batch
+  summary and passed accepted and over-limit summary tests.
+- W95 started at `2026-12-20 00:01:34` with `Get-Date`.
+- Added `ObservationTransportBatchValidationResult` and
+  `observation_transport_validate_batch()` for the first metadata-level reason
+  before wire headers are decoded or frames are copied.
+- Reused that result in `ObservationTransportConnection::begin()` while keeping
+  full frame validation for wire kind, window, and revision order.
+- Extended `observation.transport` with accepted and over-limit validation.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -549,9 +551,8 @@ W94 reviews the transport batch summary API.
 
 ## Next work unit
 
-W95 should add a transport batch validation result that reports the first
-rejection reason without decoding or copying frames, then use it to make
-`begin()` diagnostics more precise.
+W96 should add a test-only sink that records frame boundaries and verifies that
+one successful `send_next()` call never delivers partial or concatenated frames.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

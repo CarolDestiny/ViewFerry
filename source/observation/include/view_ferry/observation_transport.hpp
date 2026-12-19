@@ -39,9 +39,30 @@ namespace view_ferry {
         bool within_limits = false;
     };
 
+    enum class ObservationTransportBatchValidationReason : std::uint8_t {
+        NONE,
+        SESSION_REJECTED,
+        INVALID_DECISION,
+        MISSING_WINDOW,
+        TOO_MANY_FRAMES,
+        TOO_MANY_BYTES,
+        SNAPSHOT_FRAME_COUNT,
+    };
+
+    struct ObservationTransportBatchValidationResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        ObservationTransportBatchValidationReason reason =
+            ObservationTransportBatchValidationReason::NONE;
+        bool accepted = false;
+    };
+
     ErrorCode observation_transport_summarize_batch(
         const ObservationTransportBatch& batch,
         ObservationTransportBatchSummary& result) noexcept;
+
+    ErrorCode observation_transport_validate_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchValidationResult& result) noexcept;
 
     class ObservationTransportSink {
     public:

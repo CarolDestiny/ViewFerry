@@ -121,6 +121,12 @@ int main() {
              snapshot_summary.frame_count == 1 &&
              snapshot_summary.complete_frame_bytes == snapshot_frame.size() &&
              snapshot_summary.within_limits);
+    ObservationTransportBatchValidationResult snapshot_validation;
+    VF_CHECK(observation_transport_validate_batch(snapshot_batch,
+                                                  snapshot_validation) ==
+                 ErrorCode::SUCCESS && snapshot_validation.accepted &&
+             snapshot_validation.reason ==
+                 ObservationTransportBatchValidationReason::NONE);
 
     ObservationTransportConnection connection;
     VF_CHECK(connection.begin(snapshot_batch) == ErrorCode::SUCCESS);
@@ -313,6 +319,13 @@ int main() {
              oversized_summary.frame_count ==
                  OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1 &&
              !oversized_summary.within_limits);
+    ObservationTransportBatchValidationResult oversized_validation;
+    VF_CHECK(observation_transport_validate_batch(oversized_batch,
+                                                  oversized_validation) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             !oversized_validation.accepted &&
+             oversized_validation.reason ==
+                 ObservationTransportBatchValidationReason::TOO_MANY_FRAMES);
     VF_CHECK(connection.begin(oversized_batch) == ErrorCode::INVALID_ARGUMENT &&
              connection.state() == ObservationTransportConnectionState::LIVE);
     VF_CHECK(connection.metrics().rejected_batches >= 3);
