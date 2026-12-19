@@ -10,7 +10,8 @@ add_library(view_ferry_observation
     src/observation.cpp
     src/observation_wire.cpp
     src/observation_session.cpp
-    src/observation_transport.cpp)
+    src/observation_transport.cpp
+    src/observation_transport_queue.cpp)
 add_library(ViewFerry::observation ALIAS view_ferry_observation)
 target_include_directories(view_ferry_observation PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")

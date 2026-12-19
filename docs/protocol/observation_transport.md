@@ -100,6 +100,12 @@ The sink call boundary is one complete encoded frame. A multi-frame batch makes
 one sink call per frame in increasing revision order, with no concatenation or
 partial-frame contract at this layer.
 
+`ObservationTransportQueueSink` is a bounded, thread-safe in-process sink for
+tests and embedded adapters. `send_frame()` copies one complete frame into the
+queue, `pop_frame()` transfers one frame to a consumer, and `close()` rejects
+future producer calls. Queue capacity failures are returned to the connection,
+which keeps the current frame pending for retry.
+
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected

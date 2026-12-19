@@ -459,5 +459,36 @@ int main() {
              second_send.status == ObservationTransportSendStatus::COMPLETE &&
              second_send.complete && frame_sink.frames.size() == 2 &&
              frame_sink.frames[1] == second_frame);
+
+    ObservationTransportQueueSink queue_sink(2, first_frame.size() +
+                                                    second_frame.size());
+    ObservationTransportConnection queue_connection;
+    VF_CHECK(queue_connection.begin(frame_batch) == ErrorCode::SUCCESS);
+    ObservationTransportSendResult queue_first_send;
+    ObservationTransportSendResult queue_second_send;
+    VF_CHECK(queue_connection.send_next(queue_sink, queue_first_send) ==
+                 ErrorCode::SUCCESS &&
+             queue_sink.pending_frames() == 1 &&
+             queue_sink.pending_bytes() == first_frame.size());
+    std::vector<std::uint8_t> queued_frame;
+    VF_CHECK(queue_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == first_frame && queue_sink.pending_frames() == 0);
+    VF_CHECK(queue_connection.send_next(queue_sink, queue_second_send) ==
+                 ErrorCode::SUCCESS && queue_second_send.complete &&
+             queue_sink.pending_frames() == 1);
+    VF_CHECK(queue_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
+             queued_frame == second_frame && queue_sink.pending_bytes() == 0 &&
+             queue_sink.pop_frame(queued_frame) == ErrorCode::INVALID_STATE);
+    VF_CHECK(queue_sink.close() == ErrorCode::SUCCESS &&
+             queue_sink.is_closed() &&
+             queue_sink.close() == ErrorCode::INVALID_STATE &&
+             queue_sink.send_frame(first_frame.data(), first_frame.size()) ==
+                 ErrorCode::INVALID_STATE);
+
+    ObservationTransportQueueSink full_sink(1, first_frame.size());
+    VF_CHECK(full_sink.send_frame(first_frame.data(), first_frame.size()) ==
+                 ErrorCode::SUCCESS &&
+             full_sink.send_frame(second_frame.data(), second_frame.size()) ==
+                 ErrorCode::INVALID_ARGUMENT && full_sink.pending_frames() == 1);
     return 0;
 }

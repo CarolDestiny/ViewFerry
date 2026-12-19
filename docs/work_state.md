@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W96 reviews complete-frame sink delivery.
+W97 reviews the bounded in-process queue sink.
 
 ## Completed in this unit
 
@@ -538,12 +538,15 @@ W96 reviews complete-frame sink delivery.
   summary and passed accepted and over-limit summary tests.
 - W95 started at `2026-12-20 00:01:34` with `Get-Date`. It added metadata-level
   batch validation and passed accepted and over-limit validation tests.
-- W96 started at `2026-12-20 00:04:31` with `Get-Date`.
-- Added a two-frame sink regression. Each successful `send_next()` call records
-  exactly one expected encoded frame, with the first call reporting `DELIVERED`
-  and the second reporting `COMPLETE`.
-- Documented that this boundary has complete-frame calls and no concatenation or
-  partial-frame contract.
+- W96 started at `2026-12-20 00:04:31` with `Get-Date`. It added the two-frame
+  complete-frame regression and passed the full Windows suites.
+- W97 started at `2026-12-20 00:10:37` with `Get-Date`.
+- Added `ObservationTransportQueueSink`, a bounded thread-safe in-process sink
+  with `send_frame()`, `pop_frame()`, `close()`, and queue metrics.
+- Added queue integration coverage for producer delivery, consumer extraction,
+  capacity rejection, close rejection, and retry-safe connection behavior.
+- Documented that the queue is a fixture and embedded-adapter utility. It does
+  not choose a socket library or define network semantics.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -552,9 +555,9 @@ W96 reviews complete-frame sink delivery.
 
 ## Next work unit
 
-W97 should begin the first concrete transport adapter fixture using an
-in-process queue, keeping the existing sink boundary and testing producer and
-consumer error propagation without selecting a socket library.
+W98 should add a queue consumer-side closed-state result that distinguishes an
+empty open queue from an empty closed queue, while preserving output objects on
+both failures.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

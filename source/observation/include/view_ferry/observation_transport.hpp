@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <mutex>
 #include <vector>
 
 #include <view_ferry/error.hpp>
@@ -70,6 +72,41 @@ namespace view_ferry {
 
         virtual ErrorCode send_frame(const std::uint8_t* bytes,
                                      std::size_t size) noexcept = 0;
+    };
+
+    class ObservationTransportQueueSink final : public ObservationTransportSink {
+    public:
+        explicit ObservationTransportQueueSink(
+            std::size_t max_frames = OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES,
+            std::size_t max_bytes = OBSERVATION_TRANSPORT_MAX_BATCH_BYTES)
+            noexcept
+            : max_frames_(max_frames), max_bytes_(max_bytes) {}
+        ~ObservationTransportQueueSink() noexcept override = default;
+
+        ObservationTransportQueueSink(
+            const ObservationTransportQueueSink&) = delete;
+        ObservationTransportQueueSink& operator=(
+            const ObservationTransportQueueSink&) = delete;
+        ObservationTransportQueueSink(ObservationTransportQueueSink&&) = delete;
+        ObservationTransportQueueSink& operator=(
+            ObservationTransportQueueSink&&) = delete;
+
+        ErrorCode send_frame(const std::uint8_t* bytes,
+                             std::size_t size) noexcept override;
+        ErrorCode pop_frame(std::vector<std::uint8_t>& result) noexcept;
+        ErrorCode close() noexcept;
+
+        bool is_closed() const noexcept;
+        std::size_t pending_frames() const noexcept;
+        std::size_t pending_bytes() const noexcept;
+
+    private:
+        mutable std::mutex mutex_;
+        std::deque<std::vector<std::uint8_t>> frames_;
+        std::size_t max_frames_;
+        std::size_t max_bytes_;
+        std::size_t pending_bytes_ = 0;
+        bool closed_ = false;
     };
 
     enum class ObservationTransportSendStatus : std::uint8_t {
