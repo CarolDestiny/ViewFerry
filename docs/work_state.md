@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W16, add visual text selection
+- **Work unit** — W17, add text clipboard commands
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `4a17cfa Add text edit selection state`
-- **Status** — A focused `TextEdit` now paints the logical selection range with a DirectWrite-measured highlight. The range remains defined by Unicode code-point indices, and replacement behavior is unchanged. Delete, scrolling, and IME composition remain unimplemented.
+- **Base commit** — `bb61176 Render text edit selection`
+- **Status** — `TextEdit` now exposes copy, cut, and paste commands on Windows. Clipboard work is routed through the owning UI thread and uses `CF_UNICODETEXT`. The focused lifecycle test locks the clipboard to verify failure delivery without changing the user's clipboard.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -44,6 +44,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Added a DirectWrite text layout pass for caret placement and a focus-sensitive caret line. The lifecycle test moves focus to a second text control and back to exercise focus-loss and redraw paths.
 - Added `set_selection()` and `selection()` with left-closed, right-open Unicode code-point ranges. The lifecycle test covers valid and invalid ranges, replacement by text input, and Backspace deletion.
 - Added focused selection painting by mapping UTF-8 code-point boundaries to DirectWrite UTF-16 hit-test metrics. Long values remain clipped by the existing text bounds.
+- Added `copy_selection()`, `cut_selection()`, and `paste()`. Cut and paste replace the logical selection, and clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
+- Added a locked-clipboard test path that covers copy, cut, and paste failure without overwriting the existing clipboard contents.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -65,13 +67,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, and visual selection are available. IME, DPI behavior, font metrics, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, and Windows clipboard commands are available. IME, DPI behavior, font metrics, and placement restoration remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add clipboard commands to `TextEdit`. Define copy, cut, and paste behavior for the UTF-8 value and selection range, then test clipboard failure and replacement before adding IME composition.
+Add IME composition support to `TextEdit`. Define composition text and commit ordering without changing the committed UTF-8 value until the IME commits, then test cancellation and focus loss.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

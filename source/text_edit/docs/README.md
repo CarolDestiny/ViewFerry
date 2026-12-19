@@ -25,6 +25,9 @@ namespace view_ferry {
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
+        ErrorCode copy_selection() noexcept;
+        ErrorCode cut_selection() noexcept;
+        ErrorCode paste() noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -36,6 +39,8 @@ After attachment, reads and writes run synchronously on the owning window thread
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. A solid caret is drawn at the end while the control is focused. Blinking is not implemented yet.
 
 The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight. There is no Delete key behavior or IME composition yet.
+
+On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
 
 ## Verification
 

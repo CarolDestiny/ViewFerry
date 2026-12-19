@@ -14,6 +14,7 @@
 struct view_ferry::TextEdit::Impl {
     struct TextRequest;
     struct SelectionRequest;
+    struct ClipboardRequest;
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;

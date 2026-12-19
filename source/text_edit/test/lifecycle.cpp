@@ -81,6 +81,11 @@ int main() {
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == 1);
+    VF_CHECK(OpenClipboard(nullptr) != FALSE);
+    VF_CHECK(edit.copy_selection() == ErrorCode::WINDOW_OPERATION_FAILED);
+    VF_CHECK(edit.cut_selection() == ErrorCode::WINDOW_OPERATION_FAILED);
+    VF_CHECK(edit.paste() == ErrorCode::WINDOW_OPERATION_FAILED);
+    CloseClipboard();
     SendMessageW(edit.child, WM_CHAR, L'X', 0);
     const std::string replaced = "X" + updated.substr(1) + "!\xe7\x95\x8c";
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == replaced);
