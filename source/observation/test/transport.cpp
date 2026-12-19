@@ -497,6 +497,50 @@ int main() {
              queue_pop.status == ObservationTransportQueuePopStatus::CLOSED &&
              queued_frame == std::vector<std::uint8_t>({7}));
 
+    for (unsigned round = 0; round != 128; ++round) {
+        ObservationTransportQueueSink close_race_sink(1, 1);
+        std::atomic<unsigned> ready(0);
+        std::atomic<bool> go(false);
+        ErrorCode producer_result = ErrorCode::INVALID_STATE;
+        ErrorCode closer_result = ErrorCode::INVALID_STATE;
+        const std::uint8_t race_byte = static_cast<std::uint8_t>(round);
+        std::thread race_producer([&close_race_sink, &ready, &go,
+                                   &producer_result, &race_byte]() {
+            ready.fetch_add(1, std::memory_order_release);
+            while (!go.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            producer_result = close_race_sink.send_frame(&race_byte, 1);
+        });
+        std::thread race_closer([&close_race_sink, &ready, &go,
+                                &closer_result]() {
+            ready.fetch_add(1, std::memory_order_release);
+            while (!go.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            closer_result = close_race_sink.close();
+        });
+        while (ready.load(std::memory_order_acquire) != 2) {
+            std::this_thread::yield();
+        }
+        go.store(true, std::memory_order_release);
+        race_producer.join();
+        race_closer.join();
+        VF_CHECK(closer_result == ErrorCode::SUCCESS);
+        if (producer_result == ErrorCode::SUCCESS) {
+            VF_CHECK(close_race_sink.pending_frames() == 1 &&
+                     close_race_sink.pop_frame(queued_frame) ==
+                         ErrorCode::SUCCESS &&
+                     queued_frame == std::vector<std::uint8_t>(1, race_byte));
+        } else {
+            VF_CHECK(producer_result == ErrorCode::INVALID_STATE &&
+                     close_race_sink.pending_frames() == 0);
+        }
+        VF_CHECK(close_race_sink.pop_frame(queued_frame, queue_pop) ==
+                     ErrorCode::INVALID_STATE &&
+                 queue_pop.status == ObservationTransportQueuePopStatus::CLOSED);
+    }
+
     ObservationTransportQueueSink full_sink(1, first_frame.size());
     VF_CHECK(full_sink.send_frame(first_frame.data(), first_frame.size()) ==
                  ErrorCode::SUCCESS &&

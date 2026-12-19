@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W99 reviews concurrent queue producer-consumer behavior.
+W100 defines queue close linearization and producer-side close races.
 
 ## Completed in this unit
 
@@ -556,12 +556,23 @@ W99 reviews concurrent queue producer-consumer behavior.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W100 started at `2026-12-20 00:36:48` with `Get-Date`.
+- `ObservationTransportQueueSink::close()` now keeps frames accepted before
+  close so consumers can drain them. Submissions serialized after close return
+  `INVALID_STATE`.
+- Added 128 synchronized producer/closer races. Each run verifies that the
+  mutex order yields either one retained accepted frame or one rejected
+  submission, and that the closed queue reports `CLOSED` only after draining.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 
 ## Next work unit
 
-W100 should add a producer-side close race test and define the exact result when
-`close()` overlaps a queued frame submission, keeping accepted frames and
-rejected submissions distinguishable.
+W101 should add a connection-level closed-sink regression and verify that a
+failed queue submission preserves the same pending transport frame for retry or
+reconnection.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

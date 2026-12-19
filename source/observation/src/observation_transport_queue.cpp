@@ -73,8 +73,6 @@ namespace view_ferry {
         if (closed_) {
             return ErrorCode::INVALID_STATE;
         }
-        frames_.clear();
-        pending_bytes_ = 0;
         closed_ = true;
         return ErrorCode::SUCCESS;
     }

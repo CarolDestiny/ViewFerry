@@ -106,6 +106,12 @@ queue, `pop_frame()` transfers one frame to a consumer, and `close()` rejects
 future producer calls. Queue capacity failures are returned to the connection,
 which keeps the current frame pending for retry.
 
+`close()` is linearized by the same queue mutex as `send_frame()`. A submission
+that acquires the mutex first is accepted and remains available for the
+consumer after close. A submission that observes `closed_` is rejected with
+`INVALID_STATE`. Closing does not discard accepted frames, so the consumer can
+drain them before an empty pop reports `CLOSED`.
+
 The queue serializes producer and consumer calls with its own mutex. It keeps
 FIFO order and updates pending frame and byte counts while frames are copied in
 and removed. It does not block a consumer waiting for data. A consumer can
