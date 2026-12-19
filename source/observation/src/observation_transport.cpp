@@ -323,8 +323,22 @@ namespace view_ferry {
         if (revision < last_acknowledged_revision_) {
             return ErrorCode::INVALID_STATE;
         }
+        if (revision != last_acknowledged_revision_ &&
+            !is_revision_delivered(revision)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
         last_acknowledged_revision_ = revision;
         return ErrorCode::SUCCESS;
+    }
+
+    bool ObservationTransportConnection::is_revision_delivered(
+        ObservationRevision revision) const noexcept {
+        for (std::size_t index = 0; index < next_frame_; ++index) {
+            if (revisions_[index] == revision) {
+                return true;
+            }
+        }
+        return false;
     }
 
     ErrorCode ObservationTransportConnection::make_resume_hello(

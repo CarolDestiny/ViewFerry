@@ -255,6 +255,10 @@ int main() {
     VF_CHECK(connection.send_next(sink, complete) == ErrorCode::SUCCESS &&
              complete && connection.pending_frames() == 0 &&
              connection.last_sent_revision() == change.revision);
+    VF_CHECK(change.revision > 0 &&
+             connection.acknowledge(change.revision - 1) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             connection.last_acknowledged_revision() == 0);
     VF_CHECK(connection.acknowledge(change.revision) == ErrorCode::SUCCESS &&
              connection.acknowledge(snapshot.revision) ==
                  ErrorCode::INVALID_STATE);

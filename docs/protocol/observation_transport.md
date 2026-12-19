@@ -101,6 +101,11 @@ the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected
 a window cannot create a resume hello.
 
+`acknowledge()` accepts the current acknowledgement again, advances it only to
+a revision from a frame already handed to the sink in this batch, and rejects a
+revision that was never delivered. A lower revision after a newer acknowledgement
+remains an invalid state transition.
+
 The diagnostic overload of `send_next()` returns an
 `ObservationTransportSendResult`. `DELIVERED` means one frame advanced while
 more remain, `COMPLETE` means the batch is live, `RETRY_SAME_FRAME` means the

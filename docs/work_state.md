@@ -518,18 +518,20 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W89 reviews the transport connection state reset for an empty change batch.
+W90 reviews acknowledgement validation for the transport connection.
 
 ## Completed in this unit
 
-- Recorded the start at `2026-12-19 23:36:42` with `Get-Date`.
-- Reset `last_sent_revision` and `last_acknowledged_revision` when `begin()`
-  accepts a new empty change batch. The connection is live, but no frame from
-  that batch has been delivered or acknowledged.
-- Extended `observation.transport` to assert both cursors return to zero after
-  reusing a connection for an empty batch.
-- Updated the English and Simplified Chinese transport protocol pages to state
-  the cursor-reset rule.
+- W89 started at `2026-12-19 23:36:42` with `Get-Date`. It reset both revision
+  cursors when a new empty change batch is accepted and passed its targeted
+  transport test.
+- W90 started at `2026-12-19 23:42:53` with `Get-Date`.
+- `acknowledge()` now accepts an idempotent current cursor, advances only to a
+  revision from a frame already handed to the sink in the current batch, and
+  rejects an undelivered revision without changing the cursor.
+- Extended `observation.transport` with an undelivered-revision assertion.
+- Updated the English and Simplified Chinese transport protocol pages with the
+  acknowledgement rule.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -538,9 +540,8 @@ W89 reviews the transport connection state reset for an empty change batch.
 
 ## Next work unit
 
-W90 should tighten acknowledgement validation so a connection accepts only a
-revision that was actually delivered by its current batch, while preserving
-the existing monotonic acknowledgement and output contracts.
+W91 should add an explicit connection-level acknowledgement result that reports
+whether the cursor advanced, while preserving the existing error-code API.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

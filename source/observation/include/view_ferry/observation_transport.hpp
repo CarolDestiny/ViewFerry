@@ -125,6 +125,9 @@ namespace view_ferry {
         }
 
     private:
+        bool is_revision_delivered(ObservationRevision revision) const
+            noexcept;
+
         ObservationTransportConnectionState state_ =
             ObservationTransportConnectionState::NEW;
         std::vector<std::vector<std::uint8_t>> frames_;
