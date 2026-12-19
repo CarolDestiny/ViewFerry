@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W39, allocate window identities
+- **Work unit** — W40, isolate changes by window identity
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `0f7ff2b Encode observation wire payloads`
-- **Status** — Each ObservationHost now receives a process-wide non-zero window identity, and MainWindows snapshots can distinguish separate top-level runtimes.
+- **Base commit** — `40d5d4a Allocate unique observation window identities`
+- **Status** — Observation changes now carry their source window identity, and replicas reject changes from a different window before revision or control checks.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -110,6 +110,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Published the allocated identity in both `snapshot()` and `subscribe()` results.
 - Extended `observation.model` to construct two hosts and verify distinct window identities.
 - Updated MainWindows and design documentation to remove the default-window identity limitation.
+- Added `ObservationChange::window` and populated it on every ObservationHost change.
+- Added a source-window check before `ObservationReplica` accepts a change, covering stale controls with reused local identities.
+- Preserved the window identity through wire change decoding and verified it during change encoding.
+- Extended `observation.model` with a second host and a cross-window stale-change rejection.
 
 ## Verification
 
@@ -131,14 +135,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, remote state synchronization, remote actions, and agent access remain roadmap work. Snapshot-to-subscription handoff and process-wide window identity now work in-process. The current byte counts are planning measurements rather than a wire compatibility promise.
+- Layout, remote state synchronization, remote actions, and agent access remain roadmap work. Snapshot-to-subscription handoff, process-wide window identity, and cross-window change isolation now work in-process. The current byte counts are planning measurements rather than a wire compatibility promise.
 - The current MainWindows snapshot uses the observation module's default window identity `1`. A unique identity allocator for multiple top-level windows remains open before transport work.
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Verify stale control actions cannot cross window identities during replacement and reconnect scenarios.
+Define a small control-tree replacement test for detach, reattach, and stale action rejection.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

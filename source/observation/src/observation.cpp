@@ -142,6 +142,7 @@ namespace view_ferry {
             control.parent = parent;
             control.type = type;
             next.kind = ObservationChangeKind::ADD;
+            next.window = impl_->window_identity;
             next.identity = control.identity;
             next.parent = parent;
             next.type = type;
@@ -175,6 +176,7 @@ namespace view_ferry {
         }
         ObservationChange next;
         next.kind = ObservationChangeKind::REMOVE;
+        next.window = impl_->window_identity;
         next.identity = identity;
         if (!next_revision(impl_->current_revision, next.revision)) {
             return ErrorCode::INVALID_STATE;
@@ -203,6 +205,7 @@ namespace view_ferry {
         ObservationChange next;
         try {
             next.kind = ObservationChangeKind::PROPERTY;
+            next.window = impl_->window_identity;
             next.identity = identity;
             next.property_name = name;
             next.property_value = value;
@@ -246,6 +249,7 @@ namespace view_ferry {
         ObservationChange next;
         try {
             next.kind = ObservationChangeKind::ACTION;
+            next.window = impl_->window_identity;
             next.identity = identity;
             next.action = action;
             if (!next_revision(impl_->current_revision, next.revision)) {
@@ -351,6 +355,10 @@ namespace view_ferry {
         const ObservationChange& change) noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (change.window != OBSERVATION_ROOT &&
+            change.window != impl_->state.window) {
+            return ErrorCode::INVALID_STATE;
         }
         if (change.revision <= impl_->state.revision) {
             return ErrorCode::SUCCESS;

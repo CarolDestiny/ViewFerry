@@ -13,9 +13,9 @@
 
 每次挂载获得主机分配的 `ObservationIdentity`。`OBSERVATION_ROOT` 表示顶级父级。主机对每次接受的新增、移除、属性变化或动作记录递增 `ObservationRevision`。
 
-`ObservationSnapshot` 包含某个版本的完整控件列表。`ObservationChange` 描述一次已提交的变化。动作记录与业务逻辑随后可能产生的属性变化分开保存。
+`ObservationSnapshot` 包含某个版本的完整控件列表。`ObservationChange` 携带来源窗口身份并描述一次已提交的变化。动作记录与业务逻辑随后可能产生的属性变化分开保存。
 
-`ObservationReplica::apply_snapshot()` 替换本地状态，并接受快照之后的下一个版本。`apply_change()` 只接受下一个连续版本。已经处理过的旧版本会被忽略。缺口、未知目标、重复身份或无效父级返回 `INVALID_STATE`，并保持副本不变。
+`ObservationReplica::apply_snapshot()` 替换本地状态，并接受快照之后的下一个版本。`apply_change()` 会先拒绝不匹配的来源窗口，再接受下一个连续版本。已经处理过的旧版本会被忽略。缺口、未知目标、重复身份或无效父级返回 `INVALID_STATE`，并保持副本不变。
 
 `ObservationHost::subscribe(snapshot, cursor)` 会在一次操作中复制快照和精确的版本游标。调用方随后可以使用 `changes_since(cursor, result)`，并连续应用返回的每个变化。主机会在自身生命周期内保留这些变化，因此调用方完成交接期间发生的变化仍然可用。
 

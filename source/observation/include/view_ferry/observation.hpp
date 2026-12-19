@@ -41,6 +41,7 @@ namespace view_ferry {
 
     struct ObservationChange {
         ObservationRevision revision = 0;
+        ObservationIdentity window = OBSERVATION_ROOT;
         ObservationChangeKind kind = ObservationChangeKind::PROPERTY;
         ObservationIdentity identity = 0;
         ObservationIdentity parent = OBSERVATION_ROOT;

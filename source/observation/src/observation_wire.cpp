@@ -346,6 +346,7 @@ namespace view_ferry {
             return ErrorCode::INVALID_ARGUMENT;
         }
         next.revision = header.revision;
+        next.window = header.window;
         next.kind = static_cast<ObservationChangeKind>(kind);
         if (!reader.read_u64(next.identity) ||
             next.identity == OBSERVATION_ROOT) {
@@ -434,7 +435,8 @@ namespace view_ferry {
         ObservationIdentity window, const ObservationChange& change,
         std::vector<std::uint8_t>& result) noexcept {
         if (window == OBSERVATION_ROOT || change.identity == OBSERVATION_ROOT ||
-            change.revision == 0) {
+            change.revision == 0 ||
+            (change.window != OBSERVATION_ROOT && change.window != window)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         std::vector<std::uint8_t> payload;

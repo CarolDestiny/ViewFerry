@@ -69,6 +69,13 @@ int main() {
              history.size() == 2);
     VF_CHECK(replica.apply_snapshot(snapshot) == ErrorCode::SUCCESS &&
              replica.revision() == 4);
+    ObservationIdentity other_control = 0;
+    ObservationChange other_change;
+    VF_CHECK(second_host.attach(OBSERVATION_ROOT, "button", other_control,
+                                other_change) == ErrorCode::SUCCESS);
+    VF_CHECK(second_host.set_property(other_control, "text", "stale",
+                                      other_change) == ErrorCode::SUCCESS &&
+             replica.apply_change(other_change) == ErrorCode::INVALID_STATE);
 
     VF_CHECK(host.set_property(field, "text", "world", change) ==
                  ErrorCode::SUCCESS &&

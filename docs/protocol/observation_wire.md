@@ -24,7 +24,7 @@ The fixed header is 28 bytes. A receiver rejects an invalid magic value, an unsu
 
 Unsigned integers use little-endian encoding. UTF-8 strings use a four-byte byte-length prefix followed by exactly that many bytes. String lengths are measured in bytes rather than Unicode code points.
 
-A snapshot payload contains a four-byte control count. Each control contains its identity, parent identity, type string, a four-byte property count, and each property name/value pair. A change payload contains the change kind and identity. An `ADD` includes parent identity and type. A `PROPERTY` includes a property name and value. An `ACTION` includes an action string. A `REMOVE` has no additional fields.
+A snapshot payload contains a four-byte control count. Each control contains its identity, parent identity, type string, a four-byte property count, and each property name/value pair. A change payload contains the change kind and identity. An `ADD` includes parent identity and type. A `PROPERTY` includes a property name and value. An `ACTION` includes an action string. A `REMOVE` has no additional fields. The frame header's window identity is copied into the decoded change record.
 
 The frame header carries the revision for ordering. A client applies a snapshot at its stated revision, then accepts only the next change revision. Repeated older revisions are ignored. A gap requires a fresh snapshot through the subscription handoff.
 

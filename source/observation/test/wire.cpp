@@ -139,6 +139,7 @@ int main() {
                                             change_frame.size(), change) ==
                  ErrorCode::SUCCESS &&
              change.revision == 5 && change.identity == 1 &&
+             change.window == 1 &&
              change.kind == ObservationChangeKind::ACTION &&
              change.action == "click");
 

@@ -13,9 +13,9 @@
 
 An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT` identifies the top-level parent. The host increments `ObservationRevision` for every accepted addition, removal, property change, or action record.
 
-`ObservationSnapshot` contains the complete control list at one revision. `ObservationChange` describes one committed change. An action record is separate from the property changes that an application may produce after the action.
+`ObservationSnapshot` contains the complete control list at one revision. `ObservationChange` carries the source window identity and describes one committed change. An action record is separate from the property changes that an application may produce after the action.
 
-`ObservationReplica::apply_snapshot()` replaces its local state and accepts the next revision after the snapshot. `apply_change()` accepts the next consecutive revision. A repeated older revision is ignored. A gap, unknown target, duplicate identity, or invalid parent returns `INVALID_STATE` and leaves the replica unchanged.
+`ObservationReplica::apply_snapshot()` replaces its local state and accepts the next revision after the snapshot. `apply_change()` first rejects a non-matching source window, then accepts the next consecutive revision. A repeated older revision is ignored. A gap, unknown target, duplicate identity, or invalid parent returns `INVALID_STATE` and leaves the replica unchanged.
 
 `ObservationHost::subscribe(snapshot, cursor)` copies a snapshot and its exact revision cursor as one operation. The caller can then use `changes_since(cursor, result)` and apply every returned change consecutively. The host keeps this history in memory for its own lifetime, so changes that occur after the baseline remain available while the caller completes the handoff.
 
