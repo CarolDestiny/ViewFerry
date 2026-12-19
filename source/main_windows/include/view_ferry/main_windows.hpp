@@ -3,6 +3,8 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_HPP_
 
+#include <string>
+
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
 
@@ -41,6 +43,9 @@ public:
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
+
+    ErrorCode set_title(const std::string& title) noexcept;
+    ErrorCode title(std::string& result) const noexcept;
 
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;

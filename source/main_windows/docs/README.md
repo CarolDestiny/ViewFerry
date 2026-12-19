@@ -22,6 +22,8 @@
 | Visibility | [`show()`](#show) | Show the window |
 | Visibility | [`hide()`](#hide) | Hide the window and keep its native resources |
 | Visibility | [`is_visible(bool&)`](#is_visible) | Query window visibility |
+| Title | [`set_title(const std::string&)`](#set_title) | Set the UTF-8 window title |
+| Title | [`title(std::string&)`](#title) | Read the UTF-8 window title |
 | Window | [`close()`](#close) | Request that the window begin closing |
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 
@@ -33,6 +35,7 @@
 - `destruct()` is idempotent. It destroys the native window, stops the message loop, joins the UI thread, and releases its internal state. The C++ destructor performs the same cleanup without returning an error.
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
+- Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference
@@ -40,6 +43,7 @@
 ### `MainWindows`
 
 ```cpp
+#include <string>
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
 
@@ -60,6 +64,8 @@ public:
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
+    ErrorCode set_title(const std::string& title) noexcept;
+    ErrorCode title(std::string& result) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -128,6 +134,14 @@ Hides the native window and keeps it in `READY`. Calling `show()` again displays
 Queries the native visibility flag on the UI thread. The call writes `visible` on success and leaves it unchanged on failure. A window covered by another window can still report itself as visible.
 
 All three operations require `READY`. They return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING` after closure until the runtime is released.
+
+### `set_title()`
+
+Copies a valid UTF-8 title, converts it for the active backend, and applies it on the window's UI thread. It returns after the native title has been set. Invalid UTF-8 returns `INVALID_ARGUMENT`.
+
+### `title()`
+
+Reads the current native title on the window's UI thread and writes it to `result` as UTF-8. The output remains unchanged when the operation fails.
 
 ### `close()`
 

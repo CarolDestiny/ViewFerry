@@ -24,6 +24,12 @@ namespace view_ferry {
     ErrorCode MainWindows::is_visible(bool&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::set_title(const std::string&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::title(std::string&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::close() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

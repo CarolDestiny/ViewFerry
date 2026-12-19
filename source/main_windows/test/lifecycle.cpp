@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cwchar>
+#include <string>
 #include <view_ferry/main_windows.hpp>
 
 namespace {
@@ -19,6 +20,21 @@ namespace {
         }
         return TRUE;
     }
+
+    struct TitleProbe final : view_ferry::Control {
+        view_ferry::MainWindows* parent = nullptr;
+        view_ferry::ErrorCode set_result = view_ferry::ErrorCode::INVALID_STATE;
+        view_ferry::ErrorCode read_result = view_ferry::ErrorCode::INVALID_STATE;
+        std::string observed;
+
+    protected:
+        view_ferry::ErrorCode on_create() noexcept override {
+            const std::string value("UI thread title");
+            set_result = parent->set_title(value);
+            read_result = parent->title(observed);
+            return view_ferry::ErrorCode::SUCCESS;
+        }
+    };
 }  // namespace
 
 // Exercise the operations in release builds as well.
@@ -43,10 +59,33 @@ int main() {
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.state() == MainWindowsState::READY);
     VF_CHECK(window.is_visible(visible) == ErrorCode::SUCCESS && !visible);
+    std::string title;
+    const std::string unicode_title("ViewFerry \xe7\xaa\x97\xe5\x8f\xa3");
+    VF_CHECK(window.set_title("Synchronous title") == ErrorCode::SUCCESS);
+    VF_CHECK(window.title(title) == ErrorCode::SUCCESS &&
+             title == "Synchronous title");
+    VF_CHECK(window.set_title(unicode_title) == ErrorCode::SUCCESS);
+    VF_CHECK(window.title(title) == ErrorCode::SUCCESS &&
+             title == unicode_title);
+    const std::string invalid_utf8("\xc3\x28", 2);
+    VF_CHECK(window.set_title(invalid_utf8) == ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(window.title(title) == ErrorCode::SUCCESS &&
+             title == unicode_title);
+
+    TitleProbe probe;
+    probe.parent = &window;
+    VF_CHECK(window.attach(probe) == ErrorCode::SUCCESS);
+    VF_CHECK(probe.set_result == ErrorCode::SUCCESS &&
+             probe.read_result == ErrorCode::SUCCESS &&
+             probe.observed == "UI thread title");
+    VF_CHECK(window.detach(probe) == ErrorCode::SUCCESS);
 
     HWND hwnd = nullptr;
     EnumWindows(find_window, reinterpret_cast<LPARAM>(&hwnd));
     VF_CHECK(hwnd != nullptr);
+    wchar_t native_title[64] = {};
+    VF_CHECK(GetWindowTextW(hwnd, native_title, 64) > 0 &&
+             std::wcscmp(native_title, L"UI thread title") == 0);
     const auto thread_id = GetWindowThreadProcessId(hwnd, nullptr);
     VF_CHECK(thread_id && thread_id != GetCurrentThreadId());
     VF_CHECK(window.show() == ErrorCode::SUCCESS);

@@ -9,6 +9,7 @@ if(WIN32)
         src/win32_d2d1/main_windows_controls.cpp
         src/win32_d2d1/main_windows_lifetime.cpp
         src/win32_d2d1/main_windows_visibility.cpp
+        src/win32_d2d1/main_windows_title.cpp
         src/win32_d2d1/main_windows_close.cpp
         src/win32_d2d1/main_windows_state.cpp
         src/win32_d2d1/main_windows_thread.cpp)

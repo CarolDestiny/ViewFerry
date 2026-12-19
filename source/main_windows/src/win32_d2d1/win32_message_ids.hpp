@@ -15,6 +15,8 @@ namespace view_ferry {
             NEED_CLOSE_WINDOW,
             SET_VISIBILITY,
             QUERY_VISIBILITY,
+            SET_TITLE,
+            QUERY_TITLE,
             QUERY_STATE,
             ATTACH_CONTROL,
             DETACH_CONTROL,

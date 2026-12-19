@@ -19,6 +19,9 @@ namespace view_ferry {
                 return handle_set_visibility(command.visible);
             case CommandType::QUERY_VISIBILITY:
                 return handle_query_visibility(command.visible);
+            case CommandType::SET_TITLE:
+            case CommandType::QUERY_TITLE:
+                return handle_title(command);
             case CommandType::QUERY_STATE:
                 return handle_query_state(command.state_result);
             case CommandType::ATTACH_CONTROL:

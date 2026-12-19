@@ -22,6 +22,8 @@
 | 可见性 | [`show()`](#show) | 显示窗口 |
 | 可见性 | [`hide()`](#hide) | 隐藏窗口并保留原生资源 |
 | 可见性 | [`is_visible(bool&)`](#is_visible) | 查询窗口可见性 |
+| 标题 | [`set_title(const std::string&)`](#set_title) | 设置 UTF-8 窗口标题 |
+| 标题 | [`title(std::string&)`](#title) | 读取 UTF-8 窗口标题 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 
@@ -33,6 +35,7 @@
 - `destruct()` 幂等。它销毁原生窗口、停止消息循环、等待 UI 线程并释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
 - `close()` 成功返回时，原生窗口已销毁，子控件已卸载。消息循环继续处理状态查询和清理请求。调用 `destruct()` 才会停止消息循环并释放运行时。
 - `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
+- 标题读写使用 UTF-8 字符串，并在 UI 线程完成操作后返回。派发前会复制输入字符串。
 - 类不可复制、不可移动。构造后保持对象地址稳定。
 
 ## 接口详情
@@ -40,6 +43,7 @@
 ### `MainWindows`
 
 ```cpp
+#include <string>
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
 
@@ -60,6 +64,8 @@ public:
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
+    ErrorCode set_title(const std::string& title) noexcept;
+    ErrorCode title(std::string& result) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -128,6 +134,14 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 在 UI 线程查询原生窗口的可见性标志。成功时写入 `visible`，失败时保留原值。窗口被其他窗口遮挡时仍可能返回可见。
 
 这三个接口都要求窗口处于 `READY`。未构造时返回 `NOT_CONSTRUCTED`，关闭后、释放运行时前返回 `WINDOW_CLOSING`。
+
+### `set_title()`
+
+复制有效的 UTF-8 标题，在当前后端转换后交给窗口 UI 线程设置。原生标题设置完成后返回。无效 UTF-8 返回 `INVALID_ARGUMENT`。
+
+### `title()`
+
+在窗口 UI 线程读取当前原生标题，并以 UTF-8 写入 `result`。操作失败时保留输出原值。
 
 ### `close()`
 
