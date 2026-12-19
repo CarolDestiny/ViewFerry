@@ -133,6 +133,9 @@ namespace view_ferry {
                     }
                     InvalidateRect(hwnd, nullptr, FALSE);
                     break;
+                case WM_SIZE:
+                    owner->on_control_resized(*this);
+                    return 0;
                 case WM_CAPTURECHANGED:
                     control.on_mouse_capture_lost();
                     return 0;

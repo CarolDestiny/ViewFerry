@@ -188,7 +188,7 @@ Reads the outer window's top-left corner in the active Win32 screen coordinate s
 
 ### `set_layout()`
 
-`set_layout(Control&, const LayoutConstraints&)` resolves the constraints against the top-level client rectangle for a root control, or the client rectangle of its attached parent for a nested control. The calculation and the two geometry updates run on the owning UI thread. Invalid constraints, a zero result, an unattached control, or a closing window return an error and do not publish a layout-specific event. The direct `set_position()` and `set_size()` APIs remain available for callers that want explicit geometry.
+`set_layout(Control&, const LayoutConstraints&)` resolves the constraints against the top-level client rectangle for a root control, or the client rectangle of its attached parent for a nested control. The calculation and the two geometry updates run on the owning UI thread. A successful call stores the constraints for that attachment. Later changes to the top-level or parent control client rectangle automatically resolve and apply the stored constraints on the owning UI thread. Invalid constraints, a zero result, an unattached control, or a closing window return an error and do not store a layout policy. The direct `set_position()` and `set_size()` APIs remain available for callers that want explicit geometry. Automatic reflow currently reports no separate layout event. Geometry property changes remain observable through the existing `x`, `y`, `width`, and `height` changes.
 
 ### `set_size()`
 

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W44, apply layout to attached controls
+- **Work unit** — W45, automatically reflow stored layouts
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `0c0484d Add platform-independent layout contract`
-- **Status** — `MainWindows::set_layout()` now resolves constraints on the owning UI thread against the top-level or attached parent client rectangle, then uses the existing control geometry path.
+- **Base commit** — `d3f6880 Apply layout constraints to controls`
+- **Status** — Successful layout assignments are retained per attachment. Top-level and nested parent `WM_SIZE` notifications now reapply those constraints on the owning UI thread.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -132,6 +132,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Added a UI-thread command that resolves root controls against the top-level client rectangle and nested controls against their native parent client rectangle.
 - Reused `Backend::set_size()` and `Backend::set_position()` so layout updates preserve existing geometry properties and observation publication.
 - Extended `main_windows.nested_controls` to verify fixed root layout, end-anchored nested layout, and the resulting positions and sizes.
+- Stored successful layout constraints in each observation binding and added parent-aware reflow for root and nested controls.
+- Added a control-host resize callback so a nested parent can reflow its children when its native client rectangle changes.
+- Reused the existing geometry publication path during reflow, so `x`, `y`, `width`, and `height` changes remain observable.
+- Extended `main_windows.nested_controls` to resize the top-level window and verify a percentage root layout and end-anchored child move automatically.
 
 ## Verification
 
@@ -158,10 +162,11 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
-- The current `set_layout()` operation is a one-shot calculation. Parent resize invalidation, a stored layout tree, and automatic reflow are still future work.
+- A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy. There is not yet a public method to clear a policy while keeping the attachment.
+- Reflow applies size and position as two existing backend operations. A failure after the size update can leave a partial geometry update, and reflow currently reports no dedicated layout error event.
 ## Next work unit
 
-W44 is complete. The next unit should define automatic reflow policy when a parent client rectangle changes.
+W45 is complete. The next unit should add an explicit way to clear a stored layout policy and test the transition back to manual geometry.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

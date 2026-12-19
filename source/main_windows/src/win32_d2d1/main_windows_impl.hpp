@@ -58,6 +58,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
                                const std::string& value) noexcept override;
     ErrorCode publish_action(control_detail::Backend& backend,
                              const char* action) noexcept override;
+    void on_control_resized(control_detail::Backend& backend) noexcept override;
     ErrorCode publish_initial_properties(
         control_detail::Backend& backend) noexcept;
     ErrorCode handle_control(Command& command) noexcept;
@@ -80,9 +81,14 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         control_detail::Backend* control = nullptr;
         ObservationIdentity identity = OBSERVATION_ROOT;
         ObservationIdentity parent = OBSERVATION_ROOT;
+        LayoutConstraints layout_constraints;
+        bool has_layout = false;
     };
     ObservationBinding* find_observation_binding(
         control_detail::Backend* control) noexcept;
+    ErrorCode apply_layout(ObservationBinding& binding,
+                           const LayoutConstraints& constraints) noexcept;
+    ErrorCode reflow_children(control_detail::Backend* parent) noexcept;
 
     std::condition_variable startup_condition;
     std::condition_variable closed_condition;

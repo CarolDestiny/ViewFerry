@@ -41,6 +41,74 @@ namespace view_ferry {
         return observation.record_action(binding->identity, action, change);
     }
 
+    ErrorCode MainWindows::Impl::apply_layout(
+        ObservationBinding& binding,
+        const LayoutConstraints& constraints) noexcept {
+        HWND parent_window = window;
+        if (binding.parent != OBSERVATION_ROOT) {
+            parent_window = nullptr;
+            for (const auto& candidate : observation_bindings) {
+                if (candidate.identity == binding.parent) {
+                    if (candidate.control) {
+                        parent_window = candidate.control->window;
+                    }
+                    break;
+                }
+            }
+        }
+        if (!parent_window || !binding.control) {
+            return ErrorCode::INVALID_STATE;
+        }
+        RECT client = {};
+        if (!GetClientRect(parent_window, &client)) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        const LayoutRect parent_rect = {0, 0, client.right - client.left,
+                                        client.bottom - client.top};
+        LayoutRect child_rect;
+        const auto resolved = layout_resolve(parent_rect, constraints, child_rect);
+        if (resolved != ErrorCode::SUCCESS || child_rect.width <= 0 ||
+            child_rect.height <= 0) {
+            return resolved == ErrorCode::SUCCESS ? ErrorCode::INVALID_ARGUMENT
+                                                  : resolved;
+        }
+        control_detail::Request size_request(
+            &control_detail::Backend::set_size);
+        size_request.size = {child_rect.width, child_rect.height};
+        const auto sized = binding.control->set_size(size_request);
+        if (sized != ErrorCode::SUCCESS) {
+            return sized;
+        }
+        control_detail::Request position_request(
+            &control_detail::Backend::set_position);
+        position_request.position = {child_rect.x, child_rect.y};
+        return binding.control->set_position(position_request);
+    }
+
+    ErrorCode MainWindows::Impl::reflow_children(
+        control_detail::Backend* parent) noexcept {
+        ObservationIdentity parent_identity = OBSERVATION_ROOT;
+        if (parent) {
+            auto* parent_binding = find_observation_binding(parent);
+            if (!parent_binding) {
+                return ErrorCode::INVALID_STATE;
+            }
+            parent_identity = parent_binding->identity;
+        }
+        ErrorCode first_error = ErrorCode::SUCCESS;
+        for (auto& binding : observation_bindings) {
+            if (!binding.has_layout || binding.parent != parent_identity) {
+                continue;
+            }
+            const auto result = apply_layout(binding, binding.layout_constraints);
+            if (first_error == ErrorCode::SUCCESS &&
+                result != ErrorCode::SUCCESS) {
+                first_error = result;
+            }
+        }
+        return first_error;
+    }
+
     ErrorCode MainWindows::Impl::publish_initial_properties(
         control_detail::Backend& backend) noexcept {
         try {
@@ -128,6 +196,11 @@ namespace view_ferry {
         return impl_->post_and_wait(command);
     }
 
+    void MainWindows::Impl::on_control_resized(
+        control_detail::Backend& backend) noexcept {
+        (void)reflow_children(&backend);
+    }
+
     ErrorCode MainWindows::Impl::submit(
         control_detail::Backend& backend, control_detail::Request& request,
         std::unique_lock<std::mutex>& lock) noexcept {
@@ -208,44 +281,14 @@ namespace view_ferry {
             return ErrorCode::INVALID_STATE;
         }
         if (command.type == CommandType::SET_CONTROL_LAYOUT) {
-            HWND parent_window = window;
-            if (binding->parent != OBSERVATION_ROOT) {
-                for (const auto& candidate : observation_bindings) {
-                    if (candidate.identity == binding->parent) {
-                        parent_window = candidate.control->window;
-                        break;
-                    }
-                }
+            const auto applied = apply_layout(*binding,
+                                              command.layout_constraints);
+            if (applied != ErrorCode::SUCCESS) {
+                return applied;
             }
-            if (!parent_window) {
-                return ErrorCode::INVALID_STATE;
-            }
-            RECT client = {};
-            if (!GetClientRect(parent_window, &client)) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            const LayoutRect parent_rect = {0, 0, client.right - client.left,
-                                            client.bottom - client.top};
-            LayoutRect child_rect;
-            const auto resolved = layout_resolve(
-                parent_rect, command.layout_constraints, child_rect);
-            if (resolved != ErrorCode::SUCCESS || child_rect.width <= 0 ||
-                child_rect.height <= 0) {
-                return resolved == ErrorCode::SUCCESS
-                           ? ErrorCode::INVALID_ARGUMENT
-                           : resolved;
-            }
-            control_detail::Request size_request(
-                &control_detail::Backend::set_size);
-            size_request.size = {child_rect.width, child_rect.height};
-            const auto sized = command.control->set_size(size_request);
-            if (sized != ErrorCode::SUCCESS) {
-                return sized;
-            }
-            control_detail::Request position_request(
-                &control_detail::Backend::set_position);
-            position_request.position = {child_rect.x, child_rect.y};
-            return command.control->set_position(position_request);
+            binding->layout_constraints = command.layout_constraints;
+            binding->has_layout = true;
+            return ErrorCode::SUCCESS;
         }
         for (const auto& candidate : observation_bindings) {
             if (candidate.parent == binding->identity) {

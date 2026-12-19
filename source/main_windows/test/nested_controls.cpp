@@ -55,6 +55,15 @@ int main() {
              child_position.x == 85 && child_position.y == 35 &&
              child.size(child_size) == ErrorCode::SUCCESS &&
              child_size.width == 30 && child_size.height == 20);
+    parent_layout.width = layout_percent(50.0f);
+    VF_CHECK(window.set_layout(parent, parent_layout) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.size(parent_size) == ErrorCode::SUCCESS);
+    const auto before_resize = parent_size.width;
+    VF_CHECK(window.set_size(800, 600) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.size(parent_size) == ErrorCode::SUCCESS &&
+             parent_size.width > before_resize);
+    VF_CHECK(child.position(child_position) == ErrorCode::SUCCESS &&
+             child_position.x == parent_size.width - 35);
     VF_CHECK(window.detach(parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.detach(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);

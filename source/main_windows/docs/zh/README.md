@@ -188,7 +188,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `set_layout()`
 
-`set_layout(Control&, const LayoutConstraints&)` 在根控件上使用顶级窗口客户区，在嵌套控件上使用已挂载父控件的客户区。解析、尺寸更新和位置更新都在所属 UI 线程上执行。约束无效、结果尺寸为零、控件未挂载或窗口正在关闭时返回错误。直接的 `set_position()` 和 `set_size()` 接口仍可用于明确设置几何。
+`set_layout(Control&, const LayoutConstraints&)` 在根控件上使用顶级窗口客户区，在嵌套控件上使用已挂载父控件的客户区。解析、尺寸更新和位置更新都在所属 UI 线程上执行。调用成功后会为这次挂载保存约束。顶级窗口或父控件客户区尺寸变化后，系统会在所属 UI 线程自动重新解析并应用保存的约束。约束无效、结果尺寸为零、控件未挂载或窗口正在关闭时返回错误，也不会保存布局策略。直接的 `set_position()` 和 `set_size()` 接口仍可用于明确设置几何。当前自动重排不会单独发布布局事件，已有的 `x`、`y`、`width` 和 `height` 变化仍可通过观察流获取。
 
 ### `set_size()`
 

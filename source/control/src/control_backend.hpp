@@ -34,6 +34,7 @@ namespace view_ferry {
             const std::string& value) noexcept = 0;
         virtual ErrorCode publish_action(Backend& backend,
                                          const char* action) noexcept = 0;
+            virtual void on_control_resized(Backend& backend) noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
             struct Activity {

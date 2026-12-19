@@ -93,6 +93,11 @@ namespace view_ferry {
                     }
                 }
                 break;
+            case WM_SIZE:
+                if (impl) {
+                    impl->reflow_children(nullptr);
+                }
+                break;
             case WM_CLOSE:
                 if (impl) {
                     impl->handle_close_window();
