@@ -3,6 +3,7 @@
 #include <dwrite.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <climits>
 #include <memory>
 
@@ -38,25 +39,29 @@ namespace view_ferry {
         }
         target.DrawRoundedRectangle(bounds, brush.Get(), focused ? 1.5f : 1.0f);
 
-        if (state.value.empty() || client.right <= 12 || client.bottom <= 8) {
+        if (client.right <= 12 || client.bottom <= 8) {
             return ErrorCode::SUCCESS;
         }
         if (state.value.size() > INT_MAX) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         const int length = static_cast<int>(state.value.size());
-        std::unique_ptr<wchar_t[]> text(
-            new (std::nothrow) wchar_t[static_cast<std::size_t>(length) + 1]);
-        if (!text) {
-            return ErrorCode::OUT_OF_MEMORY;
+        std::unique_ptr<wchar_t[]> text;
+        int count = 0;
+        if (length > 0) {
+            text.reset(new (std::nothrow)
+                           wchar_t[static_cast<std::size_t>(length) + 1]);
+            if (!text) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            count = MultiByteToWideChar(
+                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(), length,
+                text.get(), length);
+            if (!count) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            text[count] = L'\0';
         }
-        const int count = MultiByteToWideChar(
-            CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(), length,
-            text.get(), length);
-        if (!count) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
-        }
-        text[count] = L'\0';
         if (!state.write_factory) {
             const auto result = DWriteCreateFactory(
                 DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
@@ -84,8 +89,38 @@ namespace view_ferry {
                                                 brush.GetAddressOf()))) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
-        target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
-                        text_bounds, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        if (count > 0) {
+            target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
+                            text_bounds, brush.Get(),
+                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+        if (focused) {
+            float caret_x = text_bounds.left;
+            if (count > 0) {
+                Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+                if (FAILED(state.write_factory->CreateTextLayout(
+                        text.get(), static_cast<UINT32>(count), format.Get(),
+                        text_bounds.right - text_bounds.left,
+                        text_bounds.bottom - text_bounds.top,
+                        layout.GetAddressOf()))) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                DWRITE_TEXT_METRICS metrics = {};
+                if (FAILED(layout->GetMetrics(&metrics))) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                caret_x += metrics.widthIncludingTrailingWhitespace;
+            }
+            caret_x = (std::min)(caret_x, text_bounds.right - 1.0f);
+            brush.Reset();
+            if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x3978D3),
+                                                    brush.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            target.DrawLine(D2D1::Point2F(caret_x, text_bounds.top),
+                            D2D1::Point2F(caret_x, text_bounds.bottom),
+                            brush.Get(), 1.0f);
+        }
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

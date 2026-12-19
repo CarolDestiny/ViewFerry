@@ -21,21 +21,26 @@
 namespace {
     struct Probe final : view_ferry::TextEdit {
         HWND child = nullptr;
+        unsigned focus_lost = 0;
 
     protected:
         void on_focus_gained() noexcept override { child = GetFocus(); }
+        void on_focus_lost() noexcept override { ++focus_lost; }
     };
 }
 
 int main() {
     using namespace view_ferry;
     Probe edit;
+    TextEdit other;
     MainWindows window;
     const std::string initial = "before attach";
     const std::string updated = "worker update \xe4\xb8\x96\xe7\x95\x8c";
     VF_CHECK(edit.set_text(initial) == ErrorCode::SUCCESS);
+    VF_CHECK(other.set_position({0, 50}) == ErrorCode::SUCCESS);
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(edit) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(other) == ErrorCode::SUCCESS);
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
     VF_CHECK(edit.focus() == ErrorCode::SUCCESS && edit.child != nullptr);
     Sleep(30);
@@ -60,7 +65,11 @@ int main() {
     SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
              result == updated + "!\xe7\x95\x8c");
+    VF_CHECK(other.focus() == ErrorCode::SUCCESS);
+    VF_CHECK(edit.focus_lost > 0);
+    VF_CHECK(edit.focus() == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(edit) == ErrorCode::SUCCESS);
+    VF_CHECK(window.detach(other) == ErrorCode::SUCCESS);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS);
     VF_CHECK(result == updated + "!\xe7\x95\x8c");
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);

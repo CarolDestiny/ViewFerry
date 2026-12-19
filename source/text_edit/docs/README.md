@@ -31,7 +31,7 @@ namespace view_ferry {
 
 After attachment, reads and writes run synchronously on the owning window thread. `text()` leaves its output unchanged when it fails. Remote state replay must update the value without invoking an application callback solely because the value changed.
 
-On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. No caret is drawn yet.
+On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. A solid caret is drawn at the end while the control is focused. Blinking is not implemented yet.
 
 The first keyboard policy keeps the insertion point at the end of the value. `set_text()` places it at the end, printable Unicode input appends one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. There is no selection, Delete key behavior, or IME composition yet.
 
