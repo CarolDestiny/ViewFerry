@@ -10,6 +10,24 @@
 #include "../text_edit_impl.hpp"
 
 namespace view_ferry {
+    namespace {
+        std::size_t byte_offset(const std::string& value,
+                                std::size_t code_point) noexcept {
+            std::size_t count = 0;
+            std::size_t offset = 0;
+            while (offset < value.size() && count < code_point) {
+                ++offset;
+                while (offset < value.size() &&
+                       (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
+                           0x80u) {
+                    ++offset;
+                }
+                ++count;
+            }
+            return offset;
+        }
+    }  // namespace
+
     ErrorCode TextEdit::Impl::paint(Control& control,
                                     ID2D1HwndRenderTarget& target,
                                     const RECT& client) noexcept {
@@ -84,6 +102,48 @@ namespace view_ferry {
         const auto text_bounds = D2D1::RectF(
             10.0f, 3.0f, static_cast<float>(client.right - 10),
             static_cast<float>(client.bottom - 3));
+        Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+        if (count > 0 || focused) {
+            if (FAILED(state.write_factory->CreateTextLayout(
+                    count > 0 ? text.get() : L"", static_cast<UINT32>(count),
+                    format.Get(), text_bounds.right - text_bounds.left,
+                    text_bounds.bottom - text_bounds.top,
+                    layout.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+        }
+        if (focused && state.selection_start != state.selection_end && layout) {
+            const auto start_byte =
+                byte_offset(state.value, state.selection_start);
+            const auto end_byte = byte_offset(state.value, state.selection_end);
+            const int start_utf16 = MultiByteToWideChar(
+                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(),
+                static_cast<int>(start_byte), nullptr, 0);
+            const int end_utf16 = MultiByteToWideChar(
+                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(),
+                static_cast<int>(end_byte), nullptr, 0);
+            if (start_utf16 < 0 || end_utf16 < start_utf16) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            DWRITE_HIT_TEST_METRICS metrics = {};
+            UINT actual = 0;
+            if (FAILED(layout->HitTestTextRange(
+                    static_cast<UINT32>(start_utf16),
+                    static_cast<UINT32>(end_utf16 - start_utf16), 0.0f, 0.0f,
+                    &metrics, 1, &actual)) || actual == 0) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            brush.Reset();
+            if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xCFE3FF),
+                                                    brush.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            const auto selection = D2D1::RectF(
+                text_bounds.left + metrics.left, text_bounds.top + metrics.top,
+                text_bounds.left + metrics.left + metrics.width,
+                text_bounds.top + metrics.top + metrics.height);
+            target.FillRectangle(selection, brush.Get());
+        }
         brush.Reset();
         if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x1F2937),
                                                 brush.GetAddressOf()))) {
@@ -97,14 +157,6 @@ namespace view_ferry {
         if (focused) {
             float caret_x = text_bounds.left;
             if (count > 0) {
-                Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
-                if (FAILED(state.write_factory->CreateTextLayout(
-                        text.get(), static_cast<UINT32>(count), format.Get(),
-                        text_bounds.right - text_bounds.left,
-                        text_bounds.bottom - text_bounds.top,
-                        layout.GetAddressOf()))) {
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
-                }
                 DWRITE_TEXT_METRICS metrics = {};
                 if (FAILED(layout->GetMetrics(&metrics))) {
                     return ErrorCode::WINDOW_OPERATION_FAILED;

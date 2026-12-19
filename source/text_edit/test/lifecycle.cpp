@@ -22,10 +22,14 @@ namespace {
     struct Probe final : view_ferry::TextEdit {
         HWND child = nullptr;
         unsigned focus_lost = 0;
+        std::atomic<bool> draw_ok{true};
 
     protected:
         void on_focus_gained() noexcept override { child = GetFocus(); }
         void on_focus_lost() noexcept override { ++focus_lost; }
+        void on_draw_error(view_ferry::ErrorCode) noexcept override {
+            draw_ok = false;
+        }
     };
 }
 
@@ -66,6 +70,8 @@ int main() {
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
              result == updated + "!\xe7\x95\x8c");
     VF_CHECK(edit.set_selection(0, 1) == ErrorCode::SUCCESS);
+    Sleep(30);
+    VF_CHECK(edit.draw_ok.load());
     std::size_t selection_start = 99;
     std::size_t selection_end = 99;
     VF_CHECK(edit.selection(selection_start, selection_end) ==
