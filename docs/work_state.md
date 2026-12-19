@@ -154,8 +154,8 @@ Environment details for this check:
 - OS — Windows and Ubuntu 24.04 under WSL2
 - Build presets — `debug`, `release`, and `linux-debug`
 - Generator — Ninja
-- Result — 27 of 27 tests passed in both Windows Debug and Release presets. 10
-  of 10 tests passed in the Linux Debug preset.
+- Result — 28 of 28 tests passed in both Windows Debug and Release presets. 11
+  of 11 tests passed in both Linux Debug and Release presets.
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`,
   `ctest --preset debug --output-on-failure`, the corresponding `release`
   commands, and under WSL `cmake --preset linux-debug`,
@@ -179,6 +179,9 @@ The check covers the drawing, layout, control, main window, button, observation,
   error returns and output preservation, not native window behavior.
 - The current drawing tests do not compare two independent renderers. The Direct2D path presents the CPU-produced BGRA surface, so a second renderer still needs to run the shared scene before the multi-renderer roadmap item can be closed.
 - The observation session is a protocol document only. No socket, handshake implementation, action channel, authentication, or capability registry has been added.
+- The session decision model does not inspect an `ObservationHost` or retain
+  history itself. The transport or host adapter must provide the current
+  revision and earliest retained change revision accurately.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
@@ -209,11 +212,18 @@ The check covers the drawing, layout, control, main window, button, observation,
   placeholders.
 - Linked the session boundary from the design and observation module pages and
   recorded it as the first completed Stage 4 planning item.
+- Added the public `observation_session.hpp` model and implementation. It
+  selects `SNAPSHOT`, `CHANGES`, or `REJECTED` from a viewer hello and host
+  revision state without depending on a transport.
+- Added `observation.session` coverage for new viewers, retained history,
+  history gaps, changed windows, protocol mismatches, unavailable windows,
+  invalid revisions, and invalid host state. Failure leaves the result object
+  unchanged.
 ## Next work unit
 
-W55 is complete. The next unit should add a transport-independent session
-decision model or test that selects `SNAPSHOT`, `CHANGES`, or `REJECTED` from a
-viewer hello and host observation state.
+W56 is complete. The next unit should add a capability list model that lets a
+viewer mark each logical control type as supported or unsupported while
+preserving the host's original type and properties.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | [`<view_ferry/observation.hpp>`](../include/view_ferry/observation.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_wire.hpp>`](../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_session.hpp>`](../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 
 ## Model
 
@@ -28,6 +29,13 @@ The first transport boundary is described in the [observation wire envelope](../
 `observation_wire_decode_snapshot()` and `observation_wire_decode_change()` validate the declared frame kind, UTF-8 strings, field boundaries, identities, and snapshot relationships before replacing their output objects. They do not invoke application callbacks. A change frame with revision zero is rejected because only an empty snapshot may start at that revision.
 
 `observation_wire_encode_snapshot()` and `observation_wire_encode_change()` create bounded version 1 frames from logical model objects. They validate UTF-8, identities, required fields, and the 16 MiB payload limit. The result vector is replaced only after a complete frame has been built successfully.
+
+`observation_session_decide()` selects `SNAPSHOT`, `CHANGES`, or `REJECTED`
+from a viewer hello and current host state. It selects `CHANGES` only when the
+viewer identifies the current window and the requested revision is still
+covered by retained history. A new viewer, a changed window, or a history gap
+selects `SNAPSHOT`. Version, window, and revision rejections are returned in
+the result object while malformed host state returns `INVALID_ARGUMENT`.
 
 ## Errors and ownership
 

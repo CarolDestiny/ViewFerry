@@ -3,10 +3,12 @@
 add_library(view_ferry_observation
     include/view_ferry/observation.hpp
     include/view_ferry/observation_wire.hpp
+    include/view_ferry/observation_session.hpp
     docs/README.md
     docs/zh/README.md
     src/observation.cpp
-    src/observation_wire.cpp)
+    src/observation_wire.cpp
+    src/observation_session.cpp)
 add_library(ViewFerry::observation ALIAS view_ferry_observation)
 target_include_directories(view_ferry_observation PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
@@ -29,4 +31,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_observation_wire_test test/wire.cpp)
     target_link_libraries(vf_observation_wire_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.wire COMMAND vf_observation_wire_test)
+
+    add_executable(vf_observation_session_test test/session.cpp)
+    target_link_libraries(vf_observation_session_test PRIVATE ViewFerry::observation)
+    add_test(NAME observation.session COMMAND vf_observation_session_test)
 endif()

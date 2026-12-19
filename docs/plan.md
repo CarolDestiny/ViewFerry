@@ -76,6 +76,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 - [ ] Start with controls both sides recognize. Clearly mark unsupported custom controls.
 - [x] Define a transport-independent host/viewer session boundary around snapshots and changes, including reconnect recovery and unsupported-control placeholders.
+- [x] Add a transport-independent session decision model for snapshot, change-stream, and rejection selection.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

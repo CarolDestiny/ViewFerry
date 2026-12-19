@@ -149,8 +149,8 @@
 - 操作系统 — Windows 和 WSL2 下的 Ubuntu 24.04
 - 构建预设 — `debug`、`release` 和 `linux-debug`
 - 构建器 — Ninja
-- 结果 — Windows Debug 和 release 预设各有 27 个测试，全部通过。Linux
-  Debug 预设的 10 个测试全部通过。
+- 结果 — Windows Debug 和 release 预设各有 28 个测试，全部通过。Linux
+  Debug 和 release 预设各有 11 个测试，全部通过。
 - 命令 — `cmake --preset debug`、`cmake --build --preset debug`、
   `ctest --preset debug --output-on-failure` 及对应的 `release` 命令，
   以及 WSL 中的 `cmake --preset linux-debug`、`cmake --build --preset linux-debug`、
@@ -172,6 +172,7 @@
 - 非 Windows 后端明确保持不支持。冒烟测试覆盖错误返回和输出保护，不覆盖原生窗口行为。
 - 当前绘制测试还没有比较两个独立绘制器。Direct2D 路径呈现 CPU 生成的 BGRA 画布，因此在增加第二个绘制器并运行共享场景前，多绘制器路线项不能标记完成。
 - 观察会话目前只有协议文档，没有套接字、握手实现、操作通道、认证或能力注册表。
+- 会话决定模型本身不会读取 `ObservationHost`，也不会保存历史。传输层或主机适配器必须准确提供当前版本和最早保留变化版本。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 - 保存的布局策略属于当前挂载关系。控件卸载后重新挂载时不会带回布局策略。
@@ -192,9 +193,11 @@
 - 增加双语视觉验收页面，定义当前场景，区分 CPU 精确字节和有限视觉比较，并说明仓库目前只有一个绘制器。
 - 增加双语 `docs/protocol/observation_session.md` 文档。它围绕 `SNAPSHOT` 和 `CHANGE` 定义与传输无关的主机／观察者握手、首个只读角色、重连选择和未知控件占位符。
 - 从设计文档和 observation 模块页链接会话边界，并在第四阶段计划中记录为首个完成项。
+- 增加公开的 `observation_session.hpp` 模型和实现。它根据观察者 hello 和主机版本状态选择 `SNAPSHOT`、`CHANGES` 或 `REJECTED`，不依赖传输层。
+- 增加 `observation.session` 测试，覆盖新观察者、保留历史、历史缺口、窗口变化、协议不匹配、窗口不可用、无效版本和错误主机状态。失败时结果对象保持不变。
 ## 下一工作单元
 
-W55 已完成。下一工作单元应加入与传输无关的会话决定模型或测试，根据观察者 hello 和主机观察状态选择 `SNAPSHOT`、`CHANGES` 或 `REJECTED`。
+W56 已完成。下一工作单元应增加能力列表模型，让观察者逐个标记逻辑控件类型是否支持，同时保留主机原始类型和属性。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

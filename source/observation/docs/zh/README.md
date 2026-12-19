@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | [`<view_ferry/observation.hpp>`](../../include/view_ferry/observation.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 | [`<view_ferry/observation_wire.hpp>`](../../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+| [`<view_ferry/observation_session.hpp>`](../../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 
 ## 模型
 
@@ -28,6 +29,10 @@
 `observation_wire_decode_snapshot()` 和 `observation_wire_decode_change()` 会在替换输出对象前校验帧类型、UTF-8 字符串、字段边界、身份和快照关系。它们不会调用业务回调。版本零只允许作为空快照开始，变化帧使用版本零时会被拒绝。
 
 `observation_wire_encode_snapshot()` 和 `observation_wire_encode_change()` 会从逻辑模型对象创建有界的第一版帧。它们校验 UTF-8、身份、必需字段和 16 MiB 载荷上限。只有完整帧成功构建后才替换结果 vector。
+
+`observation_session_decide()` 根据观察者 hello 和当前主机状态选择 `SNAPSHOT`、`CHANGES` 或 `REJECTED`。
+只有观察者标识当前窗口且请求版本仍在保留历史覆盖范围内时才选择 `CHANGES`。新观察者、窗口变化或历史缺口选择
+`SNAPSHOT`。版本、窗口和版本号拒绝原因写入结果对象，格式错误的主机状态返回 `INVALID_ARGUMENT`。
 
 ## 错误和所有权
 
