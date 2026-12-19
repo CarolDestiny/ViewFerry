@@ -313,21 +313,41 @@ namespace view_ferry {
 
     ErrorCode ObservationTransportConnection::acknowledge(
         ObservationRevision revision) noexcept {
+        ObservationTransportAcknowledgeResult result;
+        return acknowledge(revision, result);
+    }
+
+    ErrorCode ObservationTransportConnection::acknowledge(
+        ObservationRevision revision,
+        ObservationTransportAcknowledgeResult& result) noexcept {
+        ObservationTransportAcknowledgeResult next;
+        next.acknowledged_revision = last_acknowledged_revision_;
         if (state_ == ObservationTransportConnectionState::NEW ||
             state_ == ObservationTransportConnectionState::CLOSED) {
-            return ErrorCode::INVALID_STATE;
+            next.error = ErrorCode::INVALID_STATE;
+            result = next;
+            return next.error;
         }
         if (revision > last_sent_revision_) {
-            return ErrorCode::INVALID_ARGUMENT;
+            next.error = ErrorCode::INVALID_ARGUMENT;
+            result = next;
+            return next.error;
         }
         if (revision < last_acknowledged_revision_) {
-            return ErrorCode::INVALID_STATE;
+            next.error = ErrorCode::INVALID_STATE;
+            result = next;
+            return next.error;
         }
         if (revision != last_acknowledged_revision_ &&
             !is_revision_delivered(revision)) {
-            return ErrorCode::INVALID_ARGUMENT;
+            next.error = ErrorCode::INVALID_ARGUMENT;
+            result = next;
+            return next.error;
         }
+        next.advanced = revision != last_acknowledged_revision_;
         last_acknowledged_revision_ = revision;
+        next.acknowledged_revision = revision;
+        result = next;
         return ErrorCode::SUCCESS;
     }
 

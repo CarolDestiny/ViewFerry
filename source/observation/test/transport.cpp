@@ -259,7 +259,17 @@ int main() {
              connection.acknowledge(change.revision - 1) ==
                  ErrorCode::INVALID_ARGUMENT &&
              connection.last_acknowledged_revision() == 0);
-    VF_CHECK(connection.acknowledge(change.revision) == ErrorCode::SUCCESS &&
+    ObservationTransportAcknowledgeResult acknowledge_result;
+    VF_CHECK(connection.acknowledge(change.revision, acknowledge_result) ==
+                 ErrorCode::SUCCESS &&
+             acknowledge_result.error == ErrorCode::SUCCESS &&
+             acknowledge_result.advanced &&
+             acknowledge_result.acknowledged_revision == change.revision &&
+             connection.last_acknowledged_revision() == change.revision);
+    VF_CHECK(connection.acknowledge(change.revision, acknowledge_result) ==
+                 ErrorCode::SUCCESS &&
+             !acknowledge_result.advanced &&
+             acknowledge_result.acknowledged_revision == change.revision &&
              connection.acknowledge(snapshot.revision) ==
                  ErrorCode::INVALID_STATE);
     ObservationSessionHello acknowledged_resume;

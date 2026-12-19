@@ -518,20 +518,23 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W90 reviews acknowledgement validation for the transport connection.
+W91 reviews structured acknowledgement results for the transport connection.
 
 ## Completed in this unit
 
 - W89 started at `2026-12-19 23:36:42` with `Get-Date`. It reset both revision
   cursors when a new empty change batch is accepted and passed its targeted
   transport test.
-- W90 started at `2026-12-19 23:42:53` with `Get-Date`.
-- `acknowledge()` now accepts an idempotent current cursor, advances only to a
-  revision from a frame already handed to the sink in the current batch, and
-  rejects an undelivered revision without changing the cursor.
-- Extended `observation.transport` with an undelivered-revision assertion.
+- W90 started at `2026-12-19 23:42:53` with `Get-Date`. It made acknowledgement
+  advance only to a delivered revision and added the undelivered-revision test.
+- W91 started at `2026-12-19 23:44:59` with `Get-Date`.
+- Added `ObservationTransportAcknowledgeResult` and an overload that reports
+  the error, resulting cursor, and whether the call advanced it. The original
+  error-code-only overload remains available.
+- Extended `observation.transport` with advancing and idempotent acknowledgement
+  assertions.
 - Updated the English and Simplified Chinese transport protocol pages with the
-  acknowledgement rule.
+  structured result contract.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -540,8 +543,9 @@ W90 reviews acknowledgement validation for the transport connection.
 
 ## Next work unit
 
-W91 should add an explicit connection-level acknowledgement result that reports
-whether the cursor advanced, while preserving the existing error-code API.
+W92 should review publisher output preservation on every rejection and encoding
+failure, adding a focused regression test for each failure class before a real
+transport implementation is started.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

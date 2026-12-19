@@ -106,6 +106,10 @@ a revision from a frame already handed to the sink in this batch, and rejects a
 revision that was never delivered. A lower revision after a newer acknowledgement
 remains an invalid state transition.
 
+The overload that takes `ObservationTransportAcknowledgeResult` reports the
+error, the resulting acknowledgement cursor, and whether this call advanced the
+cursor. Repeating the current acknowledgement succeeds with `advanced == false`.
+
 The diagnostic overload of `send_next()` returns an
 `ObservationTransportSendResult`. `DELIVERED` means one frame advanced while
 more remain, `COMPLETE` means the batch is live, `RETRY_SAME_FRAME` means the

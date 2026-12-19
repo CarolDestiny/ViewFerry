@@ -64,6 +64,12 @@ namespace view_ferry {
         std::size_t rejected_batches = 0;
     };
 
+    struct ObservationTransportAcknowledgeResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        bool advanced = false;
+        ObservationRevision acknowledged_revision = 0;
+    };
+
     class ObservationTransportPublisher {
     public:
         explicit ObservationTransportPublisher(
@@ -105,6 +111,9 @@ namespace view_ferry {
         ErrorCode send_next(ObservationTransportSink& sink,
                             bool& complete) noexcept;
         ErrorCode acknowledge(ObservationRevision revision) noexcept;
+        ErrorCode acknowledge(
+            ObservationRevision revision,
+            ObservationTransportAcknowledgeResult& result) noexcept;
         ErrorCode make_resume_hello(ObservationSessionHello& result) const
             noexcept;
         ErrorCode close() noexcept;
