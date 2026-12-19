@@ -18,4 +18,9 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_observation_model_test test/model.cpp)
     target_link_libraries(vf_observation_model_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.model COMMAND vf_observation_model_test)
+
+    add_executable(vf_observation_payload_sizes_test test/payload_sizes.cpp)
+    target_link_libraries(vf_observation_payload_sizes_test
+        PRIVATE ViewFerry::observation)
+    add_test(NAME observation.payload_sizes COMMAND vf_observation_payload_sizes_test)
 endif()

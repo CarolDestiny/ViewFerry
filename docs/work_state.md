@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W33, define observation snapshot handoff
+- **Work unit** — W34, measure observation payload baselines
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `186dbf9 Record button actions in observation`
-- **Status** — MainWindows and ObservationHost now provide `observation_subscribe()` and `subscribe()` to capture a complete snapshot with its exact revision cursor in one serialized operation.
+- **Base commit** — `a82ddb5 Add observation snapshot handoff`
+- **Status** — The observation module now has a reproducible logical-content measurement for a minimal Button snapshot, a text property change, and a click action. The accounting model remains separate from a future wire format.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -91,6 +91,9 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `MainWindows::observation_subscribe()` on the owning UI command path.
 - Extended the observation model and action tests to apply changes after the captured cursor and verify consecutive replica revisions.
 - Documented the handoff contract and the retained-history boundary in both languages.
+- Added `observation.payload_sizes`, which calculates and asserts the current logical byte counts.
+- Recorded 153 bytes for a one-button baseline snapshot, 37 bytes for `text=Save now`, and 26 bytes for `click` under the temporary accounting model.
+- Added bilingual measurement notes that exclude transport framing, compression, encryption, checksums, and protocol version fields.
 
 ## Verification
 
@@ -99,7 +102,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 22 of 22 tests passed in each preset
+- Result — 23 of 23 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -112,14 +115,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, remote state synchronization, remote actions, and agent access remain roadmap work. Snapshot-to-subscription handoff now has an in-process baseline API with retained-history polling.
+- Layout, remote state synchronization, remote actions, and agent access remain roadmap work. Snapshot-to-subscription handoff now has an in-process baseline API with retained-history polling. The current byte counts are planning measurements rather than a wire compatibility promise.
 - The current MainWindows snapshot uses the observation module's default window identity `1`. A unique identity allocator for multiple top-level windows remains open before transport work.
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Measure observation snapshot and one-change payload sizes before selecting a wire representation.
+Specify the first observation wire envelope without changing the logical model.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
