@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W18, add IME composition support
+- **Work unit** — W19, add Delete-key editing
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `05e899b Add text edit clipboard commands`
-- **Status** — `Control` now routes Windows IME composition updates and results as temporary UTF-8 events. `TextEdit` keeps preview text separate from its committed value, commits result text in selection order, and clears previews on cancellation, focus loss, and state replacement.
+- **Base commit** — `74baac2 Add IME composition support`
+- **Status** — `TextEdit` now handles non-repeating Delete presses by removing the next Unicode code point or the selected range, while preserving the existing caret, error, and composition contracts.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -50,6 +50,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `TextEdit` composition state. Preview updates affect the DirectWrite presentation only, while commits replace the current code-point selection and advance the caret. Cancellation, focus loss, `set_text()`, and `set_selection()` clear uncommitted preview text.
 - Extended the Windows lifecycle test with an associated IME context, empty preview updates, `WM_IME_ENDCOMPOSITION`, and focus-loss cancellation. The test confirms the committed value remains unchanged.
 - Reconfigured and built both Debug and Release presets on Windows.
+- Added forward Delete editing. The lifecycle test covers a caret deletion and a selected-range deletion, including restoration of the existing text state before the IME checks.
 
 ## Verification
 
@@ -76,7 +77,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Add Delete-key editing to `TextEdit`, preserving Unicode code-point selection semantics and the existing error and focus contracts.
+Add keyboard caret movement with left and right arrows, keeping selection and composition cancellation semantics explicit.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -77,7 +77,8 @@ namespace view_ferry {
 #ifdef _WIN32
         impl_->composition.clear();
         impl_->composition_active = false;
-        if (event.repeat || event.key != VK_BACK) {
+        if (event.repeat ||
+            (event.key != VK_BACK && event.key != VK_DELETE)) {
             return;
         }
         if (impl_->selection_start != impl_->selection_end) {
@@ -88,18 +89,28 @@ namespace view_ferry {
             impl_->refresh();
             return;
         }
-        if (impl_->selection_start == 0 || impl_->value.empty()) {
-            return;
-        }
         const auto caret = byte_offset(impl_->value, impl_->selection_start);
-        std::size_t start = caret - 1;
-        while (start > 0 &&
-               (static_cast<unsigned char>(impl_->value[start]) & 0xc0u) ==
-                   0x80u) {
-            --start;
+        if (event.key == VK_BACK) {
+            if (impl_->selection_start == 0 || impl_->value.empty()) {
+                return;
+            }
+            std::size_t start = caret - 1;
+            while (start > 0 &&
+                   (static_cast<unsigned char>(impl_->value[start]) & 0xc0u) ==
+                       0x80u) {
+                --start;
+            }
+            impl_->value.erase(start, caret - start);
+            --impl_->selection_start;
+            impl_->selection_end = impl_->selection_start;
+        } else {
+            const auto next = byte_offset(impl_->value,
+                                          impl_->selection_start + 1);
+            if (next == caret) {
+                return;
+            }
+            impl_->value.erase(caret, next - caret);
         }
-        impl_->value.erase(start, caret - start);
-        --impl_->selection_start;
         impl_->selection_end = impl_->selection_start;
         impl_->refresh();
 #else

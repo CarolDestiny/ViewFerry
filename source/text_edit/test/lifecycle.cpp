@@ -94,20 +94,29 @@ int main() {
     SendMessageW(edit.child, WM_KEYDOWN, VK_BACK, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
              result == updated.substr(1) + "!\xe7\x95\x8c");
+    VF_CHECK(edit.set_text("abc") == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_selection(1, 1) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_DELETE, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "ac");
+    VF_CHECK(edit.set_selection(1, 2) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_DELETE, 0);
+    VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "a");
+    const std::string restored = updated.substr(1) + "!\xe7\x95\x8c";
+    VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
     VF_CHECK(composition_context != nullptr);
     const HIMC previous_context = ImmAssociateContext(edit.child,
                                                       composition_context);
     SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == updated.substr(1) + "!\xe7\x95\x8c");
+             result == restored);
     SendMessageW(edit.child, WM_IME_ENDCOMPOSITION, 0, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == updated.substr(1) + "!\xe7\x95\x8c");
+             result == restored);
     SendMessageW(edit.child, WM_IME_COMPOSITION, 0, GCS_COMPSTR);
     VF_CHECK(other.focus() == ErrorCode::SUCCESS);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS &&
-             result == updated.substr(1) + "!\xe7\x95\x8c");
+             result == restored);
     ImmAssociateContext(edit.child, previous_context);
     ImmDestroyContext(composition_context);
     VF_CHECK(edit.focus_lost > 0);

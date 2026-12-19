@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W18，加入输入法组合支持
+- **工作单元** — W19，加入 Delete 键编辑
 - **分支** — `feature/continuous-development`
-- **基线提交** — `05e899b Add text edit clipboard commands`
-- **状态** — `Control` 现在把 Windows 输入法组合更新和结果作为临时 UTF-8 事件分发。`TextEdit` 把预览文字和已提交值分开，在当前选区上按顺序提交结果，并在取消、失焦和状态替换时清除预览。
+- **基线提交** — `74baac2 Add IME composition support`
+- **状态** — `TextEdit` 现在处理非重复 Delete 按键，删除下一个 Unicode 码点或当前选区，同时保持现有插入点、错误和组合约定。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -50,6 +50,7 @@
 - 加入 `copy_selection()`、`cut_selection()` 和 `paste()`。剪切和粘贴会替换逻辑选区，剪贴板占用或格式失败返回 `WINDOW_OPERATION_FAILED`。
 - 加入锁定剪贴板测试路径，覆盖复制、剪切和粘贴失败，不覆盖现有剪贴板内容。
 - 在 Windows 上重新配置并构建 Debug 和 Release 预设。
+- 加入前向 Delete 编辑。生命周期测试覆盖插入点删除和选区删除，并在 IME 检查前恢复原有文本状态。
 
 ## 验证结果
 
@@ -76,7 +77,7 @@
 
 ## 下一工作单元
 
-为 `TextEdit` 加入 Delete 键编辑，保持现有 Unicode 码点选区语义、错误处理和焦点约定。
+为 `TextEdit` 加入左右方向键插入点移动，并明确选区和组合取消语义。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 
