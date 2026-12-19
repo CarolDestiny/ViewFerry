@@ -35,6 +35,28 @@ namespace view_ferry {
         return static_cast<ExtensionRequest&>(request).apply();
     }
 
+    ErrorCode Backend::publish_property(const char* name,
+                                        const std::string& value) noexcept {
+#ifdef _WIN32
+        if (!owner) {
+            return ErrorCode::SUCCESS;
+        }
+        try {
+            return owner->publish_property(*this, name, value);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+#else
+        (void)name;
+        (void)value;
+        return ErrorCode::SUCCESS;
+#endif
+    }
+
+    ErrorCode Backend::notify_observation_attached() noexcept {
+        return control.on_observation_attached();
+    }
+
     ErrorCode Control::is_attached(bool& attached) const noexcept {
         Request request(&Backend::query_attachment);
         const auto result = Backend::run(backend_, request);

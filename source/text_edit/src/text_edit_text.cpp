@@ -67,7 +67,7 @@ namespace view_ferry {
                 state.selection_extending = false;
                 state.selection_reversed = false;
                 state.refresh();
-                return ErrorCode::SUCCESS;
+                return state.publish_text();
             }
             try {
                 value = state.value;

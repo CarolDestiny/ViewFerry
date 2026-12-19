@@ -166,6 +166,7 @@ namespace view_ferry {
             impl_->selection_extending = false;
             impl_->selection_reversed = false;
             impl_->refresh();
+            (void)impl_->publish_text();
             return;
         }
         const auto caret = byte_offset(impl_->value, impl_->selection_start);
@@ -197,6 +198,7 @@ namespace view_ferry {
         impl_->selection_extending = false;
         impl_->selection_reversed = false;
         impl_->refresh();
+        (void)impl_->publish_text();
 #else
         (void)event;
 #endif
@@ -225,6 +227,7 @@ namespace view_ferry {
             impl_->selection_extending = false;
             impl_->selection_reversed = false;
             impl_->refresh();
+            (void)impl_->publish_text();
         }
 #else
         (void)event;

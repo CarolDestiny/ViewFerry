@@ -134,7 +134,24 @@ namespace view_ferry {
                 command.control->detach(*this, command.control->generation);
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            return publish_initial_properties(*command.control);
+            const auto initial = publish_initial_properties(*command.control);
+            if (initial != ErrorCode::SUCCESS) {
+                ObservationChange rollback;
+                observation.detach(identity, rollback);
+                observation_bindings.pop_back();
+                command.control->detach(*this, command.control->generation);
+                return initial;
+            }
+            const auto observed_initial =
+                command.control->notify_observation_attached();
+            if (observed_initial != ErrorCode::SUCCESS) {
+                ObservationChange rollback;
+                observation.detach(identity, rollback);
+                observation_bindings.pop_back();
+                command.control->detach(*this, command.control->generation);
+                return observed_initial;
+            }
+            return ErrorCode::SUCCESS;
         }
         auto* binding = find_observation_binding(command.control);
         if (!binding) {

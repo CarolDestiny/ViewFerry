@@ -36,7 +36,7 @@
 
 [main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择。Windows 后端使用 CPU 绘制器作为确定性来源，再通过 Direct2D HWND 呈现目标显示 BGRA 画布。原生平台绘制仍然作为控件层的显式扩展。
 
-[observation](../../source/observation/docs/zh/README.md) 提供与平台无关的进程内状态模型。`MainWindows` 会为每次成功的控件挂载分配身份，并暴露快照和按顺序保留的变化。首轮接入已经发布逻辑控件类型、挂载生命周期，以及基础几何、可见性和启用状态。文本值、动作，以及每个顶级窗口的唯一身份仍待后续工作。
+[observation](../../source/observation/docs/zh/README.md) 提供与平台无关的进程内状态模型。`MainWindows` 会为每次成功的控件挂载分配身份，并暴露快照和按顺序保留的变化。首轮接入已经发布逻辑控件类型、挂载生命周期，以及基础几何、可见性和启用状态。内置 Button 和 TextEdit 现在还会发布已提交的 UTF-8 `text` 值。用户动作、订阅交接和每个顶级窗口的唯一身份仍待后续工作。
 
 ## 建议的首版行为
 

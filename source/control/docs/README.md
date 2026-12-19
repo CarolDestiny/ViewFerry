@@ -88,6 +88,8 @@ The visibility query reports the control's own setting, not whether an ancestor 
 
 `const char* observation_type() const noexcept` returns the stable logical type used by the in-process observation model. The base implementation returns `"control"`. A derived control can override the protected `on_observation_type()` hook with a static string literal. The returned pointer is borrowed and must remain valid for the lifetime of the control.
 
+The framework invokes its protected attachment hook after a child has been bound to an observation identity. Built-in controls use this point to publish their initial logical properties. Application controls should keep observation publication separate from application callbacks.
+
 ### Attachment and lifetime
 
 Link [`ViewFerry::main_windows`](../../main_windows/docs/README.md) to use both the window and control APIs. Call `window.attach(control)` after the parent has been constructed. The owner UI thread creates the child and calls `on_create()` before attachment succeeds. If `on_create()` fails, the child is destroyed and its error is returned. Call `window.detach(control)` to destroy the child and release the association. Closing the parent also detaches its children.

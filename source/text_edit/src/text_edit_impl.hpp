@@ -39,6 +39,7 @@ struct view_ferry::TextEdit::Impl {
     std::vector<HistoryEntry> undo_stack;
     std::vector<HistoryEntry> redo_stack;
     void refresh() noexcept;
+    ErrorCode publish_text() noexcept;
     void record_history() noexcept;
     ErrorCode move_history(bool redo) noexcept;
 #ifdef _WIN32

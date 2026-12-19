@@ -18,6 +18,8 @@ The owning window rejects a synchronous `close()` request while a button callbac
 
 `set_text()` and `text()` use UTF-8. Invalid UTF-8 is rejected with `INVALID_ARGUMENT`, preserving the previous label. Allocation failures return `OUT_OF_MEMORY`. Empty text is allowed. Text can be set before attachment; after attachment, writes and queries synchronously run on the owning window thread. UI-thread calls use the same queue and may reenter.
 
+When the parent exposes its observation stream, the button publishes its label as the logical `text` property. The initial label is published during attachment, and later changes are published after the value has been accepted. Replaying this property changes observer state only and never invokes `on_click()`.
+
 `ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The Windows backend draws the default button with Direct2D and DirectWrite. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
 
 ## Activation rules

@@ -8,22 +8,11 @@ namespace view_ferry {
     namespace {
         ErrorCode publish_integer(Backend& backend, const char* name,
                                   int value) noexcept {
-#ifndef _WIN32
-            (void)backend;
-            (void)name;
-            (void)value;
-            return ErrorCode::SUCCESS;
-#else
-            if (!backend.owner) {
-                return ErrorCode::SUCCESS;
-            }
             try {
-                return backend.owner->publish_property(
-                    backend, name, std::to_string(value));
+                return backend.publish_property(name, std::to_string(value));
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-#endif
         }
     }  // namespace
 

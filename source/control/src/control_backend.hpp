@@ -63,6 +63,9 @@ namespace view_ferry {
             ErrorCode invalidate(Request& request) noexcept;
             ErrorCode set_focus(Request& request) noexcept;
             ErrorCode query_focus(Request& request) noexcept;
+            ErrorCode publish_property(const char* name,
+                                       const std::string& value) noexcept;
+            ErrorCode notify_observation_attached() noexcept;
 
             Control& control;
             // Protect routing and detached properties. While attached, only

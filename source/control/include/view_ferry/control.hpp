@@ -96,6 +96,9 @@ public:
 protected:
     Control() noexcept;
     virtual const char* on_observation_type() const noexcept { return "control"; }
+    virtual ErrorCode on_observation_attached() noexcept {
+        return ErrorCode::SUCCESS;
+    }
     virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
     virtual void on_destroy() noexcept {}
     virtual void on_draw(const ControlDrawEvent&) noexcept {}

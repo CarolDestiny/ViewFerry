@@ -36,7 +36,7 @@ A second genuine click should run the callback again even if the result text sta
 
 [main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses the CPU renderer as a deterministic source and presents its BGRA surface through a Direct2D HWND render target. Native platform drawing remains an explicit control-level extension.
 
-[observation](../source/observation/docs/README.md) provides the platform-independent in-process state model. `MainWindows` assigns an identity to each successful control attachment and exposes a snapshot plus retained ordered changes. The first integration publishes logical control types, attachment lifecycle, and basic geometry, visibility and enabled properties. Text values, actions and a unique identity for each top-level window remain follow-up work.
+[observation](../source/observation/docs/README.md) provides the platform-independent in-process state model. `MainWindows` assigns an identity to each successful control attachment and exposes a snapshot plus retained ordered changes. The first integration publishes logical control types, attachment lifecycle, and basic geometry, visibility and enabled properties. Built-in Button and TextEdit controls now also publish their committed UTF-8 `text` values. User actions, subscription handoff, and a unique identity for each top-level window remain follow-up work.
 
 ## Proposed behavior for the first release
 

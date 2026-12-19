@@ -32,6 +32,7 @@ protected:
     const char* on_observation_type() const noexcept override {
         return "button";
     }
+    ErrorCode on_observation_attached() noexcept override;
 
 private:
     struct Impl;

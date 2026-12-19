@@ -44,7 +44,7 @@ namespace view_ferry {
         composition.clear();
         composition_active = false;
         refresh();
-        return ErrorCode::SUCCESS;
+        return publish_text();
     }
 
     struct TextEdit::Impl::HistoryRequest final

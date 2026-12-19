@@ -88,6 +88,8 @@ ErrorCode is_attached(bool& attached) const noexcept;
 
 `const char* observation_type() const noexcept` 返回进程内观察模型使用的稳定逻辑类型。基类实现返回 `"control"`。派生控件可以用静态字符串重写受保护的 `on_observation_type()` 钩子。返回的指针由控件借用，必须在控件整个生命周期内有效。
 
+框架会在子窗口绑定观察身份后调用受保护的挂载钩子。内置控件利用这个时机发布初始逻辑属性。应用控件应当把观察发布和业务回调分开处理。
+
 ### 挂载与寿命
 
 链接 [`ViewFerry::main_windows`](../../../main_windows/docs/zh/README.md) 即可使用窗口和控件接口。父窗口构造后调用 `window.attach(control)`。所属 UI 线程创建子窗口，并在挂载成功前调用 `on_create()`。如果 `on_create()` 失败，框架会销毁子窗口并返回回调错误。调用 `window.detach(control)` 销毁子窗口并解除关联。关闭父窗口也会卸载其子窗口。

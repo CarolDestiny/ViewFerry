@@ -174,6 +174,7 @@ namespace view_ferry {
                 state.selection_extending = false;
                 state.selection_reversed = false;
                 state.refresh();
+                (void)state.publish_text();
                 return ErrorCode::SUCCESS;
             }
             if (state.selection_start == state.selection_end) {
@@ -198,6 +199,7 @@ namespace view_ferry {
             state.selection_extending = false;
             state.selection_reversed = false;
             state.refresh();
+            (void)state.publish_text();
             return ErrorCode::SUCCESS;
 #else
             (void)operation;

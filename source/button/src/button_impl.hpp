@@ -22,6 +22,7 @@ struct view_ferry::Button::Impl {
     bool hovered = false;
 
     void refresh() noexcept;
+    ErrorCode publish_text() noexcept;
     bool active() const noexcept;
     static Press key(unsigned int code) noexcept;
 #ifdef _WIN32

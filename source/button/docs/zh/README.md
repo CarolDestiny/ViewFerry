@@ -18,6 +18,8 @@
 
 `set_text()` 和 `text()` 使用 UTF-8。非法 UTF-8 返回 `INVALID_ARGUMENT`，并保留原文本；分配失败返回 `OUT_OF_MEMORY`。允许空文本。挂载前可以设置文本；挂载后，读写会同步在所属窗口线程执行。UI 线程调用同样经过消息队列，回调可能重入。
 
+当父窗口提供观察流时，Button 会把标签作为逻辑 `text` 属性发布。初始标签在挂载期间发布，后续值在被接受后发布。回放这些属性变化只更新观察者状态，不会调用 `on_click()`。
+
 `ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。Windows 后端使用 Direct2D 和 DirectWrite 绘制默认按钮外观。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
 
 ## 激活规则

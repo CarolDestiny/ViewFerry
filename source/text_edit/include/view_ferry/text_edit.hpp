@@ -30,6 +30,7 @@ protected:
     const char* on_observation_type() const noexcept override {
         return "text_edit";
     }
+    ErrorCode on_observation_attached() noexcept override;
 
 private:
     struct Impl;

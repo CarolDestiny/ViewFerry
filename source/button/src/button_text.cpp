@@ -43,6 +43,7 @@ namespace view_ferry {
                 }
                 state.label.swap(value);
                 state.refresh();
+                return state.publish_text();
             } else {
                 try {
                     value = state.label;
@@ -66,6 +67,10 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode Button::Impl::publish_text() noexcept {
+        return host.publish_property("text", label);
     }
 
     ErrorCode Button::text(std::string& result) const noexcept {

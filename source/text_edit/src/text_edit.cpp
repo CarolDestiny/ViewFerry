@@ -23,6 +23,14 @@ namespace view_ferry {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
     }
 
+    ErrorCode TextEdit::on_observation_attached() noexcept {
+        return impl_ ? impl_->publish_text() : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode TextEdit::Impl::publish_text() noexcept {
+        return host.publish_property("text", value);
+    }
+
     void TextEdit::Impl::refresh() noexcept {
 #ifdef _WIN32
         if (host.ready && !host.destroying) {

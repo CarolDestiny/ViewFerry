@@ -110,6 +110,7 @@ namespace view_ferry {
         impl_->composition.clear();
         impl_->composition_active = false;
         impl_->refresh();
+        (void)impl_->publish_text();
     }
 
     void TextEdit::on_cancel_interaction() noexcept {

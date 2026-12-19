@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W30, publish selected control properties
+- **Work unit** — W31, publish Button and TextEdit values
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `c796ec4 Connect observation to main window attachments`
-- **Status** — MainWindows now initializes and publishes basic geometry, visibility, and enabled properties for attached controls. The updates use the owning UI thread and become ordered observation changes.
+- **Base commit** — `f4c1100 Publish basic control properties to observation`
+- **Status** — MainWindows now initializes and publishes the committed UTF-8 `text` value for built-in Button and TextEdit controls. Public writes and local editing paths use the owning UI thread and become ordered observation changes.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -78,6 +78,11 @@ This page is the recovery point for continuous development. Update it at the end
 - Initialized those six properties immediately after a successful attachment so snapshots describe the current basic control state.
 - Extended `main_windows.observation_attachment` to replay initial and subsequent property changes and verify a fresh attachment still gets a new identity.
 - Documented the current shareable property set and kept text values, actions, and multi-window identity allocation as separate follow-up work.
+- Added an internal Backend publication helper and an attachment notification hook so built-in controls can publish control-specific state without exposing host pointers in public headers.
+- Published Button labels and TextEdit committed values at attachment time and after public writes, keyboard edits, clipboard edits, IME commits, and undo or redo. Composition previews remain presentation-only.
+- Added `main_windows.observation_control_values`, covering initial values, logical types, ordered revisions, and subsequent updates for both built-in controls.
+- Rolled back the native attachment and observation binding when initial property publication fails, keeping a failed attach from leaving a live child behind.
+- Updated the MainWindows, Button, TextEdit, and design documentation in English and Simplified Chinese.
 
 ## Verification
 
@@ -86,7 +91,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 20 of 20 tests passed in each preset
+- Result — 21 of 21 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -99,14 +104,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, text and action publication, snapshot-to-subscription handoff, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Layout, action publication, snapshot-to-subscription handoff, remote state synchronization, remote actions, and agent access remain roadmap work. Built-in text publication now covers the committed Button and TextEdit values.
 - The current MainWindows snapshot uses the observation module's default window identity `1`. A unique identity allocator for multiple top-level windows remains open before transport work.
-- Observation history is retained without a size limit for the runtime lifetime. Geometry, text, enabled state, and user actions are not yet published automatically from control operations.
+- Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Publish TextEdit and Button values through the MainWindows observation path.
+Publish Button click actions through the MainWindows observation path.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
