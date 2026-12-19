@@ -75,6 +75,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 **Demo.** Connect a second machine while the host runs. The client draws the window locally. The host keeps working through a disconnect, and the client displays current state after reconnecting.
 
 - [ ] Start with controls both sides recognize. Clearly mark unsupported custom controls.
+- [x] Define a transport-independent host/viewer session boundary around snapshots and changes, including reconnect recovery and unsupported-control placeholders.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

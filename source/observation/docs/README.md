@@ -21,7 +21,7 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 The module stores logical identities and values only. It does not store pointers, HWND values, device resources, or callbacks. It is an in-memory model and does not select a wire encoding or transport.
 
-The first transport boundary is described in the [observation wire envelope](../../../docs/protocol/observation_wire.md). It defines a versioned frame header and logical payload fields without adding transport dependencies to this module.
+The first transport boundary is described in the [observation wire envelope](../../../docs/protocol/observation_wire.md). The host/viewer handshake, reconnect decision, and unsupported-control policy are described in the [observation session boundary](../../../docs/protocol/observation_session.md). These documents define versioned frame and session rules without adding transport dependencies to this module.
 
 `observation_wire_decode_header()` validates the fixed header and leaves its output unchanged on failure. `observation_wire_validate_frame()` additionally checks that the complete declared payload is present. Both functions reject invalid magic, version, kind, reserved flags, root window identities, and payloads over 16 MiB. Revision zero remains valid for an empty initial snapshot.
 

@@ -120,7 +120,7 @@ Connect an in-memory observer. Give it the full window state at a known revision
 
 Give each attachment a distinct identity. Snapshots capture tree relationships, control types, and shareable properties. Record additions, removals, property changes, and resource references. Keep memory addresses and HWND values out of remote identities.
 
-The first observation contract uses a host-assigned 64-bit attachment identity and a monotonic 64-bit window revision.
+The first observation contract uses a host-assigned 64-bit attachment identity and a monotonic 64-bit window revision. The first remote session boundary is defined in the [observation session document](protocol/observation_session.md). It keeps the host authoritative, starts with read-only viewers, and recovers a reconnecting viewer with either retained changes or a fresh snapshot.
 
 - An attachment receives its identity when it is attached to a window. The host does not reuse that identity during the lifetime of the process, even if the control is detached and another control takes its place.
 - A snapshot contains the window identity, its revision, each control identity, parent identity, control type, and explicitly shareable properties. It excludes pointers, HWND values, device resources, and private application fields.

@@ -1,0 +1,84 @@
+# Observation session boundary
+
+**English** · [简体中文](zh/observation_session.md)
+
+[Observation wire envelope](observation_wire.md) · [Project design](../design.md)
+
+This document defines the first remote observation session around the existing
+`SNAPSHOT` and `CHANGE` frames. It does not choose TCP, WebSocket, QUIC, or an
+authentication library. The transport must preserve message boundaries and
+deliver frames to the session state machine in order.
+
+## Roles
+
+The host runs the application and remains authoritative for one window. It
+owns the revision sequence, validates the control tree, and publishes logical
+state. A viewer receives state and draws a local representation. A viewer has
+no action channel in this first session and cannot cause an application
+callback.
+
+The session has one host and one viewer. Multiple viewers can each have an
+independent session. A later interactive role can add a request channel while
+keeping the host as the only executor.
+
+## Opening a session
+
+The transport-specific handshake carries these logical values.
+
+| Message | Required values |
+| --- | --- |
+| Viewer hello | protocol version, requested window identity or a host-selected window, supported control type names, and an optional last-known window identity and revision |
+| Host welcome | negotiated protocol version, new session identity, selected window identity, current host role, and the synchronization decision |
+
+The synchronization decision is one of the following.
+
+- `SNAPSHOT` means the host sends a complete `SNAPSHOT` frame at revision `R`.
+- `CHANGES` means the host has the requested window and can continue from the
+  viewer's revision. It sends every retained `CHANGE` frame with a revision
+  greater than that revision.
+- `REJECTED` means the requested window is unavailable or the protocol version
+  cannot be supported.
+
+The host performs the snapshot and subscription handoff on its serialized
+observation path. A snapshot at `R` is followed by every change greater than
+`R`, including changes that occur while the transport is opening. The viewer
+applies the snapshot first and then requires consecutive revisions.
+
+## Control capabilities
+
+The viewer sends the logical type names it knows how to draw. The host keeps
+the control type in every `ADD` record regardless of viewer capability. An
+unknown type is retained in the local tree and rendered as an unsupported
+control placeholder. Its properties remain inspectable only when the viewer's
+policy allows them. The host does not send C++ code, pointers, HWND values,
+device resources, or screenshots to make an unknown control executable.
+
+Capability names are advisory for presentation. They do not grant permission
+to invoke actions. The first session has no viewer action messages, so every
+viewer is read-only.
+
+## Reconnection
+
+Every transport connection receives a new session identity. A reconnecting
+viewer may include the last window identity and revision it applied.
+
+1. If the host still serves the same window and retains every later change, it
+   chooses `CHANGES` and resumes at the next revision.
+2. If the window identity changed, the host restarted, the history has a gap,
+   or the viewer reports an invalid revision, the host chooses `SNAPSHOT`.
+3. The viewer discards pending frames from the old session, applies the new
+   snapshot or change sequence, and ignores no missing revision silently.
+
+A disconnect stops the viewer's rendering updates. It never transfers host
+authority and never triggers a retry of an application side effect.
+
+## Closure and failure
+
+Malformed wire frames, an unexpected window identity, a revision gap, and an
+unsupported protocol version terminate the session with a diagnostic reason.
+The viewer keeps its last valid local state for inspection but marks it stale.
+The host continues serving its local application and other sessions.
+
+Authentication, authorization, compression, encryption, rate limits, and
+transport heartbeats remain outside this boundary. They must not change the
+host-authoritative revision rules.

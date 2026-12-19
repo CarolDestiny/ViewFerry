@@ -178,6 +178,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - The non-Windows backend is intentionally unsupported. Its smoke test covers
   error returns and output preservation, not native window behavior.
 - The current drawing tests do not compare two independent renderers. The Direct2D path presents the CPU-produced BGRA surface, so a second renderer still needs to run the shared scene before the multi-renderer roadmap item can be closed.
+- The observation session is a protocol document only. No socket, handshake implementation, action channel, authentication, or capability registry has been added.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
@@ -202,11 +203,17 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Added bilingual visual acceptance pages that define the current scene,
   distinguish exact CPU bytes from bounded visual comparison, and state that
   the repository has one drawing renderer today.
+- Added the bilingual `docs/protocol/observation_session.md` document. It
+  defines a transport-independent host/viewer handshake around `SNAPSHOT` and
+  `CHANGE`, a read-only first role, reconnect selection, and unknown-control
+  placeholders.
+- Linked the session boundary from the design and observation module pages and
+  recorded it as the first completed Stage 4 planning item.
 ## Next work unit
 
-W54 is complete. The next unit should define the first remote observation
-session boundary around the existing snapshot and change wire frames, including
-the host role, viewer role, reconnect handoff, and unsupported-control marker.
+W55 is complete. The next unit should add a transport-independent session
+decision model or test that selects `SNAPSHOT`, `CHANGES`, or `REJECTED` from a
+viewer hello and host observation state.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -21,7 +21,7 @@
 
 模块只保存逻辑身份和值，不保存指针、HWND、设备资源或回调。它是进程内模型，不决定线上编码或传输方式。
 
-第一版传输边界记录在[观察线路封装](../../../docs/protocol/zh/observation_wire.md)中。它定义了带版本的帧头和逻辑载荷字段，不为该模块加入传输依赖。
+第一版传输边界记录在[观察线路封装](../../../docs/protocol/zh/observation_wire.md)中。[观察会话边界](../../../docs/protocol/zh/observation_session.md)说明主机／观察者握手、重连决定和不支持控件策略。这些文档定义带版本的帧头和会话规则，不为该模块加入传输依赖。
 
 `observation_wire_decode_header()` 会校验固定帧头，并在失败时保持输出不变。`observation_wire_validate_frame()` 还会检查声明的完整载荷是否存在。两个函数都会拒绝错误 Magic、版本、类型、保留标志、根窗口身份和超过 16 MiB 的载荷。空初始快照仍允许使用版本零。
 
