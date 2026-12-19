@@ -69,6 +69,12 @@ protected:
 };
 ```
 
+## Visual acceptance
+
+See the [visual acceptance page](visual_acceptance.md) for the scene contract,
+CTest labels, and the separation between reference bytes and native
+presentation.
+
 ## Verification
 
 The [visual tests](../test/visual.cpp) check rounded corners, clipping, layering and bitmap text. For a red radius-2 corner over transparent black, marked outer samples allow alpha 0–96 and inner samples 223–255. Glyph samples with mask 128 allow 127–129. Premultiplied red must equal alpha, with blue and green zero. These ranges apply only to their fixtures, not to the entire image.

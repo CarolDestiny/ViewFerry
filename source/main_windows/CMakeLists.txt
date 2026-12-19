@@ -58,6 +58,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_executable(vf_control_lifecycle_test test/controls.cpp)
         target_link_libraries(vf_control_lifecycle_test PRIVATE ViewFerry::main_windows)
         add_test(NAME control.lifecycle COMMAND vf_control_lifecycle_test)
+        set_tests_properties(control.lifecycle PROPERTIES
+            LABELS "native_presenter;win32_d2d1")
         add_executable(vf_main_windows_observation_attachment_test
             test/observation_attachment.cpp)
         target_link_libraries(vf_main_windows_observation_attachment_test

@@ -177,6 +177,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - The non-Windows backend is intentionally unsupported. Its smoke test covers
   error returns and output preservation, not native window behavior.
+- The current drawing tests do not compare two independent renderers. The Direct2D path presents the CPU-produced BGRA surface, so a second renderer still needs to run the shared scene before the multi-renderer roadmap item can be closed.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
@@ -196,11 +197,16 @@ The check covers the drawing, layout, control, main window, button, observation,
   links cleanly when no native input backend is present.
 - Documented the Linux or WSL verification path in the root, contributor, and
   MainWindows pages in both languages.
+- Added CTest labels for the drawing reference regression, bounded visual
+  consistency scene, and Win32 Direct2D native presenter.
+- Added bilingual visual acceptance pages that define the current scene,
+  distinguish exact CPU bytes from bounded visual comparison, and state that
+  the repository has one drawing renderer today.
 ## Next work unit
 
-W53 is complete. The next unit should run the same drawing scenes through each
-available renderer and record geometry, text metrics, clipping, colors, edge
-coverage, and native presentation separately.
+W54 is complete. The next unit should define the first remote observation
+session boundary around the existing snapshot and change wire frames, including
+the host role, viewer role, reconnect handoff, and unsupported-control marker.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

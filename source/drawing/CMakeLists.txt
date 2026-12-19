@@ -19,4 +19,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_drawing_visual_test test/visual.cpp)
     target_link_libraries(vf_drawing_visual_test PRIVATE ViewFerry::drawing)
     add_test(NAME drawing.visual COMMAND vf_drawing_visual_test)
+    set_tests_properties(drawing.reference_pixels PROPERTIES
+        LABELS "drawing;reference_renderer")
+    set_tests_properties(drawing.visual PROPERTIES
+        LABELS "drawing;visual_consistency")
 endif()
