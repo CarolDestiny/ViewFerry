@@ -60,6 +60,11 @@ namespace view_ferry {
         CONTROLLER,
     };
 
+    enum class ObservationSessionConnectionState : std::uint8_t {
+        OPEN,
+        CLOSED,
+    };
+
     struct ObservationSessionAccessPolicy {
         bool sharing_enabled = false;
         std::vector<ObservationIdentity> visible_controls;
@@ -68,6 +73,8 @@ namespace view_ferry {
     struct ObservationSessionActionRequest {
         ObservationSessionClientRole role =
             ObservationSessionClientRole::READ_ONLY;
+        ObservationSessionConnectionState connection_state =
+            ObservationSessionConnectionState::OPEN;
         ObservationIdentity window = OBSERVATION_ROOT;
         ObservationRevision expected_revision = 0;
         ObservationIdentity identity = OBSERVATION_ROOT;
@@ -79,6 +86,7 @@ namespace view_ferry {
         READ_ONLY,
         SHARING_DISABLED,
         WINDOW_UNAVAILABLE,
+        CONNECTION_CLOSED,
         STALE_STATE,
         TARGET_UNAVAILABLE,
         TARGET_NOT_VISIBLE,

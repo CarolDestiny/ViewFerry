@@ -319,5 +319,20 @@ int main() {
                  ObservationSessionActionRejection::TARGET_UNAVAILABLE &&
              host.revision() == unavailable_before &&
              action_change.revision == 102 && action_change.action == "sentinel");
+
+    host_request.connection_state = ObservationSessionConnectionState::CLOSED;
+    host_request.identity = button_identity;
+    host_request.expected_revision = after_detach.revision;
+    action_change.revision = 103;
+    action_change.action = "sentinel";
+    const auto closed_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection ==
+                 ObservationSessionActionRejection::CONNECTION_CLOSED &&
+             host.revision() == closed_before && action_change.revision == 103 &&
+             action_change.action == "sentinel");
     return 0;
 }

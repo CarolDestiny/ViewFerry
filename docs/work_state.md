@@ -556,6 +556,15 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W111 started at `2026-12-20 00:59:35` with `Get-Date`.
+- Added `ObservationSessionConnectionState` to action requests and a
+  `CONNECTION_CLOSED` rejection. Closed requests preserve the change output and
+  leave the host revision unchanged.
+- Added the disconnected-request regression to `observation.session_access`.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W110 started at `2026-12-20 00:58:28` with `Get-Date`.
 - Recorded one Windows Debug sample for all five transport measurement labels
   in the English and Chinese measurement pages: 13 microseconds for initial
@@ -658,9 +667,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W111 should decide whether the remaining remote action and agent items need a
-connection lifecycle abstraction before implementation. Keep the current
-in-process transport boundary explicit while that decision remains open.
+W112 should add a public action-result query model for accepted, rejected, and
+callback-error outcomes without exposing application pointers.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

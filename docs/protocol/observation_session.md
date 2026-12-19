@@ -83,6 +83,10 @@ malformed request, an unavailable window, a read-only role, disabled sharing,
 or a hidden target. Only a visible controller request reaches a future host
 executor. This decision function has no application callback side effect.
 
+Each action request carries an `OPEN` or `CLOSED` connection state. A closed
+connection is rejected as `CONNECTION_CLOSED` before action recording. This
+keeps a disconnect from replaying an application side effect.
+
 The in-memory executor takes a fresh host snapshot and records an `ACTION`
 change only after the request is accepted. The revision check and append use
 `ObservationHost::record_action_if_revision()` as one host-locked operation, so

@@ -180,6 +180,13 @@ namespace view_ferry {
             result = next;
             return ErrorCode::SUCCESS;
         }
+        if (request.connection_state ==
+            ObservationSessionConnectionState::CLOSED) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::CONNECTION_CLOSED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
         if (!observation_session_role_can_act(request.role)) {
             ObservationSessionActionDecision next;
             next.rejection = ObservationSessionActionRejection::READ_ONLY;
