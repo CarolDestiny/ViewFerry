@@ -8,41 +8,41 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W0, establish the continuous development baseline
+- **Work unit** — W1, verify independent two-window lifecycles
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `5724aa4 Render default buttons with Direct2D`
-- **Status** — Baseline recorded. The next unit is the observable two-window lifecycle demo.
+- **Base commit** — `28ccfa0 Document continuous development work state`
+- **Status** — The automated two-window acceptance test is implemented and passes in Debug and Release.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
 
-- Created the long-lived `feature/continuous-development` branch from the verified button baseline.
-- Reconfigured and built the Debug preset on Windows.
-- Ran the complete Debug test set successfully.
-- Added this recovery record and its Simplified Chinese counterpart.
+- Added `main_windows.two_windows` under the main_windows module.
+- Constructed two windows from a worker thread while the caller continued its own counter.
+- Verified distinct UI thread IDs, independent closure, continued visibility operations on the second window, and clean destruction of both runtimes.
+- Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
 
 Environment details for this check:
 
 - OS — Windows
-- Build preset — `debug`
+- Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 9 of 9 tests passed
-- Command — `cmake --preset debug && cmake --build --preset debug && ctest --preset debug --output-on-failure`
+- Result — 10 of 10 tests passed in each preset
+- Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
 
 ## Known limitations
 
 - The first release remains a local Windows GUI library.
-- The two-window acceptance demo has not been implemented yet.
+- The automated two-window lifecycle check exists. The interactive acceptance demo and recorded thread observations remain open.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Implement and verify the minimal two-window lifecycle behavior from Stage 1 of the [roadmap](plan.md). The acceptance check must show two independent Win32 UI threads, independent close and join behavior, and a caller that remains free to continue its own work.
+Add the interactive two-window example from Stage 1 of the [roadmap](plan.md). It should print a counter while two windows are open, close one window, show that the other remains responsive, and then shut down both runtimes with recorded results.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

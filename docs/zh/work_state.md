@@ -8,41 +8,41 @@
 
 ## 当前工作单元
 
-- **工作单元** — W0，建立持续开发基线
+- **工作单元** — W1，验证独立的双窗口生命周期
 - **分支** — `feature/continuous-development`
-- **基线提交** — `5724aa4 Render default buttons with Direct2D`
-- **状态** — 基线已记录。下一单元实现可观察的双窗口生命周期示例。
+- **基线提交** — `28ccfa0 Document continuous development work state`
+- **状态** — 双窗口自动验收测试已经实现，并在 Debug 和 Release 中通过。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
 
-- 从已验证的 Button 基线创建长期使用的 `feature/continuous-development` 分支。
-- 在 Windows 上重新配置并构建 Debug 预设。
-- 完整运行当前 Debug 测试集并全部通过。
-- 添加本恢复记录及其英文版本。
+- 在 main_windows 模块中加入 `main_windows.two_windows`。
+- 从工作线程构造两个窗口，同时验证调用方仍能推进自己的计数。
+- 验证两个窗口拥有不同的 UI 线程，关闭其中一个不会影响另一个窗口的继续显示操作，两个运行时都能正常销毁。
+- 在 Windows 上重新配置并构建 Debug 和 Release 预设。
 
 ## 验证结果
 
 本次检查环境如下：
 
 - 操作系统 — Windows
-- 构建预设 — `debug`
+- 构建预设 — `debug`、`release`
 - 生成器 — Ninja
-- 结果 — 9 个测试全部通过
-- 命令 — `cmake --preset debug && cmake --build --preset debug && ctest --preset debug --output-on-failure`
+- 结果 — 每个预设的 10 个测试全部通过
+- 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
 检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
 
 ## 已知限制
 
 - 首个版本仍然聚焦本地 Windows GUI 库。
-- 双窗口验收示例尚未实现。
+- 双窗口生命周期自动检查已经存在。交互式验收示例和线程观察记录仍待完成。
 - 文本编辑、布局、远程状态同步、远程操作和 agent 接入仍在路线图中。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
 ## 下一工作单元
 
-实现并验证[路线图](plan.md)第一阶段的最小双窗口生命周期行为。验收必须展示两个独立的 Win32 UI 线程、独立的关闭和 join 行为，以及调用方仍能继续执行自己的工作。
+加入[路线图](plan.md)第一阶段的交互式双窗口示例。示例应在两个窗口打开时打印计数器，关闭一个窗口，展示另一个窗口仍能响应，最后记录结果并关闭两个运行时。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 

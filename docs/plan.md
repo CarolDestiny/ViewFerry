@@ -13,7 +13,7 @@ First, verify that a running application can open and close windows at any time.
 ### Suggested implementation order
 
 - [x] Set up the [control](../source/control/include/view_ferry/control.hpp) base class and [main_windows](../source/main_windows/include/view_ferry/main_windows.hpp) entry point. Verify that a caller can include the headers and derive a control.
-- [ ] Verify the minimal window example covers construction, display, close requests and waiting for exit.
+- [x] Verify the minimal window example covers construction, display, close requests and waiting for exit through the lifecycle and two-window tests.
 - [ ] Get one top-level window running. Record caller and window thread IDs. Identify where the caller learns about successful creation, failure, and closure.
 - [ ] Set and read the title synchronously across threads. Repeat on the window's own thread to verify it never waits on itself.
 - [ ] Run the same visual scenes on each renderer. Check geometry, text metrics, clipping, colors and edge coverage. Verify native presentation separately.
