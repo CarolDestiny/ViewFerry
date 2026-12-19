@@ -29,6 +29,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         std::string* output_text = nullptr;
         control_detail::Backend* control = nullptr;
         control_detail::Backend* parent = nullptr;
+        LayoutConstraints layout_constraints;
         control_detail::Request* request = nullptr;
         std::uint64_t generation = 0;
         ObservationSnapshot* output_observation = nullptr;

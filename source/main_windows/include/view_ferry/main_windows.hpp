@@ -5,9 +5,9 @@
 
 #include <string>
 #include <vector>
-
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/layout.hpp>
 #include <view_ferry/observation.hpp>
 
 namespace view_ferry {
@@ -42,6 +42,8 @@ public:
     ErrorCode attach(Control& control) noexcept;
     ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
+    ErrorCode set_layout(Control& control,
+                         const LayoutConstraints& constraints) noexcept;
 
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;

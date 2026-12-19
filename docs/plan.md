@@ -57,6 +57,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Keep updating during the transition from snapshot creation to subscription. Check for consecutive revisions.
 - [x] Drop a change record and recover with a fresh snapshot. After replacing a button, verify the new button never receives a click for the old one.
 - [x] Define a platform-independent layout contract for fixed, percentage, stretch, and anchored geometry. Keep resolution deterministic and independent from a renderer.
+- [x] Apply the layout contract to root and nested controls on the owning UI thread while preserving direct geometry APIs.
 
 **Pass criteria.** Compare the shareable control trees on the observer and host. Types, hierarchy, and agreed fields match. Replaying state never repeats application logic. Record the byte counts for a minimal snapshot and a single change.
 

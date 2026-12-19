@@ -23,7 +23,7 @@ target_include_directories(view_ferry_main_windows PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_main_windows PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_main_windows PUBLIC
-    ViewFerry::error ViewFerry::control ViewFerry::observation)
+    ViewFerry::error ViewFerry::control ViewFerry::layout ViewFerry::observation)
 target_include_directories(view_ferry_main_windows PRIVATE ../control/src)
 if(WIN32)
     target_link_libraries(view_ferry_main_windows PUBLIC user32)

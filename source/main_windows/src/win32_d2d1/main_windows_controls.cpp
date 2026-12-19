@@ -114,6 +114,19 @@ namespace view_ferry {
         command.generation = command.control->generation;
         return impl_->post_and_wait(command, &lock);
     }
+    ErrorCode MainWindows::set_layout(
+        Control& control, const LayoutConstraints& constraints) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        Impl::Command command(Impl::CommandType::SET_CONTROL_LAYOUT);
+        command.control = control_detail::Backend::get(control);
+        if (!command.control) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        command.layout_constraints = constraints;
+        return impl_->post_and_wait(command);
+    }
 
     ErrorCode MainWindows::Impl::submit(
         control_detail::Backend& backend, control_detail::Request& request,
@@ -194,12 +207,53 @@ namespace view_ferry {
         if (!binding) {
             return ErrorCode::INVALID_STATE;
         }
+        if (command.type == CommandType::SET_CONTROL_LAYOUT) {
+            HWND parent_window = window;
+            if (binding->parent != OBSERVATION_ROOT) {
+                for (const auto& candidate : observation_bindings) {
+                    if (candidate.identity == binding->parent) {
+                        parent_window = candidate.control->window;
+                        break;
+                    }
+                }
+            }
+            if (!parent_window) {
+                return ErrorCode::INVALID_STATE;
+            }
+            RECT client = {};
+            if (!GetClientRect(parent_window, &client)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            const LayoutRect parent_rect = {0, 0, client.right - client.left,
+                                            client.bottom - client.top};
+            LayoutRect child_rect;
+            const auto resolved = layout_resolve(
+                parent_rect, command.layout_constraints, child_rect);
+            if (resolved != ErrorCode::SUCCESS || child_rect.width <= 0 ||
+                child_rect.height <= 0) {
+                return resolved == ErrorCode::SUCCESS
+                           ? ErrorCode::INVALID_ARGUMENT
+                           : resolved;
+            }
+            control_detail::Request size_request(
+                &control_detail::Backend::set_size);
+            size_request.size = {child_rect.width, child_rect.height};
+            const auto sized = command.control->set_size(size_request);
+            if (sized != ErrorCode::SUCCESS) {
+                return sized;
+            }
+            control_detail::Request position_request(
+                &control_detail::Backend::set_position);
+            position_request.position = {child_rect.x, child_rect.y};
+            return command.control->set_position(position_request);
+        }
         for (const auto& candidate : observation_bindings) {
             if (candidate.parent == binding->identity) {
                 return ErrorCode::INVALID_STATE;
             }
         }
-        const auto detached = command.control->detach(*this, command.generation);
+        const auto detached =
+            command.control->detach(*this, command.generation);
         if (detached != ErrorCode::SUCCESS) {
             return detached;
         }

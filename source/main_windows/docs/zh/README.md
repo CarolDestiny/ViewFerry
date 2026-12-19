@@ -27,6 +27,7 @@
 | 标题 | [`title(std::string&)`](#title) | 读取 UTF-8 窗口标题 |
 | 几何 | [`set_position(int, int)`](#set_position) | 设置外框左上角位置 |
 | 几何 | [`position(int&, int&)`](#position) | 读取外框左上角位置 |
+| 几何 | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | 在 UI 线程解析并应用控件布局 |
 | 几何 | [`set_size(unsigned int, unsigned int)`](#set_size) | 设置客户区尺寸 |
 | 几何 | [`size(unsigned int&, unsigned int&)`](#size) | 读取客户区尺寸 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
@@ -79,6 +80,8 @@ public:
     ErrorCode title(std::string& result) const noexcept;
     ErrorCode set_position(int x, int y) noexcept;
     ErrorCode position(int& x, int& y) const noexcept;
+    ErrorCode set_layout(Control& control,
+                        const LayoutConstraints& constraints) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -181,6 +184,11 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `position()`
 
 读取当前 Win32 屏幕坐标空间中的窗口外框左上角。操作失败时保留输出引用原值。
+
+
+### `set_layout()`
+
+`set_layout(Control&, const LayoutConstraints&)` 在根控件上使用顶级窗口客户区，在嵌套控件上使用已挂载父控件的客户区。解析、尺寸更新和位置更新都在所属 UI 线程上执行。约束无效、结果尺寸为零、控件未挂载或窗口正在关闭时返回错误。直接的 `set_position()` 和 `set_size()` 接口仍可用于明确设置几何。
 
 ### `set_size()`
 

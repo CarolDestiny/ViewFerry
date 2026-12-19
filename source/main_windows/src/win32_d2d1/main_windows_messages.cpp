@@ -35,6 +35,7 @@ namespace view_ferry {
                 return handle_observation(command);
             case CommandType::ATTACH_CONTROL:
             case CommandType::DETACH_CONTROL:
+            case CommandType::SET_CONTROL_LAYOUT:
             case CommandType::CONTROL_REQUEST:
                 return handle_control(command);
         }

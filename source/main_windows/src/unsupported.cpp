@@ -18,6 +18,10 @@ namespace view_ferry {
     ErrorCode MainWindows::detach(Control&) noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::set_layout(Control&,
+                                      const LayoutConstraints&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::show() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
@@ -34,21 +38,21 @@ namespace view_ferry {
         return ErrorCode::NOT_CONSTRUCTED;
     }
 
-ErrorCode MainWindows::set_position(int, int) noexcept {
-    return ErrorCode::NOT_CONSTRUCTED;
-}
+    ErrorCode MainWindows::set_position(int, int) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
 
-ErrorCode MainWindows::position(int&, int&) const noexcept {
-    return ErrorCode::NOT_CONSTRUCTED;
-}
+    ErrorCode MainWindows::position(int&, int&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
 
-ErrorCode MainWindows::set_size(unsigned int, unsigned int) noexcept {
-    return ErrorCode::NOT_CONSTRUCTED;
-}
+    ErrorCode MainWindows::set_size(unsigned int, unsigned int) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
 
-ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
-    return ErrorCode::NOT_CONSTRUCTED;
-}
+    ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::close() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

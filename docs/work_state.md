@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W43, establish the platform-independent layout contract
+- **Work unit** — W44, apply layout to attached controls
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `42d0990 Add nested control attachment`
-- **Status** — The new `view_ferry::layout` module resolves deterministic child rectangles from pixel, percentage, stretch, and anchored rules. It has no renderer or window-thread dependency yet.
+- **Base commit** — `0c0484d Add platform-independent layout contract`
+- **Status** — `MainWindows::set_layout()` now resolves constraints on the owning UI thread against the top-level or attached parent client rectangle, then uses the existing control geometry path.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -128,6 +128,11 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `layout_pixels()`, `layout_percent()`, `layout_stretch()`, and `layout_auto()` helpers. Fixed and percentage sizes take precedence over anchors, while auto and stretch consume the available axis after margins.
 - Rejected invalid percentages, negative dimensions, non-finite values, stretch anchors, margin overflow, and integer-coordinate overflow. Failed resolution leaves the output rectangle unchanged.
 
+- Added `MainWindows::set_layout(Control&, const LayoutConstraints&)` to the public and unsupported backends.
+- Added a UI-thread command that resolves root controls against the top-level client rectangle and nested controls against their native parent client rectangle.
+- Reused `Backend::set_size()` and `Backend::set_position()` so layout updates preserve existing geometry properties and observation publication.
+- Extended `main_windows.nested_controls` to verify fixed root layout, end-anchored nested layout, and the resulting positions and sizes.
+
 ## Verification
 
 Environment details for this check:
@@ -153,10 +158,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
-- The layout resolver is not wired into Control or MainWindows yet. A later unit must define when layouts are evaluated and how failures are reported on the owning UI thread.
+- The current `set_layout()` operation is a one-shot calculation. Parent resize invalidation, a stored layout tree, and automatic reflow are still future work.
 ## Next work unit
 
-W43 is complete. The next unit should integrate resolved rectangles with Control and MainWindows without changing the existing direct geometry API.
+W44 is complete. The next unit should define automatic reflow policy when a parent client rectangle changes.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

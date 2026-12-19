@@ -27,6 +27,7 @@ namespace view_ferry {
             QUERY_OBSERVATION_CHANGES,
             ATTACH_CONTROL,
             DETACH_CONTROL,
+            SET_CONTROL_LAYOUT,
             CONTROL_REQUEST,
         };
     }  // namespace main_windows_detail

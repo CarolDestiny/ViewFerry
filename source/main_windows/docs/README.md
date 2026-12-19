@@ -27,6 +27,7 @@
 | Title | [`title(std::string&)`](#title) | Read the UTF-8 window title |
 | Geometry | [`set_position(int, int)`](#set_position) | Set the outer top-left position |
 | Geometry | [`position(int&, int&)`](#position) | Read the outer top-left position |
+| Geometry | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | Resolve and apply a control rectangle on the UI thread |
 | Geometry | [`set_size(unsigned int, unsigned int)`](#set_size) | Set the client size |
 | Geometry | [`size(unsigned int&, unsigned int&)`](#size) | Read the client size |
 | Window | [`close()`](#close) | Request that the window begin closing |
@@ -79,6 +80,8 @@ public:
     ErrorCode title(std::string& result) const noexcept;
     ErrorCode set_position(int x, int y) noexcept;
     ErrorCode position(int& x, int& y) const noexcept;
+    ErrorCode set_layout(Control& control,
+                        const LayoutConstraints& constraints) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -181,6 +184,11 @@ Sets the outer window's top-left corner in the active Win32 screen coordinate sp
 ### `position()`
 
 Reads the outer window's top-left corner in the active Win32 screen coordinate space. Output references remain unchanged when the operation fails.
+
+
+### `set_layout()`
+
+`set_layout(Control&, const LayoutConstraints&)` resolves the constraints against the top-level client rectangle for a root control, or the client rectangle of its attached parent for a nested control. The calculation and the two geometry updates run on the owning UI thread. Invalid constraints, a zero result, an unattached control, or a closing window return an error and do not publish a layout-specific event. The direct `set_position()` and `set_size()` APIs remain available for callers that want explicit geometry.
 
 ### `set_size()`
 
