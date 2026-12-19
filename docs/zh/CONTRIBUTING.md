@@ -2,7 +2,7 @@
 
 [English](../CONTRIBUTING.md) · **简体中文**
 
-[项目首页](README.md) · [高概念](vision.md) · [设计稿](design.md) · [阶段计划](plan.md)
+[项目首页](README.md) · [高概念](vision.md) · [设计稿](design.md) · [阶段计划](plan.md) · [工作状态](work_state.md)
 
 本页说明目录、构建和协作流程。文件夹名使用小写字母，多个单词用下划线分隔，例如 `main_windows`。
 
@@ -144,6 +144,8 @@ ctest --test-dir build/clang-debug --output-on-failure --no-tests=error
 这些检查覆盖的是同一套工具链内的混合标准构建。使用老语言模式、使用老版本编译器、混用不同编译器的二进制文件是三个独立问题。[标准库的 ABI 配置](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html)也会影响链接。当前未承诺跨工具链二进制兼容。
 
 ## 协作流程
+
+[工作状态](work_state.md) 是持续开发的恢复点。保持英文和中文版本同步。每个聚焦工作单元都要在压缩会话前记录唯一的下一项工作、起始分支和提交、运行过的检查以及已知限制。
 
 1. **动手前**　选取阶段计划中一个可观察的行为，写清怎样复现或验收。新想法先在设计稿中说明，区分已定方向和可选方案。
 2. **修改时**　一次改动围绕一个行为。涉及线程、所有权、关闭流程或兼容性时，说明调用者能观察到的变化和失败路径。不要混入无关的格式调整。

@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/CONTRIBUTING.md)
 
-[Project home](../README.md) · [Vision](vision.md) · [Design](design.md) · [Roadmap](plan.md)
+[Project home](../README.md) · [Vision](vision.md) · [Design](design.md) · [Roadmap](plan.md) · [Work state](work_state.md)
 
 This guide covers the repository layout, builds, and collaboration. Use lowercase directory names with underscores between words, such as `main_windows`.
 
@@ -136,6 +136,8 @@ For GCC, use `build/gcc-debug` and `g++`. For MSVC, use `build/msvc-debug` and `
 These checks cover mixed language modes within a single toolchain. Compiler age, language mode, and binary compatibility across compilers are separate concerns. [Standard library ABI settings](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html) also affect linking. ViewFerry makes no cross-toolchain binary compatibility guarantee.
 
 ## Collaboration
+
+The [work state](work_state.md) page is the recovery point for continuous development. Keep its English and Chinese versions aligned. Each focused work unit records one next item, the branch and commit it started from, the checks it ran, and known limitations before the conversation is compressed.
 
 1. **Before coding**, choose one observable behavior from the roadmap and describe how to reproduce or verify it. Record new ideas in the design notes and distinguish decisions from options.
 2. **During development**, keep each change focused on one behavior. Explain visible changes and failure paths involving threads, ownership, shutdown, or compatibility. Avoid unrelated formatting changes.
