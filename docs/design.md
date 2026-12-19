@@ -123,7 +123,7 @@ The first observation contract uses a host-assigned 64-bit attachment identity a
 - An observer applies only the next expected revision. A missing revision, a host restart, or an unknown control identity requires a fresh snapshot. A repeated revision is ignored after the first accepted application.
 - Replaying a snapshot or a property change updates observer state only. It never calls the host application callback, emits a second user action, or reuses a native window handle.
 
-The first in-process integration now assigns attachment identities through `MainWindows` and publishes add and remove changes on its serialized UI command path. This contract remains an internal design target for the first in-memory observer. It does not yet expose a public wire format or transport API. The implementation should measure snapshot size, one-property change size, action record size, and resynchronization cost before choosing an encoding.
+The first in-process integration now assigns attachment identities through `MainWindows` and publishes add and remove changes on its serialized UI command path. This contract remains an internal design target for the first in-memory observer. The initial frame boundary is documented in [the observation wire envelope](protocol/observation_wire.md). It keeps revision ordering and logical values explicit while leaving compression, authentication, and transport selection to a later layer.
 
 ### Connect remote clients
 

@@ -20,6 +20,8 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 The module stores logical identities and values only. It does not store pointers, HWND values, device resources, or callbacks. It is an in-memory model and does not select a wire encoding or transport.
 
+The first transport boundary is described in the [observation wire envelope](../../../docs/protocol/observation_wire.md). It defines a versioned frame header and logical payload fields without adding transport dependencies to this module.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

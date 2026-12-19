@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W34, measure observation payload baselines
+- **Work unit** — W35, specify the observation wire envelope
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a82ddb5 Add observation snapshot handoff`
-- **Status** — The observation module now has a reproducible logical-content measurement for a minimal Button snapshot, a text property change, and a click action. The accounting model remains separate from a future wire format.
+- **Base commit** — `a3899ac Measure observation payload baselines`
+- **Status** — The first versioned observation frame boundary is documented without adding transport dependencies or changing the in-process logical model.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -94,6 +94,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `observation.payload_sizes`, which calculates and asserts the current logical byte counts.
 - Recorded 153 bytes for a one-button baseline snapshot, 37 bytes for `text=Save now`, and 26 bytes for `click` under the temporary accounting model.
 - Added bilingual measurement notes that exclude transport framing, compression, encryption, checksums, and protocol version fields.
+- Defined the 28-byte little-endian frame header with magic, version, kind, flags, payload length, window identity, and revision.
+- Defined UTF-8 length-prefixed payload fields, snapshot and change layouts, a 16 MiB default frame limit, and malformed-frame rejection rules.
+- Kept compression, authentication, encryption, transport multiplexing, and session permissions outside the logical observation module.
+- Linked the protocol note from the observation and design documentation in both languages.
 
 ## Verification
 
@@ -122,7 +126,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Specify the first observation wire envelope without changing the logical model.
+Add a platform-independent frame validator for the specified observation envelope.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
