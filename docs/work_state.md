@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W91 reviews structured acknowledgement results for the transport connection.
+W92 reviews publisher output preservation on failure.
 
 ## Completed in this unit
 
@@ -527,14 +527,14 @@ W91 reviews structured acknowledgement results for the transport connection.
   transport test.
 - W90 started at `2026-12-19 23:42:53` with `Get-Date`. It made acknowledgement
   advance only to a delivered revision and added the undelivered-revision test.
-- W91 started at `2026-12-19 23:44:59` with `Get-Date`.
-- Added `ObservationTransportAcknowledgeResult` and an overload that reports
-  the error, resulting cursor, and whether the call advanced it. The original
-  error-code-only overload remains available.
-- Extended `observation.transport` with advancing and idempotent acknowledgement
-  assertions.
-- Updated the English and Simplified Chinese transport protocol pages with the
-  structured result contract.
+- W91 started at `2026-12-19 23:44:59` with `Get-Date`. It added
+  `ObservationTransportAcknowledgeResult`, preserving the original error-code
+  overload, and passed its focused tests.
+- W92 started at `2026-12-19 23:53:55` with `Get-Date`.
+- Added a publisher regression using an invalid UTF-8 property. An encoding
+  failure leaves a pre-populated batch and decision unchanged.
+- Documented the output-preservation rule and distinguished a successful
+  structured `REJECTED` decision from an error return.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -543,9 +543,9 @@ W91 reviews structured acknowledgement results for the transport connection.
 
 ## Next work unit
 
-W92 should review publisher output preservation on every rejection and encoding
-failure, adding a focused regression test for each failure class before a real
-transport implementation is started.
+W93 should add a bounded publisher batch-size policy before the real transport
+implementation, so a host with many retained changes cannot create an unbounded
+pending frame vector in one preparation call.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

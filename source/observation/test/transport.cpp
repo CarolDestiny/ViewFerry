@@ -332,5 +332,38 @@ int main() {
              connection.send_next(sink, send_result) == ErrorCode::INVALID_STATE &&
              send_result.status ==
                  ObservationTransportSendStatus::RECONNECT_REQUIRED);
+
+    ObservationHost invalid_host;
+    ObservationIdentity invalid_identity = OBSERVATION_ROOT;
+    ObservationChange invalid_change;
+    VF_CHECK(invalid_host.attach(OBSERVATION_ROOT, "button",
+                                 invalid_identity, invalid_change) ==
+             ErrorCode::SUCCESS);
+    const std::string invalid_utf8(1, static_cast<char>(0xff));
+    VF_CHECK(invalid_host.set_property(invalid_identity, "text", invalid_utf8,
+                                       invalid_change) == ErrorCode::SUCCESS);
+    ObservationTransportPublisher invalid_publisher(invalid_host);
+    ObservationTransportBatch preserved_batch;
+    preserved_batch.decision = ObservationSessionDecision::CHANGES;
+    preserved_batch.window = 123;
+    preserved_batch.frames.push_back({1, 2, 3});
+    const auto original_batch = preserved_batch;
+    ObservationSessionDecisionResult preserved_decision;
+    preserved_decision.decision = ObservationSessionDecision::CHANGES;
+    preserved_decision.rejection = ObservationSessionRejection::NONE;
+    preserved_decision.window = 456;
+    preserved_decision.revision = 789;
+    const auto original_decision = preserved_decision;
+    VF_CHECK(invalid_publisher.prepare({}, preserved_batch,
+                                       preserved_decision) ==
+                 ErrorCode::INVALID_ARGUMENT &&
+             preserved_batch.decision == original_batch.decision &&
+             preserved_batch.rejection == original_batch.rejection &&
+             preserved_batch.window == original_batch.window &&
+             preserved_batch.frames == original_batch.frames &&
+             preserved_decision.decision == original_decision.decision &&
+             preserved_decision.rejection == original_decision.rejection &&
+             preserved_decision.window == original_decision.window &&
+             preserved_decision.revision == original_decision.revision);
     return 0;
 }

@@ -127,6 +127,12 @@ internally consistent while the host continues to accept changes. The publisher
 does not apply access filtering or execute actions. Those decisions remain
 explicit session-layer steps around the publisher.
 
+Publisher failures leave the caller's batch and decision objects unchanged.
+This includes an invalid host handoff, a failed change collection, an encoding
+failure, and allocation failure. A structured `REJECTED` session decision is a
+successful preparation with a replacement diagnostic batch, so it is distinct
+from an error return.
+
 `begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
 checks this bound before copying or decoding frames, giving a producer a
 bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.
