@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W69, define repeated callback delivery
+- **Work unit** — W70, preserve recorded action boundaries
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `f679b53 Expose observation callback dispatch outcomes`
-- **Status** — Callback notification is explicitly stateless and at-least-once. Repeating the same change intentionally invokes the handler again, leaving deduplication to the caller.
+- **Base commit** — `5900107 Define repeated action notification semantics`
+- **Status** — A committed action remains the exact callback input even if the host records another change before notification.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -317,11 +317,24 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 30/30 registered tests after the change.
 - Linux Debug passed 13/13 registered tests after the change.
 - Linux Release passed 13/13 registered tests after the change.
+- Added an ordering assertion to `observation.session_access`. It records an
+  `ACTION`, changes the host before notification, and verifies the original
+  action revision and value are delivered without another host snapshot or
+  revision mutation.
+- Documented the recorded-change boundary in the module and session protocol
+  documents in both languages.
+- Focused checks passed in Windows Debug, Windows Release, Linux Debug, and
+  Linux Release.
+- Windows Debug full suite passed 30/30 after the change.
+- Windows Release full suite passed 30/30 after the change.
+- Linux Debug full suite passed 13/13 after the change.
+- Linux Release full suite passed 13/13 after the change.
 ## Next work unit
 
-W69 makes repeated callback delivery explicit as an at-least-once attempt. The
-next unit should test action execution ordering when a host state change occurs
-between recording an action and notifying its application handler.
+W70 makes the recorded-change boundary explicit. The next unit should audit and
+test `ObservationHost` concurrent access, because its current in-memory model
+has one mutable implementation object and the action/session paths can be
+called from more than one application thread.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W69，定义重复回调交付
+- **工作单元** — W70，保持已记录动作边界
 - **分支** — `feature/continuous-development`
-- **基准提交** — `f679b53 Expose observation callback dispatch outcomes`
-- **状态** — 回调通知明确是无状态的至少一次尝试。重复交付同一个变化会有意再次调用 handler，去重由调用方负责。
+- **基准提交** — `5900107 Define repeated action notification semantics`
+- **状态** — 即使主机在通知前又记录了变化，已经提交的动作仍作为原样回调输入。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -243,10 +243,18 @@
 - Windows Release 修改后完整注册测试通过 30/30。
 - Linux Debug 修改后完整注册测试通过 13/13。
 - Linux Release 修改后完整注册测试通过 13/13。
+- 在 `observation.session_access` 增加交接次序断言。先记录 `ACTION`，再让主机发生变化，
+  验证通知交付原动作版本和动作值，不会重新获取主机快照或推进主机版本。
+- 在双语模块文档和会话协议文档中说明已记录变化边界。
+- Windows Debug、Windows Release、Linux Debug 和 Linux Release 定向检查均通过。
+- Windows Debug 修改后完整测试通过 30/30。
+- Windows Release 修改后完整测试通过 30/30。
+- Linux Debug 修改后完整测试通过 13/13。
+- Linux Release 修改后完整测试通过 13/13。
 ## 下一工作单元
 
-W69 明确重复回调交付是至少一次尝试。下一单元应测试主机在记录动作和通知业务 handler 之间发生状态变化时，
-动作执行次序如何保持。
+W70 明确了已记录变化的边界。下一单元应审计并测试 `ObservationHost` 的并发访问，因为它当前只有一个可变的进程内实现，
+而动作和会话路径可能从多个应用线程调用。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

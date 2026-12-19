@@ -89,6 +89,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Reject controller actions carrying a stale observed revision before recording or callback notification.
 - [x] Expose callback invocation and error results without rewriting a committed observation action.
 - [x] Define repeated callback notification as an explicit at-least-once attempt and cover it with a test.
+- [x] Preserve the recorded action value when host state changes before callback notification.
 - [x] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

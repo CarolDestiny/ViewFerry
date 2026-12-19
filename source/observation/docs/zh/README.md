@@ -68,6 +68,9 @@
 `ObservationChange` 再次调用函数会再次调用 handler。需要重试交付的应用应按变化的窗口和版本去重，
 或让 handler 本身具备幂等性。
 
+handler 接收调用方提供的已提交变化值。如果主机在通知前又记录了其他变化，
+后续状态不会改写等待通知的动作，通知函数也不会重新获取快照。
+
 操作请求携带 `expected_revision`。如果 controller 请求的预期版本与主机新快照不同，会以 `STALE_STATE` 拒绝，
 不会运行 `record_action()` 或回调交接。
 

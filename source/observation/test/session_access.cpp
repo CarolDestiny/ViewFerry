@@ -245,6 +245,25 @@ int main() {
              handler.calls == 5 && handler.identity == button_identity &&
              handler.action == committed_action);
 
+    const auto committed_action_revision = action_change.revision;
+    const auto before_later_change = host.revision();
+    ObservationIdentity later_identity = OBSERVATION_ROOT;
+    VF_CHECK(host.attach(OBSERVATION_ROOT, "later", later_identity,
+                         host_change) == ErrorCode::SUCCESS);
+    VF_CHECK(before_later_change == committed_action_revision &&
+             host.revision() == before_later_change + 1);
+    const auto after_later_change = host.revision();
+    ObservationSessionActionDispatchResult delayed_dispatch;
+    VF_CHECK(observation_session_notify_action(action_change, handler,
+                                               delayed_dispatch) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(delayed_dispatch.invoked &&
+             delayed_dispatch.callback_error == ErrorCode::SUCCESS &&
+             handler.calls == 6 &&
+             action_change.revision == committed_action_revision &&
+             action_change.action == committed_action &&
+             host.revision() == after_later_change);
+
     ObservationIdentity secret_identity = OBSERVATION_ROOT;
     VF_CHECK(host.attach(OBSERVATION_ROOT, "secret", secret_identity,
                          host_change) == ErrorCode::SUCCESS);

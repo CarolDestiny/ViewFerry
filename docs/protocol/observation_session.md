@@ -105,6 +105,12 @@ caller that retries delivery must deduplicate by the change window and revision
 or provide an idempotent handler. The session boundary does not invent a
 delivery identity or silently suppress a repeated application callback.
 
+The notification also preserves the recorded-change boundary. A host change
+that occurs after `ACTION` recording and before handler notification does not
+replace the pending action, and notification does not read a newer host
+snapshot. The callback therefore observes the exact committed action value that
+the caller chose to deliver.
+
 Every controller request carries the revision it observed. The host compares it
 with a fresh snapshot and rejects a mismatch as `STALE_STATE` before recording
 or notifying the handler.

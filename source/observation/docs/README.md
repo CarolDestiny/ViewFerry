@@ -93,6 +93,11 @@ Calling the function again with the same `ObservationChange` invokes the handler
 again. Applications that retry delivery must deduplicate by the change window
 and revision, or make their handler idempotent.
 
+The handler receives the committed change value supplied by the caller. If the
+host records another change before notification, that later state does not
+rewrite the pending action or cause the notification function to take a fresh
+snapshot.
+
 Action requests carry `expected_revision`. A controller request whose expected
 revision differs from the fresh host snapshot is rejected as `STALE_STATE`
 before `record_action()` or the callback handoff runs.
