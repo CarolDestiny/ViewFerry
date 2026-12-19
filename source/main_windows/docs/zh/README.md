@@ -18,6 +18,7 @@
 | 生命周期 | [`construct()`](#construct) | 创建 UI 线程和顶级窗口 |
 | 生命周期 | [`destruct()`](#destruct) | 关闭窗口并释放运行时 |
 | 控件 | [`attach(Control&)`](#attach) | 创建自定义子窗口 |
+| 控件 | [`attach(Control&, Control&)`](#attach) | 在已挂载控件下创建子控件 |
 | 控件 | [`detach(Control&)`](#detach) | 销毁子窗口并解除关联 |
 | 可见性 | [`show()`](#show) | 显示窗口 |
 | 可见性 | [`hide()`](#hide) | 隐藏窗口并保留原生资源 |
@@ -69,6 +70,7 @@ public:
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
     ErrorCode attach(Control& control) noexcept;
+    ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
@@ -134,11 +136,11 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `attach()`
 
-`attach(Control&)` 在窗口 UI 线程创建自定义子窗口，等待 [Control](../../../control/docs/zh/README.md) 的 `on_create()` 成功后返回。应用保留控件所有权。重复挂载返回 `INVALID_STATE`。创建回调失败时框架销毁子窗口并返回回调错误。
+`attach(Control&)` 会在窗口 UI 线程把自定义子窗口直接创建到顶级窗口下，并等待 [Control](../../../control/docs/zh/README.md) 的 `on_create()` 成功后返回。`attach(Control&, Control&)` 会把控件创建到已挂载的父控件下。调用前父控件必须已经挂载到同一个 MainWindows 实例。应用保留控件所有权。重复挂载返回 `INVALID_STATE`。创建回调失败时框架销毁子窗口并返回回调错误。
 
 ### `detach()`
 
-`detach(Control&)` 在所属 UI 线程销毁子窗口并解除关联。成功后可以把同一个控件挂载到其他窗口。关闭父窗口也会卸载子窗口。应用必须等所有调用和回调结束才能析构控件。
+`detach(Control&)` 在所属 UI 线程销毁子窗口并解除关联。存在已挂载子控件时不能直接卸载父控件，必须先卸载子控件。成功后可以把同一个控件挂载到其他窗口。关闭顶级父窗口也会卸载子窗口。应用必须等所有调用和回调结束才能析构控件。
 
 两个操作在窗口未构造时返回 `NOT_CONSTRUCTED`，关闭后、释放运行时前返回 `WINDOW_CLOSING`。从其他窗口的 UI 线程同步提交、在控件回调中嵌套挂载或卸载、从错误的父窗口卸载均返回 `INVALID_STATE`。
 

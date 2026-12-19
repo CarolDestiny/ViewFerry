@@ -25,8 +25,10 @@ static_assert(std::is_convertible<decltype(&MainWindows::show),
 static_assert(std::is_convertible<decltype(&MainWindows::hide),
                                   LifecycleOperation>::value,
               "hide must return ErrorCode");
-static_assert(std::is_convertible<decltype(&MainWindows::attach),
-                                  ControlOperation>::value,
+static_assert(std::is_convertible<
+                  decltype(static_cast<ControlOperation>(
+                      &MainWindows::attach)),
+                  ControlOperation>::value,
               "attach must accept a Control reference and return ErrorCode");
 static_assert(std::is_convertible<decltype(&MainWindows::detach),
                                   ControlOperation>::value,

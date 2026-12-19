@@ -12,6 +12,9 @@ namespace view_ferry {
     ErrorCode MainWindows::attach(Control&) noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::attach(Control&, Control&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::detach(Control&) noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

@@ -88,6 +88,19 @@ namespace view_ferry {
         return impl_->post_and_wait(command);
     }
 
+    ErrorCode MainWindows::attach(Control& control, Control& parent) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        Impl::Command command(Impl::CommandType::ATTACH_CONTROL);
+        command.control = control_detail::Backend::get(control);
+        command.parent = control_detail::Backend::get(parent);
+        if (!command.control || !command.parent) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return impl_->post_and_wait(command);
+    }
+
     ErrorCode MainWindows::detach(Control& control) noexcept {
         if (!impl_) {
             return ErrorCode::NOT_CONSTRUCTED;
@@ -126,21 +139,32 @@ namespace view_ferry {
             if (find_observation_binding(command.control)) {
                 return ErrorCode::INVALID_STATE;
             }
-            const auto attached = command.control->attach(*this, window);
+            HWND native_parent = window;
+            ObservationIdentity observation_parent = OBSERVATION_ROOT;
+            if (command.parent) {
+                auto* parent_binding = find_observation_binding(command.parent);
+                if (!parent_binding || !command.parent->window) {
+                    return ErrorCode::INVALID_STATE;
+                }
+                native_parent = command.parent->window;
+                observation_parent = parent_binding->identity;
+            }
+            const auto attached = command.control->attach(*this, native_parent);
             if (attached != ErrorCode::SUCCESS) {
                 return attached;
             }
             ObservationIdentity identity = OBSERVATION_ROOT;
             ObservationChange change;
             const auto observed = observation.attach(
-                OBSERVATION_ROOT, command.control->control.observation_type(),
+                observation_parent, command.control->control.observation_type(),
                 identity, change);
             if (observed != ErrorCode::SUCCESS) {
                 command.control->detach(*this, command.control->generation);
                 return observed;
             }
             try {
-                observation_bindings.push_back({command.control, identity});
+                observation_bindings.push_back(
+                    {command.control, identity, observation_parent});
             } catch (...) {
                 ObservationChange rollback;
                 observation.detach(identity, rollback);
@@ -169,6 +193,11 @@ namespace view_ferry {
         auto* binding = find_observation_binding(command.control);
         if (!binding) {
             return ErrorCode::INVALID_STATE;
+        }
+        for (const auto& candidate : observation_bindings) {
+            if (candidate.parent == binding->identity) {
+                return ErrorCode::INVALID_STATE;
+            }
         }
         const auto detached = command.control->detach(*this, command.generation);
         if (detached != ErrorCode::SUCCESS) {

@@ -18,6 +18,7 @@
 | Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
 | Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
 | Controls | [`attach(Control&)`](#attach) | Create a custom child window |
+| Controls | [`attach(Control&, Control&)`](#attach) | Create a child under an attached control |
 | Controls | [`detach(Control&)`](#detach) | Destroy and unbind a child window |
 | Visibility | [`show()`](#show) | Show the window |
 | Visibility | [`hide()`](#hide) | Hide the window and keep its native resources |
@@ -69,6 +70,7 @@ public:
     ErrorCode construct() noexcept;
     ErrorCode destruct() noexcept;
     ErrorCode attach(Control& control) noexcept;
+    ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
@@ -134,11 +136,11 @@ Requests closure, waits for the UI thread, and releases the runtime. It can be c
 
 ### `attach()`
 
-`attach(Control&)` creates a custom child on the window's UI thread and waits for [Control](../../control/docs/README.md) to finish `on_create()`. The application retains ownership. Duplicate attachment returns `INVALID_STATE`. If the callback fails, the framework destroys the child and returns the callback error.
+`attach(Control&)` creates a custom child directly under the top-level window on the window's UI thread and waits for [Control](../../control/docs/README.md) to finish `on_create()`. `attach(Control&, Control&)` creates the child under an already attached parent control. The parent must be attached to the same MainWindows instance before the call. The application retains ownership. Duplicate attachment returns `INVALID_STATE`. If the callback fails, the framework destroys the child and returns the callback error.
 
 ### `detach()`
 
-`detach(Control&)` destroys and unbinds the child on its owner UI thread. After success the same control can be attached to another window. Closing the parent also detaches its children. Wait for all callers and callbacks to finish before destroying the control object.
+`detach(Control&)` destroys and unbinds the child on its owner UI thread. A control with attached children cannot be detached until those children are detached. After success the same control can be attached to another window. Closing the top-level parent also detaches its children. Wait for all callers and callbacks to finish before destroying the control object.
 
 Both operations return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING` after closure until the runtime is released. Synchronous submissions from another window's UI thread, nested attachment or detachment in control callbacks, and detachment from the wrong parent return `INVALID_STATE`.
 

@@ -74,7 +74,7 @@ The old prototype passed application context to a button through `setTop(this)`.
 | Question | Initial proposal |
 |---|---|
 | Who owns the button? | An application object may hold the button as a member. Attaching it to a window leaves destruction with its owner. |
-| Who displays the button and dispatches input? | The top-level window manages child windows and their registrations. Detaching a control invalidates its old registration. |
+| Who displays the button and dispatches input? | The top-level window manages child windows and their registrations. A control may be attached under an already attached control. Detaching a parent requires its children to be detached first. |
 | How does a click find the text field? | Pass a typed reference to the derived button's constructor. If the button only needs the field, pass that field alone. |
 
 Construct and attach all members before enabling interaction in the first example. During shutdown, ensure callbacks have stopped accessing the application object before destroying its members. A typed reference can still dangle. The base destructor runs too late to protect derived members already being destroyed.

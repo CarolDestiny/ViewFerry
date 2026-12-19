@@ -28,6 +28,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         const std::string* input_text = nullptr;
         std::string* output_text = nullptr;
         control_detail::Backend* control = nullptr;
+        control_detail::Backend* parent = nullptr;
         control_detail::Request* request = nullptr;
         std::uint64_t generation = 0;
         ObservationSnapshot* output_observation = nullptr;
@@ -77,6 +78,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     struct ObservationBinding {
         control_detail::Backend* control = nullptr;
         ObservationIdentity identity = OBSERVATION_ROOT;
+        ObservationIdentity parent = OBSERVATION_ROOT;
     };
     ObservationBinding* find_observation_binding(
         control_detail::Backend* control) noexcept;

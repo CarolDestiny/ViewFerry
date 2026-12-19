@@ -40,6 +40,7 @@ public:
     ErrorCode destruct() noexcept;
 
     ErrorCode attach(Control& control) noexcept;
+    ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
 
     ErrorCode show() noexcept;
