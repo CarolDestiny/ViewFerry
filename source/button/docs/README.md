@@ -14,6 +14,8 @@ The label starts empty. `ErrorCode set_text(const std::string& text) noexcept` s
 
 Buttons follow the ownership and queue rules of [Control](../../control/docs/README.md) and cannot be copied or moved. Windows borrow buttons. Migration preserves the label and cancels presses. Stale requests and synchronous calls from another window UI thread return `INVALID_STATE`. Shutdown can return `WINDOW_CLOSING`. Do not destroy the button inside its callback.
 
+The owning window rejects a synchronous `close()` request while a button callback is active with `INVALID_STATE`. Let the callback return before shutting down the window.
+
 `set_text()` and `text()` use UTF-8. Invalid UTF-8 is rejected with `INVALID_ARGUMENT`, preserving the previous label. Allocation failures return `OUT_OF_MEMORY`. Empty text is allowed. Text can be set before attachment; after attachment, writes and queries synchronously run on the owning window thread. UI-thread calls use the same queue and may reenter.
 
 `ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The Windows backend draws the default button with Direct2D and DirectWrite. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
@@ -68,4 +70,4 @@ int main() {
 
 ## Verification
 
-[`test/text.cpp`](../test/text.cpp) covers UTF-8, empty text, invalid sequences and failed-update preservation. On Windows, [`test/interaction.cpp`](../test/interaction.cpp) drives a real child HWND and covers mouse capture, focus, key repeat, cancellation, callback reentry, queued input, migration and parent close.
+[`test/text.cpp`](../test/text.cpp) covers UTF-8, empty text, invalid sequences and failed-update preservation. On Windows, [`test/interaction.cpp`](../test/interaction.cpp) drives a real child HWND and covers mouse capture, focus, key repeat, cancellation, callback reentry, queued input, migration and parent close. [`test/shutdown_callback.cpp`](../test/shutdown_callback.cpp) verifies that a callback attempting to close its active owner is rejected safely and the runtime can still be destructed.

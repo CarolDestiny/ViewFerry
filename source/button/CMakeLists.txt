@@ -34,5 +34,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::button ViewFerry::main_windows)
         add_test(NAME button.interaction COMMAND vf_button_lifecycle_test)
         set_tests_properties(button.interaction PROPERTIES TIMEOUT 10)
+
+        add_executable(vf_button_shutdown_callback_test
+            test/shutdown_callback.cpp)
+        target_link_libraries(vf_button_shutdown_callback_test PRIVATE
+            ViewFerry::button ViewFerry::main_windows)
+        add_test(NAME button.shutdown_callback
+            COMMAND vf_button_shutdown_callback_test)
+        set_tests_properties(button.shutdown_callback PROPERTIES TIMEOUT 10)
     endif()
 endif()

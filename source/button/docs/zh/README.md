@@ -14,6 +14,8 @@
 
 按钮遵循 [Control](../../../control/docs/zh/README.md) 的所有权和排队规则，不可复制或移动。窗口借用按钮，迁移时保留文字并取消按压。过期请求或另一个窗口 UI 线程的同步请求返回 `INVALID_STATE`，关闭期间可能返回 `WINDOW_CLOSING`。不要在回调中销毁按钮。
 
+按钮回调处于活动状态时，所属窗口会拒绝同步的 `close()` 请求并返回 `INVALID_STATE`。应当先让回调返回，再关闭窗口。
+
 `set_text()` 和 `text()` 使用 UTF-8。非法 UTF-8 返回 `INVALID_ARGUMENT`，并保留原文本；分配失败返回 `OUT_OF_MEMORY`。允许空文本。挂载前可以设置文本；挂载后，读写会同步在所属窗口线程执行。UI 线程调用同样经过消息队列，回调可能重入。
 
 `ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。Windows 后端使用 Direct2D 和 DirectWrite 绘制默认按钮外观。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
@@ -68,4 +70,4 @@ int main() {
 
 ## 验证
 
-[`test/text.cpp`](../../test/text.cpp) 验证 UTF-8、空文本、非法序列和失败时保留原值。Windows 上的 [`test/interaction.cpp`](../../test/interaction.cpp) 驱动真实子窗口 HWND，覆盖鼠标捕获、焦点、按键重复、取消、回调重入、排队输入、窗口间迁移和父窗口关闭。
+[`test/text.cpp`](../../test/text.cpp) 验证 UTF-8、空文本、非法序列和失败时保留原值。Windows 上的 [`test/interaction.cpp`](../../test/interaction.cpp) 驱动真实子窗口 HWND，覆盖鼠标捕获、焦点、按键重复、取消、回调重入、排队输入、窗口间迁移和父窗口关闭。 [`test/shutdown_callback.cpp`](../../test/shutdown_callback.cpp) 验证活动回调中关闭所属窗口会安全拒绝，运行时仍可正常析构。
