@@ -35,4 +35,10 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_observation_session_test test/session.cpp)
     target_link_libraries(vf_observation_session_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.session COMMAND vf_observation_session_test)
+
+    add_executable(vf_observation_session_replay_test test/session_replay.cpp)
+    target_link_libraries(vf_observation_session_replay_test
+        PRIVATE ViewFerry::observation)
+    add_test(NAME observation.session_replay
+        COMMAND vf_observation_session_replay_test)
 endif()

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W52, expose layout from root entry points
+- **Work unit** — W60, close out the observation publisher replay fixture
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `1ef559e Check layout API language compatibility`
-- **Status** — The root English and Simplified Chinese README pages now link the layout module and show its public include path.
+- **Base commit** — `a7b2173 Measure observation session wire payloads`
+- **Status** — The host-side session replay fixture is documented and ready to commit. It verifies one subscription baseline, consecutive changes, a dropped-change rejection, and fresh-snapshot recovery.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -230,13 +230,26 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Extended the session fixture through the wire encoder. The two-control
   snapshot is 114 bytes and a one-property change is 50 bytes, including the
   28-byte frame header.
+- Added `observation.session_replay`. It attaches a control, captures a
+  baseline snapshot and subscription cursor, publishes two consecutive text
+  changes, and applies them to a viewer replica.
+- Verified that a replica which skips the first change rejects the later
+  revision with `INVALID_STATE`, preserves its last valid revision, and
+  recovers by applying a fresh host snapshot.
+- Registered the replay fixture in the observation module CTest list. The
+  focused test passed in Windows Debug and Linux Debug.
 ## Next work unit
 
-W58 is complete. The next unit should add a host-side observation publisher
-fixture that captures a snapshot and consecutive changes through one
-subscription handoff, then verify a viewer replica recovers after a gap.
+W60 closes the in-process publisher replay fixture. The next unit should
+define an explicit sharing and visibility policy so a host can choose which
+content enters an observation session without adding a transport or action
+channel yet.
 
-Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
+The replay fixture does not open sockets, serialize a session handshake, or
+authorize remote actions. Its gap recovery uses the existing host snapshot and
+replica APIs in one process. Before closing the next unit, record the exact
+commands, test output, thread observations, failure paths, and the next single
+work item here and in the Chinese page.
 
 ## Work unit protocol
 
