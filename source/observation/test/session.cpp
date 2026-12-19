@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <cstdio>
+#include <string>
+#include <vector>
 #include <view_ferry/observation_session.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -65,5 +67,37 @@ int main() {
              result.rejection == previous.rejection &&
              result.window == previous.window &&
              result.revision == previous.revision);
+
+    ObservationSnapshot snapshot;
+    snapshot.window = 42;
+    ObservationControl button;
+    button.identity = 1;
+    button.type = "button";
+    button.properties.push_back({"text", "Download"});
+    snapshot.controls.push_back(button);
+    ObservationControl waveform;
+    waveform.identity = 2;
+    waveform.type = "waveform";
+    snapshot.controls.push_back(waveform);
+    const std::vector<std::string> supported = {"button"};
+    std::vector<ObservationSessionControlSupport> support;
+    VF_CHECK(observation_session_type_supported(supported, "button"));
+    VF_CHECK(!observation_session_type_supported(supported, "waveform"));
+    VF_CHECK(observation_session_evaluate_controls(snapshot, supported,
+                                                   support) == ErrorCode::SUCCESS);
+    VF_CHECK(support.size() == 2 && support[0].identity == 1 &&
+             support[0].supported && support[1].identity == 2 &&
+             !support[1].supported);
+    VF_CHECK(snapshot.controls[1].type == "waveform" &&
+             snapshot.controls[0].properties[0].value == "Download");
+
+    ObservationSessionControlSupport previous_support = {9, true};
+    support.assign(1, previous_support);
+    snapshot.controls[0].identity = OBSERVATION_ROOT;
+    VF_CHECK(observation_session_evaluate_controls(snapshot, supported,
+                                                   support) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(support.size() == 1 && support[0].identity == 9 &&
+             support[0].supported);
     return 0;
 }

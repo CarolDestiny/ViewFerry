@@ -182,6 +182,8 @@ The check covers the drawing, layout, control, main window, button, observation,
 - The session decision model does not inspect an `ObservationHost` or retain
   history itself. The transport or host adapter must provide the current
   revision and earliest retained change revision accurately.
+- Capability evaluation is an in-memory mapping only. It does not draw the
+  unsupported placeholder or transmit a capability list.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
@@ -219,11 +221,17 @@ The check covers the drawing, layout, control, main window, button, observation,
   history gaps, changed windows, protocol mismatches, unavailable windows,
   invalid revisions, and invalid host state. Failure leaves the result object
   unchanged.
+- Added `observation_session_evaluate_controls()` and
+  `ObservationSessionControlSupport`. It maps each snapshot control identity to
+  a support flag from the viewer's known type names while leaving the original
+  snapshot type and properties untouched.
+- Extended `observation.session` to cover supported and unknown control types
+  and to verify invalid control input leaves the support result unchanged.
 ## Next work unit
 
-W56 is complete. The next unit should add a capability list model that lets a
-viewer mark each logical control type as supported or unsupported while
-preserving the host's original type and properties.
+W57 is complete. The next unit should expose the session decision and control
+support results in a small host/viewer fixture, then measure the byte size of a
+minimal snapshot and one property change through the existing wire encoder.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -37,6 +37,13 @@ covered by retained history. A new viewer, a changed window, or a history gap
 selects `SNAPSHOT`. Version, window, and revision rejections are returned in
 the result object while malformed host state returns `INVALID_ARGUMENT`.
 
+`observation_session_evaluate_controls()` maps every control identity in a
+snapshot to a support flag from the viewer's known type names. It leaves the
+snapshot's original type and properties untouched, so an unsupported control
+can be shown as a placeholder without losing inspectable state. Invalid
+control identities or empty types return `INVALID_ARGUMENT` and leave the
+result vector unchanged.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

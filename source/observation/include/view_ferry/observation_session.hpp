@@ -4,6 +4,8 @@
 #define VIEW_FERRY_OBSERVATION_SESSION_HPP_
 
 #include <cstdint>
+#include <string>
+#include <vector>
 #include <view_ferry/error.hpp>
 #include <view_ferry/observation.hpp>
 
@@ -48,10 +50,24 @@ namespace view_ferry {
         ObservationRevision revision = 0;
     };
 
+    struct ObservationSessionControlSupport {
+        ObservationIdentity identity = OBSERVATION_ROOT;
+        bool supported = false;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
         ObservationSessionDecisionResult& result) noexcept;
+
+    bool observation_session_type_supported(
+        const std::vector<std::string>& supported_types,
+        const std::string& type) noexcept;
+
+    ErrorCode observation_session_evaluate_controls(
+        const ObservationSnapshot& snapshot,
+        const std::vector<std::string>& supported_types,
+        std::vector<ObservationSessionControlSupport>& result) noexcept;
 }  // namespace view_ferry
 
 #endif  // VIEW_FERRY_OBSERVATION_SESSION_HPP_

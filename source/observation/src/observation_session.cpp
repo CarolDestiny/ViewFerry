@@ -2,6 +2,8 @@
 
 #include <view_ferry/observation_session.hpp>
 
+#include <utility>
+
 namespace view_ferry {
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
@@ -41,6 +43,43 @@ namespace view_ferry {
             next.decision = ObservationSessionDecision::SNAPSHOT;
         }
         result = next;
+        return ErrorCode::SUCCESS;
+    }
+
+    bool observation_session_type_supported(
+        const std::vector<std::string>& supported_types,
+        const std::string& type) noexcept {
+        for (const auto& supported : supported_types) {
+            if (supported == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    ErrorCode observation_session_evaluate_controls(
+        const ObservationSnapshot& snapshot,
+        const std::vector<std::string>& supported_types,
+        std::vector<ObservationSessionControlSupport>& result) noexcept {
+        for (const auto& control : snapshot.controls) {
+            if (control.identity == OBSERVATION_ROOT || control.type.empty()) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+        }
+        try {
+            std::vector<ObservationSessionControlSupport> next;
+            next.reserve(snapshot.controls.size());
+            for (const auto& control : snapshot.controls) {
+                ObservationSessionControlSupport support;
+                support.identity = control.identity;
+                support.supported = observation_session_type_supported(
+                    supported_types, control.type);
+                next.push_back(support);
+            }
+            result.swap(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry
