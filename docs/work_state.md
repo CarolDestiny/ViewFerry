@@ -518,7 +518,7 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Current work unit
 
-W93 reviews publisher batch bounds.
+W94 reviews the transport batch summary API.
 
 ## Completed in this unit
 
@@ -532,12 +532,15 @@ W93 reviews publisher batch bounds.
   overload, and passed its focused tests.
 - W92 started at `2026-12-19 23:53:55` with `Get-Date`. It added the invalid
   UTF-8 publisher regression and documented output preservation.
-- W93 started at `2026-12-19 23:56:01` with `Get-Date`.
-- `ObservationTransportPublisher` now rejects a visible change batch above
-  1,024 frames or 64 MiB of complete frame bytes before returning it.
-- Added a host fixture with 1,025 retained changes and verified that publisher
-  output remains at its default state after the bounded rejection.
-- Documented that publisher and connection use the same batch limits.
+- W93 started at `2026-12-19 23:56:01` with `Get-Date`. It bounded publisher
+  change batches and passed the 1,025-change regression.
+- W94 started at `2026-12-19 23:59:19` with `Get-Date`.
+- Added `ObservationTransportBatchSummary` and
+  `observation_transport_summarize_batch()` for frame count, complete bytes,
+  and limit admission without exposing connection storage.
+- Reused the summary in `ObservationTransportConnection::begin()` so publisher,
+  caller admission, and connection validation use one byte-count calculation.
+- Extended `observation.transport` with accepted and over-limit summaries.
 - Targeted `observation.transport` passed.
 - After rebuilding both configurations, Windows Debug passed 36/36 and Windows
   Release passed 36/36 registered tests.
@@ -546,9 +549,9 @@ W93 reviews publisher batch bounds.
 
 ## Next work unit
 
-W94 should add a compact transport batch summary API so callers can inspect the
-frame count and complete bytes before calling `begin()`, without exposing the
-connection's internal frame storage.
+W95 should add a transport batch validation result that reports the first
+rejection reason without decoding or copying frames, then use it to make
+`begin()` diagnostics more precise.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

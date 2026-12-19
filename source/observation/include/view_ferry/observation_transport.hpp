@@ -33,6 +33,16 @@ namespace view_ferry {
         std::vector<std::vector<std::uint8_t>> frames;
     };
 
+    struct ObservationTransportBatchSummary {
+        std::size_t frame_count = 0;
+        std::size_t complete_frame_bytes = 0;
+        bool within_limits = false;
+    };
+
+    ErrorCode observation_transport_summarize_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchSummary& result) noexcept;
+
     class ObservationTransportSink {
     public:
         virtual ~ObservationTransportSink() noexcept {}

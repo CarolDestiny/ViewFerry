@@ -137,6 +137,11 @@ The publisher rejects a change batch larger than 1,024 frames or 64 MiB of
 complete frame bytes before returning it. This keeps the publisher's pending
 batch within the same bound enforced by `ObservationTransportConnection`.
 
+`observation_transport_summarize_batch()` reports the frame count, complete
+frame bytes, and whether both limits are satisfied. It does not decode frames
+or expose connection state, so a caller can perform a cheap admission check
+before calling `begin()`.
+
 `begin()` accepts at most 1,024 frames and 64 MiB of complete frame bytes. It
 checks this bound before copying or decoding frames, giving a producer a
 bounded `INVALID_ARGUMENT` result instead of an unbounded connection buffer.

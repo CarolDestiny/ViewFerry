@@ -114,6 +114,13 @@ int main() {
     snapshot_batch.decision = ObservationSessionDecision::SNAPSHOT;
     snapshot_batch.window = snapshot.window;
     snapshot_batch.frames.push_back(snapshot_frame);
+    ObservationTransportBatchSummary snapshot_summary;
+    VF_CHECK(observation_transport_summarize_batch(snapshot_batch,
+                                                   snapshot_summary) ==
+                 ErrorCode::SUCCESS &&
+             snapshot_summary.frame_count == 1 &&
+             snapshot_summary.complete_frame_bytes == snapshot_frame.size() &&
+             snapshot_summary.within_limits);
 
     ObservationTransportConnection connection;
     VF_CHECK(connection.begin(snapshot_batch) == ErrorCode::SUCCESS);
@@ -299,6 +306,13 @@ int main() {
     VF_CHECK(connection.begin(rejected) == ErrorCode::INVALID_ARGUMENT);
     ObservationTransportBatch oversized_batch = change_batch;
     oversized_batch.frames.resize(OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1);
+    ObservationTransportBatchSummary oversized_summary;
+    VF_CHECK(observation_transport_summarize_batch(oversized_batch,
+                                                   oversized_summary) ==
+                 ErrorCode::SUCCESS &&
+             oversized_summary.frame_count ==
+                 OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES + 1 &&
+             !oversized_summary.within_limits);
     VF_CHECK(connection.begin(oversized_batch) == ErrorCode::INVALID_ARGUMENT &&
              connection.state() == ObservationTransportConnectionState::LIVE);
     VF_CHECK(connection.metrics().rejected_batches >= 3);

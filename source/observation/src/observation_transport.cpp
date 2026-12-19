@@ -6,6 +6,26 @@
 #include <utility>
 
 namespace view_ferry {
+    ErrorCode observation_transport_summarize_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchSummary& result) noexcept {
+        ObservationTransportBatchSummary next;
+        next.frame_count = batch.frames.size();
+        for (const auto& frame : batch.frames) {
+            if (frame.size() >
+                (std::numeric_limits<std::size_t>::max)() -
+                    next.complete_frame_bytes) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            next.complete_frame_bytes += frame.size();
+        }
+        next.within_limits =
+            next.frame_count <= OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES &&
+            next.complete_frame_bytes <= OBSERVATION_TRANSPORT_MAX_BATCH_BYTES;
+        result = next;
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationTransportPublisher::prepare(
         const ObservationSessionHello& hello,
         ObservationTransportBatch& batch,
@@ -191,18 +211,12 @@ namespace view_ferry {
             ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
         }
-        if (batch.frames.size() > OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+        ObservationTransportBatchSummary summary;
+        if (observation_transport_summarize_batch(batch, summary) !=
+                ErrorCode::SUCCESS ||
+            !summary.within_limits) {
             ++metrics_.rejected_batches;
             return ErrorCode::INVALID_ARGUMENT;
-        }
-        std::size_t batch_bytes = 0;
-        for (const auto& frame : batch.frames) {
-            if (frame.size() > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES -
-                                  batch_bytes) {
-                ++metrics_.rejected_batches;
-                return ErrorCode::INVALID_ARGUMENT;
-            }
-            batch_bytes += frame.size();
         }
         if (batch.decision == ObservationSessionDecision::SNAPSHOT &&
             batch.frames.size() != 1) {
