@@ -84,6 +84,8 @@ sink 的一次调用边界就是一个完整的编码帧。多帧批次会按修
 原有的帧输出保持不变。
 队列状态类型在公开头文件中位于 `ObservationTransportQueueSink` 之前，C++11 调用方可以
 直接命名它们，不依赖带 elaborated type 的前置声明。
+公开头文件是自包含的。翻译单元只包含 `<view_ferry/observation_transport.hpp>`，就可以
+使用其中的观察、会话、线路、批次、队列和连接声明。
 
 确认后，`make_resume_hello()` 会根据连接窗口和最高确认版本生成会话 hello。新的发布者可以用这个 hello 只请求后续变化。还没有选定窗口的连接不能生成重连 hello。
 

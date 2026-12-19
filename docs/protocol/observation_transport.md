@@ -141,6 +141,10 @@ The queue status types are declared before `ObservationTransportQueueSink` in
 the public header so C++11 callers can name them without relying on an
 elaborated forward declaration.
 
+The public header is self-contained. A translation unit can include only
+`<view_ferry/observation_transport.hpp>` and use its observation, session,
+wire, batch, queue, and connection declarations.
+
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected
