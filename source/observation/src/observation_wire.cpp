@@ -167,6 +167,65 @@ namespace view_ferry {
             }
             return value;
         }
+
+        void append_u16(std::vector<std::uint8_t>& bytes,
+                        std::uint16_t value) {
+            bytes.push_back(static_cast<std::uint8_t>(value));
+            bytes.push_back(static_cast<std::uint8_t>(value >> 8));
+        }
+
+        void append_u32(std::vector<std::uint8_t>& bytes,
+                        std::uint32_t value) {
+            for (unsigned index = 0; index != 4; ++index) {
+                bytes.push_back(
+                    static_cast<std::uint8_t>(value >> (index * 8)));
+            }
+        }
+
+        void append_u64(std::vector<std::uint8_t>& bytes,
+                        std::uint64_t value) {
+            for (unsigned index = 0; index != 8; ++index) {
+                bytes.push_back(
+                    static_cast<std::uint8_t>(value >> (index * 8)));
+            }
+        }
+
+        bool append_string(std::vector<std::uint8_t>& bytes,
+                           const std::string& value) {
+            if (value.size() > (std::numeric_limits<std::uint32_t>::max)() ||
+                !valid_utf8(value)) {
+                return false;
+            }
+            append_u32(bytes, static_cast<std::uint32_t>(value.size()));
+            bytes.insert(bytes.end(), value.begin(), value.end());
+            return true;
+        }
+
+        bool append_frame(
+            ObservationWireFrameKind kind, ObservationIdentity window,
+            ObservationRevision revision,
+            const std::vector<std::uint8_t>& payload,
+            std::vector<std::uint8_t>& result) {
+            if (window == OBSERVATION_ROOT ||
+                payload.size() > OBSERVATION_WIRE_MAX_PAYLOAD) {
+                return false;
+            }
+            std::vector<std::uint8_t> next;
+            next.reserve(OBSERVATION_WIRE_HEADER_SIZE + payload.size());
+            next.push_back('V');
+            next.push_back('F');
+            next.push_back('O');
+            next.push_back('B');
+            append_u16(next, 1);
+            next.push_back(static_cast<std::uint8_t>(kind));
+            next.push_back(0);
+            append_u32(next, static_cast<std::uint32_t>(payload.size()));
+            append_u64(next, window);
+            append_u64(next, revision);
+            next.insert(next.end(), payload.begin(), payload.end());
+            result = std::move(next);
+            return true;
+        }
     }  // namespace
 
     ErrorCode observation_wire_decode_header(
@@ -323,6 +382,101 @@ namespace view_ferry {
             return ErrorCode::INVALID_ARGUMENT;
         }
         result = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode observation_wire_encode_snapshot(
+        const ObservationSnapshot& snapshot,
+        std::vector<std::uint8_t>& result) noexcept {
+        if (snapshot.window == OBSERVATION_ROOT ||
+            !valid_snapshot(snapshot)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        std::vector<std::uint8_t> payload;
+        try {
+            if (snapshot.controls.size() >
+                (std::numeric_limits<std::uint32_t>::max)()) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            append_u32(payload,
+                       static_cast<std::uint32_t>(snapshot.controls.size()));
+            for (const auto& control : snapshot.controls) {
+                if (control.properties.size() >
+                    (std::numeric_limits<std::uint32_t>::max)()) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                append_u64(payload, control.identity);
+                append_u64(payload, control.parent);
+                if (!append_string(payload, control.type)) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                append_u32(payload,
+                           static_cast<std::uint32_t>(control.properties.size()));
+                for (const auto& property : control.properties) {
+                    if (!append_string(payload, property.name) ||
+                        !append_string(payload, property.value)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                }
+            }
+            if (!append_frame(ObservationWireFrameKind::SNAPSHOT,
+                              snapshot.window, snapshot.revision, payload,
+                              result)) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode observation_wire_encode_change(
+        ObservationIdentity window, const ObservationChange& change,
+        std::vector<std::uint8_t>& result) noexcept {
+        if (window == OBSERVATION_ROOT || change.identity == OBSERVATION_ROOT ||
+            change.revision == 0) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        std::vector<std::uint8_t> payload;
+        try {
+            payload.push_back(static_cast<std::uint8_t>(change.kind));
+            append_u64(payload, change.identity);
+            switch (change.kind) {
+                case ObservationChangeKind::ADD:
+                    if (change.type.empty() ||
+                        !valid_utf8(change.type)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                    append_u64(payload, change.parent);
+                    if (!append_string(payload, change.type)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                    break;
+                case ObservationChangeKind::REMOVE:
+                    break;
+                case ObservationChangeKind::PROPERTY:
+                    if (change.property_name.empty() ||
+                        !append_string(payload, change.property_name) ||
+                        !append_string(payload, change.property_value)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                    break;
+                case ObservationChangeKind::ACTION:
+                    if (change.action.empty() ||
+                        !append_string(payload, change.action)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                    break;
+                default:
+                    return ErrorCode::INVALID_ARGUMENT;
+            }
+            if (!append_frame(ObservationWireFrameKind::CHANGE, window,
+                              change.revision, payload, result)) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

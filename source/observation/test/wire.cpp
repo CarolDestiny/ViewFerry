@@ -141,5 +141,26 @@ int main() {
              change.revision == 5 && change.identity == 1 &&
              change.kind == ObservationChangeKind::ACTION &&
              change.action == "click");
+
+    std::vector<std::uint8_t> encoded;
+    VF_CHECK(observation_wire_encode_snapshot(snapshot, encoded) ==
+                 ErrorCode::SUCCESS);
+    ObservationSnapshot round_trip_snapshot;
+    VF_CHECK(observation_wire_decode_snapshot(
+                 encoded.data(), encoded.size(), round_trip_snapshot) ==
+                 ErrorCode::SUCCESS &&
+             round_trip_snapshot.window == snapshot.window &&
+             round_trip_snapshot.revision == snapshot.revision &&
+             round_trip_snapshot.controls.size() == 1 &&
+             round_trip_snapshot.controls[0].properties[0].value == "Save");
+    VF_CHECK(observation_wire_encode_change(1, change, encoded) ==
+                 ErrorCode::SUCCESS);
+    ObservationChange round_trip_change;
+    VF_CHECK(observation_wire_decode_change(encoded.data(), encoded.size(),
+                                            round_trip_change) ==
+                 ErrorCode::SUCCESS &&
+             round_trip_change.revision == change.revision &&
+             round_trip_change.identity == change.identity &&
+             round_trip_change.action == "click");
     return 0;
 }

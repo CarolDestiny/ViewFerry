@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <view_ferry/error.hpp>
 #include <view_ferry/observation.hpp>
 
@@ -38,6 +39,12 @@ namespace view_ferry {
     ErrorCode observation_wire_decode_change(
         const std::uint8_t* bytes, std::size_t size,
         ObservationChange& result) noexcept;
+    ErrorCode observation_wire_encode_snapshot(
+        const ObservationSnapshot& snapshot,
+        std::vector<std::uint8_t>& result) noexcept;
+    ErrorCode observation_wire_encode_change(
+        ObservationIdentity window, const ObservationChange& change,
+        std::vector<std::uint8_t>& result) noexcept;
 }  // namespace view_ferry
 
 #endif  // VIEW_FERRY_OBSERVATION_WIRE_HPP_

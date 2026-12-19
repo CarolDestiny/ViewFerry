@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W37, decode observation wire payloads
+- **Work unit** — W38, encode observation wire payloads
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `ce3acc7 Validate observation wire frames`
-- **Status** — The observation module now decodes version 1 snapshot and change payloads into existing logical model objects without invoking application callbacks.
+- **Base commit** — `fd10947 Decode observation wire payloads`
+- **Status** — The observation module now creates bounded version 1 snapshot and change frames from existing logical model objects and closes the local encode/decode round trip.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -104,6 +104,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Kept revision zero valid for an empty initial snapshot while rejecting the root window identity.
 - Added snapshot and change payload decoders with UTF-8 validation, field-boundary checks, identity checks, and output preservation on failure.
 - Extended `observation.wire` with a one-control snapshot and a click action change.
+- Added bounded snapshot and change encoders with UTF-8, identity, required-field, and 16 MiB payload validation.
+- Extended `observation.wire` to encode then decode both a snapshot and a click action.
 
 ## Verification
 
@@ -132,7 +134,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Add a bounded encoder for local snapshot and change frames to close the in-process round trip.
+Add explicit window identity allocation before transport clients can distinguish multiple top-level windows.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

@@ -27,6 +27,8 @@
 
 `observation_wire_decode_snapshot()` 和 `observation_wire_decode_change()` 会在替换输出对象前校验帧类型、UTF-8 字符串、字段边界、身份和快照关系。它们不会调用业务回调。版本零只允许作为空快照开始，变化帧使用版本零时会被拒绝。
 
+`observation_wire_encode_snapshot()` 和 `observation_wire_encode_change()` 会从逻辑模型对象创建有界的第一版帧。它们校验 UTF-8、身份、必需字段和 16 MiB 载荷上限。只有完整帧成功构建后才替换结果 vector。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

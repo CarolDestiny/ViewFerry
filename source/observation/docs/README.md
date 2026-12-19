@@ -27,6 +27,8 @@ The first transport boundary is described in the [observation wire envelope](../
 
 `observation_wire_decode_snapshot()` and `observation_wire_decode_change()` validate the declared frame kind, UTF-8 strings, field boundaries, identities, and snapshot relationships before replacing their output objects. They do not invoke application callbacks. A change frame with revision zero is rejected because only an empty snapshot may start at that revision.
 
+`observation_wire_encode_snapshot()` and `observation_wire_encode_change()` create bounded version 1 frames from logical model objects. They validate UTF-8, identities, required fields, and the 16 MiB payload limit. The result vector is replaced only after a complete frame has been built successfully.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.
