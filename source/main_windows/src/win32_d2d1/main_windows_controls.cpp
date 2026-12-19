@@ -109,6 +109,23 @@ namespace view_ferry {
         return first_error;
     }
 
+    ErrorCode MainWindows::Impl::reflow_all() noexcept {
+        reflowing_all = true;
+        ErrorCode first_error = ErrorCode::SUCCESS;
+        for (auto& binding : observation_bindings) {
+            if (!binding.has_layout) {
+                continue;
+            }
+            const auto result = apply_layout(binding, binding.layout_constraints);
+            if (first_error == ErrorCode::SUCCESS &&
+                result != ErrorCode::SUCCESS) {
+                first_error = result;
+            }
+        }
+        reflowing_all = false;
+        return first_error == ErrorCode::SUCCESS ? layout_error : first_error;
+    }
+
     ErrorCode MainWindows::Impl::publish_initial_properties(
         control_detail::Backend& backend) noexcept {
         try {
@@ -208,9 +225,23 @@ namespace view_ferry {
         return impl_->post_and_wait(command);
     }
 
+    ErrorCode MainWindows::relayout() noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        Impl::Command command(Impl::CommandType::RELAYOUT);
+        return impl_->post_and_wait(command);
+    }
+
     void MainWindows::Impl::on_control_resized(
         control_detail::Backend& backend) noexcept {
-        (void)reflow_children(&backend);
+        if (reflowing_all) {
+            return;
+        }
+        const auto result = reflow_children(&backend);
+        if (layout_error == ErrorCode::SUCCESS && result != ErrorCode::SUCCESS) {
+            layout_error = result;
+        }
     }
 
     ErrorCode MainWindows::Impl::submit(

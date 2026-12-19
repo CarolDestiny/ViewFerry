@@ -60,6 +60,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Apply the layout contract to root and nested controls on the owning UI thread while preserving direct geometry APIs.
 - [x] Reapply stored layout constraints when a top-level or parent control client rectangle changes. Verify nested reflow through the existing geometry observation path.
 - [x] Clear a stored layout policy explicitly and verify the control returns to manual geometry updates.
+- [x] Provide an explicit relayout request with deterministic attachment order and a first-error result.
 
 **Pass criteria.** Compare the shareable control trees on the observer and host. Types, hierarchy, and agreed fields match. Replaying state never repeats application logic. Record the byte counts for a minimal snapshot and a single change.
 

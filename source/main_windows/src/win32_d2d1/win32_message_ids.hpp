@@ -29,6 +29,7 @@ namespace view_ferry {
             DETACH_CONTROL,
             SET_CONTROL_LAYOUT,
             CLEAR_CONTROL_LAYOUT,
+            RELAYOUT,
             CONTROL_REQUEST,
         };
     }  // namespace main_windows_detail

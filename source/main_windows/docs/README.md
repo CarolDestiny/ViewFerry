@@ -29,6 +29,7 @@
 | Geometry | [`position(int&, int&)`](#position) | Read the outer top-left position |
 | Geometry | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | Resolve and apply a control rectangle on the UI thread |
 | Geometry | [`clear_layout(Control&)`](#clear_layout) | Remove the stored layout policy for an attached control |
+| Geometry | [`relayout()`](#relayout) | Reapply all stored policies and return the first error |
 | Geometry | [`set_size(unsigned int, unsigned int)`](#set_size) | Set the client size |
 | Geometry | [`size(unsigned int&, unsigned int&)`](#size) | Read the client size |
 | Window | [`close()`](#close) | Request that the window begin closing |
@@ -84,6 +85,7 @@ public:
     ErrorCode set_layout(Control& control,
                         const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_layout(Control& control) noexcept;
+    ErrorCode relayout() noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -195,6 +197,10 @@ Reads the outer window's top-left corner in the active Win32 screen coordinate s
 ### `clear_layout()`
 
 `clear_layout(Control&)` removes the stored policy for an attached control without changing its current rectangle. Future direct geometry requests remain in place when the top-level or parent client rectangle changes. The control must be attached to this `MainWindows` instance.
+
+### `relayout()`
+
+`relayout()` reapplies stored policies in attachment order on the owning UI thread. Parent controls are processed before their descendants as native resize notifications recursively reflow each child level. The call returns the first error observed. A control whose policy cannot resolve keeps its previous rectangle, while other stored policies still receive their turn. Automatic reflow on a native resize uses the same order, but its error is not delivered through the resize message.
 
 ### `set_size()`
 

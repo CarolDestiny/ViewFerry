@@ -45,6 +45,7 @@ public:
     ErrorCode set_layout(Control& control,
                          const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_layout(Control& control) noexcept;
+    ErrorCode relayout() noexcept;
 
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;

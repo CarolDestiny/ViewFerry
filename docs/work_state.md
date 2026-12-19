@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W46, clear stored layout policies
+- **Work unit** — W47, deterministic relayout and error reporting
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `bc60cf7 Automatically reflow stored layouts`
-- **Status** — `MainWindows::clear_layout()` removes a successful layout assignment without changing the current control rectangle. Future parent resizes leave that control under manual geometry control.
+- **Base commit** — `29aed10 Add explicit layout policy clearing`
+- **Status** — `MainWindows::relayout()` visits stored policies in attachment order on the owning UI thread and returns the first layout error while leaving an unresolvable control unchanged.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -139,6 +139,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `MainWindows::clear_layout(Control&)` to the public and unsupported backends.
 - Added a UI-thread command that drops the stored constraints while preserving the current native rectangle.
 - Extended `main_windows.nested_controls` to clear a percentage layout, set manual size, resize the top-level window, and verify the manual size remains.
+- Added `MainWindows::relayout()` to the public and unsupported backends.
+- Added a deterministic all-binding traversal for explicit reflow. Attachments are ordered parent-first because nested attachment requires an attached parent.
+- Suppressed duplicate nested resize callbacks during an explicit traversal. Automatic native resize still recursively reflows descendants.
+- Extended `main_windows.nested_controls` with a constrained child that becomes invalid after its parent shrinks. `relayout()` returns `INVALID_ARGUMENT` and preserves the child's previous size.
 
 ## Verification
 
@@ -167,9 +171,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
 - Reflow applies size and position as two existing backend operations. A failure after the size update can leave a partial geometry update, and reflow currently reports no dedicated layout error event.
+- Automatic resize-triggered failures are still not delivered to the caller. `relayout()` provides a synchronous error result for an explicit retry or validation pass.
 ## Next work unit
 
-W46 is complete. The next unit should define deterministic layout ordering and error reporting when several sibling policies reflow together.
+W47 is complete. The next unit should add sibling-order tests and decide whether a future layout event should expose automatic reflow failures.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

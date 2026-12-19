@@ -89,6 +89,9 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode apply_layout(ObservationBinding& binding,
                            const LayoutConstraints& constraints) noexcept;
     ErrorCode reflow_children(control_detail::Backend* parent) noexcept;
+    ErrorCode reflow_all() noexcept;
+    ErrorCode layout_error = ErrorCode::SUCCESS;
+    bool reflowing_all = false;
 
     std::condition_variable startup_condition;
     std::condition_variable closed_condition;

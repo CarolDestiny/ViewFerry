@@ -33,6 +33,9 @@ namespace view_ferry {
             case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
             case CommandType::QUERY_OBSERVATION_CHANGES:
                 return handle_observation(command);
+            case CommandType::RELAYOUT:
+                layout_error = ErrorCode::SUCCESS;
+                return reflow_all();
             case CommandType::ATTACH_CONTROL:
             case CommandType::DETACH_CONTROL:
             case CommandType::SET_CONTROL_LAYOUT:
@@ -96,6 +99,7 @@ namespace view_ferry {
                 break;
             case WM_SIZE:
                 if (impl) {
+                    impl->layout_error = ErrorCode::SUCCESS;
                     impl->reflow_children(nullptr);
                 }
                 break;

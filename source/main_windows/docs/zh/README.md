@@ -29,6 +29,7 @@
 | 几何 | [`position(int&, int&)`](#position) | 读取外框左上角位置 |
 | 几何 | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | 在 UI 线程解析并应用控件布局 |
 | 几何 | [`clear_layout(Control&)`](#clear_layout) | 清除已挂载控件保存的布局策略 |
+| 几何 | [`relayout()`](#relayout) | 重新应用全部保存策略并返回首个错误 |
 | 几何 | [`set_size(unsigned int, unsigned int)`](#set_size) | 设置客户区尺寸 |
 | 几何 | [`size(unsigned int&, unsigned int&)`](#size) | 读取客户区尺寸 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
@@ -84,6 +85,7 @@ public:
     ErrorCode set_layout(Control& control,
                         const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_layout(Control& control) noexcept;
+    ErrorCode relayout() noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -195,6 +197,10 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `clear_layout()`
 
 `clear_layout(Control&)` 会清除已挂载控件保存的布局策略，但不会改变当前矩形。顶级窗口或父控件客户区变化后，后续的直接几何请求会保持不变。控件必须挂载到这个 `MainWindows` 实例。
+
+### `relayout()`
+
+`relayout()` 会在所属 UI 线程上按照挂载顺序重新应用保存的策略。原生尺寸通知会递归触发下一层，因此父控件先于后代控件处理。函数返回观察到的首个错误。无法解析策略的控件会保持原矩形，其他保存策略仍会继续处理。原生尺寸变化触发的自动重排使用同样的顺序，但错误不会通过尺寸消息返回。
 
 ### `set_size()`
 

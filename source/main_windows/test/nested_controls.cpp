@@ -49,6 +49,7 @@ int main() {
     child_layout.width = layout_pixels(30.0f);
     child_layout.height = layout_pixels(20.0f);
     VF_CHECK(window.set_layout(child, child_layout) == ErrorCode::SUCCESS);
+    VF_CHECK(window.relayout() == ErrorCode::SUCCESS);
     ControlPosition child_position = {};
     ControlSize child_size = {};
     VF_CHECK(child.position(child_position) == ErrorCode::SUCCESS &&
@@ -65,10 +66,21 @@ int main() {
     VF_CHECK(child.position(child_position) == ErrorCode::SUCCESS &&
              child_position.x == parent_size.width - 35);
     VF_CHECK(window.clear_layout(parent) == ErrorCode::SUCCESS);
-    VF_CHECK(parent.set_size({100, 40}) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.set_size({300, 40}) == ErrorCode::SUCCESS);
+    child_layout.left = layout_pixels(100.0f);
+    child_layout.right = layout_pixels(100.0f);
+    child_layout.width = layout_auto();
+    VF_CHECK(window.set_layout(child, child_layout) == ErrorCode::SUCCESS);
+    VF_CHECK(child.size(child_size) == ErrorCode::SUCCESS &&
+             child_size.width == 100);
+    VF_CHECK(parent.set_size({150, 40}) == ErrorCode::SUCCESS);
+    VF_CHECK(window.relayout() == ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(child.size(child_size) == ErrorCode::SUCCESS &&
+             child_size.width == 100);
+    VF_CHECK(window.clear_layout(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.set_size(700, 500) == ErrorCode::SUCCESS);
     VF_CHECK(parent.size(parent_size) == ErrorCode::SUCCESS &&
-             parent_size.width == 100 && parent_size.height == 40);
+             parent_size.width == 150 && parent_size.height == 40);
     VF_CHECK(window.detach(parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.detach(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);
