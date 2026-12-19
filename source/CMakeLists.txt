@@ -2,6 +2,7 @@
 
 add_subdirectory(error)
 add_subdirectory(drawing)
+add_subdirectory(layout)
 add_subdirectory(control)
 add_subdirectory(main_windows)
 add_subdirectory(button)

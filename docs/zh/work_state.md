@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W42，加入嵌套控件挂载
+- **工作单元** — W43，建立与平台无关的布局契约
 - **分支** — `feature/continuous-development`
-- **基线提交** — `7b1a796 Test observation control replacement recovery`
-- **状态** — MainWindows 现在支持把控件挂载到已挂载父控件下，发布父级身份，并在子控件仍挂载时保护父控件不被卸载。
+- **基准提交** — `42d0990 Add nested control attachment`
+- **状态** — 新的 `view_ferry::layout` 模块根据像素、百分比、拉伸和边距锚点规则确定性地计算子矩形，当前没有渲染器和窗口线程依赖。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -128,12 +128,13 @@
 本次检查环境如下：
 
 - 操作系统 — Windows
-- 构建预设 — `debug`、`release`
-- 生成器 — Ninja
-- 结果 — 每个预设的 26 个测试全部通过
-- 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
+- 构建预设 — `debug` 和 `release`
+- 构建器 — Ninja
+- 结果 — Debug 和 release 预设各有 27 个测试，全部通过
+- 命令 — `cmake --preset debug` 、`cmake --build --preset debug` 、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
-检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
+检查覆盖当前注册的 drawing、layout、control、main_windows、button、observation 和 C++11/C++17 工具链测试。交互式示例、跨平台行为和未来的远程功能仍未验证。
+
 
 ## 已知限制
 
@@ -144,13 +145,13 @@
 - 几何测试运行在主 Win32 后端和当前显示器拓扑上。DPI 感知选择和跨会话恢复位置仍待处理。
 - 当前顶级窗口提供标题、基础位置／尺寸访问、原生关闭通知和当前虚拟桌面放置，TextEdit 提供逻辑文本值、基础 Windows 文本呈现、最小键盘编辑、焦点光标呈现、视觉选区、水平滚动、撤销和重做、Windows 剪贴板命令和基础 IME 组合。候选窗口定位、IME 属性、DPI 行为、字体度量、历史上限和位置恢复仍待处理。
 - 完整布局、远程状态同步、远程操作和 agent 接入仍在路线图中。基础父子挂载、快照交接、进程内窗口身份、跨窗口隔离和替换恢复已经可用。当前字节数只是规划测量，不构成线路兼容承诺。
-- 当前 MainWindows 快照使用观察模块默认的窗口身份 `1`。在接入传输前仍需为多个顶级窗口分配唯一身份。
 - 观察历史在运行时生命周期内无限保留。所有控件都会发布几何和启用状态，内置 Button 与 TextEdit 还会发布已提交文本。用户动作还不会自动发布到观察流。
 - 本工作单元没有测试过的编译器或平台不作兼容性承诺。
 
+- 布局解析器还没有接入 Control 或 MainWindows。后续单元需要明确布局计算时机，以及在所属 UI 线程上报告失败的方式。
 ## 下一工作单元
 
-W42 后停止，准备压缩上下文。下一工作单元单独处理布局契约。
+W43 已完成。下一工作单元将在不改变现有直接几何 API 的前提下，把计算出的矩形接入 Control 和 MainWindows。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 
