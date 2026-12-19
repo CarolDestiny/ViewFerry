@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_OBSERVATION_HPP_
+#define VIEW_FERRY_OBSERVATION_HPP_
+
+#include <cstdint>
+#include <string>
+#include <vector>
+#include <view_ferry/error.hpp>
+
+namespace view_ferry {
+    using ObservationIdentity = std::uint64_t;
+    using ObservationRevision = std::uint64_t;
+
+    constexpr ObservationIdentity OBSERVATION_ROOT = 0;
+
+    enum class ObservationChangeKind {
+        ADD,
+        REMOVE,
+        PROPERTY,
+        ACTION,
+    };
+
+    struct ObservationProperty {
+        std::string name;
+        std::string value;
+    };
+
+    struct ObservationControl {
+        ObservationIdentity identity = 0;
+        ObservationIdentity parent = OBSERVATION_ROOT;
+        std::string type;
+        std::vector<ObservationProperty> properties;
+    };
+
+    struct ObservationSnapshot {
+        ObservationIdentity window = 1;
+        ObservationRevision revision = 0;
+        std::vector<ObservationControl> controls;
+    };
+
+    struct ObservationChange {
+        ObservationRevision revision = 0;
+        ObservationChangeKind kind = ObservationChangeKind::PROPERTY;
+        ObservationIdentity identity = 0;
+        ObservationIdentity parent = OBSERVATION_ROOT;
+        std::string type;
+        std::string property_name;
+        std::string property_value;
+        std::string action;
+    };
+
+    class ObservationHost {
+    public:
+        ObservationHost() noexcept;
+        ~ObservationHost() noexcept;
+
+        ObservationHost(const ObservationHost&) = delete;
+        ObservationHost& operator=(const ObservationHost&) = delete;
+        ObservationHost(ObservationHost&&) = delete;
+        ObservationHost& operator=(ObservationHost&&) = delete;
+
+        ErrorCode attach(ObservationIdentity parent, const std::string& type,
+                         ObservationIdentity& identity,
+                         ObservationChange& change) noexcept;
+        ErrorCode detach(ObservationIdentity identity,
+                         ObservationChange& change) noexcept;
+        ErrorCode set_property(ObservationIdentity identity,
+                               const std::string& name,
+                               const std::string& value,
+                               ObservationChange& change) noexcept;
+        ErrorCode record_action(ObservationIdentity identity,
+                                const std::string& action,
+                                ObservationChange& change) noexcept;
+        ErrorCode snapshot(ObservationSnapshot& result) const noexcept;
+        ObservationRevision revision() const noexcept;
+
+    private:
+        struct Impl;
+        Impl* impl_;
+    };
+
+    class ObservationReplica {
+    public:
+        ObservationReplica() noexcept;
+        ~ObservationReplica() noexcept;
+
+        ObservationReplica(const ObservationReplica&) = delete;
+        ObservationReplica& operator=(const ObservationReplica&) = delete;
+        ObservationReplica(ObservationReplica&&) = delete;
+        ObservationReplica& operator=(ObservationReplica&&) = delete;
+
+        ErrorCode apply_snapshot(const ObservationSnapshot& snapshot) noexcept;
+        ErrorCode apply_change(const ObservationChange& change) noexcept;
+        ErrorCode snapshot(ObservationSnapshot& result) const noexcept;
+        ObservationRevision revision() const noexcept;
+
+    private:
+        struct Impl;
+        Impl* impl_;
+    };
+}  // namespace view_ferry
+
+#endif  // VIEW_FERRY_OBSERVATION_HPP_

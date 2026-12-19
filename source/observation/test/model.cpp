@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <cstdio>
+#include <string>
+#include <view_ferry/observation.hpp>
+
+#define VF_CHECK(expression)                                              \
+    do {                                                                  \
+        if (!(expression)) {                                              \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #expression); \
+            return 1;                                                     \
+        }                                                                 \
+    } while (false)
+
+namespace {
+    const view_ferry::ObservationControl* find_control(
+        const view_ferry::ObservationSnapshot& snapshot,
+        view_ferry::ObservationIdentity identity) {
+        for (const auto& control : snapshot.controls) {
+            if (control.identity == identity) {
+                return &control;
+            }
+        }
+        return nullptr;
+    }
+}  // namespace
+
+int main() {
+    using namespace view_ferry;
+    ObservationHost host;
+    ObservationReplica replica;
+    ObservationSnapshot snapshot;
+    ObservationChange change;
+    ObservationIdentity field = 0;
+    ObservationIdentity button = 0;
+
+    VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS &&
+             snapshot.revision == 0 && snapshot.controls.empty());
+    VF_CHECK(host.attach(OBSERVATION_ROOT, "text_edit", field, change) ==
+                 ErrorCode::SUCCESS &&
+             change.kind == ObservationChangeKind::ADD &&
+             change.identity == field && change.revision == 1);
+    VF_CHECK(host.attach(field, "button", button, change) ==
+                 ErrorCode::SUCCESS &&
+             change.parent == field && change.revision == 2);
+    VF_CHECK(host.set_property(field, "text", "hello", change) ==
+                 ErrorCode::SUCCESS &&
+             change.revision == 3 && change.property_name == "text");
+    VF_CHECK(
+        host.record_action(button, "click", change) == ErrorCode::SUCCESS &&
+        change.revision == 4 && change.kind == ObservationChangeKind::ACTION);
+    VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS &&
+             snapshot.revision == 4 && snapshot.controls.size() == 2);
+    VF_CHECK(replica.apply_snapshot(snapshot) == ErrorCode::SUCCESS &&
+             replica.revision() == 4);
+
+    VF_CHECK(host.set_property(field, "text", "world", change) ==
+                 ErrorCode::SUCCESS &&
+             change.revision == 5);
+    VF_CHECK(replica.apply_change(change) == ErrorCode::SUCCESS &&
+             replica.revision() == 5);
+    VF_CHECK(replica.apply_change(change) == ErrorCode::SUCCESS &&
+             replica.revision() == 5);
+    VF_CHECK(replica.snapshot(snapshot) == ErrorCode::SUCCESS);
+    const auto* field_state = find_control(snapshot, field);
+    VF_CHECK(field_state != nullptr && field_state->properties.size() == 1 &&
+             field_state->properties[0].value == "world");
+
+    ObservationChange gap = change;
+    gap.revision += 2;
+    VF_CHECK(replica.apply_change(gap) == ErrorCode::INVALID_STATE &&
+             replica.revision() == 5);
+    VF_CHECK(host.detach(field, change) == ErrorCode::SUCCESS &&
+             change.revision == 6);
+    VF_CHECK(replica.apply_change(change) == ErrorCode::SUCCESS &&
+             replica.revision() == 6);
+    VF_CHECK(replica.snapshot(snapshot) == ErrorCode::SUCCESS &&
+             snapshot.controls.empty());
+    VF_CHECK(host.attach(99, "invalid", field, change) ==
+             ErrorCode::INVALID_ARGUMENT);
+    return 0;
+}

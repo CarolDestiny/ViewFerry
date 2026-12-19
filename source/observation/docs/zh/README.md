@@ -1,0 +1,27 @@
+# Observation 接口
+
+[English](../README.md) · **简体中文**
+
+`view_ferry::ObservationHost` 是与平台无关的进程内窗口状态源。`view_ferry::ObservationReplica` 应用快照和连续变化，不调用业务回调。
+
+| 头文件 | 命名空间 | CMake 目标 |
+| --- | --- | --- |
+| [`<view_ferry/observation.hpp>`](../../include/view_ferry/observation.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+
+## 模型
+
+每次挂载获得主机分配的 `ObservationIdentity`。`OBSERVATION_ROOT` 表示顶级父级。主机对每次接受的新增、移除、属性变化或动作记录递增 `ObservationRevision`。
+
+`ObservationSnapshot` 包含某个版本的完整控件列表。`ObservationChange` 描述一次已提交的变化。动作记录与业务逻辑随后可能产生的属性变化分开保存。
+
+`ObservationReplica::apply_snapshot()` 替换本地状态，并接受快照之后的下一个版本。`apply_change()` 只接受下一个连续版本。已经处理过的旧版本会被忽略。缺口、未知目标、重复身份或无效父级返回 `INVALID_STATE`，并保持副本不变。
+
+模块只保存逻辑身份和值，不保存指针、HWND、设备资源或回调。它是进程内模型，不决定线上编码或传输方式。
+
+## 错误和所有权
+
+所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。
+
+## 验证
+
+[`test/model.cpp`](../../test/model.cpp) 覆盖挂载身份、树快照、属性和动作变化、移除、连续版本检查、重复版本处理，以及版本缺口后的快照恢复。

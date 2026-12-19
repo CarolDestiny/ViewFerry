@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <algorithm>
+#include <limits>
+#include <new>
+#include <utility>
+#include <view_ferry/observation.hpp>
+
+namespace view_ferry {
+    namespace {
+        bool has_control(const std::vector<ObservationControl>& controls,
+                         ObservationIdentity identity) noexcept {
+            for (const auto& control : controls) {
+                if (control.identity == identity) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        ObservationControl* find_control(
+            std::vector<ObservationControl>& controls,
+            ObservationIdentity identity) noexcept {
+            for (auto& control : controls) {
+                if (control.identity == identity) {
+                    return &control;
+                }
+            }
+            return nullptr;
+        }
+
+        const ObservationControl* find_control(
+            const std::vector<ObservationControl>& controls,
+            ObservationIdentity identity) noexcept {
+            for (const auto& control : controls) {
+                if (control.identity == identity) {
+                    return &control;
+                }
+            }
+            return nullptr;
+        }
+
+        bool is_descendant(const std::vector<ObservationControl>& controls,
+                           ObservationIdentity identity,
+                           ObservationIdentity ancestor) noexcept {
+            const auto* control = find_control(controls, identity);
+            while (control && control->parent != OBSERVATION_ROOT) {
+                if (control->parent == ancestor) {
+                    return true;
+                }
+                control = find_control(controls, control->parent);
+            }
+            return false;
+        }
+
+        void erase_subtree(std::vector<ObservationControl>& controls,
+                           ObservationIdentity identity) noexcept {
+            for (std::size_t index = 0; index < controls.size();) {
+                if (controls[index].identity == identity ||
+                    is_descendant(controls, controls[index].identity,
+                                  identity)) {
+                    controls.erase(controls.begin() + index);
+                } else {
+                    ++index;
+                }
+            }
+        }
+
+        bool valid_snapshot(const ObservationSnapshot& snapshot) noexcept {
+            for (std::size_t i = 0; i < snapshot.controls.size(); ++i) {
+                const auto& control = snapshot.controls[i];
+                if (control.identity == OBSERVATION_ROOT ||
+                    control.type.empty() ||
+                    (control.parent != OBSERVATION_ROOT &&
+                     !has_control(snapshot.controls, control.parent))) {
+                    return false;
+                }
+                for (std::size_t j = 0; j < i; ++j) {
+                    if (snapshot.controls[j].identity == control.identity) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        bool next_revision(ObservationRevision current,
+                           ObservationRevision& result) noexcept {
+            if (current == (std::numeric_limits<ObservationRevision>::max)()) {
+                return false;
+            }
+            result = current + 1;
+            return true;
+        }
+    }  // namespace
+
+    struct ObservationHost::Impl {
+        ObservationIdentity next_identity = 1;
+        ObservationRevision current_revision = 0;
+        std::vector<ObservationControl> controls;
+    };
+
+    ObservationHost::ObservationHost() noexcept
+        : impl_(new (std::nothrow) Impl) {}
+
+    ObservationHost::~ObservationHost() noexcept { delete impl_; }
+
+    ErrorCode ObservationHost::attach(ObservationIdentity parent,
+                                      const std::string& type,
+                                      ObservationIdentity& identity,
+                                      ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (type.empty() ||
+            (parent != OBSERVATION_ROOT &&
+             !has_control(impl_->controls, parent)) ||
+            impl_->next_identity == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationControl control;
+        ObservationChange next;
+        try {
+            control.identity = impl_->next_identity;
+            control.parent = parent;
+            control.type = type;
+            next.kind = ObservationChangeKind::ADD;
+            next.identity = control.identity;
+            next.parent = parent;
+            next.type = type;
+            impl_->controls.push_back(std::move(control));
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        ObservationRevision revision = 0;
+        if (!next_revision(impl_->current_revision, revision)) {
+            impl_->controls.pop_back();
+            return ErrorCode::INVALID_STATE;
+        }
+        impl_->current_revision = revision;
+        next.revision = revision;
+        identity = next.identity;
+        change = std::move(next);
+        ++impl_->next_identity;
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationHost::detach(ObservationIdentity identity,
+                                      ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (identity == OBSERVATION_ROOT ||
+            !has_control(impl_->controls, identity)) {
+            return ErrorCode::INVALID_STATE;
+        }
+        ObservationChange next;
+        next.kind = ObservationChangeKind::REMOVE;
+        next.identity = identity;
+        ObservationRevision revision = 0;
+        if (!next_revision(impl_->current_revision, revision)) {
+            return ErrorCode::INVALID_STATE;
+        }
+        erase_subtree(impl_->controls, identity);
+        impl_->current_revision = revision;
+        next.revision = revision;
+        change = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationHost::set_property(
+        ObservationIdentity identity, const std::string& name,
+        const std::string& value, ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        auto* control = find_control(impl_->controls, identity);
+        if (!control || name.empty()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationChange next;
+        try {
+            next.kind = ObservationChangeKind::PROPERTY;
+            next.identity = identity;
+            next.property_name = name;
+            next.property_value = value;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        try {
+            for (auto& property : control->properties) {
+                if (property.name == name) {
+                    property.value = value;
+                    goto committed;
+                }
+            }
+            control->properties.push_back({name, value});
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    committed:
+        ObservationRevision revision = 0;
+        if (!next_revision(impl_->current_revision, revision)) {
+            return ErrorCode::INVALID_STATE;
+        }
+        impl_->current_revision = revision;
+        next.revision = revision;
+        change = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationHost::record_action(
+        ObservationIdentity identity, const std::string& action,
+        ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (action.empty() || !has_control(impl_->controls, identity)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        ObservationChange next;
+        try {
+            next.kind = ObservationChangeKind::ACTION;
+            next.identity = identity;
+            next.action = action;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        ObservationRevision revision = 0;
+        if (!next_revision(impl_->current_revision, revision)) {
+            return ErrorCode::INVALID_STATE;
+        }
+        impl_->current_revision = revision;
+        next.revision = revision;
+        change = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationHost::snapshot(
+        ObservationSnapshot& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        ObservationSnapshot next;
+        try {
+            next.revision = impl_->current_revision;
+            next.controls = impl_->controls;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        result = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ObservationRevision ObservationHost::revision() const noexcept {
+        return impl_ ? impl_->current_revision : 0;
+    }
+
+    struct ObservationReplica::Impl {
+        ObservationSnapshot state;
+    };
+
+    ObservationReplica::ObservationReplica() noexcept
+        : impl_(new (std::nothrow) Impl) {}
+
+    ObservationReplica::~ObservationReplica() noexcept { delete impl_; }
+
+    ErrorCode ObservationReplica::apply_snapshot(
+        const ObservationSnapshot& snapshot) noexcept {
+        if (!impl_ || !valid_snapshot(snapshot)) {
+            return impl_ ? ErrorCode::INVALID_ARGUMENT
+                         : ErrorCode::OUT_OF_MEMORY;
+        }
+        ObservationSnapshot next;
+        try {
+            next = snapshot;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        impl_->state = std::move(next);
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationReplica::apply_change(
+        const ObservationChange& change) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (change.revision <= impl_->state.revision) {
+            return ErrorCode::SUCCESS;
+        }
+        if (change.revision != impl_->state.revision + 1 ||
+            change.identity == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (change.kind == ObservationChangeKind::ADD) {
+            if (change.type.empty() ||
+                (change.parent != OBSERVATION_ROOT &&
+                 !has_control(impl_->state.controls, change.parent)) ||
+                has_control(impl_->state.controls, change.identity)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            try {
+                impl_->state.controls.push_back(
+                    {change.identity, change.parent, change.type, {}});
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        } else if (change.kind == ObservationChangeKind::REMOVE) {
+            if (!has_control(impl_->state.controls, change.identity)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            erase_subtree(impl_->state.controls, change.identity);
+        } else if (change.kind == ObservationChangeKind::PROPERTY) {
+            auto* control =
+                find_control(impl_->state.controls, change.identity);
+            if (!control || change.property_name.empty()) {
+                return ErrorCode::INVALID_STATE;
+            }
+            try {
+                for (auto& property : control->properties) {
+                    if (property.name == change.property_name) {
+                        property.value = change.property_value;
+                        goto property_committed;
+                    }
+                }
+                control->properties.push_back(
+                    {change.property_name, change.property_value});
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        property_committed:;
+        } else {
+            if (change.action.empty() ||
+                !has_control(impl_->state.controls, change.identity)) {
+                return ErrorCode::INVALID_STATE;
+            }
+        }
+        impl_->state.revision = change.revision;
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationReplica::snapshot(
+        ObservationSnapshot& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        try {
+            result = impl_->state;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    ObservationRevision ObservationReplica::revision() const noexcept {
+        return impl_ ? impl_->state.revision : 0;
+    }
+}  // namespace view_ferry
