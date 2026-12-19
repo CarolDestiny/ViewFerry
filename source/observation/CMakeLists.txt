@@ -28,6 +28,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::observation)
     add_test(NAME observation.payload_sizes COMMAND vf_observation_payload_sizes_test)
 
+    add_executable(vf_observation_bandwidth_fixture_test
+        test/bandwidth_fixture.cpp)
+    target_link_libraries(vf_observation_bandwidth_fixture_test
+        PRIVATE ViewFerry::observation)
+    add_test(NAME observation.bandwidth_fixture
+        COMMAND vf_observation_bandwidth_fixture_test)
+
     add_executable(vf_observation_wire_test test/wire.cpp)
     target_link_libraries(vf_observation_wire_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.wire COMMAND vf_observation_wire_test)

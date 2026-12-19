@@ -78,7 +78,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Define a transport-independent host/viewer session boundary around snapshots and changes, including reconnect recovery and unsupported-control placeholders.
 - [x] Add a transport-independent session decision model for snapshot, change-stream, and rejection selection.
 - [x] Evaluate viewer control capabilities by logical identity while preserving original types and properties for unsupported placeholders.
-- [x] Record the encoded size of a minimal snapshot and one property change through the observation wire envelope.
+- [x] Record the encoded size of a deterministic minimal snapshot and one property change through the observation wire envelope, separating payload bytes from the complete frame.
 - [x] Exercise one host publisher subscription handoff, replay consecutive changes to a viewer replica, and recover a replica after a dropped change with a fresh snapshot.
 - [x] Define a transport-independent sharing policy, visible-control filtering, and read-only action permission decision.
 - [x] Reject a filtered change batch when a hidden revision would create a gap, requiring a fresh filtered snapshot.

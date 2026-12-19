@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W74，配对订阅快照和游标
+- **工作单元** — W75，确定性的观察带宽测量夹具
 - **分支** — `feature/continuous-development`
-- **基准提交** — `008a940 Serialize concurrent observation replica access`
-- **状态** — 过滤订阅现在有并发回归测试，证明主机持续更新时快照版本和游标仍然配对。
+- **基准提交** — `7e378a8 Verify concurrent subscription cursor pairing`
+- **状态** — 一个按钮线路夹具现在分别报告最小快照和一次属性变化的编码载荷字节数与完整帧字节数。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -147,14 +147,16 @@
 本次检查环境如下：
 
 - 操作系统 — Windows 和 WSL2 下的 Ubuntu 24.04
-- 构建预设 — `debug`、`release` 和 `linux-debug`
+- 构建预设 — `debug`、`release`、`linux-debug` 和 `linux-release`
 - 构建器 — Ninja
-- 结果 — Windows Debug 和 release 预设各有 28 个测试，全部通过。Linux
-  Debug 和 release 预设各有 11 个测试，全部通过。
-- 命令 — `cmake --preset debug`、`cmake --build --preset debug`、
+- 结果 — Windows Debug 和 Release 预设各有 35 个测试，全部通过。Linux
+  Debug 和 Release 预设各有 18 个测试，全部通过。
+- 命令 — `cmake --build --preset debug --parallel 4`、
   `ctest --preset debug --output-on-failure` 及对应的 `release` 命令，
-  以及 WSL 中的 `cmake --preset linux-debug`、`cmake --build --preset linux-debug`、
-  `ctest --preset linux-debug --output-on-failure`
+  以及 WSL 中的 `cmake --build build/linux-debug --parallel 4`、
+  `ctest --test-dir build/linux-debug --output-on-failure`，再对
+  `build/linux-release` 重复同样命令。还直接运行了 Windows Debug 和 Linux
+  Debug 的夹具可执行文件，并输出文档中的尺寸。
 
 检查覆盖当前注册的 drawing、layout、control、main_windows、button、observation 和 C++11/C++17 工具链测试。交互式示例、跨平台行为和未来的远程功能仍未验证。
 
@@ -285,10 +287,21 @@
 - Windows Release 完整注册测试通过 34/34。
 - Linux Debug 完整注册测试通过 17/17。
 - Linux Release 完整注册测试通过 17/17。
+- 增加 `observation.bandwidth_fixture`，使用一个 `button` 控件和一个
+  `text=Save` 属性。夹具编码初始快照，把属性改为 `Save now`，再读取固定帧头报告载荷尺寸。
+- 最小快照为 50 字节载荷、78 字节完整帧。属性变化为 29 字节载荷、57 字节完整帧。
+  28 字节的 ViewFerry 帧头只计入完整帧这一列。
+- 保留原有逻辑统计测试，作为状态形状基线。两份测试都不测量 TCP、TLS、压缩、校验和、握手或其他网络实现开销。
+- 增加双语测量文档，并从观察模块页面建立链接。
+- 本单元只测量有效的确定性帧。无效输入路径仍由 `observation.wire` 覆盖。
+- Windows Debug 完整注册测试通过 35/35。
+- Windows Release 完整注册测试通过 35/35。
+- Linux Debug 完整注册测试通过 18/18。
+- Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W74 验证了主机并发更新时订阅输出仍然配对。下一单元应定义并测试第一份明确的带宽测量 fixture，
-分别记录最小快照和一个属性变化的编码尺寸，并把编码尺寸与传输开销分开。
+W75 记录了最小快照和一次属性变化的确定性编码尺寸基线。下一单元应测量一段连续的重复属性更新，
+在不声称网络速率的前提下比较固定快照成本和单次变化成本。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

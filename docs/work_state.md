@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W74, pair subscription snapshots and cursors
+- **Work unit** — W75, deterministic observation bandwidth fixture
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `008a940 Serialize concurrent observation replica access`
-- **Status** — Filtered subscription now has a concurrent regression proving its snapshot revision and cursor remain paired while host updates continue.
+- **Base commit** — `7e378a8 Verify concurrent subscription cursor pairing`
+- **Status** — A one-button wire fixture now reports encoded payload bytes separately from complete frame bytes for a minimal snapshot and one property change.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -152,15 +152,16 @@ This page is the recovery point for continuous development. Update it at the end
 Environment details for this check:
 
 - OS — Windows and Ubuntu 24.04 under WSL2
-- Build presets — `debug`, `release`, and `linux-debug`
+- Build presets — `debug`, `release`, `linux-debug`, and `linux-release`
 - Generator — Ninja
-- Result — 28 of 28 tests passed in both Windows Debug and Release presets. 11
-  of 11 tests passed in both Linux Debug and Release presets.
-- Commands — `cmake --preset debug`, `cmake --build --preset debug`,
+- Result — 35 of 35 tests passed in both Windows Debug and Release presets. 18
+  of 18 tests passed in both Linux Debug and Release presets.
+- Commands — `cmake --build --preset debug --parallel 4`,
   `ctest --preset debug --output-on-failure`, the corresponding `release`
-  commands, and under WSL `cmake --preset linux-debug`,
-  `cmake --build --preset linux-debug`, and `ctest --preset linux-debug
-  --output-on-failure`
+  commands, and under WSL `cmake --build build/linux-debug --parallel 4`,
+  `ctest --test-dir build/linux-debug --output-on-failure`, with the same
+  commands for `build/linux-release`. The fixture executable was also run
+  directly in Windows Debug and Linux Debug and printed the documented values.
 
 The check covers the drawing, layout, control, main window, button, observation, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos, platform portability, or future remote behavior.
 
@@ -380,12 +381,30 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 34/34 registered tests.
 - Linux Debug passed 17/17 registered tests.
 - Linux Release passed 17/17 registered tests.
+- Added `observation.bandwidth_fixture` with one `button` control and one
+  `text=Save` property. It encodes the initial snapshot, changes the property
+  to `Save now`, and reads the fixed frame header to report payload size.
+- The fixture records 50 payload bytes and 78 complete frame bytes for the
+  minimal snapshot. The property change records 29 payload bytes and 57
+  complete frame bytes. The 28-byte ViewFerry frame header is included only in
+  the complete-frame column.
+- Kept the older logical accounting test as a separate model-shape baseline.
+  Neither test measures TCP, TLS, compression, checksums, handshakes, or other
+  transport implementation overhead.
+- Added bilingual measurement documentation and linked it from the observation
+  module pages.
+- The fixture's invalid-input paths remain covered by `observation.wire`; this
+  work unit intentionally measures only valid deterministic frames.
+- Windows Debug passed 35/35 registered tests.
+- Windows Release passed 35/35 registered tests.
+- Linux Debug passed 18/18 registered tests.
+- Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W74 verifies that subscription outputs remain paired under concurrent host
-updates. The next unit should define and test the first explicit bandwidth
-measurement fixture for a minimal snapshot and one property change, keeping
-encoding size separate from transport overhead.
+W75 records a deterministic encoded-size baseline for a minimal snapshot and
+one property change. The next unit should measure a short sequence of repeated
+property updates so the fixed snapshot cost and per-change cost can be compared
+without claiming a network traffic rate.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

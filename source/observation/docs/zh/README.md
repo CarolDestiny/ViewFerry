@@ -29,6 +29,8 @@
 
 第一版传输边界记录在[观察线路封装](../../../docs/protocol/zh/observation_wire.md)中。[观察会话边界](../../../docs/protocol/zh/observation_session.md)说明主机／观察者握手、重连决定和不支持控件策略。这些文档定义带版本的帧头和会话规则，不为该模块加入传输依赖。
 
+可复现的尺寸基线记录在[观察载荷测量](../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
+
 `observation_wire_decode_header()` 会校验固定帧头，并在失败时保持输出不变。`observation_wire_validate_frame()` 还会检查声明的完整载荷是否存在。两个函数都会拒绝错误 Magic、版本、类型、保留标志、根窗口身份和超过 16 MiB 的载荷。空初始快照仍允许使用版本零。
 
 `observation_wire_decode_snapshot()` 和 `observation_wire_decode_change()` 会在替换输出对象前校验帧类型、UTF-8 字符串、字段边界、身份和快照关系。它们不会调用业务回调。版本零只允许作为空快照开始，变化帧使用版本零时会被拒绝。

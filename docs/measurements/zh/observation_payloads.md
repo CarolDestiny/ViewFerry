@@ -20,4 +20,15 @@
 | 一条属性变化 `text=Save now` | 37 |
 | 一条动作变化 `click` | 26 |
 
-[`source/observation/test/payload_sizes.cpp`](../../../source/observation/test/payload_sizes.cpp) 会在 Debug 和 Release 测试套件中计算并断言这些值。未来传输工作需要把编码后的载荷和实际网络流量分开测量。
+[`source/observation/test/payload_sizes.cpp`](../../../source/observation/test/payload_sizes.cpp) 会在 Debug 和 Release 测试套件中计算并断言这些逻辑值。它们只用于比较状态形状，和下面的线路测量分开。
+
+## 确定性的线路夹具
+
+第一份线路夹具使用一个只有 `text=Save` 属性的 `button` 控件，然后把该属性改成 `Save now`。编码器分别报告载荷和完整的第一版帧。完整帧额外包含固定的 28 字节观察帧头。
+
+| 编码项目 | 载荷字节数 | 完整帧字节数 |
+| --- | ---: | ---: |
+| 最小快照 | 50 | 78 |
+| 一条属性变化 `text=Save now` | 29 | 57 |
+
+夹具位于 [`source/observation/test/bandwidth_fixture.cpp`](../../../source/observation/test/bandwidth_fixture.cpp)，每个构建预设都会运行 `observation.bandwidth_fixture`。完整帧一列包含 ViewFerry 线路帧头，但不包含传输封装、压缩、加密、校验和、连接握手以及具体网络实现的额外开销。

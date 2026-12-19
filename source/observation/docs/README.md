@@ -26,6 +26,8 @@ The module stores logical identities and values only. It does not store pointers
 
 The first transport boundary is described in the [observation wire envelope](../../../docs/protocol/observation_wire.md). The host/viewer handshake, reconnect decision, and unsupported-control policy are described in the [observation session boundary](../../../docs/protocol/observation_session.md). These documents define versioned frame and session rules without adding transport dependencies to this module.
 
+The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
+
 `observation_wire_decode_header()` validates the fixed header and leaves its output unchanged on failure. `observation_wire_validate_frame()` additionally checks that the complete declared payload is present. Both functions reject invalid magic, version, kind, reserved flags, root window identities, and payloads over 16 MiB. Revision zero remains valid for an empty initial snapshot.
 
 `observation_wire_decode_snapshot()` and `observation_wire_decode_change()` validate the declared frame kind, UTF-8 strings, field boundaries, identities, and snapshot relationships before replacing their output objects. They do not invoke application callbacks. A change frame with revision zero is rejected because only an empty snapshot may start at that revision.

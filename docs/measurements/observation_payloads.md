@@ -20,4 +20,15 @@ The baseline is one `button` control with the initial properties `x=0`, `y=0`, `
 | One property change `text=Save now` | 37 |
 | One action change `click` | 26 |
 
-The executable [`source/observation/test/payload_sizes.cpp`](../source/observation/test/payload_sizes.cpp) calculates and asserts these values in both Debug and Release test suites. Future transport work must measure the encoded payload and actual traffic separately.
+The executable [`source/observation/test/payload_sizes.cpp`](../../source/observation/test/payload_sizes.cpp) calculates and asserts these logical values in both Debug and Release test suites. They remain a shape comparison and are separate from the wire measurements below.
+
+## Deterministic wire fixture
+
+The first wire fixture uses one `button` control with one `text=Save` property. It then changes that property to `Save now`. The encoder reports the payload separately from the complete version 1 frame, which adds the fixed 28-byte observation header.
+
+| Encoded item | Payload bytes | Complete frame bytes |
+| --- | ---: | ---: |
+| Minimal snapshot | 50 | 78 |
+| One property change `text=Save now` | 29 | 57 |
+
+The fixture is [`source/observation/test/bandwidth_fixture.cpp`](../../source/observation/test/bandwidth_fixture.cpp) and runs as `observation.bandwidth_fixture` in every build preset. These numbers include the ViewFerry wire header in the frame column. They exclude transport framing, compression, encryption, checksums, connection handshakes, and any network implementation overhead.
