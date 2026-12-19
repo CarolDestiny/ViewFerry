@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W26, verify shutdown callback safety
+- **Work unit** — W27, define in-process observation semantics
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `213c75f Add typed text edit button example`
-- **Status** — Button callbacks now have an explicit tested boundary during owner shutdown. A synchronous close request from an active callback returns `INVALID_STATE`, and the runtime remains destructible.
+- **Base commit** — `0b637d3 Verify button shutdown callback safety`
+- **Status** — The design now defines host-assigned control identities, monotonic window revisions, snapshot contents, subscription ordering, and resynchronization rules for an in-process observer.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -64,6 +64,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `view_ferry_text_edit_button_demo`, which demonstrates the same typed composition pattern in a small application.
 - Added `button.shutdown_callback`. It invokes a button callback, attempts to close the active owner from that callback, verifies the request is rejected with `INVALID_STATE`, and then destructs the runtime successfully.
 - Documented the active-callback shutdown boundary in the Button API pages.
+- Added an observation contract to the English and Chinese design documents. It separates user actions from resulting property changes, excludes pointers and HWND values, and requires a snapshot plus consecutive revisions during subscription.
 
 ## Verification
 
@@ -85,12 +86,12 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, control identity and snapshot state, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Layout, the in-memory observer implementation, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Define control identity and snapshot revision semantics for in-process observation.
+Implement the first in-memory observer model and its snapshot/change tests.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

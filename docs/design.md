@@ -112,6 +112,17 @@ Connect an in-memory observer. Give it the full window state at a known revision
 
 Give each attachment a distinct identity. Snapshots capture tree relationships, control types, and shareable properties. Record additions, removals, property changes, and resource references. Keep memory addresses and HWND values out of remote identities.
 
+The first observation contract uses a host-assigned 64-bit attachment identity and a monotonic 64-bit window revision.
+
+- An attachment receives its identity when it is attached to a window. The host does not reuse that identity during the lifetime of the process, even if the control is detached and another control takes its place.
+- A snapshot contains the window identity, its revision, each control identity, parent identity, control type, and explicitly shareable properties. It excludes pointers, HWND values, device resources, and private application fields.
+- A state change carries the revision at which the host committed it, the target control identity, a change kind, and the changed property data. Addition and removal records include the relevant tree relationship. User actions are recorded separately from the value changes they produce.
+- Subscription setup runs on the host's serialized window command path. The host captures a snapshot at revision `R`, registers the observer, and then sends every change with a revision greater than `R`. Changes that occur during setup are queued before the subscription is reported ready.
+- An observer applies only the next expected revision. A missing revision, a host restart, or an unknown control identity requires a fresh snapshot. A repeated revision is ignored after the first accepted application.
+- Replaying a snapshot or a property change updates observer state only. It never calls the host application callback, emits a second user action, or reuses a native window handle.
+
+This contract is an internal design target for the first in-memory observer. It does not yet expose a public wire format or transport API. The implementation should measure snapshot size, one-property change size, action record size, and resynchronization cost before choosing an encoding.
+
 ### Connect remote clients
 
 1. The host publishes a snapshot at a known revision and streams all changes after it, including changes that occur during connection.
