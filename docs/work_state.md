@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W35, specify the observation wire envelope
+- **Work unit** — W36, validate the observation wire envelope
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a3899ac Measure observation payload baselines`
-- **Status** — The first versioned observation frame boundary is documented without adding transport dependencies or changing the in-process logical model.
+- **Base commit** — `322a71f Specify observation wire envelope`
+- **Status** — The observation module now validates the version 1 fixed frame header and declared payload length without adding a transport dependency.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -98,6 +98,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Defined UTF-8 length-prefixed payload fields, snapshot and change layouts, a 16 MiB default frame limit, and malformed-frame rejection rules.
 - Kept compression, authentication, encryption, transport multiplexing, and session permissions outside the logical observation module.
 - Linked the protocol note from the observation and design documentation in both languages.
+- Added `<view_ferry/observation_wire.hpp>` with fixed header constants, frame kinds, and header metadata.
+- Added `observation_wire_decode_header()` and `observation_wire_validate_frame()` with unchanged outputs on failure.
+- Added `observation.wire` for valid frames, reserved flags, truncation, bad magic, payload limits, and revision handling.
+- Kept revision zero valid for an empty initial snapshot while rejecting the root window identity.
 
 ## Verification
 
@@ -106,7 +110,7 @@ Environment details for this check:
 - OS — Windows
 - Build presets — `debug`, `release`
 - Generator — Ninja
-- Result — 23 of 23 tests passed in each preset
+- Result — 24 of 24 tests passed in each preset
 - Commands — `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug --output-on-failure`, and the corresponding `release` commands
 
 The check covers the drawing, control, main window, button, and C++11/C++17 toolchain tests that are currently registered. It does not prove the interactive demos or any future remote behavior.
@@ -126,7 +130,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Add a platform-independent frame validator for the specified observation envelope.
+Define semantic payload decoding for snapshot and change frames without coupling it to sockets.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

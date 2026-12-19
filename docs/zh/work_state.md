@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W35，规定观察线路封装
+- **工作单元** — W36，校验观察线路封装
 - **分支** — `feature/continuous-development`
-- **基线提交** — `a3899ac Measure observation payload baselines`
-- **状态** — 第一版带版本观察帧边界已经记录，不增加传输依赖，也不改变进程内逻辑模型。
+- **基线提交** — `322a71f Specify observation wire envelope`
+- **状态** — observation 模块现在可以校验第一版固定帧头和声明的载荷长度，不增加传输依赖。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -98,6 +98,10 @@
 - 定义 UTF-8 长度前缀载荷、快照和变化布局、16 MiB 默认单帧上限以及格式错误拒绝规则。
 - 把压缩、认证、加密、传输复用和会话权限留在逻辑观察模块之外。
 - 在中英文观察和设计文档中加入协议说明链接。
+- 加入 `<view_ferry/observation_wire.hpp>`，提供固定帧头常量、帧类型和头部元数据。
+- 加入 `observation_wire_decode_header()` 与 `observation_wire_validate_frame()`，失败时保持输出不变。
+- 加入 `observation.wire`，覆盖有效帧、保留标志、截断、错误 Magic、载荷上限和版本处理。
+- 空初始快照保留版本零合法，同时拒绝根窗口身份。
 
 ## 验证结果
 
@@ -106,7 +110,7 @@
 - 操作系统 — Windows
 - 构建预设 — `debug`、`release`
 - 生成器 — Ninja
-- 结果 — 每个预设的 23 个测试全部通过
+- 结果 — 每个预设的 24 个测试全部通过
 - 命令 — `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug --output-on-failure`，以及对应的 `release` 命令
 
 检查覆盖当前注册的 drawing、control、main_windows、button 以及 C++11/C++17 工具链测试。它不代表交互式示例或未来远程功能已经验证。
@@ -126,7 +130,7 @@
 
 ## 下一工作单元
 
-为规定的观察封装加入平台无关的帧校验器。
+定义快照和变化帧的语义载荷解码，同时不耦合套接字。
 
 该单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，并同步更新本页英文版本。
 
