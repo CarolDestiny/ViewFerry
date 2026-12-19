@@ -115,7 +115,7 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 | `void on_mouse_capture_lost() noexcept` | Capture ended, including explicit release. |
 | `void on_focus_gained() noexcept` / `void on_focus_lost() noexcept` | The child gained or lost keyboard focus. |
 | `void on_cancel_interaction() noexcept` | Clear transient input on system cancellation, focus loss, hide, disable or destruction. Notifications may repeat. |
-| `void on_key_down(const KeyEvent&) noexcept` | Receives the Win32 virtual key code and whether this is a repeated press. |
+| `void on_key_down(const KeyEvent&) noexcept` | Receives the Win32 virtual key code, repeat state, and Shift state. |
 | `void on_key_up(const KeyEvent&) noexcept` | Receives the released Win32 virtual key code; `repeat` is false. |
 | `void on_text_input(const TextInputEvent&) noexcept` | Receives a decoded Unicode scalar from `WM_CHAR`. Surrogate pairs arrive as one code point. |
 | `void on_text_composition(const TextCompositionEvent&) noexcept` | Receives an IME preview, committed text, or cancellation notification. |
@@ -125,6 +125,8 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 `TextInputEvent::code_point` is a Unicode scalar value. Control callbacks receive printable and control input through separate raw key and text events. The base callback ignores text input, so controls opt in by overriding it. The Windows backend drops an unmatched low surrogate and reports an unmatched high surrogate as U+FFFD.
 
 `TextCompositionEvent::text` is a temporary UTF-8 string valid only during the callback. `TextCompositionPhase::UPDATE` replaces the current preview, `COMMIT` reports text that must become part of the committed value, and `CANCEL` discards the preview. When a Windows composition message contains both result and composition strings, the backend sends `COMMIT` before `UPDATE`. The base callback ignores composition events. A control should keep preview text separate from its committed value until a `COMMIT` event arrives.
+
+`KeyEvent::shift` reports whether Shift was held when the key message was dispatched. The Windows backend reads the state on the owning UI thread.
 
 ## Example
 

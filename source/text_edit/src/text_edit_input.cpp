@@ -85,24 +85,58 @@ namespace view_ferry {
             return;
         }
         if (event.key == VK_LEFT || event.key == VK_RIGHT) {
-            if (event.key == VK_LEFT) {
-                if (impl_->selection_start != impl_->selection_end) {
-                    impl_->selection_end = impl_->selection_start;
-                } else if (impl_->selection_start > 0) {
-                    --impl_->selection_start;
-                    impl_->selection_end = impl_->selection_start;
+            if (event.shift) {
+                if (!impl_->selection_extending) {
+                    impl_->selection_anchor = impl_->selection_start;
+                    impl_->selection_extending = true;
+                    impl_->selection_reversed = false;
                 }
-            } else if (impl_->selection_start != impl_->selection_end) {
-                impl_->selection_start = impl_->selection_end;
+                std::size_t caret =
+                    impl_->selection_reversed ? impl_->selection_start
+                                              : impl_->selection_end;
+                if (event.key == VK_LEFT) {
+                    if (caret > 0) {
+                        --caret;
+                    }
+                } else {
+                    const auto current = byte_offset(impl_->value, caret);
+                    const auto next = byte_offset(impl_->value, caret + 1);
+                    if (next != current) {
+                        ++caret;
+                    }
+                }
+                if (caret < impl_->selection_anchor) {
+                    impl_->selection_start = caret;
+                    impl_->selection_end = impl_->selection_anchor;
+                    impl_->selection_reversed = true;
+                } else {
+                    impl_->selection_start = impl_->selection_anchor;
+                    impl_->selection_end = caret;
+                    impl_->selection_reversed = false;
+                }
             } else {
-                const auto caret = byte_offset(impl_->value,
-                                               impl_->selection_start);
-                const auto next = byte_offset(impl_->value,
-                                              impl_->selection_start + 1);
-                if (next != caret) {
-                    ++impl_->selection_start;
-                    impl_->selection_end = impl_->selection_start;
+                if (event.key == VK_LEFT) {
+                    if (impl_->selection_start != impl_->selection_end) {
+                        impl_->selection_end = impl_->selection_start;
+                    } else if (impl_->selection_start > 0) {
+                        --impl_->selection_start;
+                        impl_->selection_end = impl_->selection_start;
+                    }
+                } else if (impl_->selection_start != impl_->selection_end) {
+                    impl_->selection_start = impl_->selection_end;
+                } else {
+                    const auto caret = byte_offset(impl_->value,
+                                                   impl_->selection_start);
+                    const auto next = byte_offset(impl_->value,
+                                                  impl_->selection_start + 1);
+                    if (next != caret) {
+                        ++impl_->selection_start;
+                        impl_->selection_end = impl_->selection_start;
+                    }
                 }
+                impl_->selection_anchor = impl_->selection_start;
+                impl_->selection_extending = false;
+                impl_->selection_reversed = false;
             }
             impl_->refresh();
             return;
@@ -112,6 +146,9 @@ namespace view_ferry {
             const auto end = byte_offset(impl_->value, impl_->selection_end);
             impl_->value.erase(start, end - start);
             impl_->selection_end = impl_->selection_start;
+            impl_->selection_anchor = impl_->selection_start;
+            impl_->selection_extending = false;
+            impl_->selection_reversed = false;
             impl_->refresh();
             return;
         }
@@ -138,6 +175,9 @@ namespace view_ferry {
             impl_->value.erase(caret, next - caret);
         }
         impl_->selection_end = impl_->selection_start;
+        impl_->selection_anchor = impl_->selection_start;
+        impl_->selection_extending = false;
+        impl_->selection_reversed = false;
         impl_->refresh();
 #else
         (void)event;
@@ -162,6 +202,9 @@ namespace view_ferry {
         if (replace_range(impl_->value, start, end, replacement)) {
             ++impl_->selection_start;
             impl_->selection_end = impl_->selection_start;
+            impl_->selection_anchor = impl_->selection_start;
+            impl_->selection_extending = false;
+            impl_->selection_reversed = false;
             impl_->refresh();
         }
 #else

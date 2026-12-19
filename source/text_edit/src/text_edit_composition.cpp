@@ -103,6 +103,9 @@ namespace view_ferry {
         }
         impl_->selection_start += code_point_count(event.text);
         impl_->selection_end = impl_->selection_start;
+        impl_->selection_anchor = impl_->selection_start;
+        impl_->selection_extending = false;
+        impl_->selection_reversed = false;
         impl_->composition.clear();
         impl_->composition_active = false;
         impl_->refresh();

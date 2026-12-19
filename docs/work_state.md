@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W20, add arrow-key caret movement
+- **Work unit** — W21, add Shift selection extension
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `5054240 Add text edit delete key`
-- **Status** — `TextEdit` now moves its caret by Unicode code point with left and right arrows. A non-empty selection collapses to its start or end, repeated arrow presses remain usable, and composition preview is cancelled before movement.
+- **Base commit** — `a208916 Add text edit arrow movement`
+- **Status** — `KeyEvent` now carries Shift state on Windows. `TextEdit` tracks an explicit selection anchor and extends or contracts the Unicode code-point range with Shift plus either arrow.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -52,6 +52,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Reconfigured and built both Debug and Release presets on Windows.
 - Added forward Delete editing. The lifecycle test covers a caret deletion and a selected-range deletion, including restoration of the existing text state before the IME checks.
 - Added left and right arrow movement. The lifecycle test covers movement in both directions, collapse of a selected range, and restoration of the text state before the IME checks.
+- Added Shift state to `KeyEvent` and selection-anchor tracking to `TextEdit`. Existing non-shift movement and editing reset the anchor before subsequent selection extension.
 
 ## Verification
 
@@ -78,7 +79,7 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 
 ## Next work unit
 
-Add shift-modified left and right selection extension with explicit Unicode code-point ranges.
+Add mouse press and drag selection using the existing control pointer callbacks.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

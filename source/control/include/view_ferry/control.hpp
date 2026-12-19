@@ -53,6 +53,7 @@ struct view_ferry::MouseEvent {
 struct view_ferry::KeyEvent {
     unsigned int key;
     bool repeat;
+    bool shift;
 };
 
 struct view_ferry::TextInputEvent {

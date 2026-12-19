@@ -170,6 +170,9 @@ namespace view_ferry {
                 state.value.swap(next);
                 state.selection_start += code_point_count(value);
                 state.selection_end = state.selection_start;
+                state.selection_anchor = state.selection_start;
+                state.selection_extending = false;
+                state.selection_reversed = false;
                 state.refresh();
                 return ErrorCode::SUCCESS;
             }
@@ -190,6 +193,9 @@ namespace view_ferry {
             }
             state.value.erase(start, end - start);
             state.selection_end = state.selection_start;
+            state.selection_anchor = state.selection_start;
+            state.selection_extending = false;
+            state.selection_reversed = false;
             state.refresh();
             return ErrorCode::SUCCESS;
 #else

@@ -23,6 +23,9 @@ struct view_ferry::TextEdit::Impl {
     bool composition_active = false;
     std::size_t selection_start = 0;
     std::size_t selection_end = 0;
+    std::size_t selection_anchor = 0;
+    bool selection_extending = false;
+    bool selection_reversed = false;
     void refresh() noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

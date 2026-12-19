@@ -60,6 +60,9 @@ namespace view_ferry {
                 state.composition_active = false;
                 state.selection_start = state.selection_end =
                     code_point_count(state.value);
+                state.selection_anchor = state.selection_start;
+                state.selection_extending = false;
+                state.selection_reversed = false;
                 state.refresh();
                 return ErrorCode::SUCCESS;
             }
@@ -115,6 +118,9 @@ namespace view_ferry {
                 }
                 state.selection_start = start;
                 state.selection_end = end;
+                state.selection_anchor = start;
+                state.selection_extending = start != end;
+                state.selection_reversed = false;
                 state.composition.clear();
                 state.composition_active = false;
                 state.refresh();

@@ -109,11 +109,18 @@ int main() {
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == 0);
+    VF_CHECK(edit.set_selection(1, 1) == ErrorCode::SUCCESS);
+    keybd_event(VK_SHIFT, 0, 0, 0);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
+    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 1 && selection_end == 2);
     SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
     SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
     VF_CHECK(edit.selection(selection_start, selection_end) ==
                  ErrorCode::SUCCESS &&
-             selection_start == 2 && selection_end == 2);
+             selection_start == 3 && selection_end == 3);
     VF_CHECK(edit.set_selection(0, 2) == ErrorCode::SUCCESS);
     SendMessageW(edit.child, WM_KEYDOWN, VK_LEFT, 0);
     VF_CHECK(edit.selection(selection_start, selection_end) ==

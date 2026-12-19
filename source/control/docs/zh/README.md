@@ -115,7 +115,7 @@ ErrorCode is_attached(bool& attached) const noexcept;
 | `void on_mouse_capture_lost() noexcept` | 鼠标捕获结束，包括主动释放。 |
 | `void on_focus_gained() noexcept` / `void on_focus_lost() noexcept` | 子窗口获得或失去键盘焦点。 |
 | `void on_cancel_interaction() noexcept` | 系统取消、失焦、隐藏、禁用或销毁时清除临时交互。可能重复通知。 |
-| `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码及是否重复按下。 |
+| `void on_key_down(const KeyEvent&) noexcept` | 接收 Win32 虚拟键码、重复状态和 Shift 状态。 |
 | `void on_key_up(const KeyEvent&) noexcept` | 接收释放的 Win32 虚拟键码；`repeat` 为 `false`。 |
 | `void on_text_input(const TextInputEvent&) noexcept` | 接收从 `WM_CHAR` 解码的 Unicode 标量值，代理对会合并为一个码点。 |
 | `void on_text_composition(const TextCompositionEvent&) noexcept` | 接收输入法预览、已提交文本或取消通知。 |
@@ -125,6 +125,8 @@ ErrorCode is_attached(bool& attached) const noexcept;
 `TextInputEvent::code_point` 是 Unicode 标量值。控件通过原始键盘事件和文本事件分别接收输入。基类忽略文本输入，控件需要重写回调来启用它。Windows 后端丢弃没有前导代理项的低代理项，并把没有后续低代理项的高代理项报告为 U+FFFD。
 
 `TextCompositionEvent::text` 是只在回调期间有效的临时 UTF-8 字符串。`TextCompositionPhase::UPDATE` 替换当前预览，`COMMIT` 表示应写入已提交值的文本，`CANCEL` 丢弃预览。如果 Windows 的一次组合消息同时包含结果字符串和组合字符串，后端先发送 `COMMIT`，再发送 `UPDATE`。基类忽略组合事件。控件应在收到 `COMMIT` 前把预览文字和已提交值分开保存。
+
+`KeyEvent::shift` 表示分发键盘消息时是否按住 Shift。Windows 后端在所属 UI 线程读取这个状态。
 
 ## 使用示例
 
