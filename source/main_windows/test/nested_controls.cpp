@@ -103,6 +103,24 @@ int main() {
              baseline.controls.size() == 4);
     const auto first_identity = baseline.controls[2].identity;
     const auto second_identity = baseline.controls[3].identity;
+    VF_CHECK(first_sibling.set_size({1, 20}) == ErrorCode::SUCCESS);
+    VF_CHECK(window.observation_subscribe(baseline, cursor) ==
+             ErrorCode::SUCCESS && window.relayout() == ErrorCode::SUCCESS);
+    std::vector<ObservationChange> relayout_changes;
+    VF_CHECK(window.observation_changes(cursor, relayout_changes) ==
+             ErrorCode::SUCCESS);
+    bool restored_first = false;
+    for (const auto& change : relayout_changes) {
+        if (change.kind == ObservationChangeKind::PROPERTY &&
+            change.identity == first_identity &&
+            change.property_name == "width") {
+            restored_first = true;
+            break;
+        }
+    }
+    VF_CHECK(restored_first);
+    VF_CHECK(window.observation_subscribe(baseline, cursor) ==
+             ErrorCode::SUCCESS);
     VF_CHECK(window.set_size(900, 500) == ErrorCode::SUCCESS);
     std::vector<ObservationChange> changes;
     VF_CHECK(window.observation_changes(cursor, changes) == ErrorCode::SUCCESS);

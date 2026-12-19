@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W49, document the shareable layout contract
+- **Work unit** — W50, observe explicit relayout changes
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `87e92d6 Add explicit relayout reporting`
-- **Status** — The design documents now describe layout constraints as reconstructible state while excluding HWNDs, device resources, and renderer-specific measurements.
+- **Base commit** — `e77d1e3 Document layout state and sibling order`
+- **Status** — An explicit `relayout()` now has a focused observation test. A manual width change followed by relayout publishes the restored `width` property for the affected sibling.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -145,6 +145,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Extended `main_windows.nested_controls` with a constrained child that becomes invalid after its parent shrinks. `relayout()` returns `INVALID_ARGUMENT` and preserves the child's previous size.
 - Extended `main_windows.nested_controls` with two root siblings. After subscribing to a baseline, a top-level resize verifies the first sibling's property revision precedes the second sibling's revision.
 - Added a bilingual layout contract section to the overall design document. It connects the platform-independent resolver to `set_layout()`, automatic reflow, `clear_layout()`, `relayout()`, and future snapshot reconstruction.
+- Extended `main_windows.nested_controls` to alter a sibling manually, run `relayout()`, and verify the restored width is present in the observation changes after a fresh subscription.
 
 ## Verification
 
@@ -176,9 +177,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Automatic resize-triggered failures are still not delivered to the caller. `relayout()` provides a synchronous error result for an explicit retry or validation pass.
 - The current ordering contract follows attachment order. It has no independent priority or z-order policy yet.
 - The design document records layout values as a future shareable field, but the observation snapshot does not publish layout constraints yet. Current observation still publishes resulting geometry properties.
+- The focused test observes resulting geometry only. It does not add layout constraints to snapshots or wire frames.
 ## Next work unit
 
-W49 is complete. The next unit should add a focused observation test for geometry changes caused by explicit `relayout()` without introducing layout fields into the wire contract yet.
+W50 is complete. The next unit should review the accumulated layout API for C++11 header compatibility and unsupported-backend behavior.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
