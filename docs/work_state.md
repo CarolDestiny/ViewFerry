@@ -556,6 +556,14 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W106 started at `2026-12-20 00:48:18` with `Get-Date`.
+- Added `observation.transport_header_client`, a C++11 executable that includes
+  only the transport header, constructs a batch and queue, and completes a
+  zero-byte queue transfer.
+- Windows Debug passed 37/37 registered tests.
+- Windows Release passed 37/37 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W105 started at `2026-12-20 00:46:55` with `Get-Date`.
 - Made the public-header probe include only
   `<view_ferry/observation_transport.hpp>`, proving the transport header is
@@ -613,8 +621,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W106 should add a focused public-header client that constructs a batch and queue
-using only the transport include, then compile it through the C++11 toolchain.
+W107 should inspect the transport test registration for stable names and ensure
+the C++11 header client remains independent of platform window headers.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

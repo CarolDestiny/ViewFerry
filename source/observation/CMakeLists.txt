@@ -24,6 +24,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_observation_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_observation_header_test PRIVATE ViewFerry::observation)
 
+    add_executable(vf_observation_transport_header_client_test
+        test/transport_header_client.cpp)
+    target_link_libraries(vf_observation_transport_header_client_test
+        PRIVATE ViewFerry::observation)
+    add_test(NAME observation.transport_header_client
+        COMMAND vf_observation_transport_header_client_test)
+
     add_executable(vf_observation_model_test test/model.cpp)
     target_link_libraries(vf_observation_model_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.model COMMAND vf_observation_model_test)

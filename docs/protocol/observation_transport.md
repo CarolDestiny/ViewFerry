@@ -144,6 +144,8 @@ elaborated forward declaration.
 The public header is self-contained. A translation unit can include only
 `<view_ferry/observation_transport.hpp>` and use its observation, session,
 wire, batch, queue, and connection declarations.
+The C++11 toolchain includes a small executable that constructs a batch and
+queue through this include and runs the basic queue transfer.
 
 After an acknowledgement, `make_resume_hello()` creates a session hello from
 the connection window and highest acknowledged revision. A new publisher can
