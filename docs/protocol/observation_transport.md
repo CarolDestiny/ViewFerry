@@ -123,6 +123,11 @@ When a bounded queue rejects a frame because it is full, the connection reports
 After a consumer removes an earlier frame, the same `send_next()` call can be
 retried and the connection advances in order.
 
+The queue accepts a zero-byte frame when its frame capacity has room. The null
+byte pointer is valid for this case, the frame still consumes one frame slot,
+and it contributes zero to the byte limit. Zero-byte frames keep FIFO order and
+can be drained after close before the queue reports `CLOSED`.
+
 The queue serializes producer and consumer calls with its own mutex. It keeps
 FIFO order and updates pending frame and byte counts while frames are copied in
 and removed. It does not block a consumer waiting for data. A consumer can

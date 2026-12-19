@@ -556,6 +556,14 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W103 started at `2026-12-20 00:44:26` with `Get-Date`.
+- Added zero-byte queue coverage. A null pointer is accepted for an empty frame,
+  the frame consumes one frame slot but no byte budget, and accepted empty
+  frames retain FIFO order through close and drain before `CLOSED`.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W102 started at `2026-12-20 00:42:05` with `Get-Date`.
 - Added a bounded-queue pressure regression. It verifies that a full queue
   returns `RETRY_SAME_FRAME`, preserves the pending connection frame, increments
@@ -588,8 +596,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W103 should review the queue's zero-byte frame behavior under close and capacity
-limits, including whether empty frames retain the same ordering guarantees.
+W104 should add a public-header compile check for the queue diagnostics and
+verify that the declared overload order remains usable from C++11 callers.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

@@ -602,6 +602,24 @@ int main() {
              pressure_sink.pop_frame(queued_frame) == ErrorCode::SUCCESS &&
              queued_frame == second_frame);
 
+    ObservationTransportQueueSink zero_sink(2, 0);
+    VF_CHECK(zero_sink.send_frame(nullptr, 0) == ErrorCode::SUCCESS &&
+             zero_sink.send_frame(nullptr, 0) == ErrorCode::SUCCESS &&
+             zero_sink.pending_frames() == 2 && zero_sink.pending_bytes() == 0 &&
+             zero_sink.send_frame(nullptr, 0) == ErrorCode::INVALID_ARGUMENT);
+    queued_frame = {4, 5};
+    VF_CHECK(zero_sink.pop_frame(queued_frame, queue_pop) == ErrorCode::SUCCESS &&
+             queue_pop.status == ObservationTransportQueuePopStatus::FRAME &&
+             queued_frame.empty() && zero_sink.pending_frames() == 1 &&
+             zero_sink.pending_bytes() == 0);
+    VF_CHECK(zero_sink.close() == ErrorCode::SUCCESS &&
+             zero_sink.pop_frame(queued_frame, queue_pop) == ErrorCode::SUCCESS &&
+             queue_pop.status == ObservationTransportQueuePopStatus::FRAME &&
+             queued_frame.empty() && zero_sink.pending_frames() == 0 &&
+             zero_sink.pop_frame(queued_frame, queue_pop) ==
+                 ErrorCode::INVALID_STATE &&
+             queue_pop.status == ObservationTransportQueuePopStatus::CLOSED);
+
     ObservationTransportQueueSink concurrent_sink(8, 8);
     std::atomic<bool> producer_done(false);
     std::atomic<bool> concurrent_failure(false);
