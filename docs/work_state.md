@@ -269,17 +269,22 @@ The check covers the drawing, layout, control, main window, button, observation,
   controller request and never invokes an application callback.
 - Extended `observation.session_access` for read-only rejection, controller
   acceptance, hidden-target rejection, and unavailable-window rejection.
+- Added `observation_session_execute_action()`. It takes a fresh host snapshot,
+  records an `ACTION` change only after validation succeeds, and leaves the
+  host revision unchanged for rejected requests.
+- Extended `observation.session_access` to verify accepted action ordering and
+  no revision or output mutation for read-only and hidden-target requests.
 ## Next work unit
 
-W64 adds the action request validation boundary. The next unit should define
-host-side ordering for accepted requests and verify that rejected requests
-produce no observation action record or application callback.
+W65 adds host-side logical action recording after validation. The next unit
+should define the application callback handoff for an accepted action and test
+that stale or unavailable targets cannot reach that handoff.
 
-The action decision remains an in-memory validation boundary. It does not
-execute callbacks, order concurrent requests, open sockets, or serialize a
-session handshake. Before closing the next unit, record the exact commands,
-test output, thread observations, failure paths, and the next single work item
-here and in the Chinese page.
+The executor records logical actions in the in-memory host, but it does not
+invoke application callbacks, coordinate concurrent callers, open sockets, or
+serialize a session handshake. Before closing the next unit, record the exact
+commands, test output, thread observations, failure paths, and the next single
+work item here and in the Chinese page.
 
 ## Work unit protocol
 

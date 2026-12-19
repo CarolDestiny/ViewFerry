@@ -111,6 +111,13 @@ namespace view_ferry {
         const ObservationSessionAccessPolicy& policy,
         ObservationSessionActionDecision& result) noexcept;
 
+    ErrorCode observation_session_execute_action(
+        ObservationHost& host,
+        const ObservationSessionActionRequest& request,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSessionActionDecision& decision,
+        ObservationChange& change) noexcept;
+
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,
         const ObservationSessionAccessPolicy& policy,

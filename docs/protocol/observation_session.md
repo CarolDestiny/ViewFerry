@@ -83,6 +83,10 @@ malformed request, an unavailable window, a read-only role, disabled sharing,
 or a hidden target. Only a visible controller request reaches a future host
 executor. This decision function has no application callback side effect.
 
+The in-memory executor takes a fresh host snapshot and records an `ACTION`
+change only after the request is accepted. Rejected requests do not advance the
+host revision. Application callbacks remain a later integration step.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

@@ -217,6 +217,44 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_session_execute_action(
+        ObservationHost& host,
+        const ObservationSessionActionRequest& request,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSessionActionDecision& decision,
+        ObservationChange& change) noexcept {
+        ObservationSnapshot current;
+        const auto snapshot_result = host.snapshot(current);
+        if (snapshot_result != ErrorCode::SUCCESS) {
+            return snapshot_result;
+        }
+
+        ObservationSessionActionDecision next_decision;
+        const auto decision_result = observation_session_decide_action(
+            request, current, policy, next_decision);
+        if (decision_result != ErrorCode::SUCCESS) {
+            return decision_result;
+        }
+        if (!next_decision.accepted) {
+            decision = next_decision;
+            return ErrorCode::SUCCESS;
+        }
+
+        ObservationChange next_change;
+        const auto record_result = host.record_action(
+            request.identity, request.action, next_change);
+        if (record_result != ErrorCode::SUCCESS) {
+            next_decision.accepted = false;
+            next_decision.rejection =
+                ObservationSessionActionRejection::TARGET_UNAVAILABLE;
+            decision = next_decision;
+            return record_result;
+        }
+        decision = next_decision;
+        change = std::move(next_change);
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode observation_session_filter_snapshot(
         const ObservationSnapshot& snapshot,
         const ObservationSessionAccessPolicy& policy,

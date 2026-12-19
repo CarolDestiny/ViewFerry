@@ -84,6 +84,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Reject a filtered change batch when a hidden revision would create a gap, requiring a fresh filtered snapshot.
 - [x] Adapt the host subscription handoff to return a filtered baseline and its exact revision cursor together.
 - [x] Validate action requests before execution and reject read-only or hidden targets without application side effects.
+- [x] Record an accepted action in host order while keeping rejected requests out of the observation action stream.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

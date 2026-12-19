@@ -71,6 +71,11 @@ executing it. It rejects malformed requests, unavailable windows, read-only
 roles, disabled sharing, and hidden targets with a structured decision. Only a
 visible `CONTROLLER` request is accepted for a later host-side execution step.
 
+`observation_session_execute_action()` takes a fresh host snapshot, runs that
+decision, and calls `ObservationHost::record_action()` only for an accepted
+request. Rejected requests leave the action output and host revision unchanged.
+This records logical intent and still does not invoke an application callback.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

@@ -154,5 +154,48 @@ int main() {
     VF_CHECK(!decision.accepted &&
              decision.rejection ==
                  ObservationSessionActionRejection::WINDOW_UNAVAILABLE);
+
+    ObservationSnapshot host_snapshot;
+    VF_CHECK(host.snapshot(host_snapshot) == ErrorCode::SUCCESS);
+    ObservationSessionActionRequest host_request;
+    host_request.role = ObservationSessionClientRole::CONTROLLER;
+    host_request.window = host_snapshot.window;
+    host_request.identity = button_identity;
+    host_request.action = "click";
+    ObservationChange action_change;
+    action_change.revision = 99;
+    action_change.action = "sentinel";
+    const auto action_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(decision.accepted && host.revision() == action_before + 1 &&
+             action_change.kind == ObservationChangeKind::ACTION &&
+             action_change.action == "click");
+
+    ObservationIdentity secret_identity = OBSERVATION_ROOT;
+    VF_CHECK(host.attach(OBSERVATION_ROOT, "secret", secret_identity,
+                         host_change) == ErrorCode::SUCCESS);
+    host_request.role = ObservationSessionClientRole::READ_ONLY;
+    host_request.identity = secret_identity;
+    action_change.revision = 100;
+    action_change.action = "sentinel";
+    const auto rejected_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection == ObservationSessionActionRejection::READ_ONLY &&
+             host.revision() == rejected_before && action_change.revision == 100 &&
+             action_change.action == "sentinel");
+
+    host_request.role = ObservationSessionClientRole::CONTROLLER;
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, decision, action_change) ==
+             ErrorCode::SUCCESS);
+    VF_CHECK(!decision.accepted &&
+             decision.rejection ==
+                 ObservationSessionActionRejection::TARGET_NOT_VISIBLE &&
+             host.revision() == rejected_before);
     return 0;
 }
