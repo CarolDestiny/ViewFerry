@@ -70,6 +70,10 @@ read-only role never passes the action-permission check. The controller role
 only records a future permission decision. This stage still has no remote
 action channel and does not execute actions.
 
+The same policy applies to change batches. If a hidden change would leave a
+revision gap in the viewer's stream, the host adapter rejects that batch and
+starts a new filtered snapshot. It never silently drops a revision.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

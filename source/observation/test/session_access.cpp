@@ -69,5 +69,39 @@ int main() {
         ObservationSessionClientRole::READ_ONLY));
     VF_CHECK(observation_session_role_can_act(
         ObservationSessionClientRole::CONTROLLER));
+
+    ObservationChange visible_change;
+    visible_change.window = 7;
+    visible_change.revision = 13;
+    visible_change.kind = ObservationChangeKind::PROPERTY;
+    visible_change.identity = 2;
+    visible_change.property_name = "text";
+    visible_change.property_value = "Go";
+    std::vector<ObservationChange> changes;
+    changes.push_back(visible_change);
+    ObservationSessionAccessPolicy visible_button;
+    visible_button.sharing_enabled = true;
+    visible_button.visible_controls.push_back(2);
+    std::vector<ObservationChange> filtered;
+    VF_CHECK(observation_session_filter_changes(source, changes, visible_button,
+                                                filtered) == ErrorCode::SUCCESS);
+    VF_CHECK(filtered.size() == 1 && filtered[0].revision == 13);
+
+    ObservationChange hidden_change = visible_change;
+    hidden_change.revision = 14;
+    hidden_change.identity = 3;
+    hidden_change.property_value = "still hidden";
+    changes.push_back(hidden_change);
+    const auto previous_changes = filtered;
+    VF_CHECK(observation_session_filter_changes(source, changes, visible_button,
+                                                filtered) ==
+             ErrorCode::INVALID_STATE);
+    VF_CHECK(filtered.size() == previous_changes.size() &&
+             filtered[0].revision == previous_changes[0].revision);
+
+    ObservationSessionAccessPolicy sharing_off;
+    VF_CHECK(observation_session_filter_changes(source, changes, sharing_off,
+                                                filtered) == ErrorCode::SUCCESS);
+    VF_CHECK(filtered.empty());
     return 0;
 }

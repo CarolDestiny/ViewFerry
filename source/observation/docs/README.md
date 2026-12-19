@@ -55,6 +55,12 @@ is an in-memory boundary and does not authorize transport connections.
 `ObservationSessionClientRole::READ_ONLY` cannot act. The controller role is a
 permission decision only. No action channel is implemented by this module.
 
+`observation_session_filter_changes()` applies the same policy to a
+consecutive change batch. If a hidden change would create a revision gap, it
+returns `INVALID_STATE` and leaves the output unchanged. The caller must send a
+new filtered snapshot before continuing. Sharing-disabled batches produce an
+empty change list.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.

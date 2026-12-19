@@ -2,6 +2,7 @@
 
 #include <view_ferry/observation_session.hpp>
 
+#include <limits>
 #include <utility>
 
 namespace view_ferry {
@@ -71,6 +72,12 @@ namespace view_ferry {
                 }
             }
             return false;
+        }
+
+        bool has_session_identity(
+            const ObservationSnapshot& snapshot,
+            ObservationIdentity identity) noexcept {
+            return find_session_control(snapshot, identity) != nullptr;
         }
     }  // namespace
 
@@ -193,6 +200,75 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode observation_session_filter_changes(
+        const ObservationSnapshot& baseline,
+        const std::vector<ObservationChange>& changes,
+        const ObservationSessionAccessPolicy& policy,
+        std::vector<ObservationChange>& result) noexcept {
+        if (!valid_session_snapshot(baseline)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+
+        ObservationSnapshot visible;
+        const auto snapshot_result = observation_session_filter_snapshot(
+            baseline, policy, visible);
+        if (snapshot_result != ErrorCode::SUCCESS) {
+            return snapshot_result;
+        }
+
+        std::vector<ObservationChange> next;
+        if (!policy.sharing_enabled) {
+            result.swap(next);
+            return ErrorCode::SUCCESS;
+        }
+
+        ObservationReplica replica;
+        const auto apply_result = replica.apply_snapshot(visible);
+        if (apply_result != ErrorCode::SUCCESS) {
+            return apply_result;
+        }
+        ObservationRevision expected = baseline.revision;
+        try {
+            for (const auto& change : changes) {
+                if (expected == (std::numeric_limits<ObservationRevision>::max)() ||
+                    change.revision != expected + 1) {
+                    return ErrorCode::INVALID_STATE;
+                }
+                if (change.window != OBSERVATION_ROOT &&
+                    change.window != baseline.window) {
+                    return ErrorCode::INVALID_STATE;
+                }
+
+                ObservationSnapshot current;
+                const auto current_result = replica.snapshot(current);
+                if (current_result != ErrorCode::SUCCESS) {
+                    return current_result;
+                }
+                bool visible_change = false;
+                if (change.kind == ObservationChangeKind::ADD) {
+                    visible_change = policy.visible_controls.empty() ||
+                                     policy_selects(policy, change.identity);
+                } else {
+                    visible_change = has_session_identity(current,
+                                                          change.identity);
+                }
+                if (!visible_change) {
+                    return ErrorCode::INVALID_STATE;
+                }
+                next.push_back(change);
+                const auto change_result = replica.apply_change(change);
+                if (change_result != ErrorCode::SUCCESS) {
+                    return change_result;
+                }
+                expected = change.revision;
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        result.swap(next);
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

@@ -45,6 +45,9 @@
 
 `ObservationSessionClientRole::READ_ONLY` 不能执行操作。controller 角色只表示权限判断，模块目前没有操作通道。
 
+`observation_session_filter_changes()` 对连续变化批次应用同一策略。如果隐藏变化会制造版本缺口，
+它返回 `INVALID_STATE` 并保持输出不变，调用方必须先发送新的过滤快照再继续。共享关闭时返回空变化列表。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

@@ -81,6 +81,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Record the encoded size of a minimal snapshot and one property change through the observation wire envelope.
 - [x] Exercise one host publisher subscription handoff, replay consecutive changes to a viewer replica, and recover a replica after a dropped change with a fresh snapshot.
 - [x] Define a transport-independent sharing policy, visible-control filtering, and read-only action permission decision.
+- [x] Reject a filtered change batch when a hidden revision would create a gap, requiring a fresh filtered snapshot.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W61, define session sharing and visibility policy
+- **Work unit** — W62, preserve revision continuity under visibility filtering
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `286c611 Verify observation replica gap recovery`
-- **Status** — The session boundary now has an in-memory sharing policy, visible-control snapshot filtering, and explicit read-only versus controller permission evaluation.
+- **Base commit** — `a9ab173 Define observation sharing policy`
+- **Status** — Visibility filtering now rejects a change batch when an omitted change would create a revision gap, so the caller can recover with a fresh filtered snapshot.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -250,6 +250,13 @@ The check covers the drawing, layout, control, main window, button, observation,
   preservation, and role permissions.
 - Updated the observation API and protocol pages in English and Simplified
   Chinese. The policy is explicitly described as an in-memory boundary.
+- Added `observation_session_filter_changes()`. It applies the same policy to
+  a consecutive batch and preserves the result on failure.
+- A hidden change returns `INVALID_STATE` instead of being dropped silently.
+  The caller must send a fresh filtered snapshot before resuming the stream.
+- Added focused coverage for one visible property change, a following hidden
+  change, output preservation after rejection, and a sharing-disabled batch.
+- The focused test passed in Windows Debug and Linux Debug.
 ## Next work unit
 
 W60 closes the in-process publisher replay fixture. The next unit should
@@ -257,12 +264,11 @@ define an explicit sharing and visibility policy so a host can choose which
 content enters an observation session without adding a transport or action
 channel yet.
 
-The policy does not yet filter a live `ObservationHost` change stream, open
-sockets, serialize a session handshake, or authorize remote actions. A future
-host adapter must apply the same visibility decision to snapshots and changes
-without creating revision gaps. Before closing the next unit, record the exact
-commands, test output, thread observations, failure paths, and the next single
-work item here and in the Chinese page.
+The policy is still an in-memory adapter around supplied snapshots and change
+batches. It does not yet filter a live `ObservationHost` stream, open sockets,
+serialize a session handshake, or authorize remote actions. Before closing the
+next unit, record the exact commands, test output, thread observations, failure
+paths, and the next single work item here and in the Chinese page.
 
 ## Work unit protocol
 
