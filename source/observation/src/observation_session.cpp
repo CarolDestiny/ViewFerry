@@ -203,6 +203,28 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_session_subscribe(
+        const ObservationHost& host,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSnapshot& result,
+        ObservationRevision& cursor) noexcept {
+        ObservationSnapshot source;
+        ObservationRevision source_cursor = 0;
+        const auto subscribe_result = host.subscribe(source, source_cursor);
+        if (subscribe_result != ErrorCode::SUCCESS) {
+            return subscribe_result;
+        }
+        ObservationSnapshot filtered;
+        const auto filter_result = observation_session_filter_snapshot(
+            source, policy, filtered);
+        if (filter_result != ErrorCode::SUCCESS) {
+            return filter_result;
+        }
+        result = std::move(filtered);
+        cursor = source_cursor;
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode observation_session_filter_changes(
         const ObservationSnapshot& baseline,
         const std::vector<ObservationChange>& changes,

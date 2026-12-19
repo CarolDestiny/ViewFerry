@@ -103,5 +103,24 @@ int main() {
     VF_CHECK(observation_session_filter_changes(source, changes, sharing_off,
                                                 filtered) == ErrorCode::SUCCESS);
     VF_CHECK(filtered.empty());
+
+    ObservationHost host;
+    ObservationIdentity panel_identity = OBSERVATION_ROOT;
+    ObservationChange host_change;
+    VF_CHECK(host.attach(OBSERVATION_ROOT, "panel", panel_identity,
+                         host_change) == ErrorCode::SUCCESS);
+    ObservationIdentity button_identity = OBSERVATION_ROOT;
+    VF_CHECK(host.attach(panel_identity, "button", button_identity,
+                         host_change) == ErrorCode::SUCCESS);
+    ObservationSessionAccessPolicy host_policy;
+    host_policy.sharing_enabled = true;
+    host_policy.visible_controls.push_back(button_identity);
+    ObservationSnapshot subscribed;
+    ObservationRevision cursor = 0;
+    VF_CHECK(observation_session_subscribe(host, host_policy, subscribed,
+                                           cursor) == ErrorCode::SUCCESS);
+    VF_CHECK(cursor == host.revision() && subscribed.controls.size() == 2 &&
+             subscribed.controls[0].identity == panel_identity &&
+             subscribed.controls[1].identity == button_identity);
     return 0;
 }

@@ -74,6 +74,10 @@ The same policy applies to change batches. If a hidden change would leave a
 revision gap in the viewer's stream, the host adapter rejects that batch and
 starts a new filtered snapshot. It never silently drops a revision.
 
+The in-memory subscription adapter captures the host baseline and its exact
+revision cursor together, after applying visibility filtering. The following
+batch is checked against that baseline before it is published to a viewer.
+
 ## Reconnection
 
 Every transport connection receives a new session identity. A reconnecting

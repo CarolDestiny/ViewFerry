@@ -48,6 +48,9 @@
 `observation_session_filter_changes()` 对连续变化批次应用同一策略。如果隐藏变化会制造版本缺口，
 它返回 `INVALID_STATE` 并保持输出不变，调用方必须先发送新的过滤快照再继续。共享关闭时返回空变化列表。
 
+`observation_session_subscribe()` 把 `ObservationHost::subscribe()` 适配到同一策略，
+同时返回过滤后的基线和主机的精确版本游标。调用方可以据此请求后续完整变化批次，再在发送前检查连续性。
+
 ## 错误和所有权
 
 所有操作使用 `noexcept` 并返回 `ErrorCode`。分配失败返回 `OUT_OF_MEMORY`。调用方拥有结果对象，成功后可以重复使用。快照操作失败时保持输出不变。

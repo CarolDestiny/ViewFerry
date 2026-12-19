@@ -82,6 +82,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Exercise one host publisher subscription handoff, replay consecutive changes to a viewer replica, and recover a replica after a dropped change with a fresh snapshot.
 - [x] Define a transport-independent sharing policy, visible-control filtering, and read-only action permission decision.
 - [x] Reject a filtered change batch when a hidden revision would create a gap, requiring a fresh filtered snapshot.
+- [x] Adapt the host subscription handoff to return a filtered baseline and its exact revision cursor together.
 - [ ] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

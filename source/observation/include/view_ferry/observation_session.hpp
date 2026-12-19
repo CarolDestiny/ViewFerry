@@ -87,6 +87,12 @@ namespace view_ferry {
         const ObservationSessionAccessPolicy& policy,
         ObservationSnapshot& result) noexcept;
 
+    ErrorCode observation_session_subscribe(
+        const ObservationHost& host,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationSnapshot& result,
+        ObservationRevision& cursor) noexcept;
+
     ErrorCode observation_session_filter_changes(
         const ObservationSnapshot& baseline,
         const std::vector<ObservationChange>& changes,

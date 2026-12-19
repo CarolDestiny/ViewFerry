@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W62, preserve revision continuity under visibility filtering
+- **Work unit** — W63, adapt filtered host subscription handoff
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a9ab173 Define observation sharing policy`
-- **Status** — Visibility filtering now rejects a change batch when an omitted change would create a revision gap, so the caller can recover with a fresh filtered snapshot.
+- **Base commit** — `01a52ab Preserve observation revision continuity`
+- **Status** — The session API now adapts `ObservationHost::subscribe()` into a filtered baseline plus the exact host revision cursor.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -257,18 +257,23 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Added focused coverage for one visible property change, a following hidden
   change, output preservation after rejection, and a sharing-disabled batch.
 - The focused test passed in Windows Debug and Linux Debug.
+- Added `observation_session_subscribe()`. It captures the host snapshot and
+  cursor through the existing subscription operation, applies the visibility
+  policy, and publishes both outputs only after filtering succeeds.
+- Extended `observation.session_access` with a host containing a parent and a
+  selected child. It verifies that the filtered subscription retains the
+  ancestor and returns the host revision.
 ## Next work unit
 
-W60 closes the in-process publisher replay fixture. The next unit should
-define an explicit sharing and visibility policy so a host can choose which
-content enters an observation session without adding a transport or action
-channel yet.
+W63 adds the filtered subscription handoff. The next unit should define a
+transport-independent action request validation boundary that rejects
+read-only clients before any host callback can run.
 
-The policy is still an in-memory adapter around supplied snapshots and change
-batches. It does not yet filter a live `ObservationHost` stream, open sockets,
-serialize a session handshake, or authorize remote actions. Before closing the
-next unit, record the exact commands, test output, thread observations, failure
-paths, and the next single work item here and in the Chinese page.
+The subscription adapter still runs in process and does not open sockets,
+serialize a session handshake, or authorize remote actions. Change batches
+remain a separate call after the subscription. Before closing the next unit,
+record the exact commands, test output, thread observations, failure paths, and
+the next single work item here and in the Chinese page.
 
 ## Work unit protocol
 

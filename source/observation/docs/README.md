@@ -61,6 +61,11 @@ returns `INVALID_STATE` and leaves the output unchanged. The caller must send a
 new filtered snapshot before continuing. Sharing-disabled batches produce an
 empty change list.
 
+`observation_session_subscribe()` adapts `ObservationHost::subscribe()` to the
+same policy. It returns the filtered baseline and the host's exact revision
+cursor together, so the caller can request the following full change batch and
+apply the continuity check before sending it.
+
 ## Errors and ownership
 
 All operations are `noexcept` and return `ErrorCode`. Allocation failures return `OUT_OF_MEMORY`. The caller owns result objects and can reuse them after a successful call. A failed snapshot operation leaves its output unchanged.
