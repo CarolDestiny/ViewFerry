@@ -226,6 +226,13 @@ namespace view_ferry {
             result = next;
             return ErrorCode::SUCCESS;
         }
+        if (request.host_state ==
+            ObservationSessionHostLifecycleState::CLOSED) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::HOST_CLOSED;
+            result = next;
+            return ErrorCode::SUCCESS;
+        }
         if (!observation_session_role_can_act(request.role)) {
             ObservationSessionActionDecision next;
             next.rejection = ObservationSessionActionRejection::READ_ONLY;
@@ -337,6 +344,13 @@ namespace view_ferry {
         const ObservationSessionAccessPolicy& policy,
         ObservationSessionActionDecision& decision,
         ObservationChange& change) noexcept {
+        if (request.host_state ==
+            ObservationSessionHostLifecycleState::CLOSED) {
+            ObservationSessionActionDecision next;
+            next.rejection = ObservationSessionActionRejection::HOST_CLOSED;
+            decision = next;
+            return ErrorCode::SUCCESS;
+        }
         ObservationSnapshot current;
         const auto snapshot_result = host.snapshot(current);
         if (snapshot_result != ErrorCode::SUCCESS) {

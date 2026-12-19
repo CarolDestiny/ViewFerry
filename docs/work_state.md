@@ -724,10 +724,21 @@ W100 defines queue close linearization and producer-side close races.
  - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
    is unavailable from this Windows shell. Their 19 tests were not executable.
 
+- W117 started at `2026-12-20 01:12:52` with `Get-Date`.
+- Added `ObservationSessionHostLifecycleState` and `HOST_CLOSED`. A closed-host
+  request is rejected before host snapshot access, action recording, or callback
+  dispatch.
+- Added host-shutdown action coverage and marked the Stage 5 action lifecycle
+  item complete in both language pages.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
+
 ## Next work unit
 
-W117 should close the remaining action lifecycle gap around host shutdown, with
-an explicit result that leaves no committed action after the host is closed.
+The current action lifecycle roadmap is complete. The remaining roadmap work is
+the multi-renderer visual scene comparison.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

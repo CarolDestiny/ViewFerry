@@ -458,5 +458,18 @@ int main() {
              structured_result.decision.rejection ==
                  ObservationSessionActionRejection::ACTION_NOT_ALLOWED &&
              !structured_result.recorded && host.revision() == text_edit_before);
+
+    host_request.action = "click";
+    host_request.host_state = ObservationSessionHostLifecycleState::CLOSED;
+    host_request.expected_revision = host.revision();
+    structured_result.recorded = true;
+    const auto host_closed_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, handler,
+                 structured_result) == ErrorCode::SUCCESS &&
+             !structured_result.decision.accepted &&
+             structured_result.decision.rejection ==
+                 ObservationSessionActionRejection::HOST_CLOSED &&
+             !structured_result.recorded && host.revision() == host_closed_before);
     return 0;
 }

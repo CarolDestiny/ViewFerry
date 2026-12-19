@@ -113,6 +113,11 @@ Remote input policy starts with button actions. `allow_focus` and
 their synchronization semantics. Local TextEdit focus, selection, composition,
 undo, and redo remain local control behavior.
 
+An action request also carries an `ACTIVE` or `CLOSED` host state. The session
+owner sets `CLOSED` before destroying the host runtime. The executor then
+returns `HOST_CLOSED` without calling `ObservationHost`, recording a change, or
+invoking a callback.
+
 The handler overload of `observation_session_execute_action()` returns an
 `ObservationSessionActionResult`. It carries the accepted or rejected decision,
 the recorded change, a `recorded` flag, and callback invocation and error

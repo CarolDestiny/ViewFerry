@@ -82,6 +82,9 @@
 因此 `focus`、`set_text`、`text_input` 和 `set_selection` 请求会被拒绝，直到后续协议明确
 它们的同步语义。本地 TextEdit 的焦点、选择、组合输入、撤销和重做仍属于本地控件行为。
 
+动作请求还携带 `ACTIVE` 或 `CLOSED` 主机状态。会话所有者应在销毁主机运行时前设置
+`CLOSED`。执行器会返回 `HOST_CLOSED`，不调用 `ObservationHost`，不记录变化，也不调用回调。
+
 带 handler 的 `observation_session_execute_action()` 会返回
 `ObservationSessionActionResult`，其中包含接受或拒绝决定、已记录变化、`recorded` 标志、
 回调是否调用以及回调错误。回调出错会返回给调用方，但已接受的变化仍然保持提交。
