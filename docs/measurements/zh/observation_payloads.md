@@ -32,3 +32,5 @@
 | 一条属性变化 `text=Save now` | 29 | 57 |
 
 夹具位于 [`source/observation/test/bandwidth_fixture.cpp`](../../../source/observation/test/bandwidth_fixture.cpp)，每个构建预设都会运行 `observation.bandwidth_fixture`。完整帧一列包含 ViewFerry 线路帧头，但不包含传输封装、压缩、加密、校验和、连接握手以及具体网络实现的额外开销。
+
+同一夹具还会连续应用八次等长更新，从 `text=State 00` 到 `text=State 07`，并为每次变化重新编码。每次更新仍是 29 字节载荷和 57 字节完整帧，序列合计 232 字节载荷和 456 字节完整帧。这是变化流的字节数回归，不是吞吐率测量。

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <view_ferry/observation.hpp>
@@ -62,6 +63,25 @@ int main() {
     VF_CHECK(property_change_payload_bytes == 29 &&
              property_change_frame_bytes == 57);
 
+    std::size_t repeated_payload_bytes = 0;
+    std::size_t repeated_frame_bytes = 0;
+    constexpr unsigned REPEATED_CHANGES = 8;
+    for (unsigned index = 0; index != REPEATED_CHANGES; ++index) {
+        const std::string value =
+            std::string("State 0") + static_cast<char>('0' + index);
+        VF_CHECK(host.set_property(identity, "text", value, change) ==
+                 ErrorCode::SUCCESS);
+        VF_CHECK(observation_wire_encode_change(identity, change, frame) ==
+                 ErrorCode::SUCCESS);
+        std::uint32_t payload_bytes = 0;
+        VF_CHECK(read_payload_size(frame, payload_bytes));
+        VF_CHECK(payload_bytes == 29 && frame.size() == 57);
+        repeated_payload_bytes += payload_bytes;
+        repeated_frame_bytes += frame.size();
+    }
+    VF_CHECK(repeated_payload_bytes == REPEATED_CHANGES * 29 &&
+             repeated_frame_bytes == REPEATED_CHANGES * 57);
+
     std::printf("bandwidth_fixture_snapshot_payload_bytes=%u\n",
                 snapshot_payload_bytes);
     std::printf("bandwidth_fixture_snapshot_frame_bytes=%zu\n",
@@ -70,5 +90,11 @@ int main() {
                 property_change_payload_bytes);
     std::printf("bandwidth_fixture_property_change_frame_bytes=%zu\n",
                 property_change_frame_bytes);
+    std::printf("bandwidth_fixture_repeated_changes=%u\n",
+                REPEATED_CHANGES);
+    std::printf("bandwidth_fixture_repeated_payload_bytes=%zu\n",
+                repeated_payload_bytes);
+    std::printf("bandwidth_fixture_repeated_frame_bytes=%zu\n",
+                repeated_frame_bytes);
     return 0;
 }

@@ -32,3 +32,5 @@ The first wire fixture uses one `button` control with one `text=Save` property. 
 | One property change `text=Save now` | 29 | 57 |
 
 The fixture is [`source/observation/test/bandwidth_fixture.cpp`](../../source/observation/test/bandwidth_fixture.cpp) and runs as `observation.bandwidth_fixture` in every build preset. These numbers include the ViewFerry wire header in the frame column. They exclude transport framing, compression, encryption, checksums, connection handshakes, and any network implementation overhead.
+
+The same fixture applies eight equal-length updates, `text=State 00` through `text=State 07`, and re-encodes every change. Each update remains 29 payload bytes and 57 complete frame bytes. The sequence totals 232 payload bytes and 456 complete frame bytes. This is a byte-count regression for a change stream, not a throughput measurement.

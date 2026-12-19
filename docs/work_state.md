@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W75, deterministic observation bandwidth fixture
+- **Work unit** — W76, repeated observation change-size fixture
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `7e378a8 Verify concurrent subscription cursor pairing`
-- **Status** — A one-button wire fixture now reports encoded payload bytes separately from complete frame bytes for a minimal snapshot and one property change.
+- **Base commit** — `e104fc1 Add deterministic observation bandwidth fixture`
+- **Status** — The bandwidth fixture now re-encodes eight equal-length property updates and reports their aggregate payload and complete-frame bytes.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -399,12 +399,17 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 35/35 registered tests.
 - Linux Debug passed 18/18 registered tests.
 - Linux Release passed 18/18 registered tests.
+- Extended the fixture with eight updates from `text=State 00` through
+  `text=State 07`. Every change remains 29 payload bytes and 57 complete-frame
+  bytes, for totals of 232 and 456 bytes.
+- Documented the repeated sequence as a byte-count regression rather than a
+  throughput claim.
 ## Next work unit
 
-W75 records a deterministic encoded-size baseline for a minimal snapshot and
-one property change. The next unit should measure a short sequence of repeated
-property updates so the fixed snapshot cost and per-change cost can be compared
-without claiming a network traffic rate.
+W76 records a deterministic encoded-size baseline for a minimal snapshot, one
+property change, and an eight-change sequence. The next unit should measure a
+complete subscription handoff as one snapshot plus its following changes while
+keeping the snapshot and change components visible separately.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session
