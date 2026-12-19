@@ -28,6 +28,7 @@
 | Geometry | [`set_position(int, int)`](#set_position) | Set the outer top-left position |
 | Geometry | [`position(int&, int&)`](#position) | Read the outer top-left position |
 | Geometry | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | Resolve and apply a control rectangle on the UI thread |
+| Geometry | [`clear_layout(Control&)`](#clear_layout) | Remove the stored layout policy for an attached control |
 | Geometry | [`set_size(unsigned int, unsigned int)`](#set_size) | Set the client size |
 | Geometry | [`size(unsigned int&, unsigned int&)`](#size) | Read the client size |
 | Window | [`close()`](#close) | Request that the window begin closing |
@@ -82,6 +83,7 @@ public:
     ErrorCode position(int& x, int& y) const noexcept;
     ErrorCode set_layout(Control& control,
                         const LayoutConstraints& constraints) noexcept;
+    ErrorCode clear_layout(Control& control) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -189,6 +191,10 @@ Reads the outer window's top-left corner in the active Win32 screen coordinate s
 ### `set_layout()`
 
 `set_layout(Control&, const LayoutConstraints&)` resolves the constraints against the top-level client rectangle for a root control, or the client rectangle of its attached parent for a nested control. The calculation and the two geometry updates run on the owning UI thread. A successful call stores the constraints for that attachment. Later changes to the top-level or parent control client rectangle automatically resolve and apply the stored constraints on the owning UI thread. Invalid constraints, a zero result, an unattached control, or a closing window return an error and do not store a layout policy. The direct `set_position()` and `set_size()` APIs remain available for callers that want explicit geometry. Automatic reflow currently reports no separate layout event. Geometry property changes remain observable through the existing `x`, `y`, `width`, and `height` changes.
+
+### `clear_layout()`
+
+`clear_layout(Control&)` removes the stored policy for an attached control without changing its current rectangle. Future direct geometry requests remain in place when the top-level or parent client rectangle changes. The control must be attached to this `MainWindows` instance.
 
 ### `set_size()`
 

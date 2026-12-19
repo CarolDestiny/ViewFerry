@@ -28,6 +28,7 @@
 | 几何 | [`set_position(int, int)`](#set_position) | 设置外框左上角位置 |
 | 几何 | [`position(int&, int&)`](#position) | 读取外框左上角位置 |
 | 几何 | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | 在 UI 线程解析并应用控件布局 |
+| 几何 | [`clear_layout(Control&)`](#clear_layout) | 清除已挂载控件保存的布局策略 |
 | 几何 | [`set_size(unsigned int, unsigned int)`](#set_size) | 设置客户区尺寸 |
 | 几何 | [`size(unsigned int&, unsigned int&)`](#size) | 读取客户区尺寸 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
@@ -82,6 +83,7 @@ public:
     ErrorCode position(int& x, int& y) const noexcept;
     ErrorCode set_layout(Control& control,
                         const LayoutConstraints& constraints) noexcept;
+    ErrorCode clear_layout(Control& control) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -189,6 +191,10 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `set_layout()`
 
 `set_layout(Control&, const LayoutConstraints&)` 在根控件上使用顶级窗口客户区，在嵌套控件上使用已挂载父控件的客户区。解析、尺寸更新和位置更新都在所属 UI 线程上执行。调用成功后会为这次挂载保存约束。顶级窗口或父控件客户区尺寸变化后，系统会在所属 UI 线程自动重新解析并应用保存的约束。约束无效、结果尺寸为零、控件未挂载或窗口正在关闭时返回错误，也不会保存布局策略。直接的 `set_position()` 和 `set_size()` 接口仍可用于明确设置几何。当前自动重排不会单独发布布局事件，已有的 `x`、`y`、`width` 和 `height` 变化仍可通过观察流获取。
+
+### `clear_layout()`
+
+`clear_layout(Control&)` 会清除已挂载控件保存的布局策略，但不会改变当前矩形。顶级窗口或父控件客户区变化后，后续的直接几何请求会保持不变。控件必须挂载到这个 `MainWindows` 实例。
 
 ### `set_size()`
 

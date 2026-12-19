@@ -64,6 +64,11 @@ int main() {
              parent_size.width > before_resize);
     VF_CHECK(child.position(child_position) == ErrorCode::SUCCESS &&
              child_position.x == parent_size.width - 35);
+    VF_CHECK(window.clear_layout(parent) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.set_size({100, 40}) == ErrorCode::SUCCESS);
+    VF_CHECK(window.set_size(700, 500) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.size(parent_size) == ErrorCode::SUCCESS &&
+             parent_size.width == 100 && parent_size.height == 40);
     VF_CHECK(window.detach(parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.detach(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);

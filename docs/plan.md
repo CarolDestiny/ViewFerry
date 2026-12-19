@@ -59,6 +59,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Define a platform-independent layout contract for fixed, percentage, stretch, and anchored geometry. Keep resolution deterministic and independent from a renderer.
 - [x] Apply the layout contract to root and nested controls on the owning UI thread while preserving direct geometry APIs.
 - [x] Reapply stored layout constraints when a top-level or parent control client rectangle changes. Verify nested reflow through the existing geometry observation path.
+- [x] Clear a stored layout policy explicitly and verify the control returns to manual geometry updates.
 
 **Pass criteria.** Compare the shareable control trees on the observer and host. Types, hierarchy, and agreed fields match. Replaying state never repeats application logic. Record the byte counts for a minimal snapshot and a single change.
 

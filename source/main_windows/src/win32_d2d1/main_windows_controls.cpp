@@ -196,6 +196,18 @@ namespace view_ferry {
         return impl_->post_and_wait(command);
     }
 
+    ErrorCode MainWindows::clear_layout(Control& control) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        Impl::Command command(Impl::CommandType::CLEAR_CONTROL_LAYOUT);
+        command.control = control_detail::Backend::get(control);
+        if (!command.control) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return impl_->post_and_wait(command);
+    }
+
     void MainWindows::Impl::on_control_resized(
         control_detail::Backend& backend) noexcept {
         (void)reflow_children(&backend);
@@ -279,6 +291,11 @@ namespace view_ferry {
         auto* binding = find_observation_binding(command.control);
         if (!binding) {
             return ErrorCode::INVALID_STATE;
+        }
+        if (command.type == CommandType::CLEAR_CONTROL_LAYOUT) {
+            binding->layout_constraints = LayoutConstraints();
+            binding->has_layout = false;
+            return ErrorCode::SUCCESS;
         }
         if (command.type == CommandType::SET_CONTROL_LAYOUT) {
             const auto applied = apply_layout(*binding,

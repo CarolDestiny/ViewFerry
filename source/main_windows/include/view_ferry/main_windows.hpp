@@ -44,6 +44,7 @@ public:
     ErrorCode detach(Control& control) noexcept;
     ErrorCode set_layout(Control& control,
                          const LayoutConstraints& constraints) noexcept;
+    ErrorCode clear_layout(Control& control) noexcept;
 
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;

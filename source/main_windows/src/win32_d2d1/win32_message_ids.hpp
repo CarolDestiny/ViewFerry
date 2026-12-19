@@ -28,6 +28,7 @@ namespace view_ferry {
             ATTACH_CONTROL,
             DETACH_CONTROL,
             SET_CONTROL_LAYOUT,
+            CLEAR_CONTROL_LAYOUT,
             CONTROL_REQUEST,
         };
     }  // namespace main_windows_detail

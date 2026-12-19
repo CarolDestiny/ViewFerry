@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W45, automatically reflow stored layouts
+- **Work unit** — W46, clear stored layout policies
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `d3f6880 Apply layout constraints to controls`
-- **Status** — Successful layout assignments are retained per attachment. Top-level and nested parent `WM_SIZE` notifications now reapply those constraints on the owning UI thread.
+- **Base commit** — `bc60cf7 Automatically reflow stored layouts`
+- **Status** — `MainWindows::clear_layout()` removes a successful layout assignment without changing the current control rectangle. Future parent resizes leave that control under manual geometry control.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -136,6 +136,9 @@ This page is the recovery point for continuous development. Update it at the end
 - Added a control-host resize callback so a nested parent can reflow its children when its native client rectangle changes.
 - Reused the existing geometry publication path during reflow, so `x`, `y`, `width`, and `height` changes remain observable.
 - Extended `main_windows.nested_controls` to resize the top-level window and verify a percentage root layout and end-anchored child move automatically.
+- Added `MainWindows::clear_layout(Control&)` to the public and unsupported backends.
+- Added a UI-thread command that drops the stored constraints while preserving the current native rectangle.
+- Extended `main_windows.nested_controls` to clear a percentage layout, set manual size, resize the top-level window, and verify the manual size remains.
 
 ## Verification
 
@@ -162,11 +165,11 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Observation history is retained without a size limit for the runtime lifetime. Geometry and enabled state are published for all controls, while committed text is published for the built-in Button and TextEdit controls. User actions are not yet published automatically.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
-- A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy. There is not yet a public method to clear a policy while keeping the attachment.
+- A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
 - Reflow applies size and position as two existing backend operations. A failure after the size update can leave a partial geometry update, and reflow currently reports no dedicated layout error event.
 ## Next work unit
 
-W45 is complete. The next unit should add an explicit way to clear a stored layout policy and test the transition back to manual geometry.
+W46 is complete. The next unit should define deterministic layout ordering and error reporting when several sibling policies reflow together.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

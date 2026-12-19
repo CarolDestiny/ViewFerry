@@ -22,6 +22,9 @@ namespace view_ferry {
                                       const LayoutConstraints&) noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::clear_layout(Control&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::show() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
