@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W47, deterministic relayout and error reporting
+- **Work unit** — W49, document the shareable layout contract
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `29aed10 Add explicit layout policy clearing`
-- **Status** — `MainWindows::relayout()` visits stored policies in attachment order on the owning UI thread and returns the first layout error while leaving an unresolvable control unchanged.
+- **Base commit** — `87e92d6 Add explicit relayout reporting`
+- **Status** — The design documents now describe layout constraints as reconstructible state while excluding HWNDs, device resources, and renderer-specific measurements.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -143,6 +143,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Added a deterministic all-binding traversal for explicit reflow. Attachments are ordered parent-first because nested attachment requires an attached parent.
 - Suppressed duplicate nested resize callbacks during an explicit traversal. Automatic native resize still recursively reflows descendants.
 - Extended `main_windows.nested_controls` with a constrained child that becomes invalid after its parent shrinks. `relayout()` returns `INVALID_ARGUMENT` and preserves the child's previous size.
+- Extended `main_windows.nested_controls` with two root siblings. After subscribing to a baseline, a top-level resize verifies the first sibling's property revision precedes the second sibling's revision.
+- Added a bilingual layout contract section to the overall design document. It connects the platform-independent resolver to `set_layout()`, automatic reflow, `clear_layout()`, `relayout()`, and future snapshot reconstruction.
 
 ## Verification
 
@@ -172,9 +174,11 @@ The check covers the drawing, layout, control, main window, button, observation,
 - A stored layout policy belongs to the current attachment. Detaching and reattaching a control starts without a layout policy.
 - Reflow applies size and position as two existing backend operations. A failure after the size update can leave a partial geometry update, and reflow currently reports no dedicated layout error event.
 - Automatic resize-triggered failures are still not delivered to the caller. `relayout()` provides a synchronous error result for an explicit retry or validation pass.
+- The current ordering contract follows attachment order. It has no independent priority or z-order policy yet.
+- The design document records layout values as a future shareable field, but the observation snapshot does not publish layout constraints yet. Current observation still publishes resulting geometry properties.
 ## Next work unit
 
-W47 is complete. The next unit should add sibling-order tests and decide whether a future layout event should expose automatic reflow failures.
+W49 is complete. The next unit should add a focused observation test for geometry changes caused by explicit `relayout()` without introducing layout fields into the wire contract yet.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

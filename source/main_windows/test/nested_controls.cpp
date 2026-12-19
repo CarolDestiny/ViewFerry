@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <cstdio>
+#include <cstddef>
 #include <view_ferry/main_windows.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -81,6 +82,50 @@ int main() {
     VF_CHECK(window.set_size(700, 500) == ErrorCode::SUCCESS);
     VF_CHECK(parent.size(parent_size) == ErrorCode::SUCCESS &&
              parent_size.width == 150 && parent_size.height == 40);
+    Probe first_sibling;
+    Probe second_sibling;
+    VF_CHECK(window.attach(first_sibling) == ErrorCode::SUCCESS &&
+             window.attach(second_sibling) == ErrorCode::SUCCESS);
+    LayoutConstraints first_layout;
+    first_layout.left = layout_pixels(10.0f);
+    first_layout.top = layout_pixels(10.0f);
+    first_layout.width = layout_percent(25.0f);
+    first_layout.height = layout_pixels(20.0f);
+    LayoutConstraints second_layout = first_layout;
+    second_layout.left = layout_pixels(220.0f);
+    VF_CHECK(window.set_layout(first_sibling, first_layout) == ErrorCode::SUCCESS &&
+             window.set_layout(second_sibling, second_layout) ==
+                 ErrorCode::SUCCESS);
+    ObservationSnapshot baseline;
+    ObservationRevision cursor = 0;
+    VF_CHECK(window.observation_subscribe(baseline, cursor) ==
+             ErrorCode::SUCCESS &&
+             baseline.controls.size() == 4);
+    const auto first_identity = baseline.controls[2].identity;
+    const auto second_identity = baseline.controls[3].identity;
+    VF_CHECK(window.set_size(900, 500) == ErrorCode::SUCCESS);
+    std::vector<ObservationChange> changes;
+    VF_CHECK(window.observation_changes(cursor, changes) == ErrorCode::SUCCESS);
+    std::size_t first_change = changes.size();
+    std::size_t second_change = changes.size();
+    for (std::size_t index = 0; index < changes.size(); ++index) {
+        if (changes[index].kind != ObservationChangeKind::PROPERTY) {
+            continue;
+        }
+        if (changes[index].identity == first_identity &&
+            first_change == changes.size()) {
+            first_change = index;
+        }
+        if (changes[index].identity == second_identity &&
+            second_change == changes.size()) {
+            second_change = index;
+        }
+    }
+    VF_CHECK(first_change < second_change);
+    VF_CHECK(window.clear_layout(first_sibling) == ErrorCode::SUCCESS &&
+             window.clear_layout(second_sibling) == ErrorCode::SUCCESS &&
+             window.detach(second_sibling) == ErrorCode::SUCCESS &&
+             window.detach(first_sibling) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.detach(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);

@@ -34,7 +34,7 @@ A second genuine click should run the callback again even if the result text sta
 
 [control](../source/control/docs/README.md) defines common child-window behavior. [button](../source/button/docs/README.md) builds a semantic click on top of it while keeping its native appearance private to the platform backend.
 
-[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses the CPU renderer as a deterministic source and presents its BGRA surface through a Direct2D HWND render target. Native platform drawing remains an explicit control-level extension.
+[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses the CPU renderer as a deterministic source and presents its BGRA surface through a Direct2D HWND render target. Native platform drawing remains an explicit control-level extension. Its layout integration stores platform-independent constraints per attachment, reapplies them after parent client-size changes, and exposes an explicit `relayout()` check for callers that need an error result.
 
 [observation](../source/observation/docs/README.md) provides the platform-independent in-process state model. `MainWindows` assigns a process-wide window identity and an identity to each successful control attachment, then exposes a snapshot plus retained ordered changes. The first integration publishes logical control types, attachment lifecycle, and basic geometry, visibility and enabled properties. Built-in Button and TextEdit controls now also publish their committed UTF-8 `text` values, and Button activation records the `click` action before the callback's resulting state changes. Subscription handoff is complete in-process. Remote state synchronization remains follow-up work.
 
@@ -80,6 +80,12 @@ The old prototype passed application context to a button through `setTop(this)`.
 Construct and attach all members before enabling interaction in the first example. During shutdown, ensure callbacks have stopped accessing the application object before destroying its members. A typed reference can still dangle. The base destructor runs too late to protect derived members already being destroyed.
 
 Start with explicit detachment. Once it completes, stale messages must never reach a newly attached control. A `Control` owns its logical state and follows RAII independently of its native window resources. Moving a control from window A to window B queues detachment and recreation on the two owning window threads; the control's logical state remains unchanged. Revisit automatic detachment and full read/write access to unattached controls after the first examples.
+
+### Layout contract
+
+The [layout module](../source/layout/docs/README.md) resolves a parent rectangle and six values into a child rectangle without knowing about Win32, Direct2D, or a control class. Pixel values are absolute, percentage values use the parent axis, and auto or stretch dimensions consume the space left after optional anchors. Fixed dimensions take precedence over anchors. A failed resolution leaves the caller's output unchanged.
+
+`MainWindows::set_layout()` evaluates this contract on the owning UI thread and stores the successful constraints for the current attachment. A top-level or nested parent resize reapplies stored policies. `clear_layout()` returns the control to manual geometry. `relayout()` traverses policies in parent-first attachment order and returns the first error while continuing to process the remaining policies. This makes the layout values suitable for a future state snapshot. Native window handles, device resources, and renderer-specific measurements remain outside the shareable layout state.
 
 ### Text editing contract
 
