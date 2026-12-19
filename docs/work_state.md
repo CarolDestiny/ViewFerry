@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W50, observe explicit relayout changes
+- **Work unit** — W51, check public-header compatibility
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `e77d1e3 Document layout state and sibling order`
-- **Status** — An explicit `relayout()` now has a focused observation test. A manual width change followed by relayout publishes the restored `width` property for the affected sibling.
+- **Base commit** — `55954bf Verify relayout geometry observations`
+- **Status** — The public header test now checks `clear_layout()` and `relayout()` under the existing C++11-compatible contract. Mixed C++11/C++17 consumers continue to build against the same headers.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -178,9 +178,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 - The current ordering contract follows attachment order. It has no independent priority or z-order policy yet.
 - The design document records layout values as a future shareable field, but the observation snapshot does not publish layout constraints yet. Current observation still publishes resulting geometry properties.
 - The focused test observes resulting geometry only. It does not add layout constraints to snapshots or wire frames.
+- Added public-header static assertions for the new layout control methods. The existing C++11 and C++17 consumer tests cover the same include surface.
 ## Next work unit
 
-W50 is complete. The next unit should review the accumulated layout API for C++11 header compatibility and unsupported-backend behavior.
+W51 is complete. The next unit should add an unsupported-backend smoke test when the repository's non-Windows test preset is exercised.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

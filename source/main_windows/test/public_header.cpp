@@ -33,6 +33,9 @@ static_assert(std::is_convertible<
 static_assert(std::is_convertible<decltype(&MainWindows::detach),
                                   ControlOperation>::value,
               "detach must accept a Control reference and return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::clear_layout),
+                                  ControlOperation>::value,
+              "clear_layout must accept a Control reference and return ErrorCode");
 using VisibilityQuery = view_ferry::ErrorCode (MainWindows::*)(bool&) const;
 static_assert(std::is_convertible<decltype(&MainWindows::is_visible),
                                   VisibilityQuery>::value,
@@ -43,6 +46,9 @@ static_assert(std::is_convertible<decltype(&MainWindows::close),
 static_assert(std::is_convertible<decltype(&MainWindows::join),
                                   LifecycleOperation>::value,
               "join must return ErrorCode");
+static_assert(std::is_convertible<decltype(&MainWindows::relayout),
+                                  LifecycleOperation>::value,
+              "relayout must return ErrorCode");
 
 static_assert(std::is_default_constructible<view_ferry::MainWindows>::value,
               "MainWindows must be default constructible");
