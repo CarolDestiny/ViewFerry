@@ -14,6 +14,55 @@ namespace view_ferry {
         return nullptr;
     }
 
+    ErrorCode MainWindows::Impl::publish_property(
+        control_detail::Backend& backend, const char* name,
+        const std::string& value) noexcept {
+        if (!name || !name[0]) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        auto* binding = find_observation_binding(&backend);
+        if (!binding) {
+            return ErrorCode::SUCCESS;
+        }
+        ObservationChange change;
+        return observation.set_property(binding->identity, name, value, change);
+    }
+
+    ErrorCode MainWindows::Impl::publish_initial_properties(
+        control_detail::Backend& backend) noexcept {
+        try {
+            auto result = publish_property(backend, "x",
+                                           std::to_string(backend.position.x));
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            result = publish_property(backend, "y",
+                                      std::to_string(backend.position.y));
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            result = publish_property(backend, "width",
+                                      std::to_string(backend.size.width));
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            result = publish_property(backend, "height",
+                                      std::to_string(backend.size.height));
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            result = publish_property(backend, "visible",
+                                      backend.visible ? "true" : "false");
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            return publish_property(backend, "enabled",
+                                    backend.enabled ? "true" : "false");
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
     ErrorCode MainWindows::attach(Control& control) noexcept {
         if (!impl_) {
             return ErrorCode::NOT_CONSTRUCTED;
@@ -85,7 +134,7 @@ namespace view_ferry {
                 command.control->detach(*this, command.control->generation);
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            return ErrorCode::SUCCESS;
+            return publish_initial_properties(*command.control);
         }
         auto* binding = find_observation_binding(command.control);
         if (!binding) {

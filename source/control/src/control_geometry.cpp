@@ -5,6 +5,28 @@
 namespace view_ferry {
     using namespace control_detail;
 
+    namespace {
+        ErrorCode publish_integer(Backend& backend, const char* name,
+                                  int value) noexcept {
+#ifndef _WIN32
+            (void)backend;
+            (void)name;
+            (void)value;
+            return ErrorCode::SUCCESS;
+#else
+            if (!backend.owner) {
+                return ErrorCode::SUCCESS;
+            }
+            try {
+                return backend.owner->publish_property(
+                    backend, name, std::to_string(value));
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+#endif
+        }
+    }  // namespace
+
     ErrorCode Control::set_position(const ControlPosition& value) noexcept {
         Request request(&Backend::set_position);
         request.position = value;
@@ -30,7 +52,10 @@ namespace view_ferry {
         }
 #endif
         position = request.position;
-        return ErrorCode::SUCCESS;
+        const auto x = publish_integer(*this, "x", position.x);
+        return x == ErrorCode::SUCCESS
+                   ? publish_integer(*this, "y", position.y)
+                   : x;
     }
 
     ErrorCode Backend::query_position(Request& request) noexcept {
@@ -66,7 +91,10 @@ namespace view_ferry {
         }
 #endif
         size = request.size;
-        return ErrorCode::SUCCESS;
+        const auto width = publish_integer(*this, "width", size.width);
+        return width == ErrorCode::SUCCESS
+                   ? publish_integer(*this, "height", size.height)
+                   : width;
     }
 
     ErrorCode Backend::query_size(Request& request) noexcept {

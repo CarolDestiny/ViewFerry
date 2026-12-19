@@ -4,6 +4,7 @@
 #define VIEW_FERRY_CONTROL_BACKEND_HPP_
 
 #include <mutex>
+#include <string>
 #include <view_ferry/control.hpp>
 #ifdef _WIN32
 #include <d2d1.h>
@@ -28,6 +29,9 @@ namespace view_ferry {
             virtual ErrorCode submit(
                 Backend& backend, Request& request,
                 std::unique_lock<std::mutex>& lock) noexcept = 0;
+        virtual ErrorCode publish_property(
+            Backend& backend, const char* name,
+            const std::string& value) noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
             struct Activity {

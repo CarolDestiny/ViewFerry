@@ -32,6 +32,12 @@ namespace view_ferry {
             EnableWindow(window, enabled);
         }
 #endif
+#ifdef _WIN32
+        if (owner) {
+            return owner->publish_property(*this, "enabled",
+                                           enabled ? "true" : "false");
+        }
+#endif
         return ErrorCode::SUCCESS;
     }
 

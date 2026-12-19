@@ -195,7 +195,7 @@ Waits for the window's UI thread to exit after a runtime destruction request. Ca
 
 The first attachment starts at revision one. Explicit detachment and destruction caused by closing the window publish a `REMOVE` change. `observation_changes(after, result)` returns every retained change with a revision greater than `after`, in order. Passing a revision greater than the current revision returns `INVALID_ARGUMENT`. The result remains unchanged when the call fails. The current implementation keeps the complete in-memory history until the `MainWindows` runtime is destructed.
 
-Observation data contains logical identities and control types. It does not contain pointers, HWND values, device resources, or application callbacks. The default snapshot window identity is currently `1`; a multi-window identity allocator remains open before remote transport is introduced.
+Observation data contains logical identities, control types, and the basic `x`, `y`, `width`, `height`, `visible`, and `enabled` properties. These properties are initialized on attachment and updated by the corresponding Control operations. It does not contain pointers, HWND values, device resources, or application callbacks. The default snapshot window identity is currently `1`; a multi-window identity allocator remains open before remote transport is introduced.
 
 ## Example
 

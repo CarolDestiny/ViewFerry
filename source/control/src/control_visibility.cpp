@@ -32,6 +32,12 @@ namespace view_ferry {
             ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
         }
 #endif
+#ifdef _WIN32
+        if (owner) {
+            return owner->publish_property(*this, "visible",
+                                           visible ? "true" : "false");
+        }
+#endif
         return ErrorCode::SUCCESS;
     }
 

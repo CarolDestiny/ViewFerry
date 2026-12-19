@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W29, connect observation to MainWindows attachments
+- **Work unit** — W30, publish selected control properties
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `1e03a59 Add in-process observation model`
-- **Status** — MainWindows now assigns observation identities to successful control attachments and exposes a UI-thread snapshot plus ordered retained changes. Explicit detachment and native window closure publish removal records.
+- **Base commit** — `c796ec4 Connect observation to main window attachments`
+- **Status** — MainWindows now initializes and publishes basic geometry, visibility, and enabled properties for attached controls. The updates use the owning UI thread and become ordered observation changes.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -74,6 +74,10 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `MainWindows::observation_snapshot()` and `observation_changes()` public queries. They use the existing serialized UI command path and keep result outputs unchanged on failure.
 - Added `main_windows.observation_attachment`, covering empty snapshots, logical type names, add/remove revisions, reattachment with a new identity, and removal caused by `close()`.
 - Updated the module, control, MainWindows and design documentation in English and Simplified Chinese. Marked the shutdown path and control-identity work as completed in the roadmap.
+- Added a host property publication hook for attached controls. Position, size, visibility, and enabled updates publish `x`, `y`, `width`, `height`, `visible`, and `enabled` values.
+- Initialized those six properties immediately after a successful attachment so snapshots describe the current basic control state.
+- Extended `main_windows.observation_attachment` to replay initial and subsequent property changes and verify a fresh attachment still gets a new identity.
+- Documented the current shareable property set and kept text values, actions, and multi-window identity allocation as separate follow-up work.
 
 ## Verification
 
@@ -95,14 +99,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
 - Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, basic Windows text presentation, minimal keyboard editing, focused caret presentation, visual selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic IME composition are available. Candidate placement, IME attributes, DPI behavior, font metrics, history limits, and placement restoration remain open work.
-- Layout, property publication beyond attachment lifecycle, snapshot-to-subscription handoff, remote state synchronization, remote actions, and agent access remain roadmap work.
+- Layout, text and action publication, snapshot-to-subscription handoff, remote state synchronization, remote actions, and agent access remain roadmap work.
 - The current MainWindows snapshot uses the observation module's default window identity `1`. A unique identity allocator for multiple top-level windows remains open before transport work.
 - Observation history is retained without a size limit for the runtime lifetime. Geometry, text, enabled state, and user actions are not yet published automatically from control operations.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Publish selected control properties through the MainWindows observation path.
+Publish TextEdit and Button values through the MainWindows observation path.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 
