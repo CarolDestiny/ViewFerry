@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W73, serialize ObservationReplica access
+- **Work unit** — W74, pair subscription snapshots and cursors
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `b68ff30 Document atomic observation action append`
-- **Status** — `ObservationReplica` now serializes apply, snapshot, and revision operations while preserving ordered replay semantics.
+- **Base commit** — `008a940 Serialize concurrent observation replica access`
+- **Status** — Filtered subscription now has a concurrent regression proving its snapshot revision and cursor remain paired while host updates continue.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -371,11 +371,21 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 33/33 registered tests.
 - Linux Debug passed 16/16 registered tests.
 - Linux Release passed 16/16 registered tests.
+- Added `observation.subscription_concurrency` with one host writer and one
+  subscriber. It verifies filtered parent preservation and
+  `snapshot.revision == cursor` across repeated concurrent subscriptions.
+- Confirmed the host subscription lock captures the source snapshot and cursor
+  together before filtering. Later host changes do not rewrite that result.
+- Windows Debug passed 34/34 registered tests.
+- Windows Release passed 34/34 registered tests.
+- Linux Debug passed 17/17 registered tests.
+- Linux Release passed 17/17 registered tests.
 ## Next work unit
 
-W73 serializes replica apply and read operations. The next unit should verify
-that a host subscription returns a filtered snapshot and its exact cursor from
-one host state instant while another thread is producing changes.
+W74 verifies that subscription outputs remain paired under concurrent host
+updates. The next unit should define and test the first explicit bandwidth
+measurement fixture for a minimal snapshot and one property change, keeping
+encoding size separate from transport overhead.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

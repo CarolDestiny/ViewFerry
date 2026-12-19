@@ -93,6 +93,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Serialize concurrent `ObservationHost` operations and verify consecutive history under reader and writer threads.
 - [x] Atomically compare an action's expected revision with host append order so concurrent controllers cannot both commit the same observed revision.
 - [x] Serialize replica apply and snapshot operations and verify concurrent viewer reads during ordered replay.
+- [x] Verify filtered subscription snapshots and exact cursors remain paired during concurrent host updates.
 - [x] Let applications opt into sharing and select visible content. Have the host reject actions from read-only clients.
 - [ ] Measure initial connection, idle time, a one-line edit, continuous progress updates, and reconnection separately.
 

@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W73，串行化 ObservationReplica 访问
+- **工作单元** — W74，配对订阅快照和游标
 - **分支** — `feature/continuous-development`
-- **基准提交** — `b68ff30 Document atomic observation action append`
-- **状态** — `ObservationReplica` 现在串行化应用、快照和版本读取，同时保持有序重放语义。
+- **基准提交** — `008a940 Serialize concurrent observation replica access`
+- **状态** — 过滤订阅现在有并发回归测试，证明主机持续更新时快照版本和游标仍然配对。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -278,10 +278,17 @@
 - Windows Release 完整注册测试通过 33/33。
 - Linux Debug 完整注册测试通过 16/16。
 - Linux Release 完整注册测试通过 16/16。
+- 增加 `observation.subscription_concurrency`，使用一个主机写线程和一个订阅线程，反复验证过滤结果保留父控件，
+  且 `snapshot.revision == cursor`。
+- 确认主机订阅在过滤前同时捕获源快照和游标，后续主机变化不会改写这份结果。
+- Windows Debug 完整注册测试通过 34/34。
+- Windows Release 完整注册测试通过 34/34。
+- Linux Debug 完整注册测试通过 17/17。
+- Linux Release 完整注册测试通过 17/17。
 ## 下一工作单元
 
-W73 串行化了副本应用和读取操作。下一单元应验证主机订阅在其他线程产生变化时，
-仍从同一个主机状态瞬间返回过滤快照和精确游标。
+W74 验证了主机并发更新时订阅输出仍然配对。下一单元应定义并测试第一份明确的带宽测量 fixture，
+分别记录最小快照和一个属性变化的编码尺寸，并把编码尺寸与传输开销分开。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

@@ -68,4 +68,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::observation Threads::Threads)
     add_test(NAME observation.replica_thread_safety
         COMMAND vf_observation_replica_thread_safety_test)
+
+    add_executable(vf_observation_subscription_concurrency_test
+        test/subscription_concurrency.cpp)
+    target_link_libraries(vf_observation_subscription_concurrency_test
+        PRIVATE ViewFerry::observation Threads::Threads)
+    add_test(NAME observation.subscription_concurrency
+        COMMAND vf_observation_subscription_concurrency_test)
 endif()
