@@ -21,6 +21,7 @@ First, verify that a running application can open and close windows at any time.
 - [x] Repeatedly create and close groups of windows. Record thread IDs, GUI resource counts, and committed memory observations.
 - [x] Verify a user-initiated close leaves the runtime queryable until `destruct()` joins the UI thread, then construct again.
 - [x] Inject a window-class registration failure, verify thread cleanup, and construct successfully after removing the conflict.
+- [x] Add renderer-independent position and client-size access with Win32 round-trip tests.
 
 ### Acceptance checks
 

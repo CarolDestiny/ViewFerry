@@ -20,6 +20,10 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         ErrorCode result = ErrorCode::INVALID_STATE;
         MainWindowsState state_result = MainWindowsState::FAILED;
         bool visible = false;
+        int x = 0;
+        int y = 0;
+        unsigned int width = 0;
+        unsigned int height = 0;
         const std::string* input_text = nullptr;
         std::string* output_text = nullptr;
         control_detail::Backend* control = nullptr;
@@ -55,6 +59,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_set_visibility(bool visible) noexcept;
     ErrorCode handle_query_visibility(bool& visible) const noexcept;
     ErrorCode handle_title(Command& command) noexcept;
+    ErrorCode handle_geometry(Command& command) noexcept;
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
 
     std::condition_variable startup_condition;

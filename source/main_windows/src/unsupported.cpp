@@ -30,6 +30,22 @@ namespace view_ferry {
     ErrorCode MainWindows::title(std::string&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+
+ErrorCode MainWindows::set_position(int, int) noexcept {
+    return ErrorCode::NOT_CONSTRUCTED;
+}
+
+ErrorCode MainWindows::position(int&, int&) const noexcept {
+    return ErrorCode::NOT_CONSTRUCTED;
+}
+
+ErrorCode MainWindows::set_size(unsigned int, unsigned int) noexcept {
+    return ErrorCode::NOT_CONSTRUCTED;
+}
+
+ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
+    return ErrorCode::NOT_CONSTRUCTED;
+}
     ErrorCode MainWindows::close() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

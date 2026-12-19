@@ -71,6 +71,22 @@ int main() {
     VF_CHECK(window.set_title(invalid_utf8) == ErrorCode::INVALID_ARGUMENT);
     VF_CHECK(window.title(title) == ErrorCode::SUCCESS &&
              title == unicode_title);
+    int x = 0;
+    int y = 0;
+    VF_CHECK(window.position(x, y) == ErrorCode::SUCCESS);
+    VF_CHECK(window.set_position(120, 140) == ErrorCode::SUCCESS);
+    VF_CHECK(window.position(x, y) == ErrorCode::SUCCESS && x == 120 &&
+             y == 140);
+    unsigned int width = 0;
+    unsigned int height = 0;
+    VF_CHECK(window.size(width, height) == ErrorCode::SUCCESS && width > 0 &&
+             height > 0);
+    VF_CHECK(window.set_size(800, 600) == ErrorCode::SUCCESS);
+    VF_CHECK(window.size(width, height) == ErrorCode::SUCCESS && width == 800 &&
+             height == 600);
+    VF_CHECK(window.set_size(0, 600) == ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(window.size(width, height) == ErrorCode::SUCCESS && width == 800 &&
+             height == 600);
 
     TitleProbe probe;
     probe.parent = &window;
@@ -106,6 +122,8 @@ int main() {
     VF_CHECK(window.hide() == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.is_visible(visible) == ErrorCode::WINDOW_CLOSING &&
              visible);
+    VF_CHECK(window.set_position(0, 0) == ErrorCode::WINDOW_CLOSING);
+    VF_CHECK(window.size(width, height) == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     VF_CHECK(window.state() == MainWindowsState::EMPTY);
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);

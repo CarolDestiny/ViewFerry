@@ -22,6 +22,11 @@ namespace view_ferry {
             case CommandType::SET_TITLE:
             case CommandType::QUERY_TITLE:
                 return handle_title(command);
+            case CommandType::SET_POSITION:
+            case CommandType::QUERY_POSITION:
+            case CommandType::SET_SIZE:
+            case CommandType::QUERY_SIZE:
+                return handle_geometry(command);
             case CommandType::QUERY_STATE:
                 return handle_query_state(command.state_result);
             case CommandType::ATTACH_CONTROL:

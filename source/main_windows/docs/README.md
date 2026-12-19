@@ -24,6 +24,10 @@
 | Visibility | [`is_visible(bool&)`](#is_visible) | Query window visibility |
 | Title | [`set_title(const std::string&)`](#set_title) | Set the UTF-8 window title |
 | Title | [`title(std::string&)`](#title) | Read the UTF-8 window title |
+| Geometry | [`set_position(int, int)`](#set_position) | Set the outer top-left position |
+| Geometry | [`position(int&, int&)`](#position) | Read the outer top-left position |
+| Geometry | [`set_size(unsigned int, unsigned int)`](#set_size) | Set the client size |
+| Geometry | [`size(unsigned int&, unsigned int&)`](#size) | Read the client size |
 | Window | [`close()`](#close) | Request that the window begin closing |
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 
@@ -36,6 +40,7 @@
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
 - Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
+- Position uses screen coordinates for the outer window. Size uses client-area pixels and rejects zero or values greater than `INT_MAX`.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference
@@ -66,6 +71,10 @@ public:
     ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode set_title(const std::string& title) noexcept;
     ErrorCode title(std::string& result) const noexcept;
+    ErrorCode set_position(int x, int y) noexcept;
+    ErrorCode position(int& x, int& y) const noexcept;
+    ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
+    ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -146,6 +155,22 @@ Reads the current native title on the window's UI thread and writes it to `resul
 ### `close()`
 
 Queues a close request for the native window. The UI message loop remains alive after the native window is destroyed. Use `destruct()` to queue runtime destruction and stop the message loop.
+
+### `set_position()`
+
+Sets the outer window's top-left corner in screen coordinates. The current outer size is preserved. The operation is synchronous with the UI thread.
+
+### `position()`
+
+Reads the outer window's top-left corner in screen coordinates. Output references remain unchanged when the operation fails.
+
+### `set_size()`
+
+Sets the client area size in pixels. The backend adds the native frame and caption dimensions before calling Win32. Zero dimensions and values above `INT_MAX` return `INVALID_ARGUMENT`.
+
+### `size()`
+
+Reads the client area size in pixels. Output references remain unchanged when the operation fails.
 
 ### `join()`
 

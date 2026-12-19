@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W6, verify creation failure recovery
+- **Work unit** — W7, add top-level geometry access
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `f5bc4c8 Test user initiated main window close`
-- **Status** — Controlled window-class collision coverage is implemented and passes Debug and Release. A failed construction returns its registration error, leaves no runtime object or window behind, and succeeds after the conflicting class is removed.
+- **Base commit** — `7109c73 Cover main window creation failure recovery`
+- **Status** — Synchronous position and client-size access is implemented and passes Debug and Release. The Win32 backend keeps geometry operations on the owning UI thread and reports invalid dimensions and closing-state requests through error codes.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -27,6 +27,8 @@ This page is the recovery point for continuous development. Update it at the end
 - The resource sample shows a one-time increase in this process. It is an observation only and does not establish a leak or a stable resource budget.
 - Added `main_windows.user_close`. It records the native UI thread, posts `WM_CLOSE`, checks the `CLOSING` state and the rejected title update, then verifies `destruct()` joins the UI thread and the same object can construct again.
 - Added `main_windows.creation_failure`. It registers a conflicting class with the same name, checks `WINDOW_CLASS_REGISTRATION_FAILED`, removes the conflict, and verifies a later construction and clean destruction.
+- Added `set_position()`, `position()`, `set_size()`, and `size()` to the public MainWindows contract. Position uses outer-window screen coordinates. Size uses client-area pixels and converts the requested client size to a native outer size.
+- Extended the lifecycle test with exact position round-tripping, client-size round-tripping, invalid zero-size rejection, unchanged outputs on failure, and `WINDOW_CLOSING` behavior.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -47,13 +49,14 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The automated two-window, repeated lifecycle, user-close, and creation-failure checks exist. The interactive demo has a build check, but its manual window observations are still open.
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
+- Geometry tests currently use the primary Win32 backend. DPI scaling, multi-monitor coordinate policy, and restoration of placement across sessions remain open.
 - Window titles are currently the only top-level text property. Position, size, DPI behavior, and font metrics remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Define synchronous top-level window geometry access. Add position and client-size contracts with Win32 implementation tests, keeping the API independent of renderer details.
+Add a native UI close notification contract. Define how callers learn that a user-initiated close has reached `CLOSING`, then test delivery ordering against queued property requests.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

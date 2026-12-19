@@ -24,6 +24,10 @@
 | 可见性 | [`is_visible(bool&)`](#is_visible) | 查询窗口可见性 |
 | 标题 | [`set_title(const std::string&)`](#set_title) | 设置 UTF-8 窗口标题 |
 | 标题 | [`title(std::string&)`](#title) | 读取 UTF-8 窗口标题 |
+| 几何 | [`set_position(int, int)`](#set_position) | 设置外框左上角位置 |
+| 几何 | [`position(int&, int&)`](#position) | 读取外框左上角位置 |
+| 几何 | [`set_size(unsigned int, unsigned int)`](#set_size) | 设置客户区尺寸 |
+| 几何 | [`size(unsigned int&, unsigned int&)`](#size) | 读取客户区尺寸 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 
@@ -36,6 +40,7 @@
 - `close()` 成功返回时，原生窗口已销毁，子控件已卸载。消息循环继续处理状态查询和清理请求。调用 `destruct()` 才会停止消息循环并释放运行时。
 - `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
 - 标题读写使用 UTF-8 字符串，并在 UI 线程完成操作后返回。派发前会复制输入字符串。
+- 位置使用屏幕坐标中的窗口外框位置。尺寸使用客户区像素，零值或大于 `INT_MAX` 的值会被拒绝。
 - 类不可复制、不可移动。构造后保持对象地址稳定。
 
 ## 接口详情
@@ -66,6 +71,10 @@ public:
     ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode set_title(const std::string& title) noexcept;
     ErrorCode title(std::string& result) const noexcept;
+    ErrorCode set_position(int x, int y) noexcept;
+    ErrorCode position(int& x, int& y) const noexcept;
+    ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
+    ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
@@ -146,6 +155,22 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `close()`
 
 为原生窗口排队关闭请求。原生窗口销毁后，UI 消息循环仍然存在。使用 `destruct()` 排队销毁运行时并停止消息循环。
+
+### `set_position()`
+
+设置窗口外框左上角的屏幕坐标，并保留当前外框尺寸。调用会同步等待 UI 线程完成。
+
+### `position()`
+
+读取窗口外框左上角的屏幕坐标。操作失败时保留输出引用原值。
+
+### `set_size()`
+
+设置客户区像素尺寸。后端会先加上原生边框和标题栏尺寸，再调用 Win32。尺寸为零或大于 `INT_MAX` 时返回 `INVALID_ARGUMENT`。
+
+### `size()`
+
+读取客户区像素尺寸。操作失败时保留输出引用原值。
 
 ### `join()`
 

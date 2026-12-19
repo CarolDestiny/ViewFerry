@@ -47,6 +47,11 @@ public:
     ErrorCode set_title(const std::string& title) noexcept;
     ErrorCode title(std::string& result) const noexcept;
 
+    ErrorCode set_position(int x, int y) noexcept;
+    ErrorCode position(int& x, int& y) const noexcept;
+    ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
+    ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
+
     ErrorCode close() noexcept;
     ErrorCode join() noexcept;
 
