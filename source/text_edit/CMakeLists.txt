@@ -13,6 +13,10 @@ target_include_directories(view_ferry_text_edit PUBLIC
 target_include_directories(view_ferry_text_edit PRIVATE ../control/src)
 target_compile_features(view_ferry_text_edit PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_text_edit PUBLIC ViewFerry::control)
+if(WIN32)
+    target_sources(view_ferry_text_edit PRIVATE src/win32/text_edit_paint.cpp)
+    target_link_libraries(view_ferry_text_edit PRIVATE d2d1 dwrite)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_text_edit_header_test OBJECT test/public_header.cpp)

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W11, implement logical text value storage
+- **Work unit** — W12, add native text presentation
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `229bd97 Define text editing value contract`
-- **Status** — `ViewFerry::TextEdit` now stores a logical UTF-8 value and routes attached reads and writes through the owning window thread. Native caret, drawing, selection, and input-method behavior remain intentionally unimplemented.
+- **Base commit** — `d0a6c88 Add logical text edit control`
+- **Status** — The Windows Direct2D backend now draws an attached `TextEdit` value as a clipped, single-line Unicode label with a focus-sensitive border. The logical value contract remains unchanged, and caret, selection, scrolling, and input-method behavior remain unimplemented.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -37,6 +37,8 @@ This page is the recovery point for continuous development. Update it at the end
 - Added the `text_edit` module with a public `TextEdit` control, UTF-8 validation, and synchronous `set_text()`/`text()` requests.
 - Added `text_edit.text` for detached values and invalid-update preservation. Added `text_edit.lifecycle` for pre-attachment values, worker-thread updates while attached, and value preservation after detachment.
 - Added the text edit module to the source tree and top-level include documentation.
+- Added a Windows DirectWrite paint path. It converts the validated UTF-8 value, draws a single line inside the existing Direct2D child target, and invalidates the control after a successful value update.
+- Extended `text_edit.lifecycle` to show the parent window and allow the paint path to run after the initial and worker-thread updates.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -58,13 +60,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, current virtual-desktop placement, and logical text values are available. Text drawing and editing, DPI behavior, font metrics, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, current virtual-desktop placement, logical text values, and basic Windows text presentation are available. Text editing, DPI behavior, font metrics, and placement restoration remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add native text presentation to `TextEdit`. Define the first rendering contract for single-line Unicode text, then test invalidation and redraw without claiming caret or input-method support.
+Add keyboard editing to `TextEdit`. Define the first caret and insertion policy for printable Unicode input, then test focus loss, replacement, and shutdown cancellation before adding selection or IME composition.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

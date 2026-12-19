@@ -44,6 +44,7 @@ namespace view_ferry {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 state.value.swap(value);
+                state.refresh();
                 return ErrorCode::SUCCESS;
             }
             try {

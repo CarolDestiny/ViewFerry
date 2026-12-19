@@ -5,6 +5,8 @@
 #include <string>
 #include <thread>
 
+#include <windows.h>
+
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/text_edit.hpp>
 
@@ -25,6 +27,8 @@ int main() {
     VF_CHECK(edit.set_text(initial) == ErrorCode::SUCCESS);
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(edit) == ErrorCode::SUCCESS);
+    VF_CHECK(window.show() == ErrorCode::SUCCESS);
+    Sleep(30);
 
     std::atomic<bool> worker_ok{false};
     std::thread worker([&edit, &updated, &worker_ok] {
@@ -32,6 +36,7 @@ int main() {
     });
     worker.join();
     VF_CHECK(worker_ok.load());
+    Sleep(30);
 
     std::string result;
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS);

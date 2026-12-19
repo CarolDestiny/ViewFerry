@@ -10,7 +10,7 @@
 
 ## Current scope
 
-This milestone implements value storage and synchronous cross-thread reads and writes. It does not yet draw glyphs or implement caret movement, selection, scrolling, input-method composition, undo, or native clipboard behavior.
+This milestone implements value storage, synchronous cross-thread reads and writes, and a basic single-line Unicode presentation on the Windows Direct2D backend. It does not yet implement caret movement, selection, scrolling, input-method composition, undo, or native clipboard behavior.
 
 ## API
 
@@ -31,9 +31,11 @@ namespace view_ferry {
 
 After attachment, reads and writes run synchronously on the owning window thread. `text()` leaves its output unchanged when it fails. Remote state replay must update the value without invoking an application callback solely because the value changed.
 
+On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width are clipped. No caret is drawn yet.
+
 ## Verification
 
 - [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, and value preservation after detachment.
 
-The control remains a logical value layer. Rendering and user editing will be added through separate contracts.
+The control now has basic text presentation. User editing will be added through a separate contract.

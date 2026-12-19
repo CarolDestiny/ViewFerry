@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <dwrite.h>
+#include <windows.h>
+
+#include <climits>
+#include <memory>
+
+#include "../text_edit_impl.hpp"
+
+namespace view_ferry {
+    ErrorCode TextEdit::Impl::paint(Control& control,
+                                    ID2D1HwndRenderTarget& target,
+                                    const RECT& client) noexcept {
+        auto& state = *static_cast<TextEdit&>(control).impl_;
+        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        if (client.right <= 2 || client.bottom <= 2) {
+            return ErrorCode::SUCCESS;
+        }
+
+        const auto bounds = D2D1::RoundedRect(
+            D2D1::RectF(1.0f, 1.0f, static_cast<float>(client.right - 1),
+                        static_cast<float>(client.bottom - 1)),
+            5.0f, 5.0f);
+        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xFFFFFF),
+                                                brush.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        target.FillRoundedRectangle(bounds, brush.Get());
+        brush.Reset();
+        const bool focused = state.host.window &&
+                             GetFocus() == state.host.window;
+        const auto border = focused ? D2D1::ColorF(0x3978D3)
+                                    : D2D1::ColorF(0xB8C2D0);
+        if (FAILED(target.CreateSolidColorBrush(border, brush.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        target.DrawRoundedRectangle(bounds, brush.Get(), focused ? 1.5f : 1.0f);
+
+        if (state.value.empty() || client.right <= 12 || client.bottom <= 8) {
+            return ErrorCode::SUCCESS;
+        }
+        if (state.value.size() > INT_MAX) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        const int length = static_cast<int>(state.value.size());
+        std::unique_ptr<wchar_t[]> text(
+            new (std::nothrow) wchar_t[static_cast<std::size_t>(length) + 1]);
+        if (!text) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const int count = MultiByteToWideChar(
+            CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(), length,
+            text.get(), length);
+        if (!count) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        text[count] = L'\0';
+        if (!state.write_factory) {
+            const auto result = DWriteCreateFactory(
+                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                reinterpret_cast<IUnknown**>(
+                    state.write_factory.GetAddressOf()));
+            if (FAILED(result)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+        }
+        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
+        if (FAILED(state.write_factory->CreateTextFormat(
+                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
+                L"", format.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        const auto text_bounds = D2D1::RectF(
+            10.0f, 3.0f, static_cast<float>(client.right - 10),
+            static_cast<float>(client.bottom - 3));
+        brush.Reset();
+        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x1F2937),
+                                                brush.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
+                        text_bounds, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        return ErrorCode::SUCCESS;
+    }
+}  // namespace view_ferry

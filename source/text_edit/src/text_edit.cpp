@@ -9,6 +9,11 @@ namespace view_ferry {
         auto* host = control_detail::Backend::get(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
+#ifdef _WIN32
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+            }
+#endif
         }
     }
 
@@ -16,5 +21,13 @@ namespace view_ferry {
 
     ErrorCode TextEdit::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    void TextEdit::Impl::refresh() noexcept {
+#ifdef _WIN32
+        if (host.ready && !host.destroying) {
+            InvalidateRect(host.window, nullptr, FALSE);
+        }
+#endif
     }
 }  // namespace view_ferry
