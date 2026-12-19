@@ -11,6 +11,20 @@ namespace view_ferry {
         return impl_->post_and_wait(command);
     }
 
+    ErrorCode MainWindows::wait_closed() const noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        if (GetCurrentThreadId() == impl_->thread_id) {
+            return ErrorCode::SELF_JOIN;
+        }
+        std::unique_lock<std::mutex> lock(impl_->mutex);
+        impl_->closed_condition.wait(lock, [this] {
+            return impl_->window_closed || impl_->thread_exited;
+        });
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode MainWindows::Impl::handle_close_window() noexcept {
         if (state == MainWindowsState::CLOSING ||
             state == MainWindowsState::STOPPED) {
@@ -35,5 +49,10 @@ namespace view_ferry {
         if (state == MainWindowsState::READY) {
             state = MainWindowsState::CLOSING;
         }
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            window_closed = true;
+        }
+        closed_condition.notify_all();
     }
 }  // namespace view_ferry

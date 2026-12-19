@@ -159,7 +159,15 @@ namespace view_ferry {
         while (GetMessageW(&message, nullptr, 0, 0) > 0) {
             impl.dispatch(message);
         }
-        impl.state = MainWindowsState::STOPPED;
+        {
+            std::lock_guard<std::mutex> lock(impl.mutex);
+            impl.state = MainWindowsState::STOPPED;
+            impl.thread_exited = true;
+            if (!impl.window) {
+                impl.window_closed = true;
+            }
+        }
+        impl.closed_condition.notify_all();
         return 0;
     }
 }  // namespace view_ferry

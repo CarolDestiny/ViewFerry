@@ -49,6 +49,9 @@ ErrorCode MainWindows::size(unsigned int&, unsigned int&) const noexcept {
     ErrorCode MainWindows::close() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::wait_closed() const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::join() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

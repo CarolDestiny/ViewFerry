@@ -29,6 +29,7 @@
 | 几何 | [`set_size(unsigned int, unsigned int)`](#set_size) | 设置客户区尺寸 |
 | 几何 | [`size(unsigned int&, unsigned int&)`](#size) | 读取客户区尺寸 |
 | 窗口 | [`close()`](#close) | 请求窗口开始关闭 |
+| 窗口 | [`wait_closed()`](#wait_closed) | 等待原生窗口销毁 |
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 
 ## 调用约定
@@ -38,6 +39,7 @@
 - 构造失败并回到 `EMPTY` 后可以再次调用 `construct()`。运行时已经存在或已经停止时调用会返回 `ALREADY_CONSTRUCTED`。
 - `destruct()` 幂等。它销毁原生窗口、停止消息循环、等待 UI 线程并释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
 - `close()` 成功返回时，原生窗口已销毁，子控件已卸载。消息循环继续处理状态查询和清理请求。调用 `destruct()` 才会停止消息循环并释放运行时。
+- `wait_closed()` 阻塞到原生窗口进入 `CLOSING`。用户关闭或程序请求关闭后都可以使用它，不会停止消息循环。
 - `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
 - 标题读写使用 UTF-8 字符串，并在 UI 线程完成操作后返回。派发前会复制输入字符串。
 - 位置使用屏幕坐标中的窗口外框位置。尺寸使用客户区像素，零值或大于 `INT_MAX` 的值会被拒绝。
@@ -76,6 +78,7 @@ public:
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
+    ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
 };
@@ -155,6 +158,10 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `close()`
 
 为原生窗口排队关闭请求。原生窗口销毁后，UI 消息循环仍然存在。使用 `destruct()` 排队销毁运行时并停止消息循环。
+
+### `wait_closed()`
+
+等待原生窗口发出 `WM_DESTROY` 通知。无论关闭由用户、`close()` 还是 `destruct()` 发起，窗口进入 `CLOSING` 后返回 `SUCCESS`。`construct()` 之前调用返回 `NOT_CONSTRUCTED`。从所属 UI 线程调用会返回 `SELF_JOIN`，因为该线程必须继续派发消息。调用完成后仍可通过 `state()` 查询并调用 `destruct()`。
 
 ### `set_position()`
 

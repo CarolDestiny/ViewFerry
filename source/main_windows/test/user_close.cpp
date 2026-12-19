@@ -4,7 +4,6 @@
 
 #include <cstdio>
 #include <cwchar>
-#include <thread>
 #include <vector>
 
 #include <view_ferry/main_windows.hpp>
@@ -36,17 +35,6 @@ namespace {
         return windows;
     }
 
-    template <typename Predicate>
-    bool wait_until(Predicate ready) noexcept {
-        const DWORD start = GetTickCount();
-        while (!ready()) {
-            if (GetTickCount() - start > 2000) {
-                return false;
-            }
-            std::this_thread::yield();
-        }
-        return true;
-    }
 }  // namespace
 
 #define VF_CHECK(expression)                                              \
@@ -68,7 +56,10 @@ int main() {
     VF_CHECK(ui_thread_id != 0 && ui_thread_id != GetCurrentThreadId());
 
     VF_CHECK(PostMessageW(hwnd, WM_CLOSE, 0, 0) != FALSE);
-    VF_CHECK(wait_until([] { return current_windows().empty(); }));
+    VF_CHECK(window.set_title("queued after user close") ==
+             ErrorCode::WINDOW_CLOSING);
+    VF_CHECK(window.wait_closed() == ErrorCode::SUCCESS);
+    VF_CHECK(current_windows().empty());
     VF_CHECK(window.state() == MainWindowsState::CLOSING);
     VF_CHECK(window.set_title("after user close") == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);

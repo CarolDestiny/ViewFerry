@@ -63,10 +63,13 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
 
     std::condition_variable startup_condition;
+    std::condition_variable closed_condition;
     std::mutex mutex;
     HANDLE thread = nullptr;
     DWORD thread_id = 0;
     bool loop_ready = false;
+    bool window_closed = false;
+    bool thread_exited = false;
 
     // Only the UI thread reads or changes the native window and its state.
     HWND window = nullptr;

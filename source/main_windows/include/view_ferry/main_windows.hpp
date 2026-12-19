@@ -53,6 +53,7 @@ public:
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
 
     ErrorCode close() noexcept;
+    ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
 
     MainWindowsState state() const noexcept;

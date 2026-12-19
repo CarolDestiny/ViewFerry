@@ -29,6 +29,7 @@
 | Geometry | [`set_size(unsigned int, unsigned int)`](#set_size) | Set the client size |
 | Geometry | [`size(unsigned int&, unsigned int&)`](#size) | Read the client size |
 | Window | [`close()`](#close) | Request that the window begin closing |
+| Window | [`wait_closed()`](#wait_closed) | Wait until the native window has been destroyed |
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 
 ## Usage notes
@@ -38,6 +39,7 @@
 - `construct()` may be retried after a failed construction has returned to `EMPTY`. It returns `ALREADY_CONSTRUCTED` when called for an active or stopped runtime.
 - `destruct()` is idempotent. It destroys the native window, stops the message loop, joins the UI thread, and releases its internal state. The C++ destructor performs the same cleanup without returning an error.
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
+- `wait_closed()` blocks until the native window has reached `CLOSING`. It can be used after a user close notification or a programmatic close request without stopping the message loop.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
 - Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
 - Position uses screen coordinates for the outer window. Size uses client-area pixels and rejects zero or values greater than `INT_MAX`.
@@ -76,6 +78,7 @@ public:
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
+    ErrorCode wait_closed() const noexcept;
     ErrorCode join() noexcept;
     MainWindowsState state() const noexcept;
 };
@@ -155,6 +158,10 @@ Reads the current native title on the window's UI thread and writes it to `resul
 ### `close()`
 
 Queues a close request for the native window. The UI message loop remains alive after the native window is destroyed. Use `destruct()` to queue runtime destruction and stop the message loop.
+
+### `wait_closed()`
+
+Waits for the native window's `WM_DESTROY` notification. The call returns `SUCCESS` after the window has entered `CLOSING`, whether the close was initiated by the user, by `close()`, or by `destruct()`. It returns `NOT_CONSTRUCTED` before `construct()`. Calling it from the owning UI thread returns `SELF_JOIN` because that thread must continue dispatching messages. The runtime remains available for `state()` and `destruct()` after this call.
 
 ### `set_position()`
 
