@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W9, define window placement semantics
+- **Work unit** — W10, define text editing value semantics
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `94aa25c Add main window close notification`
-- **Status** — Position and client-size semantics are documented for the active Win32 coordinate space, and a placement test now visits every monitor work-area origin exposed by the current virtual desktop.
+- **Base commit** — `f0068cc Define main window placement semantics`
+- **Status** — The design now fixes the first text editing value contract before a native edit implementation. It defines UTF-8 ownership, synchronous attached reads and writes, failure preservation, and the boundary between value changes and editing state.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -33,6 +33,7 @@ This page is the recovery point for continuous development. Update it at the end
 - Extended `main_windows.user_close` to enqueue a title update after `WM_CLOSE`, verify the update is rejected as `WINDOW_CLOSING`, then wait for the close notification and confirm the native window is gone.
 - Added `main_windows.placement`. It enumerates monitor work areas, moves a top-level window to each work-area origin, and verifies the position round trip, including negative virtual-desktop coordinates when present.
 - Documented that the backend preserves the active Win32 coordinate space and does not silently rescale a placement across monitors. Applications that need a physical-pixel policy must establish their process DPI policy before construction.
+- Added a bilingual text editing contract to the design document. The proposed public value surface is `set_text()` and `text()`, with UTF-8 validation and no implicit application callbacks during state replay.
 - Reconfigured and built both Debug and Release presets on Windows.
 
 ## Verification
@@ -54,13 +55,13 @@ The check covers the drawing, control, main window, button, and C++11/C++17 tool
 - The stress test records process resource changes but does not yet separate one-time runtime allocation from sustained growth or set a resource budget.
 - The failure path covered here is class registration failure. Native window allocation failure and thread-start failure still need separate seams or system-level tests.
 - Geometry tests run against the primary Win32 backend and current monitor topology. DPI awareness selection and restoration of placement across sessions remain open.
-- Window titles, basic position/size, native close notification, and current virtual-desktop placement are available. DPI behavior, font metrics, and placement restoration remain open work.
+- Window titles, basic position/size, native close notification, and current virtual-desktop placement are available. Text editing, DPI behavior, font metrics, and placement restoration remain open work.
 - Text editing, layout, remote state synchronization, remote actions, and agent access remain roadmap work.
 - No compatibility claim is made for a compiler or platform that has not been tested in the current work unit.
 
 ## Next work unit
 
-Add a text editing control contract. Define UTF-8 value ownership and synchronous read/write behavior before implementing caret, selection, and input-method support.
+Implement the text editing control's logical UTF-8 value storage and cross-thread `set_text()`/`text()` requests, then test detached and attached behavior before adding native caret or input-method support.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

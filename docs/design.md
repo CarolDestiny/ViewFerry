@@ -79,6 +79,24 @@ Construct and attach all members before enabling interaction in the first exampl
 
 Start with explicit detachment. Once it completes, stale messages must never reach a newly attached control. A `Control` owns its logical state and follows RAII independently of its native window resources. Moving a control from window A to window B queues detachment and recreation on the two owning window threads; the control's logical state remains unchanged. Revisit automatic detachment and full read/write access to unattached controls after the first examples.
 
+### Text editing contract
+
+The first text editing control will expose a small value contract before it exposes editing mechanics.
+
+```cpp
+ErrorCode set_text(const std::string& text) noexcept;
+ErrorCode text(std::string& result) const noexcept;
+```
+
+- The control owns its UTF-8 value. `set_text()` copies the input and completes synchronously on the owning window thread after attachment.
+- A valid value can be assigned before attachment. The logical value survives attachment, detachment, and recreation of the native child window.
+- Invalid UTF-8 returns `INVALID_ARGUMENT` and leaves the previous value unchanged. Allocation failures return `OUT_OF_MEMORY`. Empty text is valid.
+- `text()` leaves its output argument unchanged on failure. A successful read returns the value that was current when the request ran on the owning window thread.
+- A user edit is an action that may produce a value change. It must not invoke application callbacks merely because a remote observer replayed the resulting value.
+- Caret position, selection, scrolling, input-method composition, and undo history are separate state. They will receive explicit contracts after value ownership and cross-thread ordering are tested.
+
+This keeps application code independent of the native edit control and leaves room for a custom Direct2D presentation. It also gives remote synchronization a stable value field before focus and editing details are shared.
+
 ### Windows implementation details
 
 - The window runs the message loop, dispatches cross-thread work, and handles shutdown. Control authors describe how input updates state and how to draw that state.
