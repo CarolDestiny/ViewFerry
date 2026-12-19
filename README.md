@@ -19,13 +19,14 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 ## Getting started
 
-The [source tree](source/) groups code by feature. [error](source/error/docs/README.md) defines shared errors, [drawing](source/drawing/docs/README.md) defines drawing operations and consistency requirements, [control](source/control/docs/README.md) defines the base control, [button](source/button/docs/README.md) provides a semantic-click control, [text_edit](source/text_edit/docs/README.md) provides logical UTF-8 text values, [observation](source/observation/docs/README.md) provides an in-memory snapshot model, and [main_windows](source/main_windows/docs/README.md) defines the top-level window API. Include them with the following paths.
+The [source tree](source/) groups code by feature. [error](source/error/docs/README.md) defines shared errors, [drawing](source/drawing/docs/README.md) defines drawing operations and consistency requirements, [layout](source/layout/docs/README.md) defines platform-independent geometry constraints, [control](source/control/docs/README.md) defines the base control, [button](source/button/docs/README.md) provides a semantic-click control, [text_edit](source/text_edit/docs/README.md) provides logical UTF-8 text values, [observation](source/observation/docs/README.md) provides an in-memory snapshot model, and [main_windows](source/main_windows/docs/README.md) defines the top-level window API. Include them with the following paths.
 
 ```cpp
 #include <view_ferry/button.hpp>
 #include <view_ferry/control.hpp>
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/layout.hpp>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/text_edit.hpp>
 ```

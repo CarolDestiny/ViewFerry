@@ -64,6 +64,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Verify sibling layout changes follow attachment order through the observation change stream.
 - [x] Verify an explicit `relayout()` publishes restored geometry through the observation change stream.
 - [x] Check the layout control APIs in the C++11 public-header and mixed-language toolchain tests.
+- [x] Register the layout module in the root English and Chinese entry points.
 
 **Pass criteria.** Compare the shareable control trees on the observer and host. Types, hierarchy, and agreed fields match. Replaying state never repeats application logic. Record the byte counts for a minimal snapshot and a single change.
 

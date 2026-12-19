@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W51, check public-header compatibility
+- **Work unit** — W52, expose layout from root entry points
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `55954bf Verify relayout geometry observations`
-- **Status** — The public header test now checks `clear_layout()` and `relayout()` under the existing C++11-compatible contract. Mixed C++11/C++17 consumers continue to build against the same headers.
+- **Base commit** — `1ef559e Check layout API language compatibility`
+- **Status** — The root English and Simplified Chinese README pages now link the layout module and show its public include path.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -179,9 +179,10 @@ The check covers the drawing, layout, control, main window, button, observation,
 - The design document records layout values as a future shareable field, but the observation snapshot does not publish layout constraints yet. Current observation still publishes resulting geometry properties.
 - The focused test observes resulting geometry only. It does not add layout constraints to snapshots or wire frames.
 - Added public-header static assertions for the new layout control methods. The existing C++11 and C++17 consumer tests cover the same include surface.
+- Added `layout` to both root module summaries and added `#include <view_ferry/layout.hpp>` to both getting-started snippets.
 ## Next work unit
 
-W51 is complete. The next unit should add an unsupported-backend smoke test when the repository's non-Windows test preset is exercised.
+W52 is complete. The next unit should add an unsupported-backend smoke test when the repository's non-Windows test preset is exercised.
 
 Before closing that unit, record the exact commands, test output, thread observations, failure paths, and the next single work item here and in the Chinese page.
 

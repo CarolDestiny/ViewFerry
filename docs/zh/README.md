@@ -19,13 +19,14 @@
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/button.hpp>
 #include <view_ferry/control.hpp>
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/layout.hpp>
 #include <view_ferry/main_windows.hpp>
 ```
 
