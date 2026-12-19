@@ -77,8 +77,34 @@ namespace view_ferry {
 #ifdef _WIN32
         impl_->composition.clear();
         impl_->composition_active = false;
-        if (event.repeat ||
-            (event.key != VK_BACK && event.key != VK_DELETE)) {
+        if (event.key != VK_BACK && event.key != VK_DELETE &&
+            event.key != VK_LEFT && event.key != VK_RIGHT) {
+            return;
+        }
+        if (event.repeat && event.key != VK_LEFT && event.key != VK_RIGHT) {
+            return;
+        }
+        if (event.key == VK_LEFT || event.key == VK_RIGHT) {
+            if (event.key == VK_LEFT) {
+                if (impl_->selection_start != impl_->selection_end) {
+                    impl_->selection_end = impl_->selection_start;
+                } else if (impl_->selection_start > 0) {
+                    --impl_->selection_start;
+                    impl_->selection_end = impl_->selection_start;
+                }
+            } else if (impl_->selection_start != impl_->selection_end) {
+                impl_->selection_start = impl_->selection_end;
+            } else {
+                const auto caret = byte_offset(impl_->value,
+                                               impl_->selection_start);
+                const auto next = byte_offset(impl_->value,
+                                              impl_->selection_start + 1);
+                if (next != caret) {
+                    ++impl_->selection_start;
+                    impl_->selection_end = impl_->selection_start;
+                }
+            }
+            impl_->refresh();
             return;
         }
         if (impl_->selection_start != impl_->selection_end) {

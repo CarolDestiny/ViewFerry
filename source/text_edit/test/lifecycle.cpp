@@ -103,6 +103,23 @@ int main() {
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "a");
     const std::string restored = updated.substr(1) + "!\xe7\x95\x8c";
     VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_text("abc") == ErrorCode::SUCCESS);
+    VF_CHECK(edit.set_selection(1, 1) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_LEFT, 0);
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == 0);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 2 && selection_end == 2);
+    VF_CHECK(edit.set_selection(0, 2) == ErrorCode::SUCCESS);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_LEFT, 0);
+    VF_CHECK(edit.selection(selection_start, selection_end) ==
+                 ErrorCode::SUCCESS &&
+             selection_start == 0 && selection_end == 0);
+    VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
     VF_CHECK(composition_context != nullptr);
     const HIMC previous_context = ImmAssociateContext(edit.child,
