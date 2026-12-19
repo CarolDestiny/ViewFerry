@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — W81，与传输无关的帧交付接口
+- **工作单元** — W82，进程内观察发布者
 - **分支** — `feature/continuous-development`
-- **基准提交** — `8bfd55b Document observation transport adapter boundary`
-- **状态** — observation 模块现在提供与传输无关的连接接口，能够校验并按顺序交付线协议帧，同时不选择 socket 实现。
+- **基准提交** — `d597ea0 Add transport-neutral observation frame seam`
+- **状态** — 进程内发布者现在可以把 hello 和当前 `ObservationHost` 状态转换为交给传输接口的快照或变化批次。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -320,6 +320,13 @@
 - Windows Release 完整注册测试通过 36/36。
 - Linux Debug 完整注册测试通过 19/19。
 - Linux Release 完整注册测试通过 19/19。
+- 增加 `ObservationTransportPublisher::prepare()`，捕获主机状态、运行会话决定，并编码快照或保留变化。
+- 准备变化时会在收集历史后再次读取主机快照。并发版本或窗口变化返回 `INVALID_STATE`，不替换调用方的批次和决定输出。
+- 扩展 `observation.transport`，交付发布者产生的批次，覆盖空的保留变化批次，并验证未来游标的结构化拒绝。
+- Windows Debug 完整注册测试通过 36/36。
+- Windows Release 完整注册测试通过 36/36。
+- Linux Debug 完整注册测试通过 19/19。
+- Linux Release 完整注册测试通过 19/19。
 - 增加 `docs/protocol/observation_transport.md` 及其中文翻译，定义连接状态、会话决定映射、帧顺序、失败处理、
   主机生命周期以及传输策略和主机版本权威之间的分离。
 - 从观察模块双语页面链接适配层边界。没有加入生产传输代码或套接字依赖。
@@ -329,8 +336,8 @@
 - Linux Release 完整注册测试通过 18/18。
 ## 下一工作单元
 
-W81 已经落实与传输方式无关的帧交付接口。下一单元应通过进程内发布者，把一次主机会话决定接到这个接口上，
-同时保留当前会话和线路协议契约。
+W82 已经把进程内主机发布者接入传输接口。下一单元应增加并发主机版本的发布者测试，
+再把访问过滤发布与完整状态发布分开。
 
 回调交接仍是调用方提供的进程内接口，不协调并发请求，不打开套接字，也不序列化会话握手。
 dispatch 结果只报告一次调用尝试，本层不会生成交付身份。下一单元结束前，记录准确的命令、测试输出、线程观察结果、失败路径和唯一的下一工作项，

@@ -49,6 +49,16 @@ int main() {
     VF_CHECK(host.attach(OBSERVATION_ROOT, "button", identity, change) ==
              ErrorCode::SUCCESS);
 
+    ObservationTransportPublisher publisher(host);
+    ObservationTransportBatch published_snapshot;
+    ObservationSessionDecisionResult published_decision;
+    VF_CHECK(publisher.prepare({}, published_snapshot, published_decision) ==
+                 ErrorCode::SUCCESS &&
+             published_decision.decision ==
+                 ObservationSessionDecision::SNAPSHOT &&
+             published_snapshot.frames.size() == 1 &&
+             published_snapshot.window != OBSERVATION_ROOT);
+
     ObservationSnapshot snapshot;
     VF_CHECK(host.snapshot(snapshot) == ErrorCode::SUCCESS);
     std::vector<std::uint8_t> snapshot_frame;
@@ -77,6 +87,42 @@ int main() {
     VF_CHECK(connection.acknowledge(snapshot.revision + 1) ==
                  ErrorCode::INVALID_ARGUMENT &&
              connection.last_acknowledged_revision() == snapshot.revision);
+
+    ObservationSessionHello change_hello;
+    change_hello.requested_window = snapshot.window;
+    change_hello.last_window = snapshot.window;
+    change_hello.last_revision = snapshot.revision;
+    VF_CHECK(host.set_property(identity, "text", "published", change) ==
+             ErrorCode::SUCCESS);
+    ObservationTransportBatch published_changes;
+    VF_CHECK(publisher.prepare(change_hello, published_changes,
+                               published_decision) == ErrorCode::SUCCESS &&
+             published_decision.decision == ObservationSessionDecision::CHANGES &&
+             published_changes.frames.size() == 1);
+    ObservationTransportConnection published_connection;
+    VF_CHECK(published_connection.begin(published_changes) ==
+                 ErrorCode::SUCCESS);
+    complete = false;
+    VF_CHECK(published_connection.send_next(sink, complete) ==
+                 ErrorCode::SUCCESS && complete);
+
+    ObservationSessionHello current_hello = change_hello;
+    current_hello.last_revision = change.revision;
+    ObservationTransportBatch empty_published_changes;
+    VF_CHECK(publisher.prepare(current_hello, empty_published_changes,
+                               published_decision) == ErrorCode::SUCCESS &&
+             published_decision.decision == ObservationSessionDecision::CHANGES &&
+             empty_published_changes.frames.empty());
+
+    ObservationSessionHello invalid_hello = current_hello;
+    invalid_hello.last_revision = change.revision + 1;
+    ObservationTransportBatch rejected_batch;
+    VF_CHECK(publisher.prepare(invalid_hello, rejected_batch,
+                               published_decision) == ErrorCode::SUCCESS &&
+             published_decision.decision == ObservationSessionDecision::REJECTED &&
+             published_decision.rejection ==
+                 ObservationSessionRejection::INVALID_REVISION &&
+             rejected_batch.frames.empty());
 
     VF_CHECK(host.set_property(identity, "text", "ready", change) ==
              ErrorCode::SUCCESS);

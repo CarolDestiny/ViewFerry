@@ -34,6 +34,8 @@
 
 `ObservationTransportConnection` 是第一个与传输方式无关的交付接口。调用方根据会话决定和已经编码的观察帧构造 `ObservationTransportBatch`。`begin()` 会在复制批次前校验决定、帧类型、窗口身份、完整的线协议封装和递增的修订号顺序。`send_next()` 每次向 `ObservationTransportSink` 交付一个完整帧。sink 失败时当前帧保持待发送状态，调用方可以重试同一帧或关闭连接。所有帧成功交付后连接从 `SYNCHRONIZING` 进入 `LIVE`，后续 `acknowledge()` 记录传输层确认的最高修订号。这个接口不选择 socket、管道、线程或重试策略。
 
+`ObservationTransportPublisher` 在进程内阶段把 `ObservationHost` 接到这个接口。它接收观察者 hello，捕获当前主机快照，运行 `observation_session_decide()`，再编码快照或保留的变化。准备变化批次时，它会在收集历史后再次读取主机快照。如果主机在准备期间推进，接口返回 `INVALID_STATE`，不会发布部分批次，调用方可以重试。访问过滤和动作权限仍由调用方在这个发布者外显式处理。
+
 可复现的尺寸基线记录在[观察载荷测量](../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
 
 `observation_wire_decode_header()` 会校验固定帧头，并在失败时保持输出不变。`observation_wire_validate_frame()` 还会检查声明的完整载荷是否存在。两个函数都会拒绝错误 Magic、版本、类型、保留标志、根窗口身份和超过 16 MiB 的载荷。空初始快照仍允许使用版本零。

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W81, transport-neutral frame delivery seam
+- **Work unit** — W82, in-memory observation publisher
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `8bfd55b Document observation transport adapter boundary`
-- **Status** — The observation module now exposes a transport-neutral connection seam that validates and delivers ordered wire frames without selecting a socket implementation.
+- **Base commit** — `d597ea0 Add transport-neutral observation frame seam`
+- **Status** — An in-memory publisher now turns a host hello and current `ObservationHost` state into a validated snapshot or change batch for the transport seam.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -412,6 +412,17 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 36/36 registered tests.
 - Linux Debug passed 19/19 registered tests.
 - Linux Release passed 19/19 registered tests.
+- Added `ObservationTransportPublisher::prepare()` to capture host state, run
+  the session decision, and encode either a snapshot or retained changes.
+- Change preparation reads the host snapshot again after collecting history.
+  A concurrent revision or window change returns `INVALID_STATE` without
+  replacing the caller's batch or decision outputs.
+- Extended `observation.transport` to deliver publisher output, cover an empty
+  retained-change batch, and verify structured rejection for a future cursor.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `docs/protocol/observation_transport.md` and its Chinese translation.
   The note defines connection states, session-decision mapping, frame ordering,
   failure behavior, host lifetime, and the separation between transport policy
@@ -449,9 +460,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W81 records a transport-neutral frame delivery seam. The next unit should
-connect one host-side session decision to this seam through an in-memory
-publisher, while preserving the current session and wire contracts.
+W82 connects an in-memory host publisher to the transport seam. The next unit
+should add an explicit publisher test for a concurrent host revision and then
+separate access-filtered publishing from the full-state path.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

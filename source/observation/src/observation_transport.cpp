@@ -5,6 +5,90 @@
 #include <utility>
 
 namespace view_ferry {
+    ErrorCode ObservationTransportPublisher::prepare(
+        const ObservationSessionHello& hello,
+        ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept {
+        if (!host_) {
+            return ErrorCode::INVALID_STATE;
+        }
+
+        ObservationSnapshot current;
+        const auto snapshot_result = host_->snapshot(current);
+        if (snapshot_result != ErrorCode::SUCCESS) {
+            return snapshot_result;
+        }
+
+        ObservationSessionHostState host_state;
+        host_state.window = current.window;
+        host_state.current_revision = current.revision;
+        host_state.first_retained_revision = 1;
+        ObservationSessionDecisionResult next_decision;
+        const auto decision_result = observation_session_decide(
+            hello, host_state, next_decision);
+        if (decision_result != ErrorCode::SUCCESS) {
+            return decision_result;
+        }
+
+        ObservationTransportBatch next_batch;
+        next_batch.decision = next_decision.decision;
+        next_batch.rejection = next_decision.rejection;
+        next_batch.window = next_decision.window;
+        if (next_decision.decision == ObservationSessionDecision::REJECTED) {
+            batch = std::move(next_batch);
+            decision = next_decision;
+            return ErrorCode::SUCCESS;
+        }
+
+        if (next_decision.decision == ObservationSessionDecision::SNAPSHOT) {
+            std::vector<std::uint8_t> frame;
+            const auto encode_result = observation_wire_encode_snapshot(
+                current, frame);
+            if (encode_result != ErrorCode::SUCCESS) {
+                return encode_result;
+            }
+            try {
+                next_batch.frames.push_back(std::move(frame));
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        } else {
+            std::vector<ObservationChange> changes;
+            const auto changes_result = host_->changes_since(
+                hello.last_revision, changes);
+            if (changes_result != ErrorCode::SUCCESS) {
+                return changes_result;
+            }
+            for (const auto& change : changes) {
+                std::vector<std::uint8_t> frame;
+                const auto encode_result = observation_wire_encode_change(
+                    current.window, change, frame);
+                if (encode_result != ErrorCode::SUCCESS) {
+                    return encode_result;
+                }
+                try {
+                    next_batch.frames.push_back(std::move(frame));
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+            }
+
+            ObservationSnapshot after_changes;
+            const auto after_result = host_->snapshot(after_changes);
+            if (after_result != ErrorCode::SUCCESS) {
+                return after_result;
+            }
+            if (after_changes.window != current.window ||
+                after_changes.revision != current.revision) {
+                return ErrorCode::INVALID_STATE;
+            }
+        }
+
+        batch = std::move(next_batch);
+        decision = next_decision;
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationTransportConnection::begin(
         const ObservationTransportBatch& batch) noexcept {
         if (state_ == ObservationTransportConnectionState::CLOSED ||

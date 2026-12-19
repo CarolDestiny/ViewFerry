@@ -40,6 +40,15 @@ advances the connection from `SYNCHRONIZING` to `LIVE`, and a later
 `acknowledge()` records the highest revision the selected transport confirms.
 No socket, pipe, thread, or retry policy is selected by this interface.
 
+`ObservationTransportPublisher` connects an `ObservationHost` to that seam for
+the in-memory stage. It takes a viewer hello, captures the current host
+snapshot, runs `observation_session_decide()`, and encodes either the snapshot
+or the retained changes. For a change batch it reads the host snapshot again
+after collecting history and returns `INVALID_STATE` if the host advanced while
+the batch was being prepared. The caller can retry the preparation without
+publishing a partially assembled batch. Access filtering and action permission
+remain explicit session-layer operations around this publisher.
+
 The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
 
 `observation_wire_decode_header()` validates the fixed header and leaves its output unchanged on failure. `observation_wire_validate_frame()` additionally checks that the complete declared payload is present. Both functions reject invalid magic, version, kind, reserved flags, root window identities, and payloads over 16 MiB. Revision zero remains valid for an empty initial snapshot.

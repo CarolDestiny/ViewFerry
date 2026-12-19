@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <view_ferry/error.hpp>
+#include <view_ferry/observation.hpp>
 #include <view_ferry/observation_session.hpp>
 #include <view_ferry/observation_wire.hpp>
 
@@ -34,6 +35,21 @@ namespace view_ferry {
 
         virtual ErrorCode send_frame(const std::uint8_t* bytes,
                                      std::size_t size) noexcept = 0;
+    };
+
+    class ObservationTransportPublisher {
+    public:
+        explicit ObservationTransportPublisher(
+            const ObservationHost& host) noexcept
+            : host_(&host) {}
+
+        ErrorCode prepare(const ObservationSessionHello& hello,
+                          ObservationTransportBatch& batch,
+                          ObservationSessionDecisionResult& decision) const
+            noexcept;
+
+    private:
+        const ObservationHost* host_;
     };
 
     class ObservationTransportConnection {
