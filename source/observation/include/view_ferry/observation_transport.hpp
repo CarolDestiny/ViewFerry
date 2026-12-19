@@ -37,6 +37,22 @@ namespace view_ferry {
                                      std::size_t size) noexcept = 0;
     };
 
+    enum class ObservationTransportSendStatus : std::uint8_t {
+        NONE,
+        DELIVERED,
+        COMPLETE,
+        RETRY_SAME_FRAME,
+        RECONNECT_REQUIRED,
+    };
+
+    struct ObservationTransportSendResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        ObservationTransportSendStatus status =
+            ObservationTransportSendStatus::NONE;
+        bool complete = false;
+        std::size_t pending_frames = 0;
+    };
+
     class ObservationTransportPublisher {
     public:
         explicit ObservationTransportPublisher(
@@ -72,6 +88,9 @@ namespace view_ferry {
             ObservationTransportConnection&&) = delete;
 
         ErrorCode begin(const ObservationTransportBatch& batch) noexcept;
+        ErrorCode send_next(
+            ObservationTransportSink& sink,
+            ObservationTransportSendResult& result) noexcept;
         ErrorCode send_next(ObservationTransportSink& sink,
                             bool& complete) noexcept;
         ErrorCode acknowledge(ObservationRevision revision) noexcept;

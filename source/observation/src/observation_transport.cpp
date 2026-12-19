@@ -233,28 +233,55 @@ namespace view_ferry {
     }
 
     ErrorCode ObservationTransportConnection::send_next(
-        ObservationTransportSink& sink, bool& complete) noexcept {
+        ObservationTransportSink& sink,
+        ObservationTransportSendResult& result) noexcept {
+        ObservationTransportSendResult next;
         if (state_ == ObservationTransportConnectionState::NEW ||
             state_ == ObservationTransportConnectionState::CLOSED) {
-            return ErrorCode::INVALID_STATE;
+            next.error = ErrorCode::INVALID_STATE;
+            next.status =
+                ObservationTransportSendStatus::RECONNECT_REQUIRED;
+            result = next;
+            return next.error;
         }
         if (state_ == ObservationTransportConnectionState::LIVE) {
-            complete = true;
+            next.status = ObservationTransportSendStatus::COMPLETE;
+            next.complete = true;
+            result = next;
             return ErrorCode::SUCCESS;
         }
 
         const auto& frame = frames_[next_frame_];
         const auto send_result = sink.send_frame(frame.data(), frame.size());
         if (send_result != ErrorCode::SUCCESS) {
+            next.error = send_result;
+            next.status = ObservationTransportSendStatus::RETRY_SAME_FRAME;
+            next.pending_frames = pending_frames();
+            result = next;
             return send_result;
         }
         ++next_frame_;
         last_sent_revision_ = revisions_[next_frame_ - 1];
-        complete = next_frame_ == frames_.size();
-        if (complete) {
+        next.complete = next_frame_ == frames_.size();
+        next.pending_frames = pending_frames();
+        next.status = next.complete
+                          ? ObservationTransportSendStatus::COMPLETE
+                          : ObservationTransportSendStatus::DELIVERED;
+        if (next.complete) {
             state_ = ObservationTransportConnectionState::LIVE;
         }
+        result = next;
         return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ObservationTransportConnection::send_next(
+        ObservationTransportSink& sink, bool& complete) noexcept {
+        ObservationTransportSendResult result;
+        const auto send_result = send_next(sink, result);
+        if (send_result == ErrorCode::SUCCESS) {
+            complete = result.complete;
+        }
+        return send_result;
     }
 
     ErrorCode ObservationTransportConnection::acknowledge(

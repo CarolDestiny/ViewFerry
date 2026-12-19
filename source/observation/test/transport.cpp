@@ -235,12 +235,17 @@ int main() {
                  ObservationTransportConnectionState::SYNCHRONIZING);
 
     sink.next_result = ErrorCode::WINDOW_OPERATION_FAILED;
-    complete = true;
-    VF_CHECK(connection.send_next(sink, complete) ==
+    ObservationTransportSendResult send_result;
+    VF_CHECK(connection.send_next(sink, send_result) ==
                  ErrorCode::WINDOW_OPERATION_FAILED &&
-             complete && connection.pending_frames() == 1 &&
+             send_result.error == ErrorCode::WINDOW_OPERATION_FAILED &&
+             send_result.status ==
+                 ObservationTransportSendStatus::RETRY_SAME_FRAME &&
+             !send_result.complete && send_result.pending_frames == 1 &&
+             connection.pending_frames() == 1 &&
              connection.state() ==
                  ObservationTransportConnectionState::SYNCHRONIZING);
+    complete = false;
     complete = false;
     VF_CHECK(connection.send_next(sink, complete) == ErrorCode::SUCCESS &&
              complete && connection.pending_frames() == 0 &&
@@ -300,6 +305,8 @@ int main() {
              connection.state() == ObservationTransportConnectionState::CLOSED &&
              connection.pending_frames() == 0 &&
              connection.close() == ErrorCode::INVALID_STATE &&
-             connection.send_next(sink, complete) == ErrorCode::INVALID_STATE);
+             connection.send_next(sink, send_result) == ErrorCode::INVALID_STATE &&
+             send_result.status ==
+                 ObservationTransportSendStatus::RECONNECT_REQUIRED);
     return 0;
 }

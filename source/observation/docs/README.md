@@ -47,6 +47,13 @@ No socket, pipe, thread, or retry policy is selected by this interface.
 
 After a successful acknowledgement, `ObservationTransportConnection::make_resume_hello()` creates a session hello carrying the connection window and the highest acknowledged revision. A new publisher can use that hello to request only later changes. The helper reports `INVALID_STATE` before a connection has selected a window.
 
+The diagnostic `send_next()` overload returns `ObservationTransportSendResult`.
+`DELIVERED` means one frame advanced while more remain, `COMPLETE` means the
+batch is live, `RETRY_SAME_FRAME` means the sink failed and the current frame
+is still pending, and `RECONNECT_REQUIRED` means the connection is new or
+closed. The result also reports the pending frame count while the original
+error-code-only overload remains available.
+
 `ObservationTransportPublisher` connects an `ObservationHost` to that seam for
 the in-memory stage. It takes a viewer hello, captures the current host
 snapshot, runs `observation_session_decide()`, and encodes either the snapshot

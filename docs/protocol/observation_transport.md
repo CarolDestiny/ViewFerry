@@ -99,6 +99,14 @@ the connection window and highest acknowledged revision. A new publisher can
 use this hello to request only later changes. A connection that has not selected
 a window cannot create a resume hello.
 
+The diagnostic overload of `send_next()` returns an
+`ObservationTransportSendResult`. `DELIVERED` means one frame advanced while
+more remain, `COMPLETE` means the batch is live, `RETRY_SAME_FRAME` means the
+sink failed and the current frame remains pending, and `RECONNECT_REQUIRED`
+means the connection is new or closed. The result includes the pending frame
+count and preserves the existing `ErrorCode` return for callers that only need
+the error contract.
+
 `ObservationTransportPublisher` is the current in-memory host adapter. It takes
 an `ObservationHost` and a viewer hello, captures a host snapshot, applies the
 session decision, and encodes the selected snapshot or retained changes into a

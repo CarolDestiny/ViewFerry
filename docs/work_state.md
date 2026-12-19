@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — W85, acknowledgement-based reconnect cursor
+- **Work unit** — W86, send failure diagnostics
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `25fb5a6 Add access-filtered observation publishing`
-- **Status** — A connection can now produce a reconnect hello from its highest acknowledged revision, and the publisher resumes from that cursor.
+- **Base commit** — `8ce3fe3 Add acknowledgement-based reconnect cursor`
+- **Status** — The transport connection now reports whether a failed send can retry the same frame or requires a new connection.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -407,6 +407,16 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Windows Release passed 36/36 registered tests.
 - Linux Debug passed 19/19 registered tests.
 - Linux Release passed 19/19 registered tests.
+- Added `ObservationTransportSendResult` and `ObservationTransportSendStatus`.
+  Sink failures report `RETRY_SAME_FRAME` with the pending count, while new or
+  closed connections report `RECONNECT_REQUIRED`.
+- Kept the existing `ErrorCode` and boolean completion overload for callers
+  that do not need diagnostics.
+- Extended `observation.transport` to assert both failure classifications.
+- Windows Debug passed 36/36 registered tests.
+- Windows Release passed 36/36 registered tests.
+- Linux Debug passed 19/19 registered tests.
+- Linux Release passed 19/19 registered tests.
 - Added `ObservationHost::snapshot_at()` by replaying the retained logical
   change log into a replica. Future revisions are rejected without changing
   the output snapshot.
@@ -491,9 +501,9 @@ The check covers the drawing, layout, control, main window, button, observation,
 - Linux Release passed 18/18 registered tests.
 ## Next work unit
 
-W85 adds the acknowledgement-to-hello reconnect cursor. The next unit should
-define explicit connection close and send-failure diagnostics so a caller can
-distinguish retryable sink failures from a session that must reconnect.
+W86 adds explicit send failure diagnostics. The next unit should define a
+bounded connection-level queue policy so a producer cannot silently grow an
+unlimited pending frame batch.
 
 The callback handoff is still a caller-provided in-memory interface. It does
 not coordinate concurrent callers, open sockets, or serialize a session

@@ -55,4 +55,6 @@
 
 确认后，`make_resume_hello()` 会根据连接窗口和最高确认版本生成会话 hello。新的发布者可以用这个 hello 只请求后续变化。还没有选定窗口的连接不能生成重连 hello。
 
+带诊断输出的 `send_next()` 重载会返回 `ObservationTransportSendResult`。`DELIVERED` 表示推进了一帧但仍有剩余，`COMPLETE` 表示批次已经进入 live，`RETRY_SAME_FRAME` 表示 sink 失败且当前帧仍待发送，`RECONNECT_REQUIRED` 表示连接尚未开始或已经关闭。结果包含待发送帧数量，同时保留原有的 `ErrorCode` 返回值。
+
 `ObservationTransportPublisher` 是当前的进程内主机适配器。它接收 `ObservationHost` 和观察者 hello，捕获主机快照，应用会话决定，再把选中的快照或保留变化编码成批次。准备变化时，它通过一次主机加锁操作同时取得当前快照和历史，因此主机继续接受变化时，结果批次内部仍保持一致。发布者不执行访问过滤或动作，它们仍是发布者外部的显式会话层步骤。
