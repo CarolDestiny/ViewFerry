@@ -67,6 +67,10 @@
 控件类型及已发布属性。它复用连接打开状态检查，返回 `WINDOW_UNAVAILABLE`、
 `TARGET_UNAVAILABLE` 或 `CONNECTION_CLOSED`，且不会改变主机状态。
 
+带 handler 的 `observation_session_execute_action()` 会返回
+`ObservationSessionActionResult`，其中包含接受或拒绝决定、已记录变化、`recorded` 标志、
+回调是否调用以及回调错误。回调出错会返回给调用方，但已接受的变化仍然保持提交。
+
 进程内执行适配器会先获取主机新快照，请求获准后才记录 `ACTION` 变化。
 版本校验和追加通过 `ObservationHost::record_action_if_revision()` 在同一个主机锁操作中完成，
 因此携带同一个预期版本的两个 controller 不会都提交动作。被拒绝请求不会推进主机版本，

@@ -93,6 +93,12 @@ properties. It reuses the same open-connection check and reports
 `WINDOW_UNAVAILABLE`, `TARGET_UNAVAILABLE`, or `CONNECTION_CLOSED` without
 changing host state.
 
+The handler overload of `observation_session_execute_action()` returns an
+`ObservationSessionActionResult`. It carries the accepted or rejected decision,
+the recorded change, a `recorded` flag, and callback invocation and error
+information. A callback error is returned to the caller while the accepted
+change remains committed.
+
 The in-memory executor takes a fresh host snapshot and records an `ACTION`
 change only after the request is accepted. The revision check and append use
 `ObservationHost::record_action_if_revision()` as one host-locked operation, so

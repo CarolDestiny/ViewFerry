@@ -133,6 +133,14 @@ namespace view_ferry {
         ErrorCode callback_error = ErrorCode::SUCCESS;
     };
 
+    struct ObservationSessionActionResult {
+        ErrorCode error = ErrorCode::SUCCESS;
+        ObservationSessionActionDecision decision;
+        ObservationChange change;
+        bool recorded = false;
+        ObservationSessionActionDispatchResult dispatch;
+    };
+
     ErrorCode observation_session_decide(
         const ObservationSessionHello& hello,
         const ObservationSessionHostState& host,
@@ -167,6 +175,13 @@ namespace view_ferry {
         const ObservationSessionAccessPolicy& policy,
         ObservationSessionActionDecision& decision,
         ObservationChange& change) noexcept;
+
+    ErrorCode observation_session_execute_action(
+        ObservationHost& host,
+        const ObservationSessionActionRequest& request,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationActionHandler& handler,
+        ObservationSessionActionResult& result) noexcept;
 
     ErrorCode observation_session_notify_action(
         const ObservationChange& change,

@@ -410,6 +410,15 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 - 重建两个配置后，Windows Debug 通过 36/36，Windows Release 通过 36/36。
 - 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
   `/mnt/d/project/ViewFerry`，因此 19 个 Linux 测试没有实际执行。
+- W113 使用 `Get-Date` 记录开始时间 `2026-12-20 01:03:12`。
+- 增加带 handler 的 `observation_session_execute_action()` 重载和
+  `ObservationSessionActionResult`。结果合并决定、已记录变化、recorded 标志、回调调用
+  和回调错误，回调失败时仍保持已提交状态。
+- 增加接受、回调失败和只读拒绝覆盖。
+- Windows Debug 通过 38/38 个注册测试。
+- Windows Release 通过 38/38 个注册测试。
+- 缓存的 Linux 测试预设仍指向当前 Windows shell 不可访问的
+  `/mnt/d/project/ViewFerry`，因此 19 个 Linux 测试没有实际执行。
 - W112 使用 `Get-Date` 记录开始时间 `2026-12-20 01:01:14`。
 - 增加 `observation_session_query_control()` 有界查询结果。它返回一个逻辑控件已发布的
   类型和属性，复用连接状态校验，并保证关闭连接、窗口缺失或目标缺失时不改变主机。
@@ -513,7 +522,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-W113 应增加结构化动作结果，携带接受决定、已记录变化和回调结果，同时不暴露应用指针。
+W114 应增加隐藏属性查询策略，并验证过滤后的查询结果与过滤快照和变化保持一致。
 
 传输层仍然是进程内接口，不打开套接字，不处理部分写入，不负责认证，也不调用应用
 回调。下一单元结束前，记录准确命令、测试输出、失败路径和唯一下一工作项，并同步

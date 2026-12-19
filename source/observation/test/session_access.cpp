@@ -355,5 +355,37 @@ int main() {
              query_result.rejection ==
                  ObservationSessionQueryRejection::CONNECTION_CLOSED &&
              query_result.control.type.empty());
+
+    host_request.connection_state = ObservationSessionConnectionState::OPEN;
+    host_request.role = ObservationSessionClientRole::CONTROLLER;
+    host_request.window = after_detach.window;
+    host_request.expected_revision = host.revision();
+    host_request.identity = button_identity;
+    host_request.action = "click";
+    handler.result = ErrorCode::INVALID_STATE;
+    ObservationSessionActionResult structured_result;
+    const auto structured_before = host.revision();
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, handler,
+                 structured_result) == ErrorCode::INVALID_STATE &&
+             structured_result.decision.accepted &&
+             structured_result.recorded && structured_result.dispatch.invoked &&
+             structured_result.dispatch.callback_error ==
+                 ErrorCode::INVALID_STATE &&
+             structured_result.change.kind == ObservationChangeKind::ACTION &&
+             host.revision() == structured_before + 1);
+
+    host_request.role = ObservationSessionClientRole::READ_ONLY;
+    host_request.expected_revision = host.revision();
+    handler.calls = 0;
+    structured_result.recorded = true;
+    VF_CHECK(observation_session_execute_action(
+                 host, host_request, host_policy, handler,
+                 structured_result) == ErrorCode::SUCCESS &&
+             !structured_result.decision.accepted &&
+             !structured_result.recorded && !structured_result.dispatch.invoked &&
+             structured_result.decision.rejection ==
+                 ObservationSessionActionRejection::READ_ONLY &&
+             handler.calls == 0 && host.revision() == structured_before + 1);
     return 0;
 }

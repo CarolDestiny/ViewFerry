@@ -556,6 +556,16 @@ W100 defines queue close linearization and producer-side close races.
   Release passed 36/36 registered tests.
 - The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
   is unavailable from this Windows shell. Their 19 tests were not executable.
+- W113 started at `2026-12-20 01:03:12` with `Get-Date`.
+- Added the handler overload of `observation_session_execute_action()` and
+  `ObservationSessionActionResult`. The result combines the decision, recorded
+  change, recorded flag, callback invocation, and callback error while keeping
+  committed state after a callback failure.
+- Added accepted, callback-error, and read-only rejection coverage.
+- Windows Debug passed 38/38 registered tests.
+- Windows Release passed 38/38 registered tests.
+- The cached Linux test presets still point to `/mnt/d/project/ViewFerry`, which
+  is unavailable from this Windows shell. Their 19 tests were not executable.
 - W112 started at `2026-12-20 01:01:14` with `Get-Date`.
 - Added `observation_session_query_control()` with a bounded query result for
   one logical control. It returns the published type and properties, reuses
@@ -677,8 +687,8 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-W113 should add a structured action result that carries the accepted decision,
-recorded change, and callback outcome without exposing application pointers.
+W114 should add a hidden-property query policy and verify that filtered query
+results remain consistent with filtered snapshots and changes.
 
 The transport layer remains in-memory. It does not open sockets, handle partial
 writes, authenticate peers, or invoke application callbacks. Before closing the

@@ -316,6 +316,36 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode observation_session_execute_action(
+        ObservationHost& host,
+        const ObservationSessionActionRequest& request,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationActionHandler& handler,
+        ObservationSessionActionResult& result) noexcept {
+        ObservationSessionActionDecision decision;
+        ObservationChange change;
+        const auto execute_result = observation_session_execute_action(
+            host, request, policy, decision, change);
+        if (execute_result != ErrorCode::SUCCESS) {
+            return execute_result;
+        }
+
+        ObservationSessionActionResult next;
+        try {
+            next.decision = decision;
+            next.change = change;
+            next.recorded = decision.accepted;
+            if (decision.accepted) {
+                next.error = observation_session_notify_action(
+                    change, handler, next.dispatch);
+            }
+            result = std::move(next);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return result.error;
+    }
+
     ErrorCode observation_session_notify_action(
         const ObservationChange& change,
         ObservationActionHandler& handler) noexcept {
