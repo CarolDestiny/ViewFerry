@@ -12,6 +12,9 @@ This page is the recovery point for continuous development. Update it at the end
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
 - **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, and Dialog are public backend-independent controls or lifecycle components. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Debug and Release both pass 77/77 tests.
+- **Stage 7** — Complete for the current Windows-first scope. Child management,
+  focus and input boundaries, public controls, model binding, settings/download
+  example, and the full test gate are recorded in the roadmap.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit

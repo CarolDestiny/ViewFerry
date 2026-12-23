@@ -132,7 +132,7 @@ The next execution phase turns the small control prototype into a reusable
 desktop control library. The detailed design and phase order are maintained in
 the [control library plan](plans/control_library.md).
 
-- [ ] Establish child ownership, focus traversal, and input routing for
+- [x] Establish child ownership, focus traversal, and input routing for
   composite controls.
 - [x] Add the thread-safe editable value and item model seam with revisions and
   subscriptions.
@@ -144,9 +144,9 @@ the [control library plan](plans/control_library.md).
 - [x] Add composition controls `TabView` and `Toolbar`.
 - [x] Add `ListView` and `StatusBar`.
 - [x] Add menu and dialog implementations.
-- [ ] Build settings and download task examples from public controls and model
+- [x] Build settings and download task examples from public controls and model
   interfaces.
-- [ ] Verify every public control with lifecycle, interaction, model,
+- [x] Verify every public control with lifecycle, interaction, model,
   observation, rendering, and public-header tests.
 
 **Pass criteria.** A general desktop settings and task application can be

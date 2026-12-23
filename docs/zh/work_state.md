@@ -12,6 +12,7 @@
 - **分支** — `feature/continuous-development`
 - **基准提交** — `5dea6ea Prepare repository for control library phase`
 - **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar、ListView、Menu 和 Dialog 已经成为独立于后端的公共控件或生命周期组件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程。Debug 和 Release 都通过 77/77 个测试。
+- **Stage 7** — 当前 Windows 优先范围已经完成。子控件管理、焦点和输入边界、公共控件、模型绑定、设置/下载示例以及完整测试闸门都已经记录在路线图中。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
