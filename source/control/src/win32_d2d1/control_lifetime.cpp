@@ -38,7 +38,8 @@ namespace view_ferry {
                 parent = logical_parent;
             }
             const DWORD style =
-                WS_CHILD | WS_CLIPSIBLINGS | (enabled ? 0 : WS_DISABLED);
+                WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
+                (enabled ? 0 : WS_DISABLED);
             window = CreateWindowExW(0, CLASS_NAME, L"", style, position.x,
                                      position.y, size.width, size.height,
                                      parent_window, nullptr, instance, this);

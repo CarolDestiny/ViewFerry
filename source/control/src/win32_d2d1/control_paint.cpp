@@ -91,6 +91,9 @@ namespace view_ferry {
                 const auto draw_result = d2d_target->EndDraw();
                 if (draw_result == D2DERR_RECREATE_TARGET) {
                     release_d2d();
+                    // The next frame must recreate the target after a device
+                    // loss or an interactive resize recovery.
+                    repaint = true;
                 }
                 if (native_result != ErrorCode::SUCCESS) {
                     return native_result;
@@ -130,6 +133,7 @@ namespace view_ferry {
             const auto draw_result = d2d_target->EndDraw();
             if (draw_result == D2DERR_RECREATE_TARGET) {
                 release_d2d();
+                repaint = true;
             }
             return SUCCEEDED(draw_result) ? ErrorCode::SUCCESS
                                           : ErrorCode::WINDOW_OPERATION_FAILED;

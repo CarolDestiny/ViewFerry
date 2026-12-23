@@ -101,6 +101,12 @@ namespace view_ferry {
                 if (impl) {
                     impl->layout_error = ErrorCode::SUCCESS;
                     impl->reflow_children(nullptr);
+                    // Interactive resizing can erase the parent surface
+                    // while child windows keep their previous pixels.
+                    // Invalidate the complete tree so every child restores
+                    // its D2D surface in the next paint pass.
+                    RedrawWindow(hwnd, nullptr, nullptr,
+                                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
                 }
                 break;
             case WM_CLOSE:

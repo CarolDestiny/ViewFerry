@@ -11,7 +11,7 @@ This page is the recovery point for continuous development. Update it at the end
 - **Work unit** — VF-06 to VF-21 controls, binding, composition, and application controls
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, and Dialog are public backend-independent controls or lifecycle components. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Debug and Release both pass 77/77 tests.
+- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, and Dialog are public backend-independent controls or lifecycle components. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Interactive resize repaint recovery is implemented for the complete control tree. Debug and Release both pass 77/77 tests.
 - **Stage 7** — Complete for the current Windows-first scope. Child management,
   focus and input boundaries, public controls, model binding, settings/download
   example, and the full test gate are recorded in the roadmap.
@@ -19,6 +19,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Completed in this unit
 
+- Fixed interactive resize repainting on the Win32 + Direct2D backend. Top-level
+  and composite control windows use `WS_CLIPCHILDREN`, `WM_SIZE` invalidates the
+  full descendant tree, and a lost D2D target schedules another frame after
+  `EndDraw()`.
 - Added the bilingual execution plan in `docs/plans/control_library_execution.md`.
 - Completed VF-03 coverage for borrowed parent-child attachment, focus changes,
   detachment after child removal, shutdown cleanup, and requests rejected during

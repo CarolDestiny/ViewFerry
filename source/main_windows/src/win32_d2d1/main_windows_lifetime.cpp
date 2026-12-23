@@ -62,7 +62,8 @@ namespace view_ferry {
         }
         window =
             CreateWindowExW(0, WINDOW_CLASS_NAME, L"ViewFerry",
-                            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+                            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                            CW_USEDEFAULT, CW_USEDEFAULT,
                             640, 480, nullptr, nullptr, instance, this);
         if (!window) {
             return ErrorCode::WINDOW_CREATION_FAILED;

@@ -11,12 +11,15 @@
 - **工作单元** — VF-06 到 VF-21 控件、绑定、组合控件和应用控件
 - **分支** — `feature/continuous-development`
 - **基准提交** — `5dea6ea Prepare repository for control library phase`
-- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar、ListView、Menu 和 Dialog 已经成为独立于后端的公共控件或生命周期组件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程。Debug 和 Release 都通过 77/77 个测试。
+- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar、ListView、Menu 和 Dialog 已经成为独立于后端的公共控件或生命周期组件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程。Win32 + Direct2D 后端已经加入完整控件树的交互式拉伸重绘恢复。Debug 和 Release 都通过 77/77 个测试。
 - **Stage 7** — 当前 Windows 优先范围已经完成。子控件管理、焦点和输入边界、公共控件、模型绑定、设置/下载示例以及完整测试闸门都已经记录在路线图中。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
 
+- 修复 Win32 + Direct2D 后端的交互式拉伸重绘。顶级窗口和复合控件窗口使用
+  `WS_CLIPCHILDREN`，`WM_SIZE` 使整棵后代控件树失效，D2D 目标在 `EndDraw()` 丢失后
+  自动请求下一帧重建。
 - 增加双语执行计划 `docs/plans/control_library_execution.md`。
 - 完成 VF-03 借用式父子挂载、焦点切换、子控件解除后状态、关闭清理以及解除期间请求拒绝的覆盖，新增 `main_windows.focus` 和 `main_windows.nested_close`。
 - 保留原生父子窗口销毁回调顺序为实现细节。测试要求两个控件都解除挂载并各自收到一次销毁回调，不要求固定的 Win32 顺序。
