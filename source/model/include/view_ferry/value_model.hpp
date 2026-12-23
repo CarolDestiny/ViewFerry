@@ -23,7 +23,7 @@ namespace view_ferry {
                             ModelSubscription& subscription) noexcept override;
         ErrorCode changes_since(
             ModelRevision after, std::vector<ModelChange>& result) const noexcept override;
-        ModelRevision revision() const noexcept;
+        ModelRevision revision() const noexcept override;
 
     private:
         struct Impl;

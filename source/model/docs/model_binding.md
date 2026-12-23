@@ -7,16 +7,20 @@ specific control type.
 
 ## Required model seam
 
-The current `ValueModel` interface exposes changes but does not expose the
-current revision. A binding cannot establish an ordered initial snapshot while
-a writer is active without that value. Before a public binding class is added,
-the model contract must expose one of these equivalent operations:
+`ValueModel::revision()` and `ItemModel::revision()` expose the current revision
+for an ordered initial snapshot. A binding reads the value and revision while
+establishing its subscription. Existing custom model implementations remain
+source-compatible because the base implementation reports zero until it is
+overridden. A binding that needs revision ordering should require a nonzero
+revision-capable implementation.
+
+Before the revision seam was added, a binding would have needed one of these
+equivalent operations:
 
 - `revision()` returns the current revision under the model lock.
 - `read()` returns the value and its revision in one operation.
 - `subscribe()` returns a baseline revision together with the subscription.
 
-The preferred form is a virtual `revision()` on `ValueModel` and `ItemModel`.
 The binding still reads the value after subscribing, then uses the revision to
 discard an older callback that was already queued.
 

@@ -38,6 +38,8 @@ int main() {
     initial.kind = ModelValueKind::TEXT;
     initial.text_value = "initial";
     MutableValueModel values(initial);
+    const ValueModel& value_interface = values;
+    VF_CHECK(value_interface.revision() == 0);
     Observer value_observer;
     ModelSubscription value_subscription;
     ModelChange change;
@@ -48,6 +50,7 @@ int main() {
     next.text_value = "updated";
     VF_CHECK(values.write(next, change) == ErrorCode::SUCCESS &&
              change.revision == 1 && values.revision() == 1 &&
+             value_interface.revision() == 1 &&
              value_observer.notifications.load() == 1);
     std::vector<ModelChange> history;
     VF_CHECK(values.changes_since(0, history) == ErrorCode::SUCCESS &&
@@ -59,6 +62,8 @@ int main() {
              value_observer.notifications.load() == 1);
 
     MutableItemModel items;
+    const ItemModel& item_interface = items;
+    VF_CHECK(item_interface.revision() == 0);
     Observer item_observer;
     ModelSubscription item_subscription;
     VF_CHECK(items.subscribe(item_observer, item_subscription) ==
@@ -67,17 +72,20 @@ int main() {
     item.key = "one";
     item.text = "One";
     VF_CHECK(items.insert(0, item, change) == ErrorCode::SUCCESS &&
-             change.kind == ModelChangeKind::INSERT && change.revision == 1);
+             change.kind == ModelChangeKind::INSERT && change.revision == 1 &&
+             item_interface.revision() == 1);
     std::size_t count = 0;
     VF_CHECK(items.item_count(count) == ErrorCode::SUCCESS && count == 1);
     item.text = "Updated";
     VF_CHECK(items.update(0, item, change) == ErrorCode::SUCCESS &&
-             change.kind == ModelChangeKind::UPDATE && change.revision == 2);
+             change.kind == ModelChangeKind::UPDATE && change.revision == 2 &&
+             item_interface.revision() == 2);
     ModelItem read_item;
     VF_CHECK(items.item(0, read_item) == ErrorCode::SUCCESS &&
              read_item.text == "Updated");
     VF_CHECK(items.remove(0, change) == ErrorCode::SUCCESS &&
-             change.kind == ModelChangeKind::REMOVE && change.revision == 3);
+             change.kind == ModelChangeKind::REMOVE && change.revision == 3 &&
+             item_interface.revision() == 3);
     VF_CHECK(items.item(0, read_item) == ErrorCode::MODEL_INDEX_OUT_OF_RANGE);
 
     MutableValueModel concurrent;

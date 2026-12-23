@@ -27,6 +27,9 @@
 - [x] VF-03 Control 树接口调查
 - [x] VF-04 源码树整合与 Debug/Release 验收
 - [x] VF-05 Label 和 Separator 基础控件
+- [x] VF-06 Image 基础控件
+- [x] VF-07 模型 revision 接口
+- [x] VF-08 CheckBox 和 ToggleSwitch 控件
 
 ### VF-01 · 模型合同与实现
 
@@ -91,6 +94,33 @@ C++11 公共头文件检查。
 聚焦测试为 `label.text`、`label.lifecycle`、`separator.orientation` 和
 `separator.lifecycle`。模块加入源码树后，Debug 和 Release 都通过 49 个注册测试。
 
+### VF-06 · Image 基础控件
+
+**负责人** · 基础控件分支
+**依赖** · `Control` 和共享绘制合同
+
+交付基于内存的 BGRA8 预乘像素快照控件。公共合同接收 `Size` 和紧凑像素数据，拒绝
+长度不匹配或超出尺寸上限的缓冲区，提供清空和回读，并发布图像尺寸和存在状态。Win32
+后端为当前快照创建 Direct2D 位图。测试覆盖非法输入、脱离窗口回读、挂载和清理。
+
+### VF-07 · 模型 revision 接口
+
+**负责人** · 模型分支
+**依赖** · VF-01 模型合同
+
+在 `ValueModel` 和 `ItemModel` 上提供 `revision() const noexcept`。内置可变模型返回
+线程安全的真实 revision，旧的派生模型通过默认零 revision 保持源码兼容。模型绑定必须
+通过这个接口建立有序的初始快照。
+
+### VF-08 · CheckBox 和 ToggleSwitch 控件
+
+**负责人** · 表单控件分支
+**依赖** · VF-03 生命周期接口和现有输入回调
+
+交付两个布尔控件，支持脱离窗口读写、observation 发布、Space/Enter 键盘激活、鼠标按压、
+生命周期测试和 Direct2D 绘制。`CheckBox` 另外提供经过 UTF-8 校验的标签文本。两个模块的
+公共头文件都保持独立于 Win32。
+
 ## 第一阶段验收条件
 
 1. C++11 翻译单元可以独立包含每个新公共头文件。
@@ -103,6 +133,6 @@ C++11 公共头文件检查。
 
 ## 后续顺序
 
-通过本阶段后，先实现剩余的基础控件 `Image`，再实现表单控件和组合控件。`Panel`
-与 `ScrollView` 要等组合控件设计完成子控件管理测试后再开始。菜单、对话框和模型驱动
-列表控件要等项目模型被真正的公共控件使用。
+通过本阶段后，先实现剩余表单控件 `RadioButton`、`Slider` 和 `ComboBox`，再实现组合控件。
+`Panel` 与 `ScrollView` 要等组合控件设计完成子控件管理测试后再开始。菜单、对话框和
+模型驱动列表控件要等项目模型被真正的公共控件使用。

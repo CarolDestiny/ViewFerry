@@ -6,7 +6,7 @@ ViewFerry is a C++ GUI library in development for local and remote interaction. 
 
 Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine or authorize an agent to inspect its state and request actions.
 
-**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, an editable model module, public Label, Separator, and ProgressBar controls, and a simulated download demo. The next execution phase continues the general desktop control library described in the [control library plan](docs/plans/control_library.md) and its [execution plan](docs/plans/control_library_execution.md).
+**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, an editable model module, public Label, Separator, Image, CheckBox, ToggleSwitch, and ProgressBar controls, and a simulated download demo. The next execution phase continues the general desktop control library described in the [control library plan](docs/plans/control_library.md) and its [execution plan](docs/plans/control_library_execution.md).
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -28,11 +28,14 @@ The [source tree](source/) groups code by feature. Its [module index](source/REA
 #include <view_ferry/error.hpp>
 #include <view_ferry/layout.hpp>
 #include <view_ferry/label.hpp>
+#include <view_ferry/image.hpp>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/model.hpp>
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/separator.hpp>
+#include <view_ferry/check_box.hpp>
 #include <view_ferry/text_edit.hpp>
+#include <view_ferry/toggle_switch.hpp>
 ```
 
 See the [contributor guide](docs/CONTRIBUTING.md) to integrate ViewFerry into an existing project or add a module. The [examples](examples/docs/README.md) include the simulated download window. To run the [toolchain checks](toolchain/) on Windows, run these commands from the repository root.

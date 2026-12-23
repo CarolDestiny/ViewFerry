@@ -32,6 +32,9 @@ integration, acceptance, and the final branch update.
 - [x] VF-03 Control tree seam investigation
 - [x] VF-04 source-tree integration and Debug/Release acceptance
 - [x] VF-05 Label and Separator foundation controls
+- [x] VF-06 Image foundation control
+- [x] VF-07 model revision seam
+- [x] VF-08 CheckBox and ToggleSwitch controls
 
 ### VF-01 · Model contract and implementation
 
@@ -105,6 +108,38 @@ The focused tests are `label.text`, `label.lifecycle`,
 `separator.orientation`, and `separator.lifecycle`. Debug and Release each pass
 49 registered tests after the modules are added to the source tree.
 
+### VF-06 · Image foundation control
+
+**Owner** · Foundation controls track
+**Dependencies** · `Control` and the shared drawing contract
+
+Deliver an in-memory BGRA8 premultiplied pixel snapshot control. The public
+contract accepts a `Size` and tightly packed pixels, rejects mismatched or
+oversized buffers, exposes clear and readback operations, and publishes image
+dimensions and presence. The Win32 backend creates a Direct2D bitmap for the
+current snapshot. Tests cover invalid input, detached readback, attachment, and
+cleanup.
+
+### VF-07 · Model revision seam
+
+**Owner** · Model track
+**Dependencies** · VF-01 model contract
+
+Expose `revision() const noexcept` on `ValueModel` and `ItemModel`. Built-in
+mutable models return their synchronized revision, while legacy derived models
+retain source compatibility through the default zero revision. Binding work
+must use this seam to establish an ordered initial snapshot.
+
+### VF-08 · CheckBox and ToggleSwitch controls
+
+**Owner** · Form controls track
+**Dependencies** · VF-03 lifecycle seam and existing input callbacks
+
+Deliver two bool controls with detached state access, observation publication,
+keyboard Space/Enter activation, mouse press handling, lifecycle tests, and
+Direct2D rendering. `CheckBox` also exposes validated UTF-8 label text. Both
+modules remain independent from Win32 in their public headers.
+
 ### VF-04 · Integration gate
 
 **Owner** · Root maintainer
@@ -134,8 +169,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-After this gate, implement the remaining foundation control `Image`, then form
-controls and composition controls. `Panel` and `ScrollView` wait until the
-composition design has a tested child-management seam. Menus, dialogs, and
-model-backed list controls wait until the item model has been exercised by a
-real public control.
+After this gate, implement the remaining form controls `RadioButton`,
+`Slider`, and `ComboBox`, then composition controls. `Panel` and `ScrollView`
+wait until the composition design has a tested child-management seam. Menus,
+dialogs, and model-backed list controls wait until the item model has been
+exercised by a real public control.

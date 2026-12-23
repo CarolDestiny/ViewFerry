@@ -5,16 +5,17 @@
 
 ## 模型必须补充的接口
 
-当前 `ValueModel` 暴露变化，但没有暴露当前 revision。写入线程正在工作时，
-绑定无法仅靠当前接口建立有序的初始快照。公共绑定类开始实现前，模型合同需要
-提供下列等价操作之一：
+`ValueModel::revision()` 和 `ItemModel::revision()` 暴露当前 revision，绑定可以用它
+建立有序的初始快照。绑定建立订阅时读取值和 revision。已有自定义模型仍然保持源码兼容，
+基类实现在被覆写前返回零。需要 revision 排序的绑定应要求模型提供非零 revision 能力。
+
+在补齐 revision 接口之前，绑定需要以下等价操作之一：
 
 - `revision()` 在模型锁内返回当前 revision。
 - `read()` 一次返回值和 revision。
 - `subscribe()` 连同订阅一起返回基线 revision。
 
-推荐在 `ValueModel` 和 `ItemModel` 中加入虚拟 `revision()`。绑定仍然要在订阅后
-再次读取值，并使用 revision 丢弃已经排队但更旧的回调。
+绑定仍然要在订阅后再次读取值，并使用 revision 丢弃已经排队但更旧的回调。
 
 ## 绑定职责
 

@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-05 Label and Separator foundation controls
+- **Work unit** — VF-06 to VF-08 foundation, model, and form controls
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — Label and Separator are public backend-independent controls with UTF-8 text, orientation, observation publication, and Win32 Direct2D rendering. The borrowed Control tree seam remains covered by focused parent-child, focus, shutdown, and detachment tests. Debug and Release both pass 49/49 tests. The model-binding and composition prerequisites are recorded in `source/model/docs/model_binding.md` and `docs/plans/composition_controls.md`.
+- **Status** — Image, CheckBox, and ToggleSwitch are public backend-independent controls. The model now exposes a revision seam for binding, and the borrowed Control tree seam remains covered by focused parent-child, focus, shutdown, and detachment tests. Debug and Release both pass 55/55 tests. The model-binding and composition prerequisites are recorded in `source/model/docs/model_binding.md` and `docs/plans/composition_controls.md`.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -31,13 +31,21 @@ This page is the recovery point for continuous development. Update it at the end
   record the missing revision seam, callback lifetime requirements, borrowed
   child-management boundary, scroll state, and focus rules before those public
   APIs are implemented.
+- Added the public `image` module with premultiplied BGRA8 pixel snapshots,
+  Direct2D bitmap presentation, state publication, and lifecycle tests.
+- Added `ValueModel::revision()` and `ItemModel::revision()` with synchronized
+  implementations in the built-in mutable models. Legacy derived models keep a
+  default zero revision for source compatibility.
+- Added public `check_box` and `toggle_switch` modules with boolean state,
+  observation publication, keyboard and mouse activation, Direct2D rendering,
+  and lifecycle tests.
 - Added the backend-independent `model` module with editable value and item
   models, monotonic revisions, change history, and cancellable subscriptions.
 - Added the public `progress_bar` module with range and value APIs, observation
   properties, Direct2D rendering, and Debug/Release lifecycle tests.
 - Migrated `examples/download_demo.cpp` from its private progress control to
   `ViewFerry::ProgressBar`.
-- Windows Debug and Release both passed 49/49 registered tests, including the
+- Windows Debug and Release both passed 55/55 registered tests, including the
   C++11 and C++17 public-header probes. Linux was not run in this shell because
   its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
@@ -774,10 +782,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Implement the remaining foundation control `Image`, then add the first form
-control. Keep the model-binding revision seam and the composition child-
-management seam as explicit prerequisites before adding binding classes,
-`Panel`, or `ScrollView`.
+Implement `RadioButton`, `Slider`, and `ComboBox`, then add the first tested
+child-management seam for `Panel`. Keep the model-binding and composition
+contracts explicit before adding binding classes or `ScrollView`.
 
 The model history is currently an in-memory unbounded vector. Subscription reset
 prevents new callbacks from starting, while an already running callback requires

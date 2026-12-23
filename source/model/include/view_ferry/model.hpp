@@ -87,6 +87,9 @@ namespace view_ferry {
         ValueModel& operator=(ValueModel&&) = delete;
 
         virtual ErrorCode read(ModelValue& result) const noexcept = 0;
+        // Returns the revision associated with the current value snapshot.
+        // Legacy implementations that do not override this method report zero.
+        virtual ModelRevision revision() const noexcept { return 0; }
         virtual ErrorCode write(const ModelValue& value,
                                 ModelChange& change) noexcept = 0;
         virtual ErrorCode subscribe(ModelObserver& observer,
@@ -108,6 +111,9 @@ namespace view_ferry {
         ItemModel& operator=(ItemModel&&) = delete;
 
         virtual ErrorCode item_count(std::size_t& result) const noexcept = 0;
+        // Returns the revision associated with the current item snapshot.
+        // Legacy implementations that do not override this method report zero.
+        virtual ModelRevision revision() const noexcept { return 0; }
         virtual ErrorCode item(std::size_t index,
                                struct ModelItem& result) const noexcept = 0;
         virtual ErrorCode insert(std::size_t index, const struct ModelItem& item,
