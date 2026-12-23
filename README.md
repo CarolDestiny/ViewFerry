@@ -50,7 +50,7 @@ The [source tree](source/) groups code by feature. Its [module index](source/REA
 #include <view_ferry/dialog.hpp>
 ```
 
-See the [contributor guide](docs/CONTRIBUTING.md) to integrate ViewFerry into an existing project or add a module. The [examples](examples/docs/README.md) include the simulated download window. To run the [toolchain checks](toolchain/) on Windows, run these commands from the repository root.
+See the [contributor guide](docs/CONTRIBUTING.md) to integrate ViewFerry into an existing project or add a module. The [examples](examples/docs/README.md) include the simulated download window and the control gallery. To run the [toolchain checks](toolchain/) on Windows, run these commands from the repository root.
 
 ```powershell
 cmake --preset debug

@@ -18,3 +18,15 @@ build\debug\view_ferry_download_demo.exe
 
 这个示例展示了应用层边界。任务可以运行在工作线程中，控件更新通过线程安全的
 公共控件接口提交。
+
+## 控件展示厅
+
+`control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。它是当前
+公共控件的集中展示窗口，把输入控件、反馈控件、组合控件、模型驱动的导航、工具栏、
+标签页、滚动视图、图像和 agent action 路径放在同一个窗口中。后台任务还会从工作线程
+更新 `ProgressBar` 和 `StatusBar`，可以在窗口移动时检查跨线程控件更新是否保持流动。
+
+```powershell
+cmake --build --preset debug --target view_ferry_control_gallery_demo
+build\debug\view_ferry_control_gallery_demo.exe
+```

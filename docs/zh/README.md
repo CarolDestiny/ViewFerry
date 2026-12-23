@@ -32,7 +32,7 @@
 #include <view_ferry/progress_bar.hpp>
 ```
 
-接入已有项目和新增模块的步骤见[开发规范](CONTRIBUTING.md)。[示例](../../examples/docs/zh/README.md)中包含模拟下载窗口。要在 Windows 上运行[工具链检查](../../toolchain/)，从仓库根目录执行以下三条命令。
+接入已有项目和新增模块的步骤见[开发规范](CONTRIBUTING.md)。[示例](../../examples/docs/zh/README.md)中包含模拟下载窗口和控件展示厅。要在 Windows 上运行[工具链检查](../../toolchain/)，从仓库根目录执行以下三条命令。
 
 ```powershell
 cmake --preset debug

@@ -36,6 +36,17 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
         ViewFerry::combo_box ViewFerry::label ViewFerry::main_windows
         ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
         ViewFerry::slider ViewFerry::text_edit)
+
+    add_executable(view_ferry_control_gallery_demo
+        examples/control_gallery_demo.cpp)
+    target_link_libraries(view_ferry_control_gallery_demo PRIVATE
+        ViewFerry::button ViewFerry::check_box ViewFerry::combo_box
+        ViewFerry::image ViewFerry::label ViewFerry::list_view
+        ViewFerry::main_windows ViewFerry::menu ViewFerry::panel
+        ViewFerry::progress_bar ViewFerry::radio_button ViewFerry::scroll_view
+        ViewFerry::separator ViewFerry::slider ViewFerry::status_bar
+        ViewFerry::tab_view ViewFerry::text_edit ViewFerry::toggle_switch
+        ViewFerry::toolbar ViewFerry::model)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
