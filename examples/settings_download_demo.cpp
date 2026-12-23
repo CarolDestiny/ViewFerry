@@ -147,7 +147,10 @@ int main() {
 
     LayoutConstraints row_layout;
     row_layout.left = layout_pixels(24.0f);
-    row_layout.width = layout_pixels(230.0f);
+    // Keep the label column separate from the value column. The previous
+    // width overlapped the value controls by 60 logical pixels, so the label
+    // child could cover the left side of a ComboBox or Slider.
+    row_layout.width = layout_pixels(130.0f);
     row_layout.height = layout_pixels(32.0f);
 
     LayoutConstraints destination_row = row_layout;

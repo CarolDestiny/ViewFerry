@@ -82,6 +82,10 @@ namespace view_ferry {
             }
             if (native_paint) {
                 d2d_target->BeginDraw();
+                // Native controls draw shapes rather than an opaque rectangle.
+                // Clear the full target so dirty-region repaints cannot leave
+                // stale pixels or black corners around rounded geometry.
+                d2d_target->Clear(D2D1::ColorF(D2D1::ColorF::White));
                 const auto native_result =
                     native_paint(control, *d2d_target.Get(), client);
                 const auto draw_result = d2d_target->EndDraw();

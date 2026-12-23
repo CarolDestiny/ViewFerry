@@ -15,6 +15,10 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
 
+        // Rounded geometry does not cover the corner pixels. Clear the full
+        // render target first so an invalidated frame cannot retain the
+        // native window's background in those pixels.
+        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
         const auto background = D2D1::ColorF(0xE7EBF0);
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
         if (FAILED(target.CreateSolidColorBrush(background,

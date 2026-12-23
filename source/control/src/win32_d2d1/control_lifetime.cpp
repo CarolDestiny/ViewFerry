@@ -17,6 +17,10 @@ namespace view_ferry {
             cls.lpfnWndProc = window_proc;
             cls.lpszClassName = CLASS_NAME;
             cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+            // Clear the native child surface before D2D draws rounded shapes.
+            // Without a class background, pixels outside a shape retain the
+            // default black render-target contents.
+            cls.hbrBackground = static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
             cls.style = CS_HREDRAW | CS_VREDRAW;
             if (!RegisterClassExW(&cls) &&
                 (GetLastError() != ERROR_CLASS_ALREADY_EXISTS ||

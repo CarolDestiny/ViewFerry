@@ -51,6 +51,8 @@ namespace view_ferry {
         cls.lpfnWndProc = window_proc;
         cls.lpszClassName = WINDOW_CLASS_NAME;
         cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+        // Paint the uncovered client area with the same white base as controls.
+        cls.hbrBackground = static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
         if (!RegisterClassExW(&cls)) {
             if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS ||
                 !GetClassInfoExW(instance, WINDOW_CLASS_NAME, &cls) ||

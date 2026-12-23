@@ -14,6 +14,7 @@ namespace view_ferry {
         if (width <= 0 || height <= 0) {
             return ErrorCode::SUCCESS;
         }
+        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
         if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xF3F4F6),
                                                 brush.GetAddressOf()))) {
