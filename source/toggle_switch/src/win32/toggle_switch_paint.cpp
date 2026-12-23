@@ -9,7 +9,11 @@ namespace view_ferry {
                                         ID2D1HwndRenderTarget& target,
                                         const RECT& client) noexcept {
         auto& state = *static_cast<ToggleSwitch&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
         if (width <= 0 || height <= 8) {
@@ -26,15 +30,16 @@ namespace view_ferry {
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
         const auto color = state.checked ? D2D1::ColorF(0x2563EB)
                                          : D2D1::ColorF(0xCBD5E1);
-        if (FAILED(target.CreateSolidColorBrush(color, brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result = state.host.solid_brush(color, brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         target.FillRoundedRectangle(track, brush.Get());
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(
-                                                D2D1::ColorF(D2D1::ColorF::White),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(D2D1::ColorF::White), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         const float radius = track_height / 2.0f - 2.0f;
         const float center_x = state.checked ? left + track_width - radius - 2.0f

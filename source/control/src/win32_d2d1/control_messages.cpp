@@ -141,6 +141,10 @@ namespace view_ferry {
                     owner->on_control_resized(*this);
                     InvalidateRect(hwnd, nullptr, FALSE);
                     return 0;
+                case WM_DPICHANGED:
+                    release_d2d();
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    return 0;
                 case WM_CAPTURECHANGED:
                     control.on_mouse_capture_lost();
                     return 0;

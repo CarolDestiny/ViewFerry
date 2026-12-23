@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <windows.h>
+#include <d2d1.h>
+#include <wrl/client.h>
 
 #include <atomic>
 #include <cstdio>
 #include <thread>
 #include <view_ferry/main_windows.hpp>
 
+#include "../../control/src/control_backend.hpp"
 #include "../src/win32_d2d1/win32_message_ids.hpp"
 
 namespace {
@@ -131,6 +134,44 @@ namespace {
             if (event.key == VK_SPACE && !event.repeat) {
                 ++keys;
             }
+        }
+    };
+
+    struct NativeProbe final : Control {
+        NativeProbe() noexcept {
+            auto* host = control_detail::Backend::get(*this);
+            if (host) {
+                host->native_paint = &paint;
+            }
+        }
+
+        int phase = 1;
+        DWORD thread = 0;
+
+        ErrorCode on_create() noexcept override {
+            thread = GetCurrentThreadId();
+            return ErrorCode::SUCCESS;
+        }
+
+        static ErrorCode paint(Control& control,
+                               ID2D1HwndRenderTarget& target,
+                               const RECT& client) noexcept {
+            auto& probe = static_cast<NativeProbe&>(control);
+            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+            const auto color = probe.phase == 1
+                                   ? D2D1::ColorF(0xD946EF)
+                                   : D2D1::ColorF(0x2563EB);
+            if (FAILED(target.CreateSolidColorBrush(
+                    color, brush.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            target.FillRectangle(
+                D2D1::RectF(static_cast<float>(client.left),
+                            static_cast<float>(client.top),
+                            static_cast<float>(client.right),
+                            static_cast<float>(client.bottom)),
+                brush.Get());
+            return ErrorCode::SUCCESS;
         }
     };
 
@@ -262,5 +303,44 @@ int main() {
     VF_CHECK(b.destruct() == OK && !IsWindow(child));
     VF_CHECK(control.destroys == 3 && control.valid);
     VF_CHECK(control.is_attached(flag) == OK && !flag);
+
+    // A partial invalidation must not repaint pixels outside its dirty
+    // rectangle. This exercises the Win32 + Direct2D clip seam directly.
+    NativeProbe native;
+    MainWindows clip_window;
+    VF_CHECK(clip_window.construct() == OK && clip_window.attach(native) == OK &&
+             native.set_size({80, 40}) == OK && clip_window.set_size(80, 40) == OK &&
+             clip_window.show() == OK &&
+             native.show() == OK);
+    auto native_child = child_on(native.thread);
+    VF_CHECK(native_child != nullptr);
+    SendMessageW(native_child, WM_PAINT, 0, 0);
+    HDC native_dc = GetDC(native_child);
+    VF_CHECK(native_dc != nullptr);
+    const auto old_outside = GetPixel(native_dc, 40, 20);
+    ReleaseDC(native_child, native_dc);
+    native.phase = 2;
+    RECT dirty = {0, 0, 8, 8};
+    VF_CHECK(InvalidateRect(native_child, &dirty, FALSE));
+    SendMessageW(native_child, WM_PAINT, 0, 0);
+    native_dc = GetDC(native_child);
+    VF_CHECK(native_dc != nullptr);
+    const auto new_inside = GetPixel(native_dc, 2, 2);
+    const auto new_outside = GetPixel(native_dc, 40, 20);
+    ReleaseDC(native_child, native_dc);
+    VF_CHECK(old_outside == RGB(217, 70, 239));
+    VF_CHECK(new_inside == RGB(37, 99, 235));
+    VF_CHECK(new_outside == old_outside);
+    const auto native_parent = GetParent(native_child);
+    VF_CHECK(native_parent != nullptr);
+    SendMessageW(native_parent, WM_DPICHANGED, MAKELPARAM(144, 144), 0);
+    VF_CHECK(InvalidateRect(native_child, nullptr, FALSE));
+    SendMessageW(native_child, WM_PAINT, 0, 0);
+    native_dc = GetDC(native_child);
+    VF_CHECK(native_dc != nullptr);
+    const auto dpi_pixel = GetPixel(native_dc, 40, 20);
+    ReleaseDC(native_child, native_dc);
+    VF_CHECK(dpi_pixel == RGB(37, 99, 235));
+    VF_CHECK(clip_window.close() == OK && clip_window.destruct() == OK);
     return 0;
 }

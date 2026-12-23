@@ -73,6 +73,11 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
             state.image_size = size;
+#ifdef _WIN32
+            state.d2d_bitmap.Reset();
+            state.d2d_bitmap_generation = 0;
+            state.d2d_bitmap_size = {};
+#endif
             state.refresh();
             return state.publish_state();
         }
@@ -86,6 +91,11 @@ namespace view_ferry {
         ErrorCode apply() noexcept override {
             state.pixel_data.clear();
             state.image_size = {};
+#ifdef _WIN32
+            state.d2d_bitmap.Reset();
+            state.d2d_bitmap_generation = 0;
+            state.d2d_bitmap_size = {};
+#endif
             state.refresh();
             return state.publish_state();
         }

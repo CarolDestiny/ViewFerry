@@ -5,9 +5,11 @@
 
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <view_ferry/control.hpp>
 #ifdef _WIN32
 #include <d2d1.h>
+#include <dwrite.h>
 #include <windows.h>
 #include <wrl/client.h>
 #endif
@@ -112,6 +114,11 @@ namespace view_ferry {
             bool release_pointer() noexcept;
             bool repaint = false;
             bool d2d_immediate = false;
+            bool d2d_initialized = false;
+            std::uint64_t d2d_generation = 0;
+            std::unordered_map<
+                std::uint32_t,
+                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>> d2d_brushes;
             using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
                                               const RECT&);
             NativePaint native_paint = nullptr;
@@ -121,6 +128,11 @@ namespace view_ferry {
             ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
             ErrorCode create_d2d_target(HWND hwnd, int width,
                                         int height) noexcept;
+            ErrorCode solid_brush(
+                D2D1_COLOR_F color,
+                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>& result) noexcept;
+            ErrorCode fill_background(const RECT& client,
+                                      D2D1_COLOR_F color) noexcept;
             void release_d2d() noexcept;
             ErrorCode attach(Host& host, HWND parent_window,
                              Backend* logical_parent = nullptr) noexcept;

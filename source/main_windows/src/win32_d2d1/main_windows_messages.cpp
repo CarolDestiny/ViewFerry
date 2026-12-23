@@ -152,6 +152,17 @@ namespace view_ferry {
                 RedrawWindow(hwnd, nullptr, nullptr,
                              RDW_INVALIDATE | RDW_NOERASE | RDW_ALLCHILDREN);
                 break;
+            case WM_DPICHANGED:
+                if (impl) {
+                    // Keep the public coordinate policy stable. Recreate
+                    // target resources for the new monitor DPI and let the
+                    // existing layout values repaint in the active client
+                    // coordinate space.
+                    impl->reset_render_targets();
+                    impl->layout_error = ErrorCode::SUCCESS;
+                    impl->reflow_children(nullptr);
+                }
+                break;
             case WM_CLOSE:
                 if (impl) {
                     impl->handle_close_window();

@@ -136,6 +136,14 @@ uncovered background, while a child invalidates itself after a size change.
 The resize path avoids forcing an erase and a full descendant repaint for
 controls whose geometry did not change.
 
+Each child target initializes its background once, clears only the current
+dirty rectangle afterward, and clips the control renderer to that rectangle.
+Unchanged frames do not call `ID2D1HwndRenderTarget::Resize()`. Solid brushes,
+DirectWrite formats, and image bitmaps are rebuilt only when their target or
+logical input changes. `WM_DPICHANGED` invalidates these device resources and
+reapplies stored layout constraints while keeping the documented coordinate
+policy explicit.
+
 ## From local state to remote interaction
 
 ### Start within one process

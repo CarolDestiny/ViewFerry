@@ -81,22 +81,24 @@ namespace view_ferry {
                 return false;
             }
         }
-        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
-        if (FAILED(state.write_factory->CreateTextFormat(
-                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
-                L"", format.GetAddressOf()))) {
-            return false;
+        if (!state.text_format) {
+            if (FAILED(state.write_factory->CreateTextFormat(
+                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                return false;
+            }
+            state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            state.text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            state.text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         }
-        format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         const float width = 1000000.0f;
         const float height =
             (std::max)(1.0f, static_cast<float>(state.host.size.height - 6));
         return SUCCEEDED(state.write_factory->CreateTextLayout(
             count > 0 ? text.get() : L"", static_cast<UINT32>(count),
-            format.Get(), width, height, layout.GetAddressOf()));
+            state.text_format.Get(), width, height, layout.GetAddressOf()));
     }
 
     bool TextEdit::Impl::update_horizontal_offset(

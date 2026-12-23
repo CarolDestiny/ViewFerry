@@ -101,6 +101,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
                            const LayoutConstraints& constraints) noexcept;
     ErrorCode reflow_children(control_detail::Backend* parent) noexcept;
     ErrorCode reflow_all() noexcept;
+    void reset_render_targets() noexcept;
     ErrorCode layout_error = ErrorCode::SUCCESS;
     bool reflowing_all = false;
 

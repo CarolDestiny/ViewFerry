@@ -126,6 +126,16 @@ namespace view_ferry {
         return first_error == ErrorCode::SUCCESS ? layout_error : first_error;
     }
 
+    void MainWindows::Impl::reset_render_targets() noexcept {
+        for (auto& binding : observation_bindings) {
+            if (!binding.control || !binding.control->window) {
+                continue;
+            }
+            binding.control->release_d2d();
+            InvalidateRect(binding.control->window, nullptr, FALSE);
+        }
+    }
+
     ErrorCode MainWindows::Impl::publish_initial_properties(
         control_detail::Backend& backend) noexcept {
         try {

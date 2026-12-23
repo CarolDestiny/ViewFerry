@@ -31,6 +31,9 @@ struct view_ferry::Image::Impl {
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+    Microsoft::WRL::ComPtr<ID2D1Bitmap> d2d_bitmap;
+    std::uint64_t d2d_bitmap_generation = 0;
+    Size d2d_bitmap_size = {};
 #endif
 };
 

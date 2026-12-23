@@ -208,7 +208,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `set_size()`
 
-设置当前后端客户区单位中的尺寸。后端会先加上原生边框和标题栏尺寸，再调用 Win32。尺寸为零或大于 `INT_MAX` 时返回 `INVALID_ARGUMENT`。需要物理像素策略的应用应在构造窗口前确定进程 DPI 策略。
+设置当前后端客户区单位中的尺寸。后端会先加上原生边框和标题栏尺寸，再调用 Win32。尺寸为零或大于 `INT_MAX` 时返回 `INVALID_ARGUMENT`。需要物理像素策略的应用应在构造窗口前确定进程 DPI 策略。Windows 发送 `WM_DPICHANGED` 时，后端会重建子控件 Direct2D 目标并重新应用已保存的布局约束，不会静默缩放公开的坐标值。
 
 ### `size()`
 

@@ -43,7 +43,11 @@ namespace view_ferry {
                                     ID2D1HwndRenderTarget& target,
                                     const RECT& client) noexcept {
         auto& state = *static_cast<TextEdit&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         if (client.right <= 2 || client.bottom <= 2) {
             return ErrorCode::SUCCESS;
         }
@@ -53,9 +57,10 @@ namespace view_ferry {
                         static_cast<float>(client.bottom - 1)),
             5.0f, 5.0f);
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xFFFFFF),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(0xFFFFFF), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         target.FillRoundedRectangle(bounds, brush.Get());
         brush.Reset();
@@ -63,9 +68,9 @@ namespace view_ferry {
             state.host.window && GetFocus() == state.host.window;
         const auto border =
             focused ? D2D1::ColorF(0x3978D3) : D2D1::ColorF(0xB8C2D0);
-        if (FAILED(
-                target.CreateSolidColorBrush(border, brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(border, brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         target.DrawRoundedRectangle(bounds, brush.Get(), focused ? 1.5f : 1.0f);
 
@@ -120,16 +125,18 @@ namespace view_ferry {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
-        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
-        if (FAILED(state.write_factory->CreateTextFormat(
-                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
-                L"", format.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        if (!state.text_format) {
+            if (FAILED(state.write_factory->CreateTextFormat(
+                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            state.text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            state.text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         }
-        format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         const auto text_bounds =
             D2D1::RectF(10.0f, 3.0f, static_cast<float>(client.right - 10),
                         static_cast<float>(client.bottom - 3));
@@ -137,7 +144,7 @@ namespace view_ferry {
         if (count > 0 || focused) {
             if (FAILED(state.write_factory->CreateTextLayout(
                     count > 0 ? text.get() : L"", static_cast<UINT32>(count),
-                    format.Get(), 1000000.0f,
+                    state.text_format.Get(), 1000000.0f,
                     text_bounds.bottom - text_bounds.top,
                     layout.GetAddressOf()))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
@@ -194,9 +201,10 @@ namespace view_ferry {
                 return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             brush.Reset();
-            if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xCFE3FF),
-                                                    brush.GetAddressOf()))) {
-                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
+            brush_result = state.host.solid_brush(
+                D2D1::ColorF(0xCFE3FF), brush);
+            if (brush_result != ErrorCode::SUCCESS) {
+                return draw_failure(brush_result);
             }
             const auto selection = D2D1::RectF(
                 draw_bounds.left + metrics.left, draw_bounds.top + metrics.top,
@@ -205,13 +213,14 @@ namespace view_ferry {
             target.FillRectangle(selection, brush.Get());
         }
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x1F2937),
-                                                brush.GetAddressOf()))) {
-            return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(0x1F2937), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return draw_failure(brush_result);
         }
         if (count > 0) {
             target.DrawText(text.get(), static_cast<UINT32>(count),
-                            format.Get(), draw_bounds, brush.Get(),
+                            state.text_format.Get(), draw_bounds, brush.Get(),
                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         if (focused) {
@@ -242,9 +251,10 @@ namespace view_ferry {
             caret_x = (std::max)(text_bounds.left,
                                  (std::min)(caret_x, text_bounds.right - 1.0f));
             brush.Reset();
-            if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x3978D3),
-                                                    brush.GetAddressOf()))) {
-                return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
+            brush_result = state.host.solid_brush(
+                D2D1::ColorF(0x3978D3), brush);
+            if (brush_result != ErrorCode::SUCCESS) {
+                return draw_failure(brush_result);
             }
             target.DrawLine(D2D1::Point2F(caret_x, text_bounds.top),
                             D2D1::Point2F(caret_x, text_bounds.bottom),

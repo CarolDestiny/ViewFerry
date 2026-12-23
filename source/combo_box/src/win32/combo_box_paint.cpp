@@ -16,16 +16,20 @@ namespace view_ferry {
         auto& state = *static_cast<ComboBox&>(control).impl_;
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         if (width <= 2 || height <= 2) {
             return ErrorCode::SUCCESS;
         }
 
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(
-                D2D1::ColorF(state.host.enabled ? 0xFFFFFF : 0xF0F1F3),
-                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.enabled ? 0xFFFFFF : 0xF0F1F3), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         const auto box = D2D1::RoundedRect(
             D2D1::RectF(1.0f, 1.0f, static_cast<float>(width - 1),
@@ -33,10 +37,10 @@ namespace view_ferry {
             4.0f, 4.0f);
         target.FillRoundedRectangle(box, brush.Get());
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(
-                D2D1::ColorF(state.host.enabled ? 0xB8C2D0 : 0xD0D4DA),
-                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.enabled ? 0xB8C2D0 : 0xD0D4DA), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         target.DrawRoundedRectangle(box, brush.Get(), 1.0f);
         const float center_x = static_cast<float>(width - 14);
@@ -76,24 +80,27 @@ namespace view_ferry {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
-        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
-        if (FAILED(state.write_factory->CreateTextFormat(
-                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
-                L"", format.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        if (!state.text_format) {
+            if (FAILED(state.write_factory->CreateTextFormat(
+                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            state.text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(
-                D2D1::ColorF(state.host.enabled ? 0x1F2937 : 0x9AA1AA),
-                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.enabled ? 0x1F2937 : 0x9AA1AA), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         const auto text_box = D2D1::RectF(
             7.0f, 1.0f, static_cast<float>(width - 22),
             static_cast<float>(height - 1));
-        target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
+        target.DrawText(text.get(), static_cast<UINT32>(count),
+                        state.text_format.Get(),
                         text_box, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         return ErrorCode::SUCCESS;
     }

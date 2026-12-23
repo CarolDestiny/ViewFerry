@@ -49,6 +49,17 @@ integration, acceptance, and the final branch update.
 - [x] VF-20 Menu implementation
 - [x] VF-21 Dialog implementation
 
+## Runtime rendering rounds
+
+- [x] R1 Win32 frame pacing, resize invalidation, and interactive presentation
+- [x] R2 dirty-region clipping, target resize avoidance, resource caching, and
+      DPI/device-resource recovery
+
+R2 is accepted for the current Win32 + Direct2D scope. The acceptance record
+is in [the R2 rendering audit](../measurements/r2_rendering.md). The next
+performance round may add ETW or PresentMon traces and evaluate a shared
+compositor after more than one native backend exists.
+
 ### VF-01 · Model contract and implementation
 
 **Owner** · Model track

@@ -8,22 +8,34 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R1 runtime stabilization and Win32 + Direct2D frame pacing
+- **Work unit** — R2 dirty-region rendering and Direct2D resource lifetime
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `a123fc3 Fix combo popup and repeated gallery tasks`
-- **Status** — The Win32 backend now handles parent background painting and child
-  erase suppression separately. Child geometry changes invalidate only the child
-  that changed, while top-level resize no longer forces an erase and full
-  descendant repaint. Direct2D HWND targets use immediate presentation during
-  the native move/size loop and return to normal presentation afterward. The
-  settings/download example uses a 16 ms simulated update cadence. Debug and
-  Release both pass 79/79 tests after the runtime change.
-- **Stage R1** — Complete for the current runtime scope. The remaining R1
-  follow-up is a measured frame-time diagnostic and resource cache before the
-  default-style renderer is expanded.
+- **Base commit** — `b278550 Smooth gallery progress animation`
+- **Status** — R1 frame pacing is complete. R2 now clips native and fallback
+  presentation to dirty rectangles, avoids same-size target resize calls, caches
+  target brushes, text formats, and image bitmaps, and rebuilds those resources
+  after target generation or DPI changes. Debug and Release both pass 79/79
+  tests, including the native dirty-region and DPI probe.
+- **Stage R2** — Complete for the current rendering scope. Hardware ETW or
+  PresentMon traces and a shared compositor remain later performance work.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
+
+- Completed R2 rendering verification. Native controls initialize a target
+  background once, clear only the dirty rectangle afterward, and draw under a
+  matching D2D clip. The fallback CPU surface follows the same presentation
+  clip. Same-size paints no longer call `ID2D1HwndRenderTarget::Resize()`.
+- Added per-target solid-brush caching, per-control DirectWrite format caching,
+  and generation-aware Image bitmap caching. A target resize, device-loss
+  recovery, presentation-mode switch, or DPI notification invalidates dependent
+  resources before the next frame.
+- Added a native paint regression in `control.lifecycle`. It checks that an
+  8x8 invalidation changes only the invalidated region and that a subsequent
+  `WM_DPICHANGED` rebuilds and presents the target. The full Debug and Release
+  suites remain at 79/79.
+- Recorded the R2 audit in [English](measurements/r2_rendering.md) and
+  [简体中文](measurements/zh/r2_rendering.md).
 
 - Fixed interactive resize repainting on the Win32 + Direct2D backend. The
   parent paints uncovered pixels itself, child `WM_ERASEBKGND` is suppressed,

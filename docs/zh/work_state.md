@@ -8,14 +8,24 @@
 
 ## 当前工作单元
 
-- **工作单元** — R1 运行时稳定化与 Win32 + Direct2D 帧节奏
+- **工作单元** — R2 脏区域绘制与 Direct2D 资源生命周期
 - **分支** — `feature/continuous-development`
-- **基准提交** — `a123fc3 Fix combo popup and repeated gallery tasks`
-- **状态** — Win32 后端现在分别处理顶级窗口背景和子控件擦除。子控件尺寸变化只使变化的子控件失效，顶级窗口拉伸不再强制擦除并重绘整棵后代树。Direct2D HWND 目标在原生移动或调整大小模态循环期间使用立即呈现，结束后恢复正常呈现。设置/下载示例采用 16 ms 的模拟更新周期。运行时修改后 Debug 和 Release 都通过 79/79 个测试。
-- **Stage R1** — 当前运行时范围已经完成。R1 的后续工作是加入可测量的帧耗时诊断和资源缓存，再继续扩展默认风格绘制器。
+- **基准提交** — `b278550 Smooth gallery progress animation`
+- **状态** — R1 帧节奏已经完成。R2 现在把原生绘制和回退呈现限制在脏矩形内，避免相同尺寸下反复调整 D2D 目标，缓存目标画刷、文字格式和 Image 位图，并在目标 generation 或 DPI 变化后重建资源。Debug 和 Release 都通过 79/79 个测试，其中包含原生脏区域和 DPI 探针。
+- **Stage R2** — 当前绘制范围已经完成。硬件 ETW 或 PresentMon 跟踪以及共享合成器留到后续性能工作。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
+
+- 完成 R2 绘制验收。原生控件只初始化一次目标背景，后续帧只清理脏矩形，
+  并在匹配的 D2D 裁剪下绘制。CPU 表面回退路径使用相同的呈现裁剪。尺寸没有
+  变化的帧不再调用 `ID2D1HwndRenderTarget::Resize()`。
+- 增加按目标缓存的实色画刷、按控件缓存的 DirectWrite 格式和按 generation
+  管理的 Image 位图缓存。目标调整大小、设备丢失恢复、呈现模式切换或 DPI 通知
+  都会在下一帧前使相关资源失效。
+- 在 `control.lifecycle` 加入原生绘制回归测试，确认 8×8 失效只改变失效区域，
+  后续 `WM_DPICHANGED` 能重建并呈现目标。Debug 和 Release 全套测试仍为 79/79。
+- R2 审查记录见[英文](../measurements/r2_rendering.md)和[简体中文](../measurements/zh/r2_rendering.md)。
 
 - 修复 Win32 + Direct2D 后端的交互式拉伸重绘。顶级窗口自己绘制暴露像素，
   子控件禁止 `WM_ERASEBKGND`，子控件 `WM_SIZE` 只使变化的子控件失效，顶级拉伸

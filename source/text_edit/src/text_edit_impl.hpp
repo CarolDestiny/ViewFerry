@@ -57,6 +57,7 @@ struct view_ferry::TextEdit::Impl {
     static void update_drag_selection(Impl& state,
                                       ControlPosition point) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
 #endif
 };
 

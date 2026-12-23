@@ -18,12 +18,16 @@ namespace view_ferry {
         // Rounded geometry does not cover the corner pixels. Clear the full
         // render target first so an invalidated frame cannot retain the
         // native window's background in those pixels.
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const auto background = D2D1::ColorF(0xE7EBF0);
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(background,
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result = state.host.solid_brush(background, brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         const float radius = static_cast<float>(height) / 2.0f;
         const auto track = D2D1::RoundedRect(
@@ -50,9 +54,10 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x3B82F6),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(0x3B82F6), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         const auto fill = D2D1::RoundedRect(
             D2D1::RectF(static_cast<float>(inset), static_cast<float>(inset),

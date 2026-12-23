@@ -9,14 +9,19 @@ namespace view_ferry {
                                    ID2D1HwndRenderTarget& target,
                                    const RECT& client) noexcept {
         auto& state = *static_cast<TabView&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
         if (width <= 0 || height <= 0) return ErrorCode::SUCCESS;
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xE5E7EB),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(0xE5E7EB), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         target.FillRectangle(D2D1::RectF(0.0f, 0.0f,
                                          static_cast<float>(width), 30.0f),
@@ -27,9 +32,10 @@ namespace view_ferry {
         for (std::size_t index = 0; index < state.pages.size(); ++index) {
             if (index == state.current) {
                 brush.Reset();
-                if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x2563EB),
-                                                        brush.GetAddressOf()))) {
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                brush_result = state.host.solid_brush(
+                    D2D1::ColorF(0x2563EB), brush);
+                if (brush_result != ErrorCode::SUCCESS) {
+                    return brush_result;
                 }
                 target.FillRectangle(D2D1::RectF(tab_width * index, 27.0f,
                                                  tab_width * (index + 1), 30.0f),

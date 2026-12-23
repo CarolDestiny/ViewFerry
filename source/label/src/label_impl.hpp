@@ -25,6 +25,7 @@ struct view_ferry::Label::Impl {
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
 #endif
 };
 

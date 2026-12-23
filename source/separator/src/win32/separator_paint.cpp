@@ -9,16 +9,21 @@ namespace view_ferry {
                                      ID2D1HwndRenderTarget& target,
                                      const RECT& client) noexcept {
         auto& state = *static_cast<Separator&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
         if (width <= 0 || height <= 0) {
             return ErrorCode::SUCCESS;
         }
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xD1D5DB),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        const auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(0xD1D5DB), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
         if (state.value == SeparatorOrientation::HORIZONTAL) {
             const float y = static_cast<float>(height) / 2.0f;

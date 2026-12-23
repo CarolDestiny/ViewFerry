@@ -9,14 +9,19 @@ namespace view_ferry {
                                   ID2D1HwndRenderTarget& target,
                                   const RECT& client) noexcept {
         auto& state = *static_cast<Slider&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
         if (width <= 0 || height <= 0) return ErrorCode::SUCCESS;
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0xCBD5E1),
-                                                brush.GetAddressOf())))
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(0xCBD5E1), brush);
+        if (brush_result != ErrorCode::SUCCESS)
+            return brush_result;
         const bool horizontal = state.direction == SliderOrientation::HORIZONTAL;
         const float extent = static_cast<float>(horizontal ? width : height);
         const float center = static_cast<float>(horizontal ? height : width) / 2.0f;
@@ -29,9 +34,10 @@ namespace view_ferry {
                              static_cast<double>(state.maximum - state.minimum);
         const float position = 4.0f + static_cast<float>(ratio) * (extent - 8.0f);
         brush.Reset();
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x2563EB),
-                                                brush.GetAddressOf())))
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        brush_result = state.host.solid_brush(
+            D2D1::ColorF(0x2563EB), brush);
+        if (brush_result != ErrorCode::SUCCESS)
+            return brush_result;
         target.FillEllipse(D2D1::Ellipse(
             horizontal ? D2D1::Point2F(position, center)
                        : D2D1::Point2F(center, extent - position),

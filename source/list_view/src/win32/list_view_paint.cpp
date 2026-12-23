@@ -12,7 +12,11 @@ namespace view_ferry {
                                     ID2D1HwndRenderTarget& target,
                                     const RECT& client) noexcept {
         auto& state = *static_cast<ListView&>(control).impl_;
-        target.Clear(D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result =
+            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        if (background_result != ErrorCode::SUCCESS) {
+            return background_result;
+        }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
         if (width <= 0 || height <= 0) return ErrorCode::SUCCESS;
@@ -23,18 +27,21 @@ namespace view_ferry {
             if (FAILED(result)) return ErrorCode::WINDOW_OPERATION_FAILED;
         }
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x1F2937),
-                                                brush.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(0x1F2937), brush);
+        if (brush_result != ErrorCode::SUCCESS) {
+            return brush_result;
         }
-        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
-        if (FAILED(state.write_factory->CreateTextFormat(
-                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
-                L"", format.GetAddressOf()))) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+        if (!state.text_format) {
+            if (FAILED(state.write_factory->CreateTextFormat(
+                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            state.text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         std::vector<ModelItem> items;
         std::size_t selected = ListView::NO_SELECTION;
         {
@@ -53,8 +60,9 @@ namespace view_ferry {
             const auto color = index == selected ? D2D1::ColorF(0xDBEAFE)
                                                  : D2D1::ColorF(0xF8FAFC);
             brush.Reset();
-            if (FAILED(target.CreateSolidColorBrush(color, brush.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+            brush_result = state.host.solid_brush(color, brush);
+            if (brush_result != ErrorCode::SUCCESS) {
+                return brush_result;
             }
             target.FillRectangle(D2D1::RectF(0.0f, static_cast<float>(top),
                                               static_cast<float>(width),
@@ -71,13 +79,15 @@ namespace view_ferry {
             if (!count && !items[index].text.empty()) return ErrorCode::WINDOW_OPERATION_FAILED;
             text[count] = L'\0';
             brush.Reset();
-            if (FAILED(target.CreateSolidColorBrush(
-                    items[index].enabled ? D2D1::ColorF(0x1F2937)
-                                         : D2D1::ColorF(0x9CA3AF),
-                    brush.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+            brush_result = state.host.solid_brush(
+                items[index].enabled ? D2D1::ColorF(0x1F2937)
+                                     : D2D1::ColorF(0x9CA3AF),
+                brush);
+            if (brush_result != ErrorCode::SUCCESS) {
+                return brush_result;
             }
-            target.DrawText(text.get(), static_cast<UINT32>(count), format.Get(),
+            target.DrawText(text.get(), static_cast<UINT32>(count),
+                            state.text_format.Get(),
                             D2D1::RectF(8.0f, static_cast<float>(top + 2),
                                         static_cast<float>(width - 8),
                                         static_cast<float>(top + row_height - 2)),

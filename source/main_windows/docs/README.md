@@ -210,7 +210,7 @@ Reads the outer window's top-left corner in the active Win32 screen coordinate s
 
 ### `set_size()`
 
-Sets the client area size in the active backend's client-area units. The backend adds the native frame and caption dimensions before calling Win32. Zero dimensions and values above `INT_MAX` return `INVALID_ARGUMENT`. Applications that need a physical-pixel policy should establish their process DPI policy before constructing windows.
+Sets the client area size in the active backend's client-area units. The backend adds the native frame and caption dimensions before calling Win32. Zero dimensions and values above `INT_MAX` return `INVALID_ARGUMENT`. Applications that need a physical-pixel policy should establish their process DPI policy before constructing windows. When Windows sends `WM_DPICHANGED`, the backend rebuilds child Direct2D targets and reapplies stored layout constraints without silently rescaling the public coordinate values.
 
 ### `size()`
 
