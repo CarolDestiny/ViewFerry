@@ -23,6 +23,10 @@ This page is the recovery point for continuous development. Update it at the end
   and composite control windows use `WS_CLIPCHILDREN`, `WM_SIZE` invalidates the
   full descendant tree, and a lost D2D target schedules another frame after
   `EndDraw()`.
+- Routed cross-thread control requests through the top-level window message
+  path while it exists, so synchronous background updates continue through the
+  Win32 move or size modal loop. Window destruction drains pending window
+  requests and falls back to the thread queue for later cleanup commands.
 - Added the bilingual execution plan in `docs/plans/control_library_execution.md`.
 - Completed VF-03 coverage for borrowed parent-child attachment, focus changes,
   detachment after child removal, shutdown cleanup, and requests rejected during

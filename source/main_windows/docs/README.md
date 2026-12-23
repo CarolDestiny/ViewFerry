@@ -47,6 +47,9 @@
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
 - `wait_closed()` blocks until the native window has reached `CLOSING`. It can be used after a user close notification or a programmatic close request without stopping the message loop.
 - `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
+- Cross-thread control requests remain synchronous. While Win32 is in its
+  native move or size loop, control requests use the top-level window message
+  path so background control updates can still be dispatched.
 - On a non-Windows build, `MainWindows` is an unsupported backend. Its object
   remains in `EMPTY`, `construct()` returns `WINDOW_CREATION_FAILED`, and
   operations that require a constructed window return `NOT_CONSTRUCTED`.

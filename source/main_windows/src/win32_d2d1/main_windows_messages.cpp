@@ -69,6 +69,14 @@ namespace view_ferry {
                                          *command.output_changes);
     }
 
+    void MainWindows::Impl::dispatch_command(Command& command) noexcept {
+        const auto result = handle_command(command);
+        std::lock_guard<std::mutex> lock(command.mutex);
+        command.result = result;
+        command.complete = true;
+        command.condition.notify_one();
+    }
+
     LRESULT CALLBACK MainWindows::Impl::window_proc(HWND hwnd, UINT message,
                                                     WPARAM w_param,
                                                     LPARAM l_param) noexcept {
@@ -81,6 +89,14 @@ namespace view_ferry {
                 SetWindowLongPtrW(
                     hwnd, GWLP_USERDATA,
                     reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+                break;
+            }
+            case main_windows_detail::DISPATCH_COMMAND: {
+                if (impl && l_param) {
+                    impl->dispatch_command(
+                        *reinterpret_cast<Command*>(l_param));
+                    return 0;
+                }
                 break;
             }
             case WM_SHOWWINDOW:
@@ -109,6 +125,13 @@ namespace view_ferry {
                                  RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
                 }
                 break;
+            case WM_EXITSIZEMOVE:
+                // The system move/size loop can leave a D2D child surface
+                // invalidated after the final geometry change. Request one
+                // complete repaint when the modal loop returns.
+                RedrawWindow(hwnd, nullptr, nullptr,
+                             RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+                break;
             case WM_CLOSE:
                 if (impl) {
                     impl->handle_close_window();
@@ -131,13 +154,7 @@ namespace view_ferry {
             if (!command) {
                 return;
             }
-            const auto result = handle_command(*command);
-            // The caller owns the command and can destroy it as soon as it
-            // wakes.
-            std::lock_guard<std::mutex> lock(command->mutex);
-            command->result = result;
-            command->complete = true;
-            command->condition.notify_one();
+            dispatch_command(*command);
             return;
         }
         TranslateMessage(&message);
@@ -156,9 +173,26 @@ namespace view_ferry {
             if (stopping) {
                 return ErrorCode::WINDOW_CLOSING;
             }
-            if (!PostThreadMessageW(thread_id,
-                                    main_windows_detail::DISPATCH_COMMAND, 0,
-                                    reinterpret_cast<LPARAM>(&command))) {
+            // Control updates originate from worker threads while the native
+            // window may be inside its modal move/size loop. Window-targeted
+            // messages are dispatched by that loop, while lifecycle and
+            // geometry commands retain the ordinary thread-message route.
+            const auto target = command.type == CommandType::CONTROL_REQUEST
+                                    ? dispatch_window.load(
+                                          std::memory_order_acquire)
+                                    : nullptr;
+            const auto posted = target
+                                    ? PostMessageW(
+                                          target,
+                                          main_windows_detail::DISPATCH_COMMAND,
+                                          0,
+                                          reinterpret_cast<LPARAM>(&command))
+                                    : PostThreadMessageW(
+                                          thread_id,
+                                          main_windows_detail::DISPATCH_COMMAND,
+                                          0,
+                                          reinterpret_cast<LPARAM>(&command));
+            if (!posted) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             if (command.type == CommandType::NEED_DESTROY_RUNTIME) {

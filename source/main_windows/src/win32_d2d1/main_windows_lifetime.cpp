@@ -68,6 +68,7 @@ namespace view_ferry {
         if (!window) {
             return ErrorCode::WINDOW_CREATION_FAILED;
         }
+        dispatch_window.store(window, std::memory_order_release);
         state = MainWindowsState::READY;
         return ErrorCode::SUCCESS;
     }

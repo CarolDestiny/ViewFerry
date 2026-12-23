@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <vector>
@@ -73,6 +74,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode detach_control(Command& command) noexcept;
     bool stopping = false;
     void dispatch(MSG& message) noexcept;
+    void dispatch_command(Command& command) noexcept;
     ErrorCode handle_command(Command& command) noexcept;
 
     ErrorCode handle_create_window() noexcept;
@@ -113,6 +115,9 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
 
     // Only the UI thread reads or changes the native window and its state.
     HWND window = nullptr;
+    // Worker threads use this snapshot only as a PostMessage target. The
+    // actual window state remains owned by the UI thread.
+    std::atomic<HWND> dispatch_window{nullptr};
     MainWindowsState state = MainWindowsState::CONSTRUCTING;
     ObservationHost observation;
     std::vector<ObservationBinding> observation_bindings;
