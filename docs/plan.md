@@ -143,7 +143,7 @@ the [control library plan](plans/control_library.md).
 - [x] Add composition controls `Panel` and `ScrollView`.
 - [x] Add composition controls `TabView` and `Toolbar`.
 - [x] Add `ListView` and `StatusBar`.
-- [ ] Add menu and dialog implementations.
+- [x] Add menu and dialog implementations.
 - [ ] Build settings and download task examples from public controls and model
   interfaces.
 - [ ] Verify every public control with lifecycle, interaction, model,

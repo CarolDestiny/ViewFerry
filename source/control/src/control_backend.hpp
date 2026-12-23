@@ -98,6 +98,8 @@ namespace view_ferry {
             bool destroying = false;
             bool painting = false;
             bool tracking_mouse = false;
+            bool shift_down = false;
+            bool control_down = false;
             wchar_t pending_high_surrogate = 0;
             bool accepts_input() const noexcept;
             bool contains(ControlPosition point) const noexcept;

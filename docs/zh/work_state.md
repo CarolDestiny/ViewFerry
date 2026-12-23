@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — VF-06 到 VF-19 控件、绑定、组合控件和合同
+- **工作单元** — VF-06 到 VF-21 控件、绑定、组合控件和应用控件
 - **分支** — `feature/continuous-development`
 - **基准提交** — `5dea6ea Prepare repository for control library phase`
-- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar 和 ListView 已经成为独立于后端的公共控件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程，Menu 和 Dialog 合同已经记录。Debug 和 Release 都通过 72/72 个测试。
+- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar、ListView、Menu 和 Dialog 已经成为独立于后端的公共控件或生命周期组件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程。Debug 和 Release 都通过 77/77 个测试。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -32,12 +32,13 @@
 - 增加 `examples/settings_download_demo.cpp`，使用模拟下载任务、公共控件、`MutableValueModel` 和 `ValueBinding`，让工作线程逻辑与窗口 UI 线程分离。
 - 增加公共 `status_bar` 和 `list_view` 模块。StatusBar 发布文本和限制进度。ListView 订阅 ItemModel revision，忽略旧回调，支持选择、键盘导航并通过 Direct2D 绘制模型项目。
 - 增加与后端无关的 Menu 和 Dialog 合同，记录动作来源、owner 窗口、关闭竞争、模态和结果寿命规则。
+- 增加 Menu 和 Dialog 第一版实现。Menu 校验项目、暴露动作来源、发布动作并支持脱离窗口操作。Dialog 实现 modeless/modal 状态转换、结果保持、关闭回调和 join 语义，不新增第二个原生 HWND。
 - 增加独立于后端的 `model` 模块，包含可编辑值模型和项目模型、单调 revision、
   变化历史以及可取消订阅。
 - 增加公共 `progress_bar` 模块，提供范围和值接口、observation 属性、Direct2D
   绘制以及 Debug/Release 生命周期测试。
 - 把 `examples/download_demo.cpp` 从私有进度控件迁移到 `ViewFerry::ProgressBar`。
-- Windows Debug 和 Release 都通过 72/72 个注册测试，包含 C++11 和 C++17 公共头文件
+- Windows Debug 和 Release 都通过 77/77 个注册测试，包含 C++11 和 C++17 公共头文件
   检查。当前 shell 未运行 Linux，因为缓存 preset 指向无法访问的
   `/mnt/d/project/ViewFerry`。
 
@@ -594,8 +595,8 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-实现 Menu 和 Dialog，再用列表驱动的设置页扩展示例。继续明确嵌套焦点、借用式所有权和
-关闭规则，让这些模块安全组合 Panel、ScrollView、TabView、Toolbar 和 StatusBar。
+用列表驱动的设置页扩展示例，并增加远程动作示例。继续明确嵌套焦点、借用式所有权和
+关闭规则，让应用安全组合 Panel、ScrollView、TabView、Toolbar、StatusBar、Menu 和 Dialog。
 
 模型历史当前使用进程内无界 vector。订阅 reset 会阻止新的回调开始，已经运行的回调
 要求观察者一直存活到回调返回。远程同步使用模型前，需要重新讨论历史保留策略和更强

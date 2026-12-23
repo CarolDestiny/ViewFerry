@@ -40,6 +40,9 @@
 - [x] VF-16 设置和模拟下载示例
 - [x] VF-17 StatusBar 控件
 - [x] VF-18 Menu 和 Dialog 公共合同
+- [x] VF-19 ListView 模型控件
+- [x] VF-20 Menu 实现
+- [x] VF-21 Dialog 实现
 
 ### VF-01 · 模型合同与实现
 
@@ -225,6 +228,24 @@ ProgressBar、MutableValueModel 和 ValueBinding。任务使用模拟线程执�
 
 交付基于模型的列表控件，支持可取消模型订阅、revision 感知刷新、当前索引选择、选中项目
 回读、键盘导航、Direct2D 绘制和生命周期测试。控件保持模型独立于 UI 线程，并忽略旧回调。
+
+### VF-20 · Menu 实现
+
+**负责人** · 应用控件分支
+**依赖** · VF-18 Menu 合同和动作 observation
+
+交付经过校验的 command、separator 和 submenu 项目，支持 enabled、checked、动作来源、
+observation 发布、Direct2D 呈现和生命周期测试。owner 完成关闭后，脱离窗口的菜单操作
+继续遵循 Control 的普通语义。
+
+### VF-21 · Dialog 实现
+
+**负责人** · 应用控件分支
+**依赖** · VF-18 Dialog 合同和 MainWindows 生命周期
+
+交付与后端无关的对话框生命周期和结果处理，支持 modeless、modal、construct/open/close/
+join/result、关闭回调、状态转换和生命周期测试。第一版保持 owner 和回调策略明确，不新增
+第二个原生 HWND。
 
 ## 第一阶段验收条件
 

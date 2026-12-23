@@ -21,7 +21,8 @@ The first implementation must preserve the following behavior.
 - Disabled commands return `INVALID_STATE` and do not call `on_action()`.
 - Activation, observation publication, and the callback are ordered on the
   owning UI thread.
-- A callback may update the menu, while closing the owner rejects new work.
+- A callback may update the menu. Requests routed through a closing owner are
+  rejected, while detached operations follow the normal Control semantics.
 
 Required tests cover item validation, state updates, activation sources,
 callback ordering, detached behavior, and shutdown races. The public header is

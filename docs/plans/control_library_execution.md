@@ -46,6 +46,8 @@ integration, acceptance, and the final branch update.
 - [x] VF-17 StatusBar control
 - [x] VF-18 Menu and Dialog public contracts
 - [x] VF-19 ListView model control
+- [x] VF-20 Menu implementation
+- [x] VF-21 Dialog implementation
 
 ### VF-01 · Model contract and implementation
 
@@ -261,6 +263,26 @@ Deliver a model-backed list control with cancellable model subscription,
 revision-aware refresh, current-index selection, selected-item readback,
 keyboard navigation, Direct2D rendering, and lifecycle tests. The control keeps
 the model independent from the UI thread and ignores stale callbacks.
+
+### VF-20 · Menu implementation
+
+**Owner** · Application controls track
+**Dependencies** · VF-18 Menu contract and action observation
+
+Deliver validated command, separator, and submenu entries with enabled and
+checked state, action sources, observation publication, Direct2D presentation,
+and lifecycle tests. Detached menu operations retain ordinary Control
+semantics after the owner has finished closing.
+
+### VF-21 · Dialog implementation
+
+**Owner** · Application controls track
+**Dependencies** · VF-18 Dialog contract and MainWindows lifecycle
+
+Deliver backend-independent dialog lifecycle and result handling with modeless
+and modal modes, construct/open/close/join/result, close callbacks, state
+transitions, and lifecycle tests. The first implementation keeps owner and
+callback policy explicit without adding a second native HWND.
 
 ### VF-04 · Integration gate
 

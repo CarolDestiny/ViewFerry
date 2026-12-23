@@ -74,6 +74,8 @@ namespace view_ferry {
             ready = false;
             destroying = false;
             tracking_mouse = false;
+            shift_down = false;
+            control_down = false;
             owner = nullptr;
             parent = nullptr;
         }

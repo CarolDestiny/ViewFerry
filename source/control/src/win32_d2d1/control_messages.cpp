@@ -175,18 +175,36 @@ namespace view_ferry {
                     return 0;
                 case WM_KEYDOWN:
                     if (enabled) {
+                        if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) {
+                            shift_down = true;
+                        }
+                        if (w == VK_CONTROL || w == VK_LCONTROL ||
+                            w == VK_RCONTROL) {
+                            control_down = true;
+                        }
                         control.on_key_down(
                             {static_cast<unsigned>(w), (l & (1L << 30)) != 0,
-                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
-                             (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
+                             shift_down ||
+                                 (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
+                             control_down ||
+                                 (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
                     }
                     return 0;
                 case WM_KEYUP:
                     if (enabled) {
                         control.on_key_up(
                             {static_cast<unsigned>(w), false,
-                             (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
-                             (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
+                             shift_down ||
+                                 (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
+                             control_down ||
+                                 (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
+                        if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) {
+                            shift_down = false;
+                        }
+                        if (w == VK_CONTROL || w == VK_LCONTROL ||
+                            w == VK_RCONTROL) {
+                            control_down = false;
+                        }
                     }
                     return 0;
                 case WM_CHAR: {

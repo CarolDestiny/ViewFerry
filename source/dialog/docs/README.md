@@ -18,6 +18,11 @@ more than once. A closing dialog rejects new content and action requests.
 The first implementation must define these lifecycle edges before adding
 standard buttons or result helpers.
 
+The current module implements the backend-independent lifecycle and result
+state. It does not create a second native HWND. `on_open()` and `on_close()`
+run on the thread that invokes the corresponding Dialog operation until
+MainWindows exposes a general UI-command callback seam.
+
 - `construct()` binds one owner and one mode. Reconstructing an open dialog
   returns `INVALID_STATE`.
 - `open()` is idempotent only while the dialog is already open. Repeated calls

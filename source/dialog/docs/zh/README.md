@@ -13,6 +13,10 @@
 
 第一版实现需要先明确以下生命周期边界，再增加标准按钮和结果辅助方法。
 
+当前模块实现了与后端无关的生命周期和结果状态，没有创建第二个原生 HWND。在
+MainWindows 暴露通用 UI 命令回调接口之前，`on_open()` 和 `on_close()` 会在调用对应
+Dialog 操作的线程执行。
+
 - `construct()` 绑定一个 owner 和一种模式。打开的 Dialog 再次 construct 返回 `INVALID_STATE`。
 - Dialog 已打开时，`open()` 可以保持幂等。关闭后再次 open 返回 `INVALID_STATE`。
 - `close()` 可以从 owner 回调中调用，并且必须复用现有排队请求边界。

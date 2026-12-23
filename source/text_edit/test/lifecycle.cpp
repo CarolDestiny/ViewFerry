@@ -110,12 +110,12 @@ int main() {
                  ErrorCode::SUCCESS &&
              selection_start == 0 && selection_end == 0);
     VF_CHECK(edit.set_selection(1, 1) == ErrorCode::SUCCESS);
-    keybd_event(VK_SHIFT, 0, 0, 0);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_SHIFT, 0);
     SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
-    keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+    SendMessageW(edit.child, WM_KEYUP, VK_SHIFT, 0);
     VF_CHECK(edit.selection(selection_start, selection_end) ==
-                 ErrorCode::SUCCESS &&
-             selection_start == 1 && selection_end == 2);
+                 ErrorCode::SUCCESS && selection_start == 1 &&
+             selection_end == 2);
     SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
     SendMessageW(edit.child, WM_KEYDOWN, VK_RIGHT, 0);
     VF_CHECK(edit.selection(selection_start, selection_end) ==
@@ -162,9 +162,9 @@ int main() {
     VF_CHECK(edit.redo() == ErrorCode::SUCCESS);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "aXbc");
     VF_CHECK(edit.undo() == ErrorCode::SUCCESS);
-    keybd_event(VK_CONTROL, 0, 0, 0);
+    SendMessageW(edit.child, WM_KEYDOWN, VK_CONTROL, 0);
     SendMessageW(edit.child, WM_KEYDOWN, 'Y', 0);
-    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+    SendMessageW(edit.child, WM_KEYUP, VK_CONTROL, 0);
     VF_CHECK(edit.text(result) == ErrorCode::SUCCESS && result == "aXbc");
     VF_CHECK(edit.set_text(restored) == ErrorCode::SUCCESS);
     const HIMC composition_context = ImmCreateContext();
