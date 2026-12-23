@@ -33,6 +33,9 @@ struct view_ferry::ComboBox::Impl {
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
     ErrorCode select_relative(long long delta) noexcept;
+#ifdef _WIN32
+    ErrorCode open_popup() noexcept;
+#endif
 
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

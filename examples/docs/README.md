@@ -27,7 +27,7 @@ thread-safe public control methods.
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
 visual showcase for the current public controls. Its sections use a compact
 vertical layout so the entire gallery remains usable in a narrow window. The
-interactive section includes text editing, click-to-cycle ComboBox selection,
+interactive section includes text editing, a popup ComboBox selection,
 checkboxes, radio buttons, a toggle switch, and continuous Slider dragging.
 The task section shows a background worker updating a `ProgressBar` and
 `StatusBar`. The composition and catalog sections show panels, scrolling, tabs,

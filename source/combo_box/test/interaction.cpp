@@ -13,10 +13,27 @@ namespace {
         HWND value = nullptr;
     };
 
+    struct PopupHandle {
+        HWND value = nullptr;
+    };
+
     BOOL CALLBACK find_first_child(HWND child, LPARAM parameter) {
         auto& result = *reinterpret_cast<ChildHandle*>(parameter);
         if (!result.value) result.value = child;
         return FALSE;
+    }
+
+    BOOL CALLBACK find_popup_window(HWND window, LPARAM parameter) {
+        auto& result = *reinterpret_cast<PopupHandle*>(parameter);
+        wchar_t class_name[32] = {};
+        if (GetClassNameW(window, class_name,
+                          static_cast<int>(sizeof(class_name) /
+                                           sizeof(class_name[0]))) > 0 &&
+            wcscmp(class_name, L"#32768") == 0 && IsWindowVisible(window)) {
+            result.value = window;
+            return FALSE;
+        }
+        return TRUE;
     }
 }  // namespace
 
@@ -53,11 +70,31 @@ int main() {
                            reinterpret_cast<LPARAM>(&child));
     VF_CHECK(child.value != nullptr);
 
-    SendMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(100, 18));
-    SendMessageW(child.value, WM_LBUTTONUP, 0, MAKELPARAM(100, 18));
+    PostMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(100, 18));
+    PostMessageW(child.value, WM_LBUTTONUP, 0, MAKELPARAM(100, 18));
+
+    PopupHandle popup;
+    for (int attempt = 0; attempt < 100 && !popup.value; ++attempt) {
+        EnumWindows(find_popup_window, reinterpret_cast<LPARAM>(&popup));
+        Sleep(10);
+    }
+    VF_CHECK(popup.value != nullptr);
+    RECT popup_rect = {};
+    GetWindowRect(popup.value, &popup_rect);
+    const auto popup_height = popup_rect.bottom - popup_rect.top;
+    const auto second_item_y = popup_height / 2;
+    SetCursorPos(popup_rect.left + 10, popup_rect.top + second_item_y);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
 
     std::size_t index = ComboBox::NO_SELECTION;
-    VF_CHECK(combo.current_index(index) == OK && index == 1);
+    for (int attempt = 0; attempt < 100; ++attempt) {
+        Sleep(10);
+        if (combo.current_index(index) == OK && index == 1) {
+            break;
+        }
+    }
+    VF_CHECK(index == 1);
     VF_CHECK(window.destruct() == OK);
     return 0;
 }

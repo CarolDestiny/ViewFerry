@@ -2,6 +2,14 @@
 
 #include <new>
 
+#ifdef _WIN32
+#include <windows.h>
+
+#include <climits>
+#include <string>
+#include <vector>
+#endif
+
 #include "combo_box_impl.hpp"
 
 namespace view_ferry {
@@ -42,6 +50,34 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
+
+#ifdef _WIN32
+        bool utf8_to_wide(const std::string& value,
+                          std::wstring& result) noexcept {
+            if (value.empty()) {
+                result.clear();
+                return true;
+            }
+            if (value.size() > static_cast<std::size_t>(INT_MAX)) {
+                return false;
+            }
+            const auto length = static_cast<int>(value.size());
+            const int required =
+                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                    length, nullptr, 0);
+            if (required <= 0) {
+                return false;
+            }
+            try {
+                result.resize(static_cast<std::size_t>(required));
+            } catch (...) {
+                return false;
+            }
+            return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                       value.data(), length, &result[0],
+                                       required) == required;
+        }
+#endif
     }  // namespace
 
     struct ComboBox::Impl::ItemsRequest final
@@ -304,6 +340,65 @@ namespace view_ferry {
         return publish_state();
     }
 
+#ifdef _WIN32
+    ErrorCode ComboBox::Impl::open_popup() noexcept {
+        if (values.empty() || !host.window) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (values.size() > static_cast<std::size_t>(UINT_MAX - 1)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+
+        std::vector<std::wstring> labels;
+        try {
+            labels.resize(values.size());
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        for (std::size_t index = 0; index < values.size(); ++index) {
+            if (!utf8_to_wide(values[index], labels[index])) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+        }
+
+        HMENU menu = CreatePopupMenu();
+        if (!menu) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        for (std::size_t index = 0; index < labels.size(); ++index) {
+            const auto command = static_cast<UINT>(index + 1);
+            if (!AppendMenuW(menu, MF_STRING, command, labels[index].c_str())) {
+                DestroyMenu(menu);
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            if (index == this->index) {
+                (void)CheckMenuItem(menu, command, MF_BYCOMMAND | MF_CHECKED);
+            }
+        }
+
+        RECT bounds = {};
+        const bool positioned = GetWindowRect(host.window, &bounds) != FALSE;
+        const int x = positioned ? bounds.left : 0;
+        const int y = positioned ? bounds.bottom : 0;
+        const UINT command = TrackPopupMenuEx(
+            menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY,
+            x, y, host.window, nullptr);
+        DestroyMenu(menu);
+        if (command == 0 || command > values.size()) {
+            return ErrorCode::SUCCESS;
+        }
+
+        index = static_cast<std::size_t>(command - 1);
+        try {
+            edit_text = values[index];
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        refresh();
+        return publish_state();
+    }
+#endif
+
     ErrorCode ComboBox::Impl::publish_state() noexcept {
         auto result = publish_unsigned(host, "item_count", values.size());
         if (result != ErrorCode::SUCCESS) {
@@ -342,11 +437,12 @@ namespace view_ferry {
     void ComboBox::on_mouse_up(const MouseEvent& event) noexcept {
 #ifdef _WIN32
         if (event.button == MouseButton::LEFT && impl_->pressed) {
-            if (impl_->host.contains(event.position)) {
-                (void)impl_->select_relative(1);
-            }
+            const bool inside = impl_->host.contains(event.position);
             impl_->pressed = false;
             (void)impl_->host.release_pointer();
+            if (inside) {
+                (void)impl_->open_popup();
+            }
         }
 #else
         (void)event;

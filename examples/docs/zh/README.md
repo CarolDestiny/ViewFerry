@@ -22,8 +22,9 @@ build\debug\view_ferry_download_demo.exe
 ## 控件展示厅
 
 `control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。它使用紧凑的纵向分区，
-在较窄的窗口中也能保持完整展示。交互区包含文本编辑、点击循环选择的 ComboBox、复选框、
-单选框、开关和可持续拖动的 Slider。任务区展示后台线程更新 `ProgressBar` 和 `StatusBar`。
+在较窄的窗口中也能保持完整展示。交互区包含文本编辑、通过弹出菜单选择项目的 ComboBox、
+复选框、单选框、开关和可持续拖动的 Slider。任务区展示后台线程更新 `ProgressBar` 和
+`StatusBar`。
 组合与目录区展示 Panel、滚动视图、标签页、工具栏、图像、菜单和模型驱动的 ListView。
 
 ```powershell

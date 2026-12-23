@@ -8,5 +8,5 @@ The control has an explicit editable flag. Read-only instances reject
 `set_text()`. Editable instances accept validated UTF-8 text and clear the
 selection when the text does not match an item. Matching text selects its item.
 The first backend draws the current text and a drop-down indicator. A click
-cycles through the item snapshot, and arrow keys select the previous or next
-item. A native popup and editable text input remain follow-up work.
+opens a native popup menu for choosing an item, and arrow keys select the
+previous or next item. Editable text input remains follow-up work.

@@ -113,6 +113,11 @@ namespace {
             if (!running_.compare_exchange_strong(expected, true)) {
                 return;
             }
+            // A completed worker remains joinable until it is joined. Reap it
+            // before assigning the next task thread.
+            if (worker_.joinable()) {
+                worker_.join();
+            }
             cancelled_.store(false);
             (void)status_.set_text("Background task is running");
             (void)status_.set_progress_visible(true);
@@ -314,7 +319,7 @@ int main() {
         composition_heading.set_text(
             "Containers · Toolbar · Image · Menu · ListView") != OK ||
         interaction_hint.set_text(
-            "Click ComboBox to cycle · drag Slider · use arrow keys") != OK ||
+            "Open ComboBox to choose · drag Slider · use arrow keys") != OK ||
         text_edit_caption.set_text("TextEdit") != OK ||
         combo_caption.set_text("ComboBox") != OK ||
         selection_caption.set_text("CheckBox / RadioButton") != OK ||
@@ -329,7 +334,7 @@ int main() {
         combo_box.set_current_index(0) != OK ||
         check_box.set_text("Enable notifications") != OK ||
         check_box.set_checked(true) != OK ||
-        radio_button.set_text("Use native renderer") != OK ||
+        radio_button.set_text("Renderer option (demo)") != OK ||
         radio_button.set_checked(true) != OK ||
         toggle_switch.set_checked(true) != OK ||
         slider.set_range(0, 100) != OK || slider.set_value(64) != OK ||
