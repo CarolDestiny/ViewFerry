@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <new>
+
+#include "combo_box_impl.hpp"
+
+namespace view_ferry {
+    constexpr std::size_t ComboBox::NO_SELECTION;
+
+    namespace {
+        bool valid_utf8(const std::string& text) noexcept {
+            unsigned remaining = 0;
+            unsigned low = 0x80;
+            unsigned high = 0xbf;
+            for (const unsigned char value : text) {
+                if (remaining) {
+                    if (value < low || value > high) {
+                        return false;
+                    }
+                    --remaining;
+                    low = 0x80;
+                    high = 0xbf;
+                } else if (value < 0x80) {
+                    continue;
+                } else if (value < 0xc2 || value > 0xf4) {
+                    return false;
+                } else {
+                    remaining = value < 0xe0 ? 1 : value < 0xf0 ? 2 : 3;
+                    low = value == 0xe0 ? 0xa0 : value == 0xf0 ? 0x90 : 0x80;
+                    high = value == 0xed ? 0x9f : value == 0xf4 ? 0x8f : 0xbf;
+                }
+            }
+            return remaining == 0;
+        }
+
+        ErrorCode publish_unsigned(control_detail::Backend& host,
+                                   const char* name, std::size_t value) noexcept {
+            try {
+                return host.publish_property(name, std::to_string(value));
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        }
+    }  // namespace
+
+    struct ComboBox::Impl::ItemsRequest final
+        : control_detail::ExtensionRequest {
+        explicit ItemsRequest(Impl& state) noexcept : state(state) {}
+        Impl& state;
+        std::vector<std::string> values;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                try {
+                    values = state.values;
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+                return ErrorCode::SUCCESS;
+            }
+            for (const auto& value : values) {
+                if (!valid_utf8(value)) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+            }
+            state.values.swap(values);
+            if (state.index != ComboBox::NO_SELECTION &&
+                state.index >= state.values.size()) {
+                state.index = state.values.empty() ? ComboBox::NO_SELECTION
+                                                   : state.values.size() - 1;
+            }
+            try {
+                if (state.index != ComboBox::NO_SELECTION) {
+                    state.edit_text = state.values[state.index];
+                } else if (!state.editable) {
+                    state.edit_text.clear();
+                }
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            state.refresh();
+            return state.publish_state();
+        }
+    };
+
+    struct ComboBox::Impl::IndexRequest final
+        : control_detail::ExtensionRequest {
+        explicit IndexRequest(Impl& state) noexcept : state(state) {}
+        Impl& state;
+        std::size_t value = ComboBox::NO_SELECTION;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                value = state.index;
+                return ErrorCode::SUCCESS;
+            }
+            if (value != ComboBox::NO_SELECTION && value >= state.values.size()) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            state.index = value;
+            try {
+                state.edit_text = value == ComboBox::NO_SELECTION
+                                      ? std::string()
+                                      : state.values[value];
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            state.refresh();
+            return state.publish_state();
+        }
+    };
+
+    struct ComboBox::Impl::EditableRequest final
+        : control_detail::ExtensionRequest {
+        explicit EditableRequest(Impl& state) noexcept : state(state) {}
+        Impl& state;
+        bool value = false;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                value = state.editable;
+                return ErrorCode::SUCCESS;
+            }
+            state.editable = value;
+            return state.publish_state();
+        }
+    };
+
+    struct ComboBox::Impl::TextRequest final
+        : control_detail::ExtensionRequest {
+        explicit TextRequest(Impl& state) noexcept : state(state) {}
+        Impl& state;
+        std::string value;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                try {
+                    value = state.edit_text;
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+                return ErrorCode::SUCCESS;
+            }
+            if (!state.editable || !valid_utf8(value)) {
+                return state.editable ? ErrorCode::INVALID_ARGUMENT
+                                      : ErrorCode::INVALID_STATE;
+            }
+            state.edit_text.swap(value);
+            state.index = ComboBox::NO_SELECTION;
+            for (std::size_t index = 0; index < state.values.size(); ++index) {
+                if (state.values[index] == state.edit_text) {
+                    state.index = index;
+                    break;
+                }
+            }
+            state.refresh();
+            return state.publish_state();
+        }
+    };
+
+    ComboBox::ComboBox() noexcept : impl_(nullptr) {
+        auto* host = control_detail::Backend::get(*this);
+        if (host) {
+            impl_ = new (std::nothrow) Impl(*host);
+#ifdef _WIN32
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+            }
+#endif
+        }
+    }
+
+    ComboBox::~ComboBox() noexcept { delete impl_; }
+
+    ErrorCode ComboBox::on_create() noexcept {
+        return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode ComboBox::on_observation_attached() noexcept {
+        return impl_ ? impl_->publish_state() : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode ComboBox::set_items(const std::vector<std::string>& items) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ItemsRequest request(*impl_);
+        request.write = true;
+        try {
+            request.values = items;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ComboBox::items(std::vector<std::string>& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ItemsRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result.swap(request.values);
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::set_current_index(std::size_t index) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::IndexRequest request(*impl_);
+        request.write = true;
+        request.value = index;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ComboBox::current_index(std::size_t& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::IndexRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value;
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::set_editable(bool editable) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::EditableRequest request(*impl_);
+        request.write = true;
+        request.value = editable;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ComboBox::is_editable(bool& editable) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::EditableRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            editable = request.value;
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::set_text(const std::string& text) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::TextRequest request(*impl_);
+        request.write = true;
+        try {
+            request.value = text;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ComboBox::text(std::string& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::TextRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result.swap(request.value);
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::Impl::publish_state() noexcept {
+        auto result = publish_unsigned(host, "item_count", values.size());
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+        result = publish_unsigned(host, "current_index", index);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+        result = host.publish_property("editable", editable ? "true" : "false");
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+        return host.publish_property("text", edit_text);
+    }
+
+    void ComboBox::Impl::refresh() noexcept {
+#ifdef _WIN32
+        if (host.ready && !host.destroying) {
+            InvalidateRect(host.window, nullptr, FALSE);
+        }
+#endif
+    }
+}  // namespace view_ferry

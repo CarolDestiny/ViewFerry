@@ -129,8 +129,7 @@
 - [x] 增加基础控件 `Label` 和 `Separator`。
 - [x] 增加基础控件 `Image`。
 - [x] 把下载示例中的进度条提取为公共 `ProgressBar` 模块。
-- [x] 加入表单控件 `CheckBox` 和 `ToggleSwitch`。
-- [ ] 加入表单控件 `RadioButton`、`Slider` 和 `ComboBox`。
+- [x] 加入表单控件 `CheckBox`、`ToggleSwitch`、`RadioButton`、`Slider` 和 `ComboBox`。
 - [ ] 加入 `Panel`、`ScrollView`、`TabView` 和 `Toolbar` 等组合控件。
 - [ ] 加入 `ListView`、菜单、对话框和 `StatusBar`。
 - [ ] 使用公共控件和模型接口构建设置页与下载任务示例。

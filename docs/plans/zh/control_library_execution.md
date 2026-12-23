@@ -30,6 +30,9 @@
 - [x] VF-06 Image 基础控件
 - [x] VF-07 模型 revision 接口
 - [x] VF-08 CheckBox 和 ToggleSwitch 控件
+- [x] VF-09 RadioButton 和 Slider 控件
+- [x] VF-10 ComboBox 控件
+- [x] VF-11 ValueBinding 基础接口
 
 ### VF-01 · 模型合同与实现
 
@@ -121,6 +124,33 @@ C++11 公共头文件检查。
 生命周期测试和 Direct2D 绘制。`CheckBox` 另外提供经过 UTF-8 校验的标签文本。两个模块的
 公共头文件都保持独立于 Win32。
 
+### VF-09 · RadioButton 和 Slider 控件
+
+**负责人** · 表单控件分支
+**依赖** · VF-08 输入和生命周期接口
+
+交付带有明确选中状态和文本的 RadioButton。组内互斥在组管理者出现前仍由应用或复合控件
+负责。交付带整数范围、步进、值限制、水平或垂直方向、键盘步进和指针映射的 Slider。
+两个控件都发布状态，并具备脱离窗口、生命周期、绘制和公共头文件测试。
+
+### VF-10 · ComboBox 控件
+
+**负责人** · 表单控件分支
+**依赖** · `ItemModel` 仍作为后续集成选项
+
+交付带 UTF-8 校验的项目快照、明确的 `NO_SELECTION` 状态、当前索引校验、可编辑文本、
+observation 发布和 Direct2D 绘制。首次加载项目时保留无选择状态，模型驱动的项目同步留到
+后续工作。
+
+### VF-11 · ValueBinding 基础接口
+
+**负责人** · 模型分支
+**依赖** · VF-07 revision 接口
+
+交付独立于后端的 `ValueBinding` 和 `ValueBindingTarget`。绑定读取初始快照、订阅模型、
+串行应用更新 revision，取消时等待正在执行的回调，并阻止旧 generation 更新目标。目标
+失败通过 `last_error()` 保留并可查询。
+
 ## 第一阶段验收条件
 
 1. C++11 翻译单元可以独立包含每个新公共头文件。
@@ -133,6 +163,6 @@ C++11 公共头文件检查。
 
 ## 后续顺序
 
-通过本阶段后，先实现剩余表单控件 `RadioButton`、`Slider` 和 `ComboBox`，再实现组合控件。
-`Panel` 与 `ScrollView` 要等组合控件设计完成子控件管理测试后再开始。菜单、对话框和
+通过本阶段后实现组合控件。`Panel` 与 `ScrollView` 要等组合控件设计完成子控件管理测试
+后再开始。菜单、对话框和
 模型驱动列表控件要等项目模型被真正的公共控件使用。

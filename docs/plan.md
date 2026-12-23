@@ -139,8 +139,7 @@ the [control library plan](plans/control_library.md).
 - [x] Add foundation controls `Label` and `Separator`.
 - [x] Add the foundation control `Image`.
 - [x] Promote the download progress bar into the public `ProgressBar` module.
-- [x] Add form controls `CheckBox` and `ToggleSwitch`.
-- [ ] Add form controls `RadioButton`, `Slider`, and `ComboBox`.
+- [x] Add form controls `CheckBox`, `ToggleSwitch`, `RadioButton`, `Slider`, and `ComboBox`.
 - [ ] Add composition controls including `Panel`, `ScrollView`, `TabView`, and
   `Toolbar`.
 - [ ] Add `ListView`, menus, dialogs, and `StatusBar`.

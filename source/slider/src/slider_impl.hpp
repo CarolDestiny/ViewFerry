@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#ifndef VIEW_FERRY_SLIDER_IMPL_HPP_
+#define VIEW_FERRY_SLIDER_IMPL_HPP_
+
+#include <view_ferry/slider.hpp>
+
+#include "control_backend.hpp"
+
+#ifdef _WIN32
+#include <d2d1.h>
+#endif
+
+struct view_ferry::Slider::Impl {
+    struct RangeRequest;
+    struct StepRequest;
+    struct ValueRequest;
+    struct OrientationRequest;
+
+    explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
+
+    control_detail::Backend& host;
+    int minimum = 0;
+    int maximum = 100;
+    unsigned int step_value = 1;
+    int current = 0;
+    SliderOrientation direction = SliderOrientation::HORIZONTAL;
+
+    void refresh() noexcept;
+    ErrorCode publish_state() noexcept;
+    ErrorCode move_by(long long delta) noexcept;
+#ifdef _WIN32
+    static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
+                           const RECT& client) noexcept;
+#endif
+};
+
+#endif  // VIEW_FERRY_SLIDER_IMPL_HPP_

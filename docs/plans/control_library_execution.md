@@ -35,6 +35,9 @@ integration, acceptance, and the final branch update.
 - [x] VF-06 Image foundation control
 - [x] VF-07 model revision seam
 - [x] VF-08 CheckBox and ToggleSwitch controls
+- [x] VF-09 RadioButton and Slider controls
+- [x] VF-10 ComboBox control
+- [x] VF-11 ValueBinding foundation
 
 ### VF-01 · Model contract and implementation
 
@@ -140,6 +143,38 @@ keyboard Space/Enter activation, mouse press handling, lifecycle tests, and
 Direct2D rendering. `CheckBox` also exposes validated UTF-8 label text. Both
 modules remain independent from Win32 in their public headers.
 
+### VF-09 · RadioButton and Slider controls
+
+**Owner** · Form controls track
+**Dependencies** · VF-08 input and lifecycle seams
+
+Deliver a RadioButton with explicit checked state and text. Group exclusivity
+remains an application or composite-control policy until a group owner exists.
+Deliver a Slider with integer range, step, value clamping, horizontal or
+vertical orientation, keyboard stepping, and pointer mapping. Both controls
+publish state and have detached, lifecycle, rendering, and public-header tests.
+
+### VF-10 · ComboBox control
+
+**Owner** · Form controls track
+**Dependencies** · `ItemModel` remains a later integration option
+
+Deliver a selectable item snapshot with UTF-8 validation, an explicit
+`NO_SELECTION` state, current-index validation, editable text, observation
+publication, and Direct2D rendering. Preserve no-selection when items are first
+loaded. Model-backed item synchronization remains a follow-up.
+
+### VF-11 · ValueBinding foundation
+
+**Owner** · Model track
+**Dependencies** · VF-07 revision seam
+
+Deliver a backend-independent `ValueBinding` and `ValueBindingTarget`. Binding
+reads an initial snapshot, subscribes, applies newer revisions serially,
+supports cancellation that waits for in-flight callbacks, and prevents stale
+generations from updating a target. Target failures remain queryable through
+`last_error()`.
+
 ### VF-04 · Integration gate
 
 **Owner** · Root maintainer
@@ -169,8 +204,7 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-After this gate, implement the remaining form controls `RadioButton`,
-`Slider`, and `ComboBox`, then composition controls. `Panel` and `ScrollView`
+After this gate, implement composition controls. `Panel` and `ScrollView`
 wait until the composition design has a tested child-management seam. Menus,
 dialogs, and model-backed list controls wait until the item model has been
 exercised by a real public control.

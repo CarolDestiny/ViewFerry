@@ -91,6 +91,7 @@ The first implementation must test these cases without a native window.
 - A target error is returned through the binding diagnostics and does not mark
   the failed revision as applied.
 
-The public binding class should be added only after the revision seam and a
-test-only target adapter are available. The current model module remains usable
-without a control or renderer.
+The first public `ValueBinding` implementation is in `source/binding`. It uses
+the target adapter contract described above and remains independent from a
+control or renderer. A control adapter can enter its owning UI queue from
+`ValueBindingTarget::apply_value()`.

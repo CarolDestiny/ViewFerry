@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — VF-06 到 VF-08 基础控件、模型和表单控件
+- **工作单元** — VF-06 到 VF-11 控件和值绑定
 - **分支** — `feature/continuous-development`
 - **基准提交** — `5dea6ea Prepare repository for control library phase`
-- **状态** — Image、CheckBox 和 ToggleSwitch 已经成为独立于后端的公共控件。模型已经提供用于绑定的 revision 接口，借用式 Control 树接口仍由父子、焦点、关闭和解除测试覆盖。Debug 和 Release 都通过 55/55 个测试。模型绑定和组合控件前置条件记录在 `source/model/docs/model_binding.md` 和 `docs/plans/composition_controls.md`。
+- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox 和 Slider 已经成为独立于后端的公共控件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。借用式 Control 树接口仍由父子、焦点、关闭和解除测试覆盖。Debug 和 Release 都通过 62/62 个测试。组合控件前置条件记录在 `docs/plans/composition_controls.md`。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -24,12 +24,14 @@
 - 增加公共 `image` 模块，提供预乘 BGRA8 像素快照、Direct2D 位图呈现、状态发布和生命周期测试。
 - 在 `ValueModel` 和 `ItemModel` 上增加 `revision()`，内置可变模型提供线程安全实现，旧派生模型通过默认零 revision 保持源码兼容。
 - 增加公共 `check_box` 和 `toggle_switch` 模块，提供布尔状态、observation 发布、键盘和鼠标激活、Direct2D 绘制及生命周期测试。
+- 增加公共 `radio_button`、`combo_box` 和 `slider` 模块。RadioButton 保持组内互斥由上层显式管理，ComboBox 在加载项目时保持 `NO_SELECTION` 并支持可编辑 UTF-8 文本，Slider 支持步进、方向和值限制。
+- 增加独立于后端的 `binding` 模块。它串行应用初始和较新的模型 revision，在解绑时等待活动回调，阻止旧 generation，并通过 `last_error()` 暴露目标失败。
 - 增加独立于后端的 `model` 模块，包含可编辑值模型和项目模型、单调 revision、
   变化历史以及可取消订阅。
 - 增加公共 `progress_bar` 模块，提供范围和值接口、observation 属性、Direct2D
   绘制以及 Debug/Release 生命周期测试。
 - 把 `examples/download_demo.cpp` 从私有进度控件迁移到 `ViewFerry::ProgressBar`。
-- Windows Debug 和 Release 都通过 55/55 个注册测试，包含 C++11 和 C++17 公共头文件
+- Windows Debug 和 Release 都通过 62/62 个注册测试，包含 C++11 和 C++17 公共头文件
   检查。当前 shell 未运行 Linux，因为缓存 preset 指向无法访问的
   `/mnt/d/project/ViewFerry`。
 
@@ -586,8 +588,8 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-实现 `RadioButton`、`Slider` 和 `ComboBox`，再为 `Panel` 增加第一版经过测试的子控件管理
-接口。模型绑定和组合控件合同要继续保持明确，再实现绑定类或 `ScrollView`。
+为 `Panel` 增加第一版经过测试的子控件管理接口，再实现带一个内容子控件和限制滚动状态的
+`ScrollView`。在实现 `TabView` 或 `Toolbar` 前，继续明确嵌套焦点和关闭规则。
 
 模型历史当前使用进程内无界 vector。订阅 reset 会阻止新的回调开始，已经运行的回调
 要求观察者一直存活到回调返回。远程同步使用模型前，需要重新讨论历史保留策略和更强
