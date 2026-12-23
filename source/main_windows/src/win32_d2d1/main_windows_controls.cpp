@@ -253,6 +253,52 @@ namespace view_ferry {
         return post_and_wait(command, &lock);
     }
 
+    ErrorCode MainWindows::Impl::attach_child(
+        control_detail::Backend& parent,
+        control_detail::Backend& child) noexcept {
+        if (&parent == &child) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        Command command(CommandType::ATTACH_CONTROL);
+        command.control = &child;
+        command.parent = &parent;
+        command.internal_tree_operation = true;
+        return post_and_wait(command);
+    }
+
+    ErrorCode MainWindows::Impl::detach_child(
+        control_detail::Backend& parent,
+        control_detail::Backend& child) noexcept {
+        Command command(CommandType::DETACH_CONTROL);
+        command.control = &child;
+        command.internal_tree_operation = true;
+        {
+            std::lock_guard<std::mutex> lock(child.mutex);
+            if (child.parent != &parent) {
+                return ErrorCode::INVALID_STATE;
+            }
+            command.generation = child.generation;
+        }
+        return post_and_wait(command);
+    }
+
+    ErrorCode MainWindows::Impl::child_count(
+        control_detail::Backend& parent, std::size_t& result) const noexcept {
+        result = 0;
+        for (const auto& binding : observation_bindings) {
+            if (binding.parent != OBSERVATION_ROOT) {
+                for (const auto& candidate : observation_bindings) {
+                    if (candidate.control == &parent &&
+                        candidate.identity == binding.parent) {
+                        ++result;
+                        break;
+                    }
+                }
+            }
+        }
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode MainWindows::Impl::handle_control(Command& command) noexcept {
         if (state != MainWindowsState::READY || !window) {
             return ErrorCode::WINDOW_CLOSING;
@@ -260,7 +306,7 @@ namespace view_ferry {
         if (command.type == CommandType::CONTROL_REQUEST) {
             return command.control->dispatch(*this, *command.request);
         }
-        if (active) {
+        if (active && !command.internal_tree_operation) {
             return ErrorCode::INVALID_STATE;
         }
         Activity guard(*this);
@@ -278,7 +324,8 @@ namespace view_ferry {
                 native_parent = command.parent->window;
                 observation_parent = parent_binding->identity;
             }
-            const auto attached = command.control->attach(*this, native_parent);
+            const auto attached = command.control->attach(
+                *this, native_parent, command.parent);
             if (attached != ErrorCode::SUCCESS) {
                 return attached;
             }

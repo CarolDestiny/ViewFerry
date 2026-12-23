@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_CONTROL_HPP_
 #define VIEW_FERRY_CONTROL_HPP_
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <view_ferry/drawing.hpp>
@@ -88,6 +89,8 @@ public:
     ErrorCode disable() noexcept;
     ErrorCode is_enabled(bool& enabled) const noexcept;
     ErrorCode is_attached(bool& attached) const noexcept;
+    ErrorCode parent(Control*& result) const noexcept;
+    ErrorCode child_count(std::size_t& result) const noexcept;
     ErrorCode invalidate() noexcept;
     ErrorCode focus() noexcept;
     ErrorCode is_focused(bool& focused) const noexcept;
@@ -95,6 +98,8 @@ public:
 
 protected:
     Control() noexcept;
+    ErrorCode attach_child(Control& child) noexcept;
+    ErrorCode detach_child(Control& child) noexcept;
     virtual const char* on_observation_type() const noexcept { return "control"; }
     virtual ErrorCode on_observation_attached() noexcept {
         return ErrorCode::SUCCESS;

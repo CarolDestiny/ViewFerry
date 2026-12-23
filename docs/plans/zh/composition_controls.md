@@ -3,6 +3,9 @@
 这份说明记录实现 `Panel` 和 `ScrollView` 之前需要补齐的接口。设计基于当前
 `Control` 和 `MainWindows` 的借用式挂载模型。
 
+第一版实现已经位于 `source/panel` 和 `source/scroll_view`。下面的内容继续作为
+扩展焦点遍历、滚动条和更复杂子控件组合时的合同与验收依据。
+
 ## 当前能力
 
 - `MainWindows::attach(control, parent)` 可以把控件创建为已挂载父控件的原生子窗口。

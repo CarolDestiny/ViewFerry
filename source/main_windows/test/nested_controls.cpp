@@ -14,17 +14,42 @@
 
 namespace {
     struct Probe final : view_ferry::Control {};
+
+    struct CompositeProbe final : view_ferry::Control {
+        view_ferry::ErrorCode add(view_ferry::Control& child) noexcept {
+            return attach_child(child);
+        }
+
+        view_ferry::ErrorCode remove(view_ferry::Control& child) noexcept {
+            return detach_child(child);
+        }
+    };
 }  // namespace
 
 int main() {
     using namespace view_ferry;
     Probe child;
     Probe parent;
+    CompositeProbe composite;
     MainWindows window;
     ObservationSnapshot snapshot;
 
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(child, parent) == ErrorCode::INVALID_STATE);
+    VF_CHECK(window.attach(composite) == ErrorCode::SUCCESS);
+    VF_CHECK(composite.add(child) == ErrorCode::SUCCESS);
+    Control* queried_parent = nullptr;
+    std::size_t children = 0;
+    VF_CHECK(child.parent(queried_parent) == ErrorCode::SUCCESS &&
+             queried_parent == &composite &&
+             composite.child_count(children) == ErrorCode::SUCCESS &&
+             children == 1);
+    VF_CHECK(composite.remove(child) == ErrorCode::SUCCESS &&
+             child.parent(queried_parent) == ErrorCode::SUCCESS &&
+             queried_parent == nullptr &&
+             composite.child_count(children) == ErrorCode::SUCCESS &&
+             children == 0);
+    VF_CHECK(window.detach(composite) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(child, parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
@@ -34,11 +59,10 @@ int main() {
     VF_CHECK(child.focus() == ErrorCode::SUCCESS &&
              child.is_focused(focused) == ErrorCode::SUCCESS && focused &&
              parent.is_focused(focused) == ErrorCode::SUCCESS && !focused);
-    VF_CHECK(
-        window.observation_snapshot(snapshot) == ErrorCode::SUCCESS &&
-        snapshot.controls.size() == 2 && snapshot.controls[0].identity == 1 &&
-        snapshot.controls[0].parent == OBSERVATION_ROOT &&
-        snapshot.controls[1].identity == 2 && snapshot.controls[1].parent == 1);
+    VF_CHECK(window.observation_snapshot(snapshot) == ErrorCode::SUCCESS &&
+             snapshot.controls.size() == 2 &&
+             snapshot.controls[0].parent == OBSERVATION_ROOT &&
+             snapshot.controls[1].parent == snapshot.controls[0].identity);
     LayoutConstraints parent_layout;
     parent_layout.left = layout_pixels(10.0f);
     parent_layout.top = layout_pixels(20.0f);

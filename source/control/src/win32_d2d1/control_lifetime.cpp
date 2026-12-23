@@ -8,7 +8,8 @@ namespace view_ferry {
             constexpr wchar_t CLASS_NAME[] = L"ViewFerry.Control";
         }
 
-        ErrorCode Backend::attach(Host& host, HWND parent) noexcept {
+        ErrorCode Backend::attach(Host& host, HWND parent_window,
+                                  Backend* logical_parent) noexcept {
             const auto instance = GetModuleHandleW(nullptr);
             WNDCLASSEXW cls = {};
             cls.cbSize = sizeof(cls);
@@ -30,12 +31,13 @@ namespace view_ferry {
                 }
                 ++generation;
                 owner = &host;
+                parent = logical_parent;
             }
             const DWORD style =
                 WS_CHILD | WS_CLIPSIBLINGS | (enabled ? 0 : WS_DISABLED);
             window = CreateWindowExW(0, CLASS_NAME, L"", style, position.x,
                                      position.y, size.width, size.height,
-                                     parent, nullptr, instance, this);
+                                     parent_window, nullptr, instance, this);
             if (!window) {
                 unbind();
                 return ErrorCode::WINDOW_CREATION_FAILED;
@@ -73,6 +75,7 @@ namespace view_ferry {
             destroying = false;
             tracking_mouse = false;
             owner = nullptr;
+            parent = nullptr;
         }
 
         ErrorCode Backend::dispatch(Host& host, Request& request) noexcept {

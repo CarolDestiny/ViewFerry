@@ -39,6 +39,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         std::condition_variable condition;
         std::mutex mutex;
         bool complete = false;
+        bool internal_tree_operation = false;
     };
 
     ~Impl() noexcept;
@@ -59,9 +60,17 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode publish_action(control_detail::Backend& backend,
                              const char* action) noexcept override;
     void on_control_resized(control_detail::Backend& backend) noexcept override;
+    ErrorCode attach_child(control_detail::Backend& parent,
+                           control_detail::Backend& child) noexcept override;
+    ErrorCode detach_child(control_detail::Backend& parent,
+                           control_detail::Backend& child) noexcept override;
+    ErrorCode child_count(control_detail::Backend& parent,
+                          std::size_t& result) const noexcept override;
     ErrorCode publish_initial_properties(
         control_detail::Backend& backend) noexcept;
     ErrorCode handle_control(Command& command) noexcept;
+    ErrorCode attach_control(Command& command) noexcept;
+    ErrorCode detach_control(Command& command) noexcept;
     bool stopping = false;
     void dispatch(MSG& message) noexcept;
     ErrorCode handle_command(Command& command) noexcept;

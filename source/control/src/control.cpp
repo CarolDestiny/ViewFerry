@@ -82,6 +82,54 @@ namespace view_ferry {
         return result;
     }
 
+    ErrorCode Control::parent(Control*& result) const noexcept {
+        Request request(&Backend::query_parent);
+        const auto status = Backend::run(backend_, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.backend ? &request.backend->control : nullptr;
+        }
+        return status;
+    }
+
+    ErrorCode Control::child_count(std::size_t& result) const noexcept {
+        Request request(&Backend::query_child_count);
+        const auto status = Backend::run(backend_, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.count;
+        }
+        return status;
+    }
+
+    ErrorCode Control::attach_child(Control& child) noexcept {
+        auto* child_backend = Backend::get(child);
+        if (!backend_ || !child_backend) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+#ifdef _WIN32
+        if (!backend_->owner) {
+            return ErrorCode::INVALID_STATE;
+        }
+        return backend_->owner->attach_child(*backend_, *child_backend);
+#else
+        return ErrorCode::INVALID_STATE;
+#endif
+    }
+
+    ErrorCode Control::detach_child(Control& child) noexcept {
+        auto* child_backend = Backend::get(child);
+        if (!backend_ || !child_backend) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+#ifdef _WIN32
+        if (!backend_->owner) {
+            return ErrorCode::INVALID_STATE;
+        }
+        return backend_->owner->detach_child(*backend_, *child_backend);
+#else
+        return ErrorCode::INVALID_STATE;
+#endif
+    }
+
     const char* Control::observation_type() const noexcept {
         const char* type = on_observation_type();
         return type && type[0] != '\0' ? type : "control";
@@ -93,6 +141,25 @@ namespace view_ferry {
 #else
         request.flag = false;
 #endif
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode Backend::query_parent(Request& request) noexcept {
+#ifdef _WIN32
+        request.backend = parent;
+#else
+        request.backend = nullptr;
+#endif
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode Backend::query_child_count(Request& request) noexcept {
+#ifdef _WIN32
+        if (owner) {
+            return owner->child_count(*this, request.count);
+        }
+#endif
+        request.count = 0;
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

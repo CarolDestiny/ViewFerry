@@ -38,6 +38,8 @@ integration, acceptance, and the final branch update.
 - [x] VF-09 RadioButton and Slider controls
 - [x] VF-10 ComboBox control
 - [x] VF-11 ValueBinding foundation
+- [x] VF-12 borrowed child-management seam
+- [x] VF-13 Panel and ScrollView composition controls
 
 ### VF-01 · Model contract and implementation
 
@@ -175,6 +177,29 @@ supports cancellation that waits for in-flight callbacks, and prevents stale
 generations from updating a target. Target failures remain queryable through
 `last_error()`.
 
+### VF-12 · Borrowed child-management seam
+
+**Owner** · Control runtime track
+**Dependencies** · VF-03 Control tree seam
+
+Add parent queries, direct-child counts, and protected attach/remove operations
+for derived composite controls. MainWindows routes internal tree operations to
+its UI thread, records the logical parent, preserves generation checks, and
+clears the relationship during detachment. Tests cover registration, removal,
+cross-parent rejection, and nested parentage without exposing HWND or
+MainWindows pointers.
+
+### VF-13 · Panel and ScrollView composition controls
+
+**Owner** · Composition controls track
+**Dependencies** · VF-12 child-management seam and layout constraints
+
+Deliver `Panel` with borrowed children, pending records, child layouts, and
+owner-thread relayout. Deliver `ScrollView` with one borrowed content control,
+content and viewport sizes, clamped offsets, negative content positioning, and
+observation state. Both modules include detached behavior, lifecycle, shutdown,
+public-header, and boundary tests.
+
 ### VF-04 · Integration gate
 
 **Owner** · Root maintainer
@@ -204,7 +229,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-After this gate, implement composition controls. `Panel` and `ScrollView`
-wait until the composition design has a tested child-management seam. Menus,
-dialogs, and model-backed list controls wait until the item model has been
-exercised by a real public control.
+After this gate, implement `TabView` and `Toolbar`, then menus, dialogs, and
+model-backed list controls. The current Panel and ScrollView contracts keep
+ownership borrowed until a separate transfer decision is recorded.

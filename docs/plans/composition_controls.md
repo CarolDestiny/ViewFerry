@@ -3,6 +3,11 @@
 This note records the API seams required before implementing `Panel` and `ScrollView`.
 It is based on the current borrowed attachment model in `Control` and `MainWindows`.
 
+The first implementation is now available in `source/panel` and
+`source/scroll_view`. The notes below remain the contract and acceptance basis
+for extending those controls with traversal, scroll bars, and richer child
+composition.
+
 ## Current capabilities
 
 - `MainWindows::attach(control, parent)` creates a native child window under an

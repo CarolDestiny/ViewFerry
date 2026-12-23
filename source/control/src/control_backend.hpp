@@ -22,6 +22,8 @@ namespace view_ferry {
             ControlPosition position = {};
             ControlSize size = {};
             bool flag = false;
+            Backend* backend = nullptr;
+            std::size_t count = 0;
         };
 
 #ifdef _WIN32
@@ -35,6 +37,12 @@ namespace view_ferry {
         virtual ErrorCode publish_action(Backend& backend,
                                          const char* action) noexcept = 0;
             virtual void on_control_resized(Backend& backend) noexcept = 0;
+            virtual ErrorCode attach_child(Backend& parent,
+                                           Backend& child) noexcept = 0;
+            virtual ErrorCode detach_child(Backend& parent,
+                                           Backend& child) noexcept = 0;
+            virtual ErrorCode child_count(Backend& parent,
+                                          std::size_t& result) const noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
             struct Activity {
@@ -63,6 +71,8 @@ namespace view_ferry {
             ErrorCode set_enabled(Request& request) noexcept;
             ErrorCode query_enabled(Request& request) noexcept;
             ErrorCode query_attachment(Request& request) noexcept;
+            ErrorCode query_parent(Request& request) noexcept;
+            ErrorCode query_child_count(Request& request) noexcept;
             ErrorCode invalidate(Request& request) noexcept;
             ErrorCode set_focus(Request& request) noexcept;
             ErrorCode query_focus(Request& request) noexcept;
@@ -81,6 +91,7 @@ namespace view_ferry {
             bool enabled = true;
 #ifdef _WIN32
             Host* owner = nullptr;
+            Backend* parent = nullptr;
             std::uint64_t generation = 0;
             HWND window = nullptr;
             bool ready = false;
@@ -105,7 +116,8 @@ namespace view_ferry {
             ErrorCode create_d2d_target(HWND hwnd, int width,
                                         int height) noexcept;
             void release_d2d() noexcept;
-            ErrorCode attach(Host& host, HWND parent) noexcept;
+            ErrorCode attach(Host& host, HWND parent_window,
+                             Backend* logical_parent = nullptr) noexcept;
             ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
             ErrorCode dispatch(Host& host, Request& request) noexcept;
             void unbind() noexcept;
