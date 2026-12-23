@@ -21,10 +21,11 @@ build\debug\view_ferry_download_demo.exe
 
 ## 控件展示厅
 
-`control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。它是当前
-公共控件的集中展示窗口，把输入控件、反馈控件、组合控件、模型驱动的导航、工具栏、
-标签页、滚动视图、图像和 agent action 路径放在同一个窗口中。后台任务还会从工作线程
-更新 `ProgressBar` 和 `StatusBar`，可以在窗口移动时检查跨线程控件更新是否保持流动。
+`control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。它把实时交互区和
+控件目录区分开，避免把所有控件堆在一个窄区域里。实时交互区包含文本编辑、点击循环选择
+的 ComboBox、复选框、单选框、开关、可持续拖动的 Slider 和后台任务。控件目录区展示
+Panel、滚动视图、标签页、工具栏、图像、菜单和模型驱动的 ListView。后台任务还会从工作
+线程更新 `ProgressBar` 和 `StatusBar`，可以在窗口移动时检查跨线程控件更新是否保持流动。
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

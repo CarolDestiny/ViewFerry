@@ -29,5 +29,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::combo_box ViewFerry::main_windows)
         add_test(NAME combo_box.lifecycle COMMAND vf_combo_box_lifecycle_test)
         set_tests_properties(combo_box.lifecycle PROPERTIES TIMEOUT 10)
+
+        add_executable(vf_combo_box_interaction_test test/interaction.cpp)
+        target_link_libraries(vf_combo_box_interaction_test PRIVATE
+            ViewFerry::combo_box ViewFerry::main_windows)
+        add_test(NAME combo_box.interaction COMMAND vf_combo_box_interaction_test)
+        set_tests_properties(combo_box.interaction PROPERTIES TIMEOUT 10)
     endif()
 endif()

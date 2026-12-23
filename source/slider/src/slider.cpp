@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <limits>
 #include <new>
 
@@ -15,7 +16,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-    }
+    }  // namespace
 
     struct Slider::Impl::RangeRequest final : control_detail::ExtensionRequest {
         explicit RangeRequest(Impl& state) noexcept : state(state) {}
@@ -193,29 +194,71 @@ namespace view_ferry {
         return publish_state();
     }
 
+    ErrorCode Slider::Impl::set_from_pointer(ControlPosition point) noexcept {
+        const int extent = direction == SliderOrientation::HORIZONTAL
+                               ? host.size.width
+                               : host.size.height;
+        if (extent <= 0 || maximum <= minimum) {
+            return ErrorCode::INVALID_STATE;
+        }
+        int coordinate = direction == SliderOrientation::HORIZONTAL
+                             ? point.x
+                             : host.size.height - point.y;
+        coordinate = std::max(0, std::min(coordinate, extent));
+        const long long value =
+            static_cast<long long>(minimum) +
+            (static_cast<long long>(maximum) - minimum) * coordinate / extent;
+        ValueRequest request(*this);
+        request.value = static_cast<int>(value);
+        request.write = true;
+        return request.apply();
+    }
+
     void Slider::on_mouse_down(const MouseEvent& event) noexcept {
 #ifdef _WIN32
         if (event.button != MouseButton::LEFT ||
-            !impl_->host.contains(event.position))
+            !impl_->host.contains(event.position)) {
             return;
-        const int extent = impl_->direction == SliderOrientation::HORIZONTAL
-                               ? impl_->host.size.width
-                               : impl_->host.size.height;
-        const int coordinate = impl_->direction == SliderOrientation::HORIZONTAL
-                                   ? event.position.x
-                                   : impl_->host.size.height - event.position.y;
-        if (extent <= 0) return;
-        const long long minimum = impl_->minimum;
-        const long long maximum = impl_->maximum;
-        const long long value = minimum +
-            ((maximum - minimum) * coordinate) / extent;
-        Impl::ValueRequest request(*impl_);
-        request.value = static_cast<int>(value);
-        request.write = true;
-        (void)request.apply();
+        }
+        impl_->dragging = impl_->host.begin_press();
+        (void)impl_->set_from_pointer(event.position);
 #else
         (void)event;
 #endif
+    }
+
+    void Slider::on_mouse_move(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (impl_->dragging) {
+            (void)impl_->set_from_pointer(event.position);
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void Slider::on_mouse_up(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.button == MouseButton::LEFT && impl_->dragging) {
+            (void)impl_->set_from_pointer(event.position);
+            impl_->dragging = false;
+            (void)impl_->host.release_pointer();
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void Slider::on_mouse_capture_lost() noexcept {
+        if (impl_) {
+            impl_->dragging = false;
+        }
+    }
+
+    void Slider::on_cancel_interaction() noexcept {
+        if (impl_) {
+            impl_->dragging = false;
+        }
     }
 
     void Slider::on_key_down(const KeyEvent& event) noexcept {
@@ -224,8 +267,8 @@ namespace view_ferry {
         const bool increase = event.key == VK_RIGHT || event.key == VK_UP;
         const bool decrease = event.key == VK_LEFT || event.key == VK_DOWN;
         if (!increase && !decrease) return;
-        const long long delta = static_cast<long long>(impl_->step_value) *
-                                (increase ? 1 : -1);
+        const long long delta =
+            static_cast<long long>(impl_->step_value) * (increase ? 1 : -1);
         (void)impl_->move_by(delta);
 #else
         (void)event;
@@ -234,7 +277,8 @@ namespace view_ferry {
 
     void Slider::Impl::refresh() noexcept {
 #ifdef _WIN32
-        if (host.ready && !host.destroying) InvalidateRect(host.window, nullptr, FALSE);
+        if (host.ready && !host.destroying)
+            InvalidateRect(host.window, nullptr, FALSE);
 #endif
     }
 
@@ -247,8 +291,9 @@ namespace view_ferry {
         if (c != ErrorCode::SUCCESS) return c;
         const auto d = publish_integer(host, "step", step_value);
         if (d != ErrorCode::SUCCESS) return d;
-        return host.publish_property(
-            "orientation", direction == SliderOrientation::HORIZONTAL
-                               ? "horizontal" : "vertical");
+        return host.publish_property("orientation",
+                                     direction == SliderOrientation::HORIZONTAL
+                                         ? "horizontal"
+                                         : "vertical");
     }
-}
+}  // namespace view_ferry

@@ -25,10 +25,12 @@ struct view_ferry::Slider::Impl {
     unsigned int step_value = 1;
     int current = 0;
     SliderOrientation direction = SliderOrientation::HORIZONTAL;
+    bool dragging = false;
 
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
     ErrorCode move_by(long long delta) noexcept;
+    ErrorCode set_from_pointer(ControlPosition point) noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;

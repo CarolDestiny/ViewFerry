@@ -2,6 +2,10 @@
 
 #include <windows.h>
 
+#include <climits>
+#include <memory>
+#include <new>
+
 #include "../menu_impl.hpp"
 
 namespace view_ferry {
@@ -17,6 +21,21 @@ namespace view_ferry {
                                                 brush.GetAddressOf()))) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
+        if (!state.write_factory) {
+            const auto result = DWriteCreateFactory(
+                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                reinterpret_cast<IUnknown**>(
+                    state.write_factory.GetAddressOf()));
+            if (FAILED(result)) return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
+        if (FAILED(state.write_factory->CreateTextFormat(
+                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 12.0f,
+                L"", format.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         int y = 0;
         for (const auto& item : state.values) {
             if (y >= height) break;
@@ -31,6 +50,30 @@ namespace view_ferry {
                                              static_cast<float>(y + 28));
                 target.DrawRoundedRectangle(D2D1::RoundedRect(row, 3.0f, 3.0f),
                                             brush.Get(), 1.0f);
+                if (!item.text.empty() && item.text.size() <= INT_MAX) {
+                    std::unique_ptr<wchar_t[]> text(
+                        new (std::nothrow) wchar_t[item.text.size() + 1]);
+                    if (!text) return ErrorCode::OUT_OF_MEMORY;
+                    const int count = MultiByteToWideChar(
+                        CP_UTF8, MB_ERR_INVALID_CHARS, item.text.data(),
+                        static_cast<int>(item.text.size()), text.get(),
+                        static_cast<int>(item.text.size()));
+                    if (!count) return ErrorCode::WINDOW_OPERATION_FAILED;
+                    text[count] = L'\0';
+                    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> text_brush;
+                    if (FAILED(target.CreateSolidColorBrush(
+                            item.enabled ? D2D1::ColorF(0x1F2937)
+                                         : D2D1::ColorF(0x9CA3AF),
+                            text_brush.GetAddressOf()))) {
+                        return ErrorCode::WINDOW_OPERATION_FAILED;
+                    }
+                    target.DrawText(
+                        text.get(), static_cast<UINT32>(count), format.Get(),
+                        D2D1::RectF(10.0f, static_cast<float>(y + 2),
+                                    static_cast<float>(width - 10),
+                                    static_cast<float>(y + 28)),
+                        text_brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
             }
             y += 30;
         }

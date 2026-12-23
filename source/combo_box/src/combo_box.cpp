@@ -34,7 +34,8 @@ namespace view_ferry {
         }
 
         ErrorCode publish_unsigned(control_detail::Backend& host,
-                                   const char* name, std::size_t value) noexcept {
+                                   const char* name,
+                                   std::size_t value) noexcept {
             try {
                 return host.publish_property(name, std::to_string(value));
             } catch (...) {
@@ -96,7 +97,8 @@ namespace view_ferry {
                 value = state.index;
                 return ErrorCode::SUCCESS;
             }
-            if (value != ComboBox::NO_SELECTION && value >= state.values.size()) {
+            if (value != ComboBox::NO_SELECTION &&
+                value >= state.values.size()) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
             state.index = value;
@@ -184,7 +186,8 @@ namespace view_ferry {
         return impl_ ? impl_->publish_state() : ErrorCode::OUT_OF_MEMORY;
     }
 
-    ErrorCode ComboBox::set_items(const std::vector<std::string>& items) noexcept {
+    ErrorCode ComboBox::set_items(
+        const std::vector<std::string>& items) noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -280,6 +283,27 @@ namespace view_ferry {
         return status;
     }
 
+    ErrorCode ComboBox::Impl::select_relative(long long delta) noexcept {
+        if (values.empty() || delta == 0) {
+            return ErrorCode::INVALID_STATE;
+        }
+        long long next =
+            index == ComboBox::NO_SELECTION
+                ? (delta > 0 ? 0 : static_cast<long long>(values.size()) - 1)
+                : static_cast<long long>(index) + delta;
+        const auto count = static_cast<long long>(values.size());
+        while (next < 0) next += count;
+        while (next >= count) next -= count;
+        index = static_cast<std::size_t>(next);
+        try {
+            edit_text = values[index];
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        refresh();
+        return publish_state();
+    }
+
     ErrorCode ComboBox::Impl::publish_state() noexcept {
         auto result = publish_unsigned(host, "item_count", values.size());
         if (result != ErrorCode::SUCCESS) {
@@ -301,6 +325,52 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#endif
+    }
+
+    void ComboBox::on_mouse_down(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.button == MouseButton::LEFT &&
+            impl_->host.contains(event.position)) {
+            impl_->pressed = impl_->host.begin_press();
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void ComboBox::on_mouse_up(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.button == MouseButton::LEFT && impl_->pressed) {
+            if (impl_->host.contains(event.position)) {
+                (void)impl_->select_relative(1);
+            }
+            impl_->pressed = false;
+            (void)impl_->host.release_pointer();
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void ComboBox::on_mouse_capture_lost() noexcept {
+        if (impl_) impl_->pressed = false;
+    }
+
+    void ComboBox::on_cancel_interaction() noexcept {
+        if (impl_) impl_->pressed = false;
+    }
+
+    void ComboBox::on_key_down(const KeyEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.repeat) return;
+        if (event.key == VK_RIGHT || event.key == VK_DOWN) {
+            (void)impl_->select_relative(1);
+        } else if (event.key == VK_LEFT || event.key == VK_UP) {
+            (void)impl_->select_relative(-1);
+        }
+#else
+        (void)event;
 #endif
     }
 }  // namespace view_ferry

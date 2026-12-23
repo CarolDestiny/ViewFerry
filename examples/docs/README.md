@@ -25,11 +25,14 @@ thread-safe public control methods.
 ## Control gallery
 
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
-visual showcase for the current public controls. The gallery groups inputs,
-feedback controls, composition controls, model-backed navigation, a toolbar,
-tabs, a scroll view, an image, and the agent-action path in one window. The
-background task also updates a `ProgressBar` and `StatusBar` from a worker
-thread so the interaction path can be tested while moving the window.
+visual showcase for the current public controls. The gallery separates live
+interaction from the control catalog, so the controls that accept input are
+clear. The live area includes text editing, click-to-cycle ComboBox selection,
+checkboxes, radio buttons, a toggle switch, continuous Slider dragging, and a
+background task. The catalog area shows panels, scrolling, tabs, a toolbar,
+image rendering, menus, and a model-backed ListView. The background task also
+updates a `ProgressBar` and `StatusBar` from a worker thread so the interaction
+path can be tested while moving the window.
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

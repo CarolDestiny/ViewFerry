@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <string>
 #include <vector>
-
 #include <view_ferry/control.hpp>
 
 namespace view_ferry {
@@ -15,8 +14,7 @@ namespace view_ferry {
 
 class view_ferry::ComboBox : public view_ferry::Control {
 public:
-    static constexpr std::size_t NO_SELECTION =
-        static_cast<std::size_t>(-1);
+    static constexpr std::size_t NO_SELECTION = static_cast<std::size_t>(-1);
 
     ComboBox() noexcept;
     ~ComboBox() noexcept override;
@@ -35,6 +33,11 @@ protected:
         return "combo_box";
     }
     ErrorCode on_observation_attached() noexcept override;
+    void on_mouse_down(const MouseEvent& event) noexcept override;
+    void on_mouse_up(const MouseEvent& event) noexcept override;
+    void on_mouse_capture_lost() noexcept override;
+    void on_cancel_interaction() noexcept override;
+    void on_key_down(const KeyEvent& event) noexcept override;
 
 private:
     struct Impl;

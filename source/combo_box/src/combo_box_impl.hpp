@@ -5,7 +5,6 @@
 
 #include <string>
 #include <vector>
-
 #include <view_ferry/combo_box.hpp>
 
 #include "control_backend.hpp"
@@ -29,9 +28,11 @@ struct view_ferry::ComboBox::Impl {
     std::size_t index = ComboBox::NO_SELECTION;
     std::string edit_text;
     bool editable = false;
+    bool pressed = false;
 
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
+    ErrorCode select_relative(long long delta) noexcept;
 
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

@@ -14,7 +14,7 @@ target_compile_features(view_ferry_menu PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_menu PUBLIC ViewFerry::control)
 if(WIN32)
     target_sources(view_ferry_menu PRIVATE src/win32/menu_paint.cpp)
-    target_link_libraries(view_ferry_menu PRIVATE d2d1)
+    target_link_libraries(view_ferry_menu PRIVATE d2d1 dwrite)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

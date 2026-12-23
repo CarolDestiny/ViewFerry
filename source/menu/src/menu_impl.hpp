@@ -4,13 +4,14 @@
 #define VIEW_FERRY_MENU_IMPL_HPP_
 
 #include <vector>
-
 #include <view_ferry/menu.hpp>
 
 #include "control_backend.hpp"
 
 #ifdef _WIN32
 #include <d2d1.h>
+#include <dwrite.h>
+#include <wrl/client.h>
 #endif
 
 struct view_ferry::Menu::Impl {
@@ -33,6 +34,7 @@ struct view_ferry::Menu::Impl {
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+    Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
 #endif
 };
 
