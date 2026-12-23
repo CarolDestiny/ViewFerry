@@ -79,12 +79,15 @@ namespace {
         }
 
         void run() noexcept {
-            for (unsigned int value = 0; value <= 100u; value += 2u) {
+            // Keep the simulated transfer close to a display frame interval.
+            // The old 80 ms cadence made the progress animation visibly
+            // stutter even when the UI thread was healthy.
+            for (unsigned int value = 0; value <= 100u; ++value) {
                 if (cancelled_.load()) {
                     return;
                 }
                 progress_.set_value(value);
-                Sleep(80);
+                Sleep(16);
             }
             if (!cancelled_.load()) {
                 write_status("Download complete");

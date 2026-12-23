@@ -45,6 +45,9 @@ namespace view_ferry {
                                           std::size_t& result) const noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
+            // UI thread only. Hwnd render targets use immediate presentation
+            // during the native move/size loop to avoid serial present waits.
+            bool interactive_move = false;
             struct Activity {
                 explicit Activity(Host& host) noexcept : host(host) {
                     ++host.active;
@@ -108,6 +111,7 @@ namespace view_ferry {
             bool begin_press() noexcept;
             bool release_pointer() noexcept;
             bool repaint = false;
+            bool d2d_immediate = false;
             using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
                                               const RECT&);
             NativePaint native_paint = nullptr;

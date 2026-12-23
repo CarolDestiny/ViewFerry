@@ -114,6 +114,10 @@ namespace view_ferry {
                 case WM_PAINT:
                     paint(hwnd);
                     return 0;
+                case WM_ERASEBKGND:
+                    // D2D paints the complete invalidated child surface.
+                    // Avoid a second GDI erase before BeginPaint.
+                    return 1;
                 case WM_SETFOCUS:
                     InvalidateRect(hwnd, nullptr, FALSE);
                     control.on_focus_gained();
@@ -135,6 +139,7 @@ namespace view_ferry {
                     break;
                 case WM_SIZE:
                     owner->on_control_resized(*this);
+                    InvalidateRect(hwnd, nullptr, FALSE);
                     return 0;
                 case WM_CAPTURECHANGED:
                     control.on_mouse_capture_lost();

@@ -113,24 +113,44 @@ namespace view_ferry {
                     }
                 }
                 break;
+            case WM_PAINT: {
+                PAINTSTRUCT paint = {};
+                const HDC dc = BeginPaint(hwnd, &paint);
+                if (dc) {
+                    FillRect(dc, &paint.rcPaint,
+                             static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+                    EndPaint(hwnd, &paint);
+                }
+                return 0;
+            }
+            case WM_ERASEBKGND:
+                // The parent paints uncovered pixels in WM_PAINT. Child
+                // controls own their surfaces and do not need GDI erasing.
+                return 1;
+            case WM_ENTERSIZEMOVE:
+                if (impl) {
+                    impl->interactive_move = true;
+                }
+                break;
             case WM_SIZE:
                 if (impl) {
                     impl->layout_error = ErrorCode::SUCCESS;
                     impl->reflow_children(nullptr);
-                    // Interactive resizing can erase the parent surface
-                    // while child windows keep their previous pixels.
-                    // Invalidate the complete tree so every child restores
-                    // its D2D surface in the next paint pass.
+                    // SetWindowPos invalidates controls whose geometry
+                    // changed. Only the uncovered parent surface needs a
+                    // separate invalidation here.
                     RedrawWindow(hwnd, nullptr, nullptr,
-                                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+                                 RDW_INVALIDATE | RDW_NOERASE);
                 }
                 break;
             case WM_EXITSIZEMOVE:
-                // The system move/size loop can leave a D2D child surface
-                // invalidated after the final geometry change. Request one
-                // complete repaint when the modal loop returns.
+                if (impl) {
+                    impl->interactive_move = false;
+                }
+                // Repaint the descendants once so targets created for the
+                // interactive loop switch back to normal presentation.
                 RedrawWindow(hwnd, nullptr, nullptr,
-                             RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+                             RDW_INVALIDATE | RDW_NOERASE | RDW_ALLCHILDREN);
                 break;
             case WM_CLOSE:
                 if (impl) {

@@ -8,18 +8,19 @@
 
 ## 当前工作单元
 
-- **工作单元** — VF-06 到 VF-21 控件、绑定、组合控件和应用控件
+- **工作单元** — R1 运行时稳定化与 Win32 + Direct2D 帧节奏
 - **分支** — `feature/continuous-development`
-- **基准提交** — `5dea6ea Prepare repository for control library phase`
-- **状态** — Image、CheckBox、ToggleSwitch、RadioButton、ComboBox、Slider、Panel、ScrollView、TabView、Toolbar、StatusBar、ListView、Menu 和 Dialog 已经成为独立于后端的公共控件或生命周期组件。`ValueBinding` 已提供向抽象目标可取消地投递 revision 更新的能力。设置和下载示例使用公共控件和模拟工作线程。Win32 + Direct2D 后端已经加入完整控件树的交互式拉伸重绘恢复。Debug 和 Release 都通过 77/77 个测试。
-- **Stage 7** — 当前 Windows 优先范围已经完成。子控件管理、焦点和输入边界、公共控件、模型绑定、设置/下载示例以及完整测试闸门都已经记录在路线图中。
+- **基准提交** — `a123fc3 Fix combo popup and repeated gallery tasks`
+- **状态** — Win32 后端现在分别处理顶级窗口背景和子控件擦除。子控件尺寸变化只使变化的子控件失效，顶级窗口拉伸不再强制擦除并重绘整棵后代树。Direct2D HWND 目标在原生移动或调整大小模态循环期间使用立即呈现，结束后恢复正常呈现。设置/下载示例采用 16 ms 的模拟更新周期。运行时修改后 Debug 和 Release 都通过 79/79 个测试。
+- **Stage R1** — 当前运行时范围已经完成。R1 的后续工作是加入可测量的帧耗时诊断和资源缓存，再继续扩展默认风格绘制器。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
 
-- 修复 Win32 + Direct2D 后端的交互式拉伸重绘。顶级窗口和复合控件窗口使用
-  `WS_CLIPCHILDREN`，`WM_SIZE` 使整棵后代控件树失效，D2D 目标在 `EndDraw()` 丢失后
-  自动请求下一帧重建。
+- 修复 Win32 + Direct2D 后端的交互式拉伸重绘。顶级窗口自己绘制暴露像素，
+  子控件禁止 `WM_ERASEBKGND`，子控件 `WM_SIZE` 只使变化的子控件失效，顶级拉伸
+  不再让整棵后代树失效。D2D 目标在 `EndDraw()` 丢失后仍会自动请求下一帧重建，
+  原生移动或调整大小期间的子窗口目标使用立即呈现，避免串行等待呈现。
 - 顶级窗口存在时，让跨线程控件请求走窗口消息路径，使同步的后台更新能够继续经过
   Win32 移动或调整大小模态循环。窗口销毁时会排空已投递的窗口请求，后续清理请求回退到线程消息队列。
 - 增加双语执行计划 `docs/plans/control_library_execution.md`。

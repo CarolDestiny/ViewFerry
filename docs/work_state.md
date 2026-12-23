@@ -8,21 +8,29 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-06 to VF-21 controls, binding, composition, and application controls
+- **Work unit** — R1 runtime stabilization and Win32 + Direct2D frame pacing
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, and Dialog are public backend-independent controls or lifecycle components. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Interactive resize repaint recovery is implemented for the complete control tree. Debug and Release both pass 77/77 tests.
-- **Stage 7** — Complete for the current Windows-first scope. Child management,
-  focus and input boundaries, public controls, model binding, settings/download
-  example, and the full test gate are recorded in the roadmap.
+- **Base commit** — `a123fc3 Fix combo popup and repeated gallery tasks`
+- **Status** — The Win32 backend now handles parent background painting and child
+  erase suppression separately. Child geometry changes invalidate only the child
+  that changed, while top-level resize no longer forces an erase and full
+  descendant repaint. Direct2D HWND targets use immediate presentation during
+  the native move/size loop and return to normal presentation afterward. The
+  settings/download example uses a 16 ms simulated update cadence. Debug and
+  Release both pass 79/79 tests after the runtime change.
+- **Stage R1** — Complete for the current runtime scope. The remaining R1
+  follow-up is a measured frame-time diagnostic and resource cache before the
+  default-style renderer is expanded.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
 
-- Fixed interactive resize repainting on the Win32 + Direct2D backend. Top-level
-  and composite control windows use `WS_CLIPCHILDREN`, `WM_SIZE` invalidates the
-  full descendant tree, and a lost D2D target schedules another frame after
-  `EndDraw()`.
+- Fixed interactive resize repainting on the Win32 + Direct2D backend. The
+  parent paints uncovered pixels itself, child `WM_ERASEBKGND` is suppressed,
+  child `WM_SIZE` invalidates the changed child, and parent resize avoids a
+  full descendant invalidation. A lost D2D target still schedules another
+  frame after `EndDraw()`. During the native move/size loop, child targets use
+  immediate presentation to avoid serial present waits.
 - Routed cross-thread control requests through the top-level window message
   path while it exists, so synchronous background updates continue through the
   Win32 move or size modal loop. Window destruction drains pending window

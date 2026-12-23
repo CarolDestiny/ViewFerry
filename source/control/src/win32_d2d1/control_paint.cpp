@@ -26,18 +26,25 @@ namespace view_ferry {
                 D2D1_RENDER_TARGET_TYPE_DEFAULT,
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
                                   D2D1_ALPHA_MODE_PREMULTIPLIED));
+            const bool immediate = owner && owner->interactive_move;
             const auto hwnd_properties = D2D1::HwndRenderTargetProperties(
                 hwnd, D2D1::SizeU(static_cast<UINT32>(width),
-                                  static_cast<UINT32>(height)));
-            return SUCCEEDED(d2d_factory->CreateHwndRenderTarget(
-                       properties, hwnd_properties, d2d_target.GetAddressOf()))
-                       ? ErrorCode::SUCCESS
-                       : ErrorCode::WINDOW_OPERATION_FAILED;
+                                  static_cast<UINT32>(height)),
+                immediate ? D2D1_PRESENT_OPTIONS_IMMEDIATELY
+                          : D2D1_PRESENT_OPTIONS_NONE);
+            const auto result = d2d_factory->CreateHwndRenderTarget(
+                properties, hwnd_properties, d2d_target.GetAddressOf());
+            if (FAILED(result)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            d2d_immediate = immediate;
+            return ErrorCode::SUCCESS;
         }
 
         void Backend::release_d2d() noexcept {
             d2d_target.Reset();
             d2d_factory.Reset();
+            d2d_immediate = false;
         }
 
         void Backend::paint(HWND hwnd) noexcept {
@@ -76,6 +83,10 @@ namespace view_ferry {
             }
             const int width = client.right;
             const int height = client.bottom;
+            const bool immediate = owner && owner->interactive_move;
+            if (d2d_target && d2d_immediate != immediate) {
+                d2d_target.Reset();
+            }
             const auto target_result = create_d2d_target(hwnd, width, height);
             if (target_result != ErrorCode::SUCCESS) {
                 return target_result;
