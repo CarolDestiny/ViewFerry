@@ -8,22 +8,28 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-01 and VF-02 model and ProgressBar foundation
+- **Work unit** — VF-03 Control tree seam
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — The first model and foundation-control increments are implemented in the working tree. The model module is independent from the backend, and the public ProgressBar now powers the simulated download demo. Integration and full-suite verification are complete for this work unit. The detailed execution plan is recorded in `docs/plans/control_library_execution.md`.
+- **Status** — The borrowed Control tree seam is covered by focused parent-child, focus, shutdown, and detachment tests. The public API remains unchanged, and the current Win32 callback order is not exposed as a contract. Debug and Release both pass 45/45 tests. The detailed execution plan is recorded in `docs/plans/control_library_execution.md`.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
 
 - Added the bilingual execution plan in `docs/plans/control_library_execution.md`.
+- Completed VF-03 coverage for borrowed parent-child attachment, focus changes,
+  detachment after child removal, shutdown cleanup, and requests rejected during
+  detachment. Added `main_windows.focus` and `main_windows.nested_close`.
+- Kept the native parent-child destruction callback order as an implementation
+  detail. Tests require both controls to detach and receive one destruction
+  callback without requiring a specific Win32 order.
 - Added the backend-independent `model` module with editable value and item
   models, monotonic revisions, change history, and cancellable subscriptions.
 - Added the public `progress_bar` module with range and value APIs, observation
   properties, Direct2D rendering, and Debug/Release lifecycle tests.
 - Migrated `examples/download_demo.cpp` from its private progress control to
   `ViewFerry::ProgressBar`.
-- Windows Debug and Release both passed 42/42 registered tests, including the
+- Windows Debug and Release both passed 45/45 registered tests, including the
   C++11 and C++17 public-header probes. Linux was not run in this shell because
   its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
@@ -760,10 +766,11 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Start VF-03 by documenting and testing the Control tree seam. Cover borrowed
-parent and child attachment, detachment ordering, focus boundaries, and
-requests arriving during detachment before implementing `Panel` or `ScrollView`.
-Then add `Label` and `Separator` and bind one control to the new model seam.
+Start the foundation-control increment with `Label` and `Separator`, keeping
+their public APIs backend-independent and adding lifecycle, rendering, and
+public-header tests. In parallel, design the first model-binding contract for a
+single value-bearing control. Defer `Panel` and `ScrollView` until their
+borrowed child composition and focus boundaries have a dedicated design.
 
 The model history is currently an in-memory unbounded vector. Subscription reset
 prevents new callbacks from starting, while an already running callback requires

@@ -91,6 +91,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             PRIVATE ViewFerry::main_windows)
         add_test(NAME main_windows.nested_controls
             COMMAND vf_main_windows_nested_controls_test)
+        add_executable(vf_main_windows_focus_test test/focus.cpp)
+        target_link_libraries(vf_main_windows_focus_test PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.focus COMMAND vf_main_windows_focus_test)
+        add_executable(vf_main_windows_nested_close_test test/nested_close.cpp)
+        target_link_libraries(vf_main_windows_nested_close_test PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.nested_close COMMAND vf_main_windows_nested_close_test)
         set_tests_properties(main_windows.lifecycle main_windows.two_windows
             main_windows.repeated_lifecycle main_windows.user_close
             main_windows.creation_failure main_windows.placement control.lifecycle
@@ -98,7 +104,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             main_windows.observation_control_values
             main_windows.observation_actions
             main_windows.observation_replacement
-            main_windows.nested_controls
+            main_windows.nested_controls main_windows.focus
+            main_windows.nested_close
             PROPERTIES TIMEOUT 10)
     else()
         add_executable(vf_main_windows_unsupported_test test/unsupported.cpp)

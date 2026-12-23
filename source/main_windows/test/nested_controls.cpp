@@ -27,6 +27,13 @@ int main() {
     VF_CHECK(window.attach(child, parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.attach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(child, parent) == ErrorCode::SUCCESS);
+    VF_CHECK(window.show() == ErrorCode::SUCCESS);
+    bool focused = false;
+    VF_CHECK(parent.focus() == ErrorCode::SUCCESS &&
+             parent.is_focused(focused) == ErrorCode::SUCCESS && focused);
+    VF_CHECK(child.focus() == ErrorCode::SUCCESS &&
+             child.is_focused(focused) == ErrorCode::SUCCESS && focused &&
+             parent.is_focused(focused) == ErrorCode::SUCCESS && !focused);
     VF_CHECK(
         window.observation_snapshot(snapshot) == ErrorCode::SUCCESS &&
         snapshot.controls.size() == 2 && snapshot.controls[0].identity == 1 &&
@@ -146,6 +153,10 @@ int main() {
              window.detach(first_sibling) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::INVALID_STATE);
     VF_CHECK(window.detach(child) == ErrorCode::SUCCESS);
+    bool attached = true;
+    VF_CHECK(child.set_position({40, 30}) == ErrorCode::SUCCESS &&
+             child.is_attached(attached) == ErrorCode::SUCCESS && !attached &&
+             child.is_focused(focused) == ErrorCode::SUCCESS && !focused);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(child) == ErrorCode::SUCCESS);
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);

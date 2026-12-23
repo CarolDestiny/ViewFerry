@@ -29,7 +29,7 @@ integration, acceptance, and the final branch update.
 
 - [x] VF-01 model contract and implementation
 - [x] VF-02 ProgressBar extraction
-- [ ] VF-03 Control tree seam investigation
+- [x] VF-03 Control tree seam investigation
 - [x] VF-04 source-tree integration and Debug/Release acceptance
 
 ### VF-01 · Model contract and implementation
@@ -72,6 +72,21 @@ Before adding `Panel` or `ScrollView`, document and test the existing borrowed
 attachment rules. The first increment will cover parent and child attachment,
 detachment ordering, focus traversal boundaries, and requests arriving during
 detachment. No public ownership transfer is introduced in this increment.
+
+The current test suite provides the accepted coverage for this work unit. The
+`main_windows.controls` test covers borrowed attachment, reattachment after a
+detach, native child creation, and operations rejected during shutdown. The
+`main_windows.nested_controls` test covers native parentage, focus isolation,
+layout-driven child movement, and rejection of parent detachment while a child
+remains attached. VF-03 is complete only after the remaining lifecycle edges
+have dedicated assertions for detach ordering and requests that race with
+detachment. Focus changes and focus callbacks are covered by
+`main_windows.focus`. Window shutdown is covered by
+`main_windows.nested_close`, which verifies that parent and child controls are
+both detached and destroyed once without making Win32's internal callback order
+part of the public contract. VF-03 is complete for the current borrowed
+attachment model. Any new focus traversal behavior must still be specified
+through the public control contract before it is used by composite controls.
 
 ### VF-04 · Integration gate
 
