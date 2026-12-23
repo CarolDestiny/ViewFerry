@@ -17,8 +17,8 @@ It is a local diagnostic record, not a hardware-independent benchmark.
 The settings/download example used an 80 ms worker delay between progress
 updates. That puts the logical update cadence at about 12.5 Hz before the
 renderer is involved. The worker also uses synchronous control writes, so this
-cadence is visible as the progress animation cadence. The example now uses a
-16 ms delay and one-percent increments.
+cadence is visible as the progress animation cadence. The settings/download
+and control gallery examples now use a 16 ms delay and one-percent increments.
 
 The Win32 presenter had two avoidable resize costs. It requested a GDI erase and
 invalidated every descendant after every top-level `WM_SIZE`. Child windows now

@@ -139,13 +139,13 @@ namespace {
 
     private:
         void run() noexcept {
-            for (unsigned int value = 0; value <= 100; value += 2) {
+            for (unsigned int value = 0; value <= 100; ++value) {
                 if (cancelled_.load()) {
                     return;
                 }
                 (void)progress_.set_value(value);
                 (void)status_.set_progress(value);
-                Sleep(45);
+                Sleep(16);
             }
             if (!cancelled_.load()) {
                 (void)status_.set_text("Background task complete");
