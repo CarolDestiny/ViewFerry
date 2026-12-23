@@ -16,7 +16,7 @@ keeps its public headers under `include/view_ferry`, its implementation under
 | Control runtime | `control` | Control lifetime, input, focus, state, and drawing callbacks |
 | Top-level window | `main_windows` | UI thread, Win32 window, attachment, and observation ownership |
 | Models | `model` | Editable value and item models with revisioned changes |
-| Built-in controls | `button`, `text_edit`, `progress_bar`, `label`, `separator`, `image`, `check_box`, `toggle_switch`, `radio_button`, `combo_box`, `slider`, `panel`, `scroll_view`, `tab_view`, `toolbar` | Interactive, display, and composition controls built on `Control` |
+| Built-in controls | `button`, `text_edit`, `progress_bar`, `label`, `separator`, `image`, `check_box`, `toggle_switch`, `radio_button`, `combo_box`, `slider`, `panel`, `scroll_view`, `tab_view`, `toolbar`, `status_bar`, `list_view` | Interactive, display, composition, and model controls built on `Control` |
 | Observation | `observation` | Snapshots, changes, sessions, and transport-neutral frames |
 
 ## Model seam
@@ -35,7 +35,7 @@ error
   ├── model
   └── control
         ↓
-      button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  future controls
+      button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  status_bar  list_view  future controls
 
 main_windows depends on error, control, layout, and observation.
 ```

@@ -38,6 +38,8 @@
 - [x] VF-14 TabView 控件
 - [x] VF-15 Toolbar 控件
 - [x] VF-16 设置和模拟下载示例
+- [x] VF-17 StatusBar 控件
+- [x] VF-18 Menu 和 Dialog 公共合同
 
 ### VF-01 · 模型合同与实现
 
@@ -199,6 +201,30 @@ observation 发布和 Direct2D 绘制。首次加载项目时保留无选择状�
 增加由公共控件组成的示例，组合 Panel、Label、TextEdit、ComboBox、Slider、CheckBox、
 ProgressBar、MutableValueModel 和 ValueBinding。任务使用模拟线程执行，示例记录对象寿命
 顺序，并可以由 Windows Debug 和 Release preset 构建。
+
+### VF-17 · StatusBar 控件
+
+**负责人** · 基础控件分支
+**依赖** · `Control` 和 observation 发布
+
+交付带文本和进度的状态栏控件，支持限制进度、可见性、observation 属性、Direct2D 绘制
+和生命周期测试。
+
+### VF-18 · Menu 和 Dialog 公共合同
+
+**负责人** · 应用控件分支
+**依赖** · MainWindows 生命周期和动作 observation
+
+记录与后端无关的菜单命令项目以及 modeless 或 modal 对话框合同。合同定义动作来源、启用
+和选中状态、owner 窗口借用、关闭竞争、结果保持和 agent 策略。具体实现留作独立工作单元。
+
+### VF-19 · ListView 模型控件
+
+**负责人** · 模型控件分支
+**依赖** · ItemModel 和 ValueBinding revision 接口
+
+交付基于模型的列表控件，支持可取消模型订阅、revision 感知刷新、当前索引选择、选中项目
+回读、键盘导航、Direct2D 绘制和生命周期测试。控件保持模型独立于 UI 线程，并忽略旧回调。
 
 ## 第一阶段验收条件
 

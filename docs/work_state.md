@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-06 to VF-16 controls, binding, composition, and example
+- **Work unit** — VF-06 to VF-19 controls, binding, composition, and contracts
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, and Toolbar are public backend-independent controls. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Debug and Release both pass 70/70 tests.
+- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, and ListView are public backend-independent controls. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Menu and Dialog contracts are documented. Debug and Release both pass 72/72 tests.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -59,13 +59,19 @@ This page is the recovery point for continuous development. Update it at the end
 - Added `examples/settings_download_demo.cpp` with a simulated download task,
   public controls, `MutableValueModel`, and `ValueBinding`. The example keeps
   worker-thread work separate from the window UI thread.
+- Added public `status_bar` and `list_view` modules. StatusBar publishes text
+  and bounded progress. ListView subscribes to ItemModel revisions, ignores
+  stale callbacks, supports selection and keyboard navigation, and renders
+  model items through Direct2D.
+- Added backend-independent Menu and Dialog contracts with action-source,
+  owner-window, close-race, modal, and result-lifetime rules.
 - Added the backend-independent `model` module with editable value and item
   models, monotonic revisions, change history, and cancellable subscriptions.
 - Added the public `progress_bar` module with range and value APIs, observation
   properties, Direct2D rendering, and Debug/Release lifecycle tests.
 - Migrated `examples/download_demo.cpp` from its private progress control to
   `ViewFerry::ProgressBar`.
-- Windows Debug and Release both passed 70/70 registered tests, including the
+- Windows Debug and Release both passed 72/72 registered tests, including the
   C++11 and C++17 public-header probes. Linux was not run in this shell because
   its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
@@ -802,9 +808,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Add menus, dialogs, and model-backed list controls. Keep nested focus, borrowed
-ownership, and shutdown rules explicit as those modules compose Panel,
-ScrollView, TabView, and Toolbar.
+Implement Menu and Dialog, then expand the application gallery with a list-
+driven settings page. Keep nested focus, borrowed ownership, and shutdown rules
+explicit as those modules compose Panel, ScrollView, TabView, Toolbar, and
+StatusBar.
 
 The model history is currently an in-memory unbounded vector. Subscription reset
 prevents new callbacks from starting, while an already running callback requires

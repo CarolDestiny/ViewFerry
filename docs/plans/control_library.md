@@ -74,6 +74,11 @@ The current implementation prerequisites are tracked in
 
 ### Data and application controls
 
+The first Menu and Dialog public contracts are recorded in
+[`source/menu/docs/README.md`](../../source/menu/docs/README.md) and
+[`source/dialog/docs/README.md`](../../source/dialog/docs/README.md). They remain
+contracts until their UI-thread implementations are added.
+
 - List view
 - Tree view
 - Table or grid view

@@ -43,6 +43,9 @@ integration, acceptance, and the final branch update.
 - [x] VF-14 TabView control
 - [x] VF-15 Toolbar control
 - [x] VF-16 settings and simulated download example
+- [x] VF-17 StatusBar control
+- [x] VF-18 Menu and Dialog public contracts
+- [x] VF-19 ListView model control
 
 ### VF-01 · Model contract and implementation
 
@@ -230,6 +233,34 @@ Add a public-controls example that combines Panel, Label, TextEdit, ComboBox,
 Slider, CheckBox, ProgressBar, MutableValueModel, and ValueBinding. The task is
 simulated and runs outside the UI thread. The example documents lifetime order
 and builds through the Windows Debug and Release presets.
+
+### VF-17 · StatusBar control
+
+**Owner** · Foundation controls track
+**Dependencies** · `Control` and observation publication
+
+Deliver a text and progress status control with bounded progress, visibility,
+observation properties, Direct2D rendering, and lifecycle tests.
+
+### VF-18 · Menu and Dialog public contracts
+
+**Owner** · Application controls track
+**Dependencies** · MainWindows lifecycle and action observation
+
+Record backend-independent contracts for menu command entries and modeless or
+modal dialogs. The contracts define action sources, enabled and checked state,
+owner-window borrowing, close races, result retention, and agent policy. Their
+implementations remain separate work units.
+
+### VF-19 · ListView model control
+
+**Owner** · Model controls track
+**Dependencies** · ItemModel and ValueBinding revision seams
+
+Deliver a model-backed list control with cancellable model subscription,
+revision-aware refresh, current-index selection, selected-item readback,
+keyboard navigation, Direct2D rendering, and lifecycle tests. The control keeps
+the model independent from the UI thread and ignores stale callbacks.
 
 ### VF-04 · Integration gate
 

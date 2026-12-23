@@ -142,7 +142,8 @@ the [control library plan](plans/control_library.md).
 - [x] Add form controls `CheckBox`, `ToggleSwitch`, `RadioButton`, `Slider`, and `ComboBox`.
 - [x] Add composition controls `Panel` and `ScrollView`.
 - [x] Add composition controls `TabView` and `Toolbar`.
-- [ ] Add `ListView`, menus, dialogs, and `StatusBar`.
+- [x] Add `ListView` and `StatusBar`.
+- [ ] Add menu and dialog implementations.
 - [ ] Build settings and download task examples from public controls and model
   interfaces.
 - [ ] Verify every public control with lifecycle, interaction, model,
