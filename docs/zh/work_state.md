@@ -8,13 +8,23 @@
 
 ## 当前工作单元
 
-- **工作单元** — 控件库基础准备
+- **工作单元** — VF-01 和 VF-02 模型与 ProgressBar 基础
 - **分支** — `feature/continuous-development`
-- **基准提交** — `ef6343b Add simulated download demo`
-- **状态** — 当前进程内范围的远程观察路线已经完成。仓库正在整理为通用桌面控件库阶段做准备，已确定的设计记录在 `docs/plans/control_library.md`。
+- **基准提交** — `5dea6ea Prepare repository for control library phase`
+- **状态** — 第一版模型和基础控件增量已经在工作树中实现。模型模块独立于后端，公共 ProgressBar 已经被模拟下载器示例使用。本工作单元的整合和完整测试已经完成，详细执行计划记录在 `docs/plans/control_library_execution.md`。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
+
+- 增加双语执行计划 `docs/plans/control_library_execution.md`。
+- 增加独立于后端的 `model` 模块，包含可编辑值模型和项目模型、单调 revision、
+  变化历史以及可取消订阅。
+- 增加公共 `progress_bar` 模块，提供范围和值接口、observation 属性、Direct2D
+  绘制以及 Debug/Release 生命周期测试。
+- 把 `examples/download_demo.cpp` 从私有进度控件迁移到 `ViewFerry::ProgressBar`。
+- Windows Debug 和 Release 都通过 42/42 个注册测试，包含 C++11 和 C++17 公共头文件
+  检查。当前 shell 未运行 Linux，因为缓存 preset 指向无法访问的
+  `/mnt/d/project/ViewFerry`。
 
 - 在 main_windows 模块中加入 `main_windows.two_windows`。
 - 从工作线程构造两个窗口，同时验证调用方仍能推进自己的计数。
@@ -569,11 +579,13 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-路线图清单已经完成。后续工作应选择下一个产品里程碑，并保留已经完成的验收证据。
+从 VF-03 开始记录并测试 Control 树接口，覆盖借用式父子挂载、解除顺序、焦点边界
+以及解除期间到达的请求，再实现 `Panel` 或 `ScrollView`。随后增加 `Label`、`Separator`
+并让一个控件绑定新的模型接口。
 
-传输层仍然是进程内接口，不打开套接字，不处理部分写入，不负责认证，也不调用应用
-回调。下一单元结束前，记录准确命令、测试输出、失败路径和唯一下一工作项，并同步
-更新英文页面。
+模型历史当前使用进程内无界 vector。订阅 reset 会阻止新的回调开始，已经运行的回调
+要求观察者一直存活到回调返回。远程同步使用模型前，需要重新讨论历史保留策略和更强
+的回调寿命合同。
 
 ## 工作单元流程
 
@@ -583,4 +595,3 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 4. 先运行相关的小范围检查，准备完成时再运行完整测试集。
 5. 提交聚焦的修改，并推送持续开发分支。
 6. 用两种语言更新本页，写明结果、限制和唯一的下一工作项。
-

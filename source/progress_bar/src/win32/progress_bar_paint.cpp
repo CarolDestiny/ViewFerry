@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <windows.h>
+
+#include "../progress_bar_impl.hpp"
+
+namespace view_ferry {
+    ErrorCode ProgressBar::Impl::paint(Control& control,
+                                       ID2D1HwndRenderTarget& target,
+                                       const RECT& client) noexcept {
+        auto& state = *static_cast<ProgressBar&>(control).impl_;
+        const int width = client.right - client.left;
+        const int height = client.bottom - client.top;
+        if (width <= 0 || height <= 0) {
+            return ErrorCode::SUCCESS;
+        }
+
+        const auto background = D2D1::ColorF(0xE7EBF0);
+        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+        if (FAILED(target.CreateSolidColorBrush(background,
+                                                brush.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        const float radius = static_cast<float>(height) / 2.0f;
+        const auto track = D2D1::RoundedRect(
+            D2D1::RectF(0.0f, 0.0f, static_cast<float>(width),
+                        static_cast<float>(height)),
+            radius, radius);
+        target.FillRoundedRectangle(track, brush.Get());
+
+        if (state.current <= state.minimum || state.maximum <= state.minimum ||
+            height <= 6 || width <= 6) {
+            return ErrorCode::SUCCESS;
+        }
+
+        const int inset = 3;
+        const int inner_width = width - inset * 2;
+        const int inner_height = height - inset * 2;
+        const auto numerator = static_cast<unsigned long long>(inner_width) *
+                               static_cast<unsigned long long>(
+                                   state.current - state.minimum);
+        const auto denominator = static_cast<unsigned long long>(
+            state.maximum - state.minimum);
+        const auto fill_width = static_cast<int>(numerator / denominator);
+        if (fill_width <= 0) {
+            return ErrorCode::SUCCESS;
+        }
+        brush.Reset();
+        if (FAILED(target.CreateSolidColorBrush(D2D1::ColorF(0x3B82F6),
+                                                brush.GetAddressOf()))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        const auto fill = D2D1::RoundedRect(
+            D2D1::RectF(static_cast<float>(inset), static_cast<float>(inset),
+                        static_cast<float>(inset + fill_width),
+                        static_cast<float>(inset + inner_height)),
+            static_cast<float>(inner_height) / 2.0f,
+            static_cast<float>(inner_height) / 2.0f);
+        target.FillRoundedRectangle(fill, brush.Get());
+        return ErrorCode::SUCCESS;
+    }
+}  // namespace view_ferry

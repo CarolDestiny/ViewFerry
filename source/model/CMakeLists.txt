@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+
+add_library(view_ferry_model
+    include/view_ferry/model.hpp
+    include/view_ferry/value_model.hpp
+    include/view_ferry/item_model.hpp
+    docs/README.md
+    docs/zh/README.md
+    src/model.cpp
+    src/model_impl.hpp
+    src/value_model.cpp
+    src/item_model.cpp)
+add_library(ViewFerry::model ALIAS view_ferry_model)
+target_include_directories(view_ferry_model PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+target_compile_features(view_ferry_model PUBLIC cxx_std_11)
+target_link_libraries(view_ferry_model PUBLIC ViewFerry::error)
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    find_package(Threads REQUIRED)
+
+    add_library(vf_model_header_test OBJECT test/public_header.cpp)
+    target_link_libraries(vf_model_header_test PRIVATE ViewFerry::model)
+
+    add_executable(vf_model_test test/model.cpp)
+    target_link_libraries(vf_model_test PRIVATE ViewFerry::model Threads::Threads)
+    add_test(NAME model.basic COMMAND vf_model_test)
+
+    add_executable(vf_model_subscription_concurrency_test
+        test/subscription_concurrency.cpp)
+    target_link_libraries(vf_model_subscription_concurrency_test
+        PRIVATE ViewFerry::model Threads::Threads)
+    add_test(NAME model.subscription_concurrency
+        COMMAND vf_model_subscription_concurrency_test)
+endif()

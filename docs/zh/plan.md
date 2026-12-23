@@ -124,8 +124,10 @@
 的桌面控件库。详细设计和阶段顺序维护在[控件库计划](../plans/control_library.md)
 中。
 
-- [ ] 建立子控件所有权、焦点遍历、输入路由和线程安全的可编辑模型接口。
-- [ ] 加入 `Label`、`Image`、`Separator` 和 `ProgressBar` 等基础控件。
+- [ ] 为复合控件建立子控件所有权、焦点遍历和输入路由。
+- [x] 建立带 revision 和订阅的线程安全可编辑值模型与项目模型接口。
+- [ ] 加入 `Label`、`Image` 和 `Separator` 等基础控件。
+- [x] 把下载示例中的进度条提取为公共 `ProgressBar` 模块。
 - [ ] 加入 `CheckBox`、`RadioButton`、`ToggleSwitch`、`Slider` 和 `ComboBox` 等表单控件。
 - [ ] 加入 `Panel`、`ScrollView`、`TabView` 和 `Toolbar` 等组合控件。
 - [ ] 加入 `ListView`、菜单、对话框和 `StatusBar`。

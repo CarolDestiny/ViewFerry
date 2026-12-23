@@ -2,6 +2,8 @@
 
 #include <view_ferry/control.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/model.hpp>
+#include <view_ferry/progress_bar.hpp>
 
 #include "probe.hpp"
 

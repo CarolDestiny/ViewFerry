@@ -132,10 +132,12 @@ The next execution phase turns the small control prototype into a reusable
 desktop control library. The detailed design and phase order are maintained in
 the [control library plan](plans/control_library.md).
 
-- [ ] Establish child ownership, focus traversal, input routing, and the
-  thread-safe editable model seam.
-- [ ] Add foundation controls including `Label`, `Image`, `Separator`, and
-  `ProgressBar`.
+- [ ] Establish child ownership, focus traversal, and input routing for
+  composite controls.
+- [x] Add the thread-safe editable value and item model seam with revisions and
+  subscriptions.
+- [ ] Add foundation controls including `Label`, `Image`, and `Separator`.
+- [x] Promote the download progress bar into the public `ProgressBar` module.
 - [ ] Add form controls including `CheckBox`, `RadioButton`, `ToggleSwitch`,
   `Slider`, and `ComboBox`.
 - [ ] Add composition controls including `Panel`, `ScrollView`, `TabView`, and

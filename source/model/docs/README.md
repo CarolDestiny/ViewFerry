@@ -1,21 +1,15 @@
-# Model module preparation
+# ViewFerry model module
 
-The `model` module is the next public seam for the control library. It will
-define editable value and item models with revisioned changes and thread-safe
-subscription lifetime.
+The model module provides thread-safe, revisioned data contracts for controls.
+`ValueModel` represents one editable or read-only value. `ItemModel` represents
+ordered items used by selection, list, and menu controls.
 
-The module is intentionally not part of the build yet. Its public interface
-must be settled before a CMake target and headers are published. The planned
-directory layout is kept ready for the next work unit.
+`MutableValueModel` and `MutableItemModel` provide the built-in editable
+implementations. Successful mutations advance a monotonic revision and notify
+subscribers after the model lock is released. A subscription reset prevents new
+callbacks from starting. A callback already in progress requires its observer
+to remain alive until the callback returns.
 
-## Planned interface
-
-- Value models for text, numbers, booleans, ranges, and selected values
-- Item models for combo boxes, lists, menus, and later tree or table controls
-- Monotonic revisions and structured changes
-- Explicit read and write capabilities
-- Subscriptions that can be detached safely during concurrent mutation
-
-The implementation must remain independent of Win32, Direct2D, and concrete
-controls. See the [control library plan](../../../docs/plans/control_library.md)
-for the accepted phase order and acceptance criteria.
+The module depends only on `ViewFerry::error` and has no backend or UI-thread
+dependency. Controls are responsible for posting model changes to their owner
+UI thread and may coalesce pending repaint requests.

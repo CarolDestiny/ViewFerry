@@ -20,7 +20,8 @@ foreach(level IN ITEMS ${oldest} 17)
     set_target_properties(${client} PROPERTIES
         CXX_STANDARD ${level} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
     target_compile_definitions(${client} PRIVATE VF_PROBE_LEVEL=${level})
-    target_link_libraries(${client} PRIVATE vf_probe ViewFerry::control ViewFerry::main_windows)
+    target_link_libraries(${client} PRIVATE vf_probe ViewFerry::control
+        ViewFerry::main_windows ViewFerry::model ViewFerry::progress_bar)
     add_test(NAME toolchain.cpp${level} COMMAND ${client})
     set_tests_properties(toolchain.cpp${level} PROPERTIES TIMEOUT 15)
 endforeach()

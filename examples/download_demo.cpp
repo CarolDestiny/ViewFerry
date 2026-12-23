@@ -3,67 +3,13 @@
 #include <windows.h>
 
 #include <atomic>
-#include <mutex>
 #include <thread>
 #include <view_ferry/button.hpp>
-#include <view_ferry/control.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/progress_bar.hpp>
 
 namespace {
     using namespace view_ferry;
-
-    class ProgressBar final : public Control {
-    public:
-        ProgressBar() noexcept = default;
-        ~ProgressBar() noexcept override = default;
-
-        ErrorCode set_progress(unsigned int value) noexcept {
-            if (value > 100u) {
-                value = 100u;
-            }
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                value_ = value;
-            }
-            return invalidate();
-        }
-
-    protected:
-        void on_draw(const ControlDrawEvent& event) noexcept override {
-            unsigned int value = 0;
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                value = value_;
-            }
-
-            const int width = event.size.width;
-            const int height = event.size.height;
-            if (width <= 8 || height <= 8) {
-                return;
-            }
-
-            const Rect background = {0, 0, width, height};
-            event.context.fill_rounded_rect(background, height / 2,
-                                            {0xE7, 0xEB, 0xF0, 0xFF});
-
-            const int inset = 3;
-            const int inner_width = width - inset * 2;
-            const int inner_height = height - inset * 2;
-            const int fill_width = static_cast<int>(
-                (static_cast<long long>(inner_width) * value) / 100ll);
-            if (fill_width <= 0) {
-                return;
-            }
-
-            const Rect fill = {inset, inset, fill_width, inner_height};
-            event.context.fill_rounded_rect(fill, inner_height / 2,
-                                            {0x3B, 0x82, 0xF6, 0xFF});
-        }
-
-    private:
-        std::mutex mutex_;
-        unsigned int value_ = 0;
-    };
 
     class DownloadJob final {
     public:
@@ -105,7 +51,7 @@ namespace {
                 if (cancelled_.load()) {
                     return;
                 }
-                progress_.set_progress(value);
+                progress_.set_value(value);
                 Sleep(80);
             }
             if (!cancelled_.load()) {

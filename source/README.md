@@ -15,27 +15,29 @@ keeps its public headers under `include/view_ferry`, its implementation under
 | Geometry | `layout` | Platform-independent constraint resolution |
 | Control runtime | `control` | Control lifetime, input, focus, state, and drawing callbacks |
 | Top-level window | `main_windows` | UI thread, Win32 window, attachment, and observation ownership |
-| Built-in controls | `button`, `text_edit` | Interactive controls built on `Control` |
+| Models | `model` | Editable value and item models with revisioned changes |
+| Built-in controls | `button`, `text_edit`, `progress_bar` | Interactive and display controls built on `Control` |
 | Observation | `observation` | Snapshots, changes, sessions, and transport-neutral frames |
 
-## Next module seam
+## Model seam
 
-`model` is reserved for the first control-library phase. It will contain the
-shared editable value and item model interfaces, revisioned changes, and
-thread-safe subscription lifetime. The directory skeleton is present so the
-implementation can be added without changing the source tree layout. It is not
-registered with CMake until its public interface is complete.
+`model` contains the shared editable value and item model interfaces, revisioned
+changes, and thread-safe subscription lifetime. It remains independent from
+Win32, Direct2D, and concrete controls.
 
 ## Dependency direction
 
 ```text
 error
-  ↓
-drawing   layout   observation
-  ↓         ↓          ↓
-control  ─────────── main_windows
-  ↓
-button  text_edit  future controls
+  ├── drawing
+  ├── layout
+  ├── observation
+  ├── model
+  └── control
+        ↓
+      button  text_edit  progress_bar  future controls
+
+main_windows depends on error, control, layout, and observation.
 ```
 
 The model module will depend on `error` and remain independent of Win32,

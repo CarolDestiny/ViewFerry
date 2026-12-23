@@ -8,13 +8,24 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Control library foundation preparation
+- **Work unit** — VF-01 and VF-02 model and ProgressBar foundation
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `ef6343b Add simulated download demo`
-- **Status** — The remote observation roadmap is complete for the current in-process scope. The repository is being organized for the general desktop control library phase. The accepted design is recorded in `docs/plans/control_library.md`.
+- **Base commit** — `5dea6ea Prepare repository for control library phase`
+- **Status** — The first model and foundation-control increments are implemented in the working tree. The model module is independent from the backend, and the public ProgressBar now powers the simulated download demo. Integration and full-suite verification are complete for this work unit. The detailed execution plan is recorded in `docs/plans/control_library_execution.md`.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
+
+- Added the bilingual execution plan in `docs/plans/control_library_execution.md`.
+- Added the backend-independent `model` module with editable value and item
+  models, monotonic revisions, change history, and cancellable subscriptions.
+- Added the public `progress_bar` module with range and value APIs, observation
+  properties, Direct2D rendering, and Debug/Release lifecycle tests.
+- Migrated `examples/download_demo.cpp` from its private progress control to
+  `ViewFerry::ProgressBar`.
+- Windows Debug and Release both passed 42/42 registered tests, including the
+  C++11 and C++17 public-header probes. Linux was not run in this shell because
+  its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
 - Added `main_windows.two_windows` under the main_windows module.
 - Constructed two windows from a worker thread while the caller continued its own counter.
@@ -749,13 +760,15 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-The roadmap checklist is complete. Future work should select the next product
-milestone without rewriting the completed acceptance evidence.
+Start VF-03 by documenting and testing the Control tree seam. Cover borrowed
+parent and child attachment, detachment ordering, focus boundaries, and
+requests arriving during detachment before implementing `Panel` or `ScrollView`.
+Then add `Label` and `Separator` and bind one control to the new model seam.
 
-The transport layer remains in-memory. It does not open sockets, handle partial
-writes, authenticate peers, or invoke application callbacks. Before closing the
-next unit, record the exact commands, test output, failure paths, and one next
-work item here and in the Chinese page.
+The model history is currently an in-memory unbounded vector. Subscription reset
+prevents new callbacks from starting, while an already running callback requires
+its observer to remain alive until it returns. Revisit history retention and a
+stronger callback lifetime contract before remote synchronization uses models.
 
 ## Work unit protocol
 
@@ -765,4 +778,3 @@ work item here and in the Chinese page.
 4. Run the smallest relevant checks, then run the full registered test set when the change is ready.
 5. Commit focused changes and push the continuous development branch.
 6. Update both language versions of this page with the result, limitations, and one next work item.
-

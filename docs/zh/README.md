@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑和模拟下载器示例。下一阶段按照[控件库计划](../plans/control_library.md)构建通用桌面控件库。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑、可编辑模型模块、公共 ProgressBar 和模拟下载器示例。下一阶段按照[控件库计划](../plans/control_library.md)及[执行计划](../plans/control_library_execution.md)继续构建通用桌面控件库。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -19,7 +19,7 @@
 
 ## 从哪里开工
 
-代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向和预留的 `model` 接口。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[model](../../source/model/docs/zh/README.md) 定义可编辑值和项目模型，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[progress_bar](../../source/progress_bar/docs/zh/README.md) 提供有范围的进度展示，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/button.hpp>
@@ -28,6 +28,8 @@
 #include <view_ferry/error.hpp>
 #include <view_ferry/layout.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/model.hpp>
+#include <view_ferry/progress_bar.hpp>
 ```
 
 接入已有项目和新增模块的步骤见[开发规范](CONTRIBUTING.md)。[示例](../../examples/docs/zh/README.md)中包含模拟下载窗口。要在 Windows 上运行[工具链检查](../../toolchain/)，从仓库根目录执行以下三条命令。

@@ -14,25 +14,28 @@
 | 几何 | `layout` | 与平台无关的约束解析 |
 | 控件运行时 | `control` | 控件寿命、输入、焦点、状态和绘制回调 |
 | 顶级窗口 | `main_windows` | UI 线程、Win32 窗口、控件挂载和观察所有权 |
-| 内置控件 | `button`、`text_edit` | 基于 `Control` 的交互控件 |
+| 模型 | `model` | 可编辑值和项目模型以及带版本的变化 |
+| 内置控件 | `button`、`text_edit`、`progress_bar` | 基于 `Control` 的交互和展示控件 |
 | 观察 | `observation` | 快照、变化、会话和与传输无关的帧 |
 
-## 下一个模块接口
+## 模型接口
 
-`model` 为控件库第一阶段预留。它将包含可编辑的值模型和项目模型接口、带
-版本的变化以及线程安全的订阅寿命。目录骨架已经建立，后续实现无需重新调整
-源码布局。公共接口完成前，它不会注册到 CMake。
+`model` 提供可编辑的值模型和项目模型接口、带版本的变化以及线程安全的订阅
+寿命。它保持独立于 Win32、Direct2D 和具体控件。
 
 ## 依赖方向
 
 ```text
 error
-  ↓
-drawing   layout   observation
-  ↓         ↓          ↓
-control  ─────────── main_windows
-  ↓
-button  text_edit  future controls
+  ├── drawing
+  ├── layout
+  ├── observation
+  ├── model
+  └── control
+        ↓
+      button  text_edit  progress_bar  future controls
+
+main_windows 依赖 error、control、layout 和 observation。
 ```
 
 后续的 `model` 模块只依赖 `error`，并且保持独立于 Win32、Direct2D 和具体控件。

@@ -6,7 +6,7 @@ ViewFerry is a C++ GUI library in development for local and remote interaction. 
 
 Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine or authorize an agent to inspect its state and request actions.
 
-**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, and a simulated download demo. The next execution phase builds the general desktop control library described in the [control library plan](docs/plans/control_library.md).
+**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, an editable model module, a public ProgressBar, and a simulated download demo. The next execution phase continues the general desktop control library described in the [control library plan](docs/plans/control_library.md) and its [execution plan](docs/plans/control_library_execution.md).
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -19,7 +19,7 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 ## Getting started
 
-The [source tree](source/) groups code by feature. Its [module index](source/README.md) records the dependency direction and the prepared `model` seam. [error](source/error/docs/README.md) defines shared errors, [drawing](source/drawing/docs/README.md) defines drawing operations and consistency requirements, [layout](source/layout/docs/README.md) defines platform-independent geometry constraints, [control](source/control/docs/README.md) defines the base control, [button](source/button/docs/README.md) provides a semantic-click control, [text_edit](source/text_edit/docs/README.md) provides logical UTF-8 text values, [observation](source/observation/docs/README.md) provides an in-memory snapshot model, and [main_windows](source/main_windows/docs/README.md) defines the top-level window API. Include them with the following paths.
+The [source tree](source/) groups code by feature. Its [module index](source/README.md) records the dependency direction. [error](source/error/docs/README.md) defines shared errors, [drawing](source/drawing/docs/README.md) defines drawing operations and consistency requirements, [layout](source/layout/docs/README.md) defines platform-independent geometry constraints, [control](source/control/docs/README.md) defines the base control, [model](source/model/docs/README.md) defines editable value and item models, [button](source/button/docs/README.md) provides a semantic-click control, [text_edit](source/text_edit/docs/README.md) provides logical UTF-8 text values, [progress_bar](source/progress_bar/docs/README.md) provides a bounded progress display, [observation](source/observation/docs/README.md) provides an in-memory snapshot model, and [main_windows](source/main_windows/docs/README.md) defines the top-level window API. Include them with the following paths.
 
 ```cpp
 #include <view_ferry/button.hpp>
@@ -28,6 +28,8 @@ The [source tree](source/) groups code by feature. Its [module index](source/REA
 #include <view_ferry/error.hpp>
 #include <view_ferry/layout.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/model.hpp>
+#include <view_ferry/progress_bar.hpp>
 #include <view_ferry/text_edit.hpp>
 ```
 
