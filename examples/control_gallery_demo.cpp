@@ -187,11 +187,6 @@ namespace {
         }
     }
 
-    void activate_remote_menu(void* context) noexcept {
-        auto& menu = *static_cast<GalleryMenu*>(context);
-        (void)menu.activate("remote", MenuActionSource::AGENT);
-    }
-
     std::vector<std::uint8_t> make_gallery_image() {
         constexpr int width = 96;
         constexpr int height = 64;
@@ -245,25 +240,19 @@ int main() {
     Surface inputs_card({255, 255, 255, 255}, {226, 232, 240, 255});
     Surface feedback_card({255, 255, 255, 255}, {226, 232, 240, 255});
     Surface composition_card({255, 255, 255, 255}, {226, 232, 240, 255});
-    Surface visual_card({255, 255, 255, 255}, {226, 232, 240, 255});
 
     Label inputs_heading;
     Label feedback_heading;
     Label composition_heading;
-    Label visual_heading;
     Label text_edit_caption;
     Label combo_caption;
     Label selection_caption;
     Label progress_caption;
-    Label image_caption;
     Label scroll_caption;
     Label tab_caption;
-    Label toolbar_caption;
     Label interaction_hint;
     Label toggle_caption;
     Label slider_caption;
-    Label menu_caption;
-    Label navigation_caption;
 
     TextEdit text_edit;
     ComboBox combo_box;
@@ -274,8 +263,6 @@ int main() {
     GalleryActions actions;
     ActionButton basic_button(read_slider_value, &actions);
     ProgressBar progress_bar;
-    Separator separator;
-    Label progress_label;
     ProgressDriver progress_driver(progress_bar, status_bar);
     ActionButton start_button(start_progress, &actions);
 
@@ -291,18 +278,11 @@ int main() {
     Panel details_page;
     Label preview_label;
     Label details_label;
-    ActionButton preview_button(show_preview_tab, &actions);
-    ActionButton details_button(show_details_tab, &actions);
 
     Toolbar toolbar;
     ActionButton toolbar_button_one(show_preview_tab, &actions);
     ActionButton toolbar_button_two(show_details_tab, &actions);
     Image image;
-    ActionButton remote_button(activate_remote_menu, &menu);
-
-    constexpr Color white = {255, 255, 255, 255};
-    (void)white;
-
     if (!add_model_items(navigation_model)) {
         return 1;
     }
@@ -312,40 +292,37 @@ int main() {
     actions.tabs = &tabs;
     actions.slider = &slider;
 
-    constexpr unsigned int client_width = 1240;
+    // Keep the gallery usable on a small laptop or remote desktop. The
+    // sections are arranged as a vertical showcase instead of requiring a
+    // second column to remain visible after a resize.
+    constexpr unsigned int client_width = 700;
     constexpr unsigned int client_height = 700;
     if (window.construct() != OK ||
         window.set_title("ViewFerry Control Gallery") != OK ||
         window.set_position(0, 0) != OK ||
         window.set_size(client_width, client_height) != OK ||
-        canvas.set_size({1200, 660}) != OK ||
+        canvas.set_size({660, 660}) != OK ||
         heading.set_text("ViewFerry Control Gallery") != OK ||
-        subtitle.set_text("Native D2D1 controls with composable ownership and "
-                          "thread-safe updates") != OK ||
-        component_count.set_text("18 controls · live + preview") != OK ||
-        status_text.set_text(
-            "Live controls accept mouse and keyboard input.") != OK ||
+        subtitle.set_text("D2D1 controls · composable · thread-safe updates") !=
+            OK ||
+        component_count.set_text("18 controls") != OK ||
+        status_text.set_text("Ready") != OK ||
         status_bar.set_text("Ready") != OK ||
         status_bar.set_progress_visible(false) != OK ||
         inputs_heading.set_text("Interactive controls") != OK ||
         feedback_heading.set_text("Task feedback") != OK ||
-        composition_heading.set_text("Containers and composition") != OK ||
-        visual_heading.set_text("Control catalog") != OK ||
+        composition_heading.set_text(
+            "Containers · Toolbar · Image · Menu · ListView") != OK ||
         interaction_hint.set_text(
             "Click ComboBox to cycle · drag Slider · use arrow keys") != OK ||
         text_edit_caption.set_text("TextEdit") != OK ||
         combo_caption.set_text("ComboBox") != OK ||
-        selection_caption.set_text("CheckBox / RadioButton / ToggleSwitch") !=
-            OK ||
-        toggle_caption.set_text("ToggleSwitch") != OK ||
-        slider_caption.set_text("Slider · drag continuously") != OK ||
-        progress_caption.set_text("ProgressBar + StatusBar") != OK ||
-        image_caption.set_text("Image") != OK ||
+        selection_caption.set_text("CheckBox / RadioButton") != OK ||
+        toggle_caption.set_text("Toggle") != OK ||
+        slider_caption.set_text("Slider") != OK ||
+        progress_caption.set_text("ProgressBar") != OK ||
         scroll_caption.set_text("ScrollView") != OK ||
         tab_caption.set_text("TabView") != OK ||
-        toolbar_caption.set_text("Toolbar") != OK ||
-        menu_caption.set_text("Menu") != OK ||
-        navigation_caption.set_text("ListView + ItemModel") != OK ||
         text_edit.set_text("Edit a value") != OK ||
         combo_box.set_items(std::vector<std::string>{"Primary", "Mirror A",
                                                      "Mirror B"}) != OK ||
@@ -359,9 +336,7 @@ int main() {
         basic_button.set_text("Read slider value") != OK ||
         progress_bar.set_range(0, 100) != OK ||
         progress_bar.set_value(64) != OK ||
-        progress_label.set_text("64% ready") != OK ||
         start_button.set_text("Run background task") != OK ||
-        remote_button.set_text("Trigger agent action") != OK ||
         navigation.set_model(&navigation_model) != OK ||
         navigation.set_current_index(0) != OK ||
         menu.set_items(std::vector<MenuItem>{
@@ -376,15 +351,13 @@ int main() {
         scroll_item_three.set_text("Every update is routed safely") != OK ||
         tabs.add_page(preview_page, "Preview") != OK ||
         tabs.add_page(details_page, "Details") != OK ||
-        preview_label.set_text(
-            "Preview page\nNative controls stay composable") != OK ||
-        details_label.set_text("Details page\nObservation-ready state") != OK ||
-        preview_button.set_text("Preview") != OK ||
-        details_button.set_text("Details") != OK ||
-        toolbar_button_one.set_text("Preview") != OK ||
-        toolbar_button_two.set_text("Details") != OK ||
+        preview_label.set_text("Preview page") != OK ||
+        details_label.set_text("Details page") != OK ||
+        toolbar_button_one.set_text("P") != OK ||
+        toolbar_button_two.set_text("D") != OK ||
         image.set_pixels({96, 64}, make_gallery_image()) != OK ||
-        window.attach(canvas) != OK) {
+        window.attach(canvas) != OK ||
+        window.set_layout(canvas, LayoutConstraints{}) != OK) {
         progress_driver.join();
         (void)window.destruct();
         return 1;
@@ -407,53 +380,43 @@ int main() {
         return position == OK && size == OK;
     };
 
-    bool configured = add_root(heading, 24, 18, 520, 34) &&
-                      add_root(subtitle, 24, 54, 760, 26) &&
-                      add_root(component_count, 760, 24, 190, 30) &&
-                      add_root(remote_button, 966, 18, 194, 38) &&
-                      add_root(status_text, 24, 616, 760, 28) &&
-                      add_card(inputs_card, 24, 96, 560, 250) &&
-                      add_card(feedback_card, 604, 96, 572, 250) &&
-                      add_card(composition_card, 24, 372, 560, 228) &&
-                      add_card(visual_card, 604, 372, 572, 228);
+    bool configured = add_root(heading, 20, 12, 360, 28) &&
+                      add_root(subtitle, 20, 42, 360, 24) &&
+                      add_root(component_count, 400, 12, 140, 28) &&
+                      add_root(status_text, 400, 42, 140, 24) &&
+                      add_card(inputs_card, 20, 72, 520, 180) &&
+                      add_card(feedback_card, 20, 262, 520, 120) &&
+                      add_card(composition_card, 20, 392, 520, 140);
 
-    configured = configured && place(inputs_heading, 18, 16, 520, 30) &&
-                 place(interaction_hint, 18, 44, 520, 24) &&
-                 place(text_edit_caption, 18, 72, 250, 24) &&
-                 place(text_edit, 18, 98, 250, 38) &&
-                 place(combo_caption, 290, 72, 250, 24) &&
-                 place(combo_box, 290, 98, 250, 38) &&
-                 place(selection_caption, 18, 148, 520, 24) &&
-                 place(check_box, 18, 174, 250, 36) &&
-                 place(radio_button, 290, 174, 250, 36) &&
-                 place(toggle_caption, 18, 198, 250, 22) &&
-                 place(toggle_switch, 18, 220, 250, 28) &&
-                 place(slider_caption, 290, 198, 250, 22) &&
-                 place(slider, 290, 220, 250, 28) &&
-                 place(feedback_heading, 18, 16, 536, 30) &&
-                 place(basic_button, 18, 58, 180, 42) &&
-                 place(start_button, 210, 58, 230, 42) &&
-                 place(progress_caption, 18, 112, 536, 24) &&
-                 place(progress_bar, 18, 140, 536, 24) &&
-                 place(progress_label, 18, 172, 250, 28) &&
-                 place(separator, 18, 208, 536, 2) &&
-                 place(status_bar, 18, 220, 536, 28) &&
-                 place(composition_heading, 18, 16, 524, 30) &&
-                 place(scroll_caption, 18, 52, 260, 24) &&
-                 place(scroll_view, 18, 78, 260, 132) &&
-                 place(tab_caption, 300, 52, 242, 24) &&
-                 place(tabs, 300, 78, 242, 132) &&
-                 place(visual_heading, 18, 16, 536, 30) &&
-                 place(toolbar_caption, 18, 52, 536, 24) &&
-                 place(toolbar, 18, 78, 536, 46) &&
-                 place(image_caption, 18, 132, 150, 24) &&
-                 place(image, 18, 156, 150, 48) &&
-                 place(menu_caption, 190, 132, 170, 24) &&
-                 place(menu, 190, 156, 170, 48) &&
-                 place(navigation_caption, 382, 132, 170, 24) &&
-                 place(navigation, 382, 156, 170, 48) &&
-                 place(toolbar_button_one, 12, 7, 150, 32) &&
-                 place(toolbar_button_two, 174, 7, 150, 32);
+    configured =
+        configured && place(inputs_heading, 16, 10, 488, 22) &&
+        place(interaction_hint, 16, 32, 488, 18) &&
+        place(text_edit_caption, 16, 54, 230, 18) &&
+        place(text_edit, 16, 74, 230, 36) &&
+        place(combo_caption, 274, 54, 230, 18) &&
+        place(combo_box, 274, 74, 230, 36) &&
+        place(selection_caption, 16, 112, 488, 16) &&
+        place(check_box, 16, 128, 230, 26) &&
+        place(radio_button, 274, 128, 230, 26) &&
+        place(toggle_caption, 16, 154, 60, 24) &&
+        place(toggle_switch, 70, 152, 112, 24) &&
+        place(slider_caption, 274, 154, 54, 24) &&
+        place(slider, 322, 152, 182, 24) &&
+        place(feedback_heading, 16, 10, 488, 24) &&
+        place(basic_button, 16, 36, 230, 32) &&
+        place(start_button, 274, 36, 230, 32) &&
+        place(progress_caption, 16, 72, 100, 18) &&
+        place(progress_bar, 16, 90, 300, 20) &&
+        place(status_bar, 324, 86, 180, 28) &&
+        place(composition_heading, 16, 10, 488, 24) &&
+        place(scroll_caption, 16, 38, 230, 18) &&
+        place(scroll_view, 16, 56, 230, 52) &&
+        place(tab_caption, 274, 38, 230, 18) && place(tabs, 274, 56, 230, 52) &&
+        place(toolbar, 16, 112, 112, 24) && place(image, 144, 112, 112, 24) &&
+        place(menu, 272, 112, 112, 24) &&
+        place(navigation, 400, 112, 112, 24) &&
+        place(toolbar_button_one, 6, 5, 48, 32) &&
+        place(toolbar_button_two, 58, 5, 48, 32);
 
     const auto nested_step = [&](ErrorCode result) noexcept {
         if (result != OK) {
@@ -471,17 +434,13 @@ int main() {
     nested_step(scroll_view.set_content_size({340, 260}));
     nested_step(scroll_view.set_content(scroll_content));
     nested_step(
-        preview_page.add_child(preview_label, fixed_layout(12, 16, 160, 48)));
+        preview_page.add_child(preview_label, fixed_layout(8, 4, 200, 18)));
     nested_step(
-        details_page.add_child(details_label, fixed_layout(12, 16, 160, 48)));
+        details_page.add_child(details_label, fixed_layout(8, 4, 200, 18)));
     nested_step(
-        preview_page.add_child(preview_button, fixed_layout(12, 82, 160, 38)));
+        toolbar.add_item(toolbar_button_one, fixed_layout(6, 4, 48, 24)));
     nested_step(
-        details_page.add_child(details_button, fixed_layout(12, 82, 160, 38)));
-    nested_step(
-        toolbar.add_item(toolbar_button_one, fixed_layout(12, 8, 110, 32)));
-    nested_step(
-        toolbar.add_item(toolbar_button_two, fixed_layout(132, 8, 110, 32)));
+        toolbar.add_item(toolbar_button_two, fixed_layout(58, 4, 48, 24)));
 
     const auto attach_to = [&](Control& control, Control& parent) noexcept {
         const auto result = window.attach(control, parent);
@@ -505,23 +464,16 @@ int main() {
                  attach_to(start_button, feedback_card) &&
                  attach_to(progress_caption, feedback_card) &&
                  attach_to(progress_bar, feedback_card) &&
-                 attach_to(progress_label, feedback_card) &&
-                 attach_to(separator, feedback_card) &&
                  attach_to(status_bar, feedback_card) &&
                  attach_to(composition_heading, composition_card) &&
                  attach_to(scroll_caption, composition_card) &&
                  attach_to(scroll_view, composition_card) &&
                  attach_to(tab_caption, composition_card) &&
                  attach_to(tabs, composition_card) &&
-                 attach_to(visual_heading, visual_card) &&
-                 attach_to(toolbar_caption, visual_card) &&
-                 attach_to(toolbar, visual_card) &&
-                 attach_to(image_caption, visual_card) &&
-                 attach_to(image, visual_card) &&
-                 attach_to(menu_caption, visual_card) &&
-                 attach_to(menu, visual_card) &&
-                 attach_to(navigation_caption, visual_card) &&
-                 attach_to(navigation, visual_card);
+                 attach_to(toolbar, composition_card) &&
+                 attach_to(image, composition_card) &&
+                 attach_to(menu, composition_card) &&
+                 attach_to(navigation, composition_card);
 
     if (!configured || window.show() != OK) {
         progress_driver.join();
