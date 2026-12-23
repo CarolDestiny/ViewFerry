@@ -8,10 +8,10 @@
 
 ## 当前工作单元
 
-- **工作单元** — VF-03 Control 树接口
+- **工作单元** — VF-05 Label 和 Separator 基础控件
 - **分支** — `feature/continuous-development`
 - **基准提交** — `5dea6ea Prepare repository for control library phase`
-- **状态** — 借用式 Control 树接口已经通过父子挂载、焦点、关闭和解除期间请求的聚焦测试。公共接口没有变化，当前 Win32 销毁回调顺序没有被提升为公共契约。Debug 和 Release 都通过 45/45 个测试，详细执行计划记录在 `docs/plans/control_library_execution.md`。
+- **状态** — Label 和 Separator 已经成为独立于后端的公共控件，具备 UTF-8 文本、方向、observation 发布和 Win32 Direct2D 绘制。借用式 Control 树接口仍由父子、焦点、关闭和解除测试覆盖。Debug 和 Release 都通过 49/49 个测试。模型绑定和组合控件前置条件记录在 `source/model/docs/model_binding.md` 和 `docs/plans/composition_controls.md`。
 - **维护者** — ViewFerry 维护者
 
 ## 本单元已完成
@@ -19,12 +19,14 @@
 - 增加双语执行计划 `docs/plans/control_library_execution.md`。
 - 完成 VF-03 借用式父子挂载、焦点切换、子控件解除后状态、关闭清理以及解除期间请求拒绝的覆盖，新增 `main_windows.focus` 和 `main_windows.nested_close`。
 - 保留原生父子窗口销毁回调顺序为实现细节。测试要求两个控件都解除挂载并各自收到一次销毁回调，不要求固定的 Win32 顺序。
+- 增加公共 `label` 和 `separator` 模块、双语模块文档、C++11 公共头文件检查、脱离窗口行为测试和 Win32 生命周期测试。Label 校验 UTF-8 并发布 `text`，Separator 发布水平或垂直 `orientation`。
+- 增加模型绑定合同和组合控件设计说明，记录 revision 缺口、回调寿命要求、借用式子控件管理边界、滚动状态和焦点规则，再实现对应公共接口。
 - 增加独立于后端的 `model` 模块，包含可编辑值模型和项目模型、单调 revision、
   变化历史以及可取消订阅。
 - 增加公共 `progress_bar` 模块，提供范围和值接口、observation 属性、Direct2D
   绘制以及 Debug/Release 生命周期测试。
 - 把 `examples/download_demo.cpp` 从私有进度控件迁移到 `ViewFerry::ProgressBar`。
-- Windows Debug 和 Release 都通过 45/45 个注册测试，包含 C++11 和 C++17 公共头文件
+- Windows Debug 和 Release 都通过 49/49 个注册测试，包含 C++11 和 C++17 公共头文件
   检查。当前 shell 未运行 Linux，因为缓存 preset 指向无法访问的
   `/mnt/d/project/ViewFerry`。
 
@@ -581,9 +583,8 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-开始基础控件增量，先加入 `Label` 和 `Separator`，保持公共接口独立于后端，并增加
-生命周期、绘制和公共头文件测试。同时设计一个单值控件的第一版模型绑定合同。
-`Panel` 和 `ScrollView` 要等借用式子控件组合及焦点边界有独立设计后再开始。
+实现剩余基础控件 `Image`，再加入第一个表单控件。模型绑定的 revision 接口和组合控件的
+子控件管理接口必须先形成明确合同，再实现绑定类、`Panel` 或 `ScrollView`。
 
 模型历史当前使用进程内无界 vector。订阅 reset 会阻止新的回调开始，已经运行的回调
 要求观察者一直存活到回调返回。远程同步使用模型前，需要重新讨论历史保留策略和更强

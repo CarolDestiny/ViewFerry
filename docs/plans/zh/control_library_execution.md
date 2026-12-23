@@ -26,6 +26,7 @@
 - [x] VF-02 ProgressBar 提取
 - [x] VF-03 Control 树接口调查
 - [x] VF-04 源码树整合与 Debug/Release 验收
+- [x] VF-05 Label 和 Separator 基础控件
 
 ### VF-01 · 模型合同与实现
 
@@ -77,6 +78,19 @@
 完整测试。Linux 仍需在对应环境单独检查，因为当前 shell 中缓存的 Linux preset
 指向无法访问的 `/mnt/d` 路径。
 
+### VF-05 · Label 和 Separator 基础控件
+
+**负责人** · 基础控件分支
+**依赖** · 现有 `Control`、绘制后端和 VF-03 生命周期接口
+
+交付两个独立于后端的公共控件。`Label` 保存经过校验的 UTF-8 文本，发布已经提交的
+值，并通过 Win32 Direct2D 目标使用 DirectWrite 绘制。`Separator` 提供水平和垂直方向，
+发布方向状态并绘制一像素分隔线。两个控件都支持脱离窗口读写、挂载、解除、观察发布和
+C++11 公共头文件检查。
+
+聚焦测试为 `label.text`、`label.lifecycle`、`separator.orientation` 和
+`separator.lifecycle`。模块加入源码树后，Debug 和 Release 都通过 49 个注册测试。
+
 ## 第一阶段验收条件
 
 1. C++11 翻译单元可以独立包含每个新公共头文件。
@@ -89,6 +103,6 @@
 
 ## 后续顺序
 
-通过本阶段后实现 `Label` 和 `Separator`，再实现表单控件和组合控件。`Panel`
-与 `ScrollView` 等待 VF-03 的父子和焦点接口完成测试。菜单、对话框和模型驱动
-列表控件等待项目模型被真正的公共控件使用。
+通过本阶段后，先实现剩余的基础控件 `Image`，再实现表单控件和组合控件。`Panel`
+与 `ScrollView` 要等组合控件设计完成子控件管理测试后再开始。菜单、对话框和模型驱动
+列表控件要等项目模型被真正的公共控件使用。

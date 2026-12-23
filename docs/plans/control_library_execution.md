@@ -31,6 +31,7 @@ integration, acceptance, and the final branch update.
 - [x] VF-02 ProgressBar extraction
 - [x] VF-03 Control tree seam investigation
 - [x] VF-04 source-tree integration and Debug/Release acceptance
+- [x] VF-05 Label and Separator foundation controls
 
 ### VF-01 · Model contract and implementation
 
@@ -88,6 +89,22 @@ part of the public contract. VF-03 is complete for the current borrowed
 attachment model. Any new focus traversal behavior must still be specified
 through the public control contract before it is used by composite controls.
 
+### VF-05 · Label and Separator foundation controls
+
+**Owner** · Foundation controls track
+**Dependencies** · existing `Control`, drawing backend, and VF-03 lifecycle seam
+
+Deliver two backend-independent public controls. `Label` stores validated UTF-8
+text, publishes its committed value, and uses DirectWrite through the Win32
+Direct2D target. `Separator` exposes horizontal and vertical orientation,
+publishes that state, and draws a one-pixel divider. Both controls support
+detached values, attachment, detachment, observation publication, and public
+header probes under C++11.
+
+The focused tests are `label.text`, `label.lifecycle`,
+`separator.orientation`, and `separator.lifecycle`. Debug and Release each pass
+49 registered tests after the modules are added to the source tree.
+
 ### VF-04 · Integration gate
 
 **Owner** · Root maintainer
@@ -117,7 +134,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-After this gate, implement `Label` and `Separator`, then form controls, then
-composition controls. `Panel` and `ScrollView` wait until VF-03 has a tested
-child and focus seam. Menus, dialogs, and model-backed list controls wait until
-the item model has been exercised by a real public control.
+After this gate, implement the remaining foundation control `Image`, then form
+controls and composition controls. `Panel` and `ScrollView` wait until the
+composition design has a tested child-management seam. Menus, dialogs, and
+model-backed list controls wait until the item model has been exercised by a
+real public control.

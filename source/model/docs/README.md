@@ -13,3 +13,6 @@ to remain alive until the callback returns.
 The module depends only on `ViewFerry::error` and has no backend or UI-thread
 dependency. Controls are responsible for posting model changes to their owner
 UI thread and may coalesce pending repaint requests.
+
+The planned value-binding contract is documented in
+[model_binding.md](model_binding.md).

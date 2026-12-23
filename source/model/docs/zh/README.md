@@ -7,4 +7,6 @@
 
 该模块只依赖 `ViewFerry::error`，不依赖后端或 UI 线程。控件负责把模型变化投递到所属 UI 线程，也可以合并等待重绘的请求。
 
+计划中的值绑定合同见 [模型绑定合同](model_binding.md)。
+
 详细阶段计划见 [控件库计划](../../../../docs/plans/zh/control_library.md)。

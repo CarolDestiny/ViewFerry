@@ -136,7 +136,8 @@ the [control library plan](plans/control_library.md).
   composite controls.
 - [x] Add the thread-safe editable value and item model seam with revisions and
   subscriptions.
-- [ ] Add foundation controls including `Label`, `Image`, and `Separator`.
+- [x] Add foundation controls `Label` and `Separator`.
+- [ ] Add the remaining foundation control `Image`.
 - [x] Promote the download progress bar into the public `ProgressBar` module.
 - [ ] Add form controls including `CheckBox`, `RadioButton`, `ToggleSwitch`,
   `Slider`, and `ComboBox`.

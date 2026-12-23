@@ -60,6 +60,10 @@ application scenarios.
 
 ### Composition controls
 
+The current implementation prerequisites are tracked in
+[`composition_controls.md`](composition_controls.md), with a
+[简体中文版本](zh/composition_controls.md).
+
 - Panel or container
 - Scroll view
 - Tab view

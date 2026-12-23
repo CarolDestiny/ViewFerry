@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-03 Control tree seam
+- **Work unit** — VF-05 Label and Separator foundation controls
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — The borrowed Control tree seam is covered by focused parent-child, focus, shutdown, and detachment tests. The public API remains unchanged, and the current Win32 callback order is not exposed as a contract. Debug and Release both pass 45/45 tests. The detailed execution plan is recorded in `docs/plans/control_library_execution.md`.
+- **Status** — Label and Separator are public backend-independent controls with UTF-8 text, orientation, observation publication, and Win32 Direct2D rendering. The borrowed Control tree seam remains covered by focused parent-child, focus, shutdown, and detachment tests. Debug and Release both pass 49/49 tests. The model-binding and composition prerequisites are recorded in `source/model/docs/model_binding.md` and `docs/plans/composition_controls.md`.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -23,13 +23,21 @@ This page is the recovery point for continuous development. Update it at the end
 - Kept the native parent-child destruction callback order as an implementation
   detail. Tests require both controls to detach and receive one destruction
   callback without requiring a specific Win32 order.
+- Added the public `label` and `separator` modules with bilingual module docs,
+  C++11 public-header probes, detached behavior tests, and Win32 lifecycle
+  coverage. Label validates UTF-8 text and publishes `text`; Separator publishes
+  horizontal or vertical `orientation`.
+- Added the model-binding contract and composition-control design notes. They
+  record the missing revision seam, callback lifetime requirements, borrowed
+  child-management boundary, scroll state, and focus rules before those public
+  APIs are implemented.
 - Added the backend-independent `model` module with editable value and item
   models, monotonic revisions, change history, and cancellable subscriptions.
 - Added the public `progress_bar` module with range and value APIs, observation
   properties, Direct2D rendering, and Debug/Release lifecycle tests.
 - Migrated `examples/download_demo.cpp` from its private progress control to
   `ViewFerry::ProgressBar`.
-- Windows Debug and Release both passed 45/45 registered tests, including the
+- Windows Debug and Release both passed 49/49 registered tests, including the
   C++11 and C++17 public-header probes. Linux was not run in this shell because
   its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
@@ -766,11 +774,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Start the foundation-control increment with `Label` and `Separator`, keeping
-their public APIs backend-independent and adding lifecycle, rendering, and
-public-header tests. In parallel, design the first model-binding contract for a
-single value-bearing control. Defer `Panel` and `ScrollView` until their
-borrowed child composition and focus boundaries have a dedicated design.
+Implement the remaining foundation control `Image`, then add the first form
+control. Keep the model-binding revision seam and the composition child-
+management seam as explicit prerequisites before adding binding classes,
+`Panel`, or `ScrollView`.
 
 The model history is currently an in-memory unbounded vector. Subscription reset
 prevents new callbacks from starting, while an already running callback requires

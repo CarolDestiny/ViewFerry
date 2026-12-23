@@ -126,7 +126,8 @@
 
 - [ ] 为复合控件建立子控件所有权、焦点遍历和输入路由。
 - [x] 建立带 revision 和订阅的线程安全可编辑值模型与项目模型接口。
-- [ ] 加入 `Label`、`Image` 和 `Separator` 等基础控件。
+- [x] 增加基础控件 `Label` 和 `Separator`。
+- [ ] 增加剩余基础控件 `Image`。
 - [x] 把下载示例中的进度条提取为公共 `ProgressBar` 模块。
 - [ ] 加入 `CheckBox`、`RadioButton`、`ToggleSwitch`、`Slider` 和 `ComboBox` 等表单控件。
 - [ ] 加入 `Panel`、`ScrollView`、`TabView` 和 `Toolbar` 等组合控件。

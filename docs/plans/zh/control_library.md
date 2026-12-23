@@ -35,6 +35,10 @@ ViewFerry 需要从小型 Win32 和 Direct2D 原型发展为面向现代桌面�
 - `ListView`、`Menu`、`ContextMenu`、`Dialog` 和 `StatusBar`
 - 已有的 `Button` 和 `TextEdit`
 
+`Panel` 和 `ScrollView` 的当前实现前置条件记录在
+[组合控件设计](composition_controls.md)，对应的英文页面是
+[Composition controls design](../composition_controls.md)。
+
 `ScrollBar`、`ListBox`、`SpinBox` 和 `TreeView` 在对应组合控件需要时加入，先共享
 同一套输入和布局契约。
 
