@@ -8,10 +8,10 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — VF-06 to VF-13 controls, binding, and composition
+- **Work unit** — VF-06 to VF-16 controls, binding, composition, and example
 - **Branch** — `feature/continuous-development`
 - **Base commit** — `5dea6ea Prepare repository for control library phase`
-- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, and ScrollView are public backend-independent controls. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. Control now has a tested borrowed child-management seam. Debug and Release both pass 66/66 tests. Panel and ScrollView keep ownership borrowed and enforce owner-thread layout and clamped scrolling.
+- **Status** — Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, and Toolbar are public backend-independent controls. `ValueBinding` provides cancellable revision-aware delivery to an abstract target. The settings/download example composes the public controls with a simulated worker task. Debug and Release both pass 70/70 tests.
 - **Owner** — ViewFerry maintainers
 
 ## Completed in this unit
@@ -53,13 +53,19 @@ This page is the recovery point for continuous development. Update it at the end
   children and applies LayoutConstraints on relayout. ScrollView manages one
   borrowed content control, content and viewport sizes, clamped offsets, and
   observation state.
+- Added public `tab_view` and `toolbar` modules with borrowed page/item
+  management, visibility or layout handling, observation state, Direct2D
+  presentation, and lifecycle tests.
+- Added `examples/settings_download_demo.cpp` with a simulated download task,
+  public controls, `MutableValueModel`, and `ValueBinding`. The example keeps
+  worker-thread work separate from the window UI thread.
 - Added the backend-independent `model` module with editable value and item
   models, monotonic revisions, change history, and cancellable subscriptions.
 - Added the public `progress_bar` module with range and value APIs, observation
   properties, Direct2D rendering, and Debug/Release lifecycle tests.
 - Migrated `examples/download_demo.cpp` from its private progress control to
   `ViewFerry::ProgressBar`.
-- Windows Debug and Release both passed 66/66 registered tests, including the
+- Windows Debug and Release both passed 70/70 registered tests, including the
   C++11 and C++17 public-header probes. Linux was not run in this shell because
   its cached preset points to an inaccessible `/mnt/d/project/ViewFerry` path.
 
@@ -796,9 +802,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Implement `TabView` and `Toolbar`, then add menus, dialogs, and model-backed
-list controls. Keep nested focus, borrowed ownership, and shutdown rules
-explicit as those modules compose Panel and ScrollView.
+Add menus, dialogs, and model-backed list controls. Keep nested focus, borrowed
+ownership, and shutdown rules explicit as those modules compose Panel,
+ScrollView, TabView, and Toolbar.
 
 The model history is currently an in-memory unbounded vector. Subscription reset
 prevents new callbacks from starting, while an already running callback requires

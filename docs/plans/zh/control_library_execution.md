@@ -35,6 +35,9 @@
 - [x] VF-11 ValueBinding 基础接口
 - [x] VF-12 借用式子控件管理接口
 - [x] VF-13 Panel 和 ScrollView 组合控件
+- [x] VF-14 TabView 控件
+- [x] VF-15 Toolbar 控件
+- [x] VF-16 设置和模拟下载示例
 
 ### VF-01 · 模型合同与实现
 
@@ -171,6 +174,31 @@ observation 发布和 Direct2D 绘制。首次加载项目时保留无选择状�
 交付带借用子控件、pending 记录、子布局和所属线程 relayout 的 `Panel`。交付带一个借用
 内容控件、内容和视口尺寸、限制偏移、负坐标定位以及 observation 状态的 `ScrollView`。
 两个模块都包含脱离窗口行为、生命周期、关闭、公共头文件和边界测试。
+
+### VF-14 · TabView 控件
+
+**负责人** · 组合控件分支
+**依赖** · VF-12 子控件管理接口
+
+交付带标题和当前索引选择的借用式页面，支持可见性切换、observation 状态和 Direct2D
+标签头绘制。为了保留现有父子安全规则，显式解除 TabView 前必须先移除页面。
+
+### VF-15 · Toolbar 控件
+
+**负责人** · 组合控件分支
+**依赖** · VF-12 子控件管理接口和布局约束
+
+交付带布局的借用式工具栏项目、所属线程 relayout、项目数量发布、背景绘制、生命周期和
+关闭测试。
+
+### VF-16 · 设置和模拟下载示例
+
+**负责人** · 示例分支
+**依赖** · VF-11 绑定和 VF-13 组合控件
+
+增加由公共控件组成的示例，组合 Panel、Label、TextEdit、ComboBox、Slider、CheckBox、
+ProgressBar、MutableValueModel 和 ValueBinding。任务使用模拟线程执行，示例记录对象寿命
+顺序，并可以由 Windows Debug 和 Release preset 构建。
 
 ## 第一阶段验收条件
 

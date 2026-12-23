@@ -1,0 +1,20 @@
+# Toolbar
+
+`ViewFerry::Toolbar` manages borrowed controls arranged by application-provided
+layout constraints. Items may be registered before the toolbar is attached.
+The toolbar attaches them on its owning window thread and releases them without
+deleting application objects.
+
+```cpp
+view_ferry::Toolbar toolbar;
+view_ferry::Button save;
+view_ferry::LayoutConstraints constraints;
+constraints.left = view_ferry::layout_pixels(8.0f);
+constraints.top = view_ferry::layout_pixels(4.0f);
+constraints.width = view_ferry::layout_pixels(96.0f);
+constraints.height = view_ferry::layout_pixels(28.0f);
+toolbar.add_item(save, constraints);
+```
+
+`relayout()` reapplies each item's constraints. The observation type is
+`toolbar`, and `item_count` is published after attachment and item removal.

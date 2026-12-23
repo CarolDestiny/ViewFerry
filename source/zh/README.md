@@ -15,7 +15,7 @@
 | 控件运行时 | `control` | 控件寿命、输入、焦点、状态和绘制回调 |
 | 顶级窗口 | `main_windows` | UI 线程、Win32 窗口、控件挂载和观察所有权 |
 | 模型 | `model` | 可编辑值和项目模型以及带版本的变化 |
-| 内置控件 | `button`、`text_edit`、`progress_bar`、`label`、`separator`、`image`、`check_box`、`toggle_switch`、`radio_button`、`combo_box`、`slider`、`panel`、`scroll_view` | 基于 `Control` 的交互、展示和组合控件 |
+| 内置控件 | `button`、`text_edit`、`progress_bar`、`label`、`separator`、`image`、`check_box`、`toggle_switch`、`radio_button`、`combo_box`、`slider`、`panel`、`scroll_view`、`tab_view`、`toolbar` | 基于 `Control` 的交互、展示和组合控件 |
 | 观察 | `observation` | 快照、变化、会话和与传输无关的帧 |
 
 ## 模型接口
@@ -33,7 +33,7 @@ error
   ├── model
   └── control
         ↓
-      button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  future controls
+      button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  future controls
 
 main_windows 依赖 error、control、layout 和 observation。
 ```

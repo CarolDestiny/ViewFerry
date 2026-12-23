@@ -40,6 +40,9 @@ integration, acceptance, and the final branch update.
 - [x] VF-11 ValueBinding foundation
 - [x] VF-12 borrowed child-management seam
 - [x] VF-13 Panel and ScrollView composition controls
+- [x] VF-14 TabView control
+- [x] VF-15 Toolbar control
+- [x] VF-16 settings and simulated download example
 
 ### VF-01 · Model contract and implementation
 
@@ -199,6 +202,34 @@ owner-thread relayout. Deliver `ScrollView` with one borrowed content control,
 content and viewport sizes, clamped offsets, negative content positioning, and
 observation state. Both modules include detached behavior, lifecycle, shutdown,
 public-header, and boundary tests.
+
+### VF-14 · TabView control
+
+**Owner** · Composition controls track
+**Dependencies** · VF-12 child-management seam
+
+Deliver borrowed pages with titles, current-index selection, visibility
+switching, observation state, and a Direct2D tab header. Pages must be removed
+before explicitly detaching the TabView so the existing parent-child safety
+rule remains observable.
+
+### VF-15 · Toolbar control
+
+**Owner** · Composition controls track
+**Dependencies** · VF-12 child-management seam and layout constraints
+
+Deliver borrowed toolbar items with layout, owner-thread relayout, item count
+publication, background rendering, lifecycle, and shutdown tests.
+
+### VF-16 · Settings and simulated download example
+
+**Owner** · Example track
+**Dependencies** · VF-11 binding and VF-13 composition controls
+
+Add a public-controls example that combines Panel, Label, TextEdit, ComboBox,
+Slider, CheckBox, ProgressBar, MutableValueModel, and ValueBinding. The task is
+simulated and runs outside the UI thread. The example documents lifetime order
+and builds through the Windows Debug and Release presets.
 
 ### VF-04 · Integration gate
 
