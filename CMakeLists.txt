@@ -30,12 +30,19 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
         ViewFerry::button ViewFerry::main_windows ViewFerry::progress_bar)
 
     add_executable(view_ferry_settings_download_demo
-        examples/settings_download_demo.cpp)
+        examples/settings_download_demo.cpp
+        examples/download_manager/queue.cpp
+        examples/download_manager/add_dialog.cpp
+        examples/download_manager/manager.cpp
+        examples/download_manager/smoke.cpp)
     target_link_libraries(view_ferry_settings_download_demo PRIVATE
         ViewFerry::binding ViewFerry::button ViewFerry::check_box
-        ViewFerry::combo_box ViewFerry::label ViewFerry::list_view ViewFerry::main_windows
+        ViewFerry::combo_box ViewFerry::dialog ViewFerry::image ViewFerry::label
+        ViewFerry::list_view ViewFerry::main_windows ViewFerry::menu
         ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
-        ViewFerry::scroll_view ViewFerry::slider ViewFerry::text_edit)
+        ViewFerry::radio_button ViewFerry::scroll_view ViewFerry::separator
+        ViewFerry::slider ViewFerry::status_bar ViewFerry::tab_view
+        ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar)
 
     add_executable(view_ferry_control_gallery_demo
         examples/control_gallery_demo.cpp)
@@ -50,11 +57,17 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_executable(view_ferry_download_queue_test
+        examples/download_manager/queue_test.cpp
+        examples/download_manager/queue.cpp)
+    target_link_libraries(view_ferry_download_queue_test PRIVATE ViewFerry::error)
+    add_test(NAME examples.download_queue COMMAND view_ferry_download_queue_test)
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
     add_test(NAME examples.responsive_gallery
         COMMAND view_ferry_control_gallery_demo --smoke)
-    set_tests_properties(examples.settings_download examples.responsive_gallery
+    set_tests_properties(examples.download_queue examples.settings_download
+        examples.responsive_gallery
         PROPERTIES TIMEOUT 30)
     add_subdirectory(toolchain)
 endif()

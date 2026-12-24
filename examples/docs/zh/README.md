@@ -19,9 +19,9 @@ build\debug\view_ferry_download_demo.exe
 这个示例展示了应用层边界。任务可以运行在工作线程中，控件更新通过线程安全的
 公共控件接口提交。
 
-## 设置与下载
+## 模拟下载管理器
 
-[设置页](settings_download_demo.md) 把可编辑的镜像字段、状态和进度绑定以及模拟任务完成列表组合在一起。
+运行[下载管理器](settings_download_demo.md)，点击 **Try 3 samples** 体验并发下载、暂停、重试和事件日志。任务执行途中关闭管理器，点击小窗的 **Open manager** 即可查看最新进度。
 
 ## 控件展示厅
 

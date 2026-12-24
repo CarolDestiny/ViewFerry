@@ -22,10 +22,12 @@ The example demonstrates the intended application boundary. Application work
 can run on a worker thread, while control updates are submitted through the
 thread-safe public control methods.
 
-## Settings and download
+## Simulated download manager
 
-The [settings page](settings_download_demo.md) connects an editable mirror field,
-status and progress bindings, and a list of completed simulated transfers.
+Run the [download manager](settings_download_demo.md) and click **Try 3 samples**
+to explore concurrent transfers, pausing, retries and the activity log. Close the
+manager during a transfer, then click **Open manager** in the compact window
+to see the queue at its current progress.
 
 ## Control gallery
 

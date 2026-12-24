@@ -1,8 +1,8 @@
-# 设置与下载示例
+# 模拟下载管理器
 
 **简体中文** · [English](../settings_download_demo.md)
 
-在仓库根目录构建并运行。
+在仓库根目录构建并启动 Windows 应用。
 
 ```powershell
 cmake --preset release
@@ -10,10 +10,37 @@ cmake --build --preset release --target view_ferry_settings_download_demo
 build\release\view_ferry_settings_download_demo.exe
 ```
 
-填写目标路径，输入镜像名或按 F4 选择镜像，再选择优先级和重试偏好。每次启动都记录当时的设置。模拟任务按固定间隔推进，优先级和重试仅用于记录。示例不访问网络或文件系统。
+示例只使用 ViewFerry 公共头文件。任务保存在内存中，不联网，也不写入下载文件。单个控件的交互演示仍在[控件展示厅](README.md#控件展示厅)。
 
-[示例源码](../../settings_download_demo.cpp) 只用公共控件组合界面。[值绑定](../../../source/binding/docs/zh/README.md) 将状态和进度分别传给标签和进度条。工作线程把完成记录插入 `MutableItemModel`，`ListView` 自动更新。任务结束后按钮会重新启用。
+## 试用队列
 
-页面使用[共享布局辅助函数](../../responsive.hpp)。表单可用宽度小于 400 个客户区单位时，两列改为单列。通过滚轮、滚动条或 Tab 键可到达历史记录。最新记录在单行列表上方完整换行显示。提交时，空路径和空镜像字段会显示主题错误边框。换主题保留表单和任务状态。
+1. 点击 **Try 3 samples**。默认并发上限为 2，两个任务运行，第三个排队。选中第一项并点 **Pause**，排队的任务会补位。点击 **Resume** 后，暂停的任务保留进度重新排队。
+2. 第二个样例首次运行到 40% 时会模拟失败。选中它并点击 **Retry from start**，任务保留原编号，第二次尝试从零开始。**Cancel task** 会永久取消当前任务。**Activity** 按时间倒序显示最近 64 条事件。
+3. 点击 **+ New task** 打开非模态表单。填写目标路径，选择或输入镜像，设置优先级。可勾选首次模拟失败、自动重试一次。路径和镜像均不能为空。只有 **Add to queue** 会提交任务。
+4. 在 **Settings** 选择 1 至 4 个并发任务，拖动默认优先级滑块、切换自动重试或选择主题。点击 **Apply settings** 生效。优先级和重试默认值用于之后打开的表单。已经打开的表单保留原有设置，三个样例始终使用预设值。
+5. 缩窄窗口后，详情移到列表下方。可用滚轮浏览列表，用方向键、Home、End 选择任务。在首行或末行继续向外滚动，外层页面会接手。
 
-运行 `ctest --preset release -R examples.settings_download` 会执行隐藏窗口的 `--smoke` 测试，检查输入校验、重排、主题切换、自定义镜像、最终进度、状态文字和历史记录。
+优先级从 1 到 5，数字越大越优先，同级按创建顺序调度。新任务等待空闲名额。降低并发上限时，优先级较低的运行中任务会先退回队列，保留已有进度。
+
+## 窗口生命周期
+
+| 操作 | 结果 |
+| --- | --- |
+| 仍有运行、排队或暂停的任务时关闭管理器 | 销毁主窗口并切换到小窗，运行中的任务继续推进。 |
+| 点击 **Compact view** | 即使没有任务也能进入小窗。进度条显示除已取消任务以外的平均进度。 |
+| 点击 **Open manager** | 重建控件，用当前快照重新绑定模型，恢复选中项和已应用的设置。 |
+| 没有待处理任务时关闭管理器、点击 **Quit** 或关闭小窗 | 停止并等待工作线程退出，清除本次会话。 |
+
+离开管理器时会关闭尚未提交的表单。最后一个任务完成后，小窗仍保留，方便重新打开管理器检查结果。
+
+## 实现与检查
+
+[应用入口](../../settings_download_demo.cpp) 持有跨窗口的[任务队列](../../download_manager/queue.cpp)。一个工作线程同时推进各个运行中的模拟任务，只通知修订变化。[管理器](../../download_manager/manager.cpp) 根据快照更新列表。任务状态或整数百分比变化时才更新对应行，状态栏和进度条通过[值绑定](../../../source/binding/docs/zh/README.md)更新。[对话框](../../download_manager/add_dialog.cpp) 使用另一个 `MainWindows` 承载公共控件。窗口回调无需等待工作线程退出。
+
+```powershell
+cmake --build --preset release --target view_ferry_download_queue_test
+ctest --preset release -R 'examples\.(download_queue|settings_download)'
+build\release\view_ferry_download_queue_test.exe --cadence
+```
+
+队列测试覆盖调度、并发提交和重试。管理器的 `--smoke` 在隐藏窗口中加速模拟任务，验证表单、菜单、设置、重排、关窗竞态和重新绑定。`--cadence` 以 16 毫秒为目标间隔，测量工作线程 100 次更新的平均间隔。该值不代表实际画面帧率。
