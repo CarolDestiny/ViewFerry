@@ -174,8 +174,8 @@ Release suites pass with the C++11 and C++17 public-header checks.
 
 - [x] Complete the [first review and capability matrix](measurements/windows_release_review.md).
   The release remains on hold.
-- [ ] Fix lost synchronous window requests in native menu loops and retest
-  shutdown of the installed manager.
+- [x] [Verify the Windows fixes](measurements/windows_stabilization.md) for synchronous dispatch, child teardown, documentation, nested scrolling and embedded builds. Repeat the installed manager shutdown test.
+- [ ] Verify subscriptions and cancellation from a custom model built against the installed public SDK.
 
 ## Independent follow-up work
 

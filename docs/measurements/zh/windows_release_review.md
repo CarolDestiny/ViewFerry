@@ -2,7 +2,9 @@
 
 **简体中文** · [English](../windows_release_review.md)
 
-**建议暂缓交付首个 Windows 发布候选。** ComboBox 展开菜单时，工作线程发出的窗口请求可能一直等不到结果。安装版下载管理器出现了两个窗口都已关闭、进程仍未退出的情况。先修复这条消息路径，再明确应用可以在哪个时间点释放控件。
+> **修复进展**　[修复复验](windows_stabilization.md)记录了 `f66f870` 的结果。以下保留 [827cb13 审查时的原始记录](https://github.com/CarolDestiny/ViewFerry/blob/e5a010ea909ed9f2e0b20d77bf86bdc9f7806748/docs/measurements/zh/windows_release_review.md)，源码行号以当时的提交为准。
+
+**首轮审查建议暂缓交付。** ComboBox 展开菜单时，工作线程发出的窗口请求可能一直等不到结果。安装版下载管理器出现了两个窗口都已关闭、进程仍未退出的情况。先修复这条消息路径，再明确应用可以在哪个时间点释放控件。
 
 审查日期为 2026-12-24，基准为 [827cb13](https://github.com/CarolDestiny/ViewFerry/commit/827cb131c49f40e23fca5d3bf5beeec5427d1b16)。相对 `main` 的 `e040491` 共 187 个提交。本次抽查 Windows 运行时、公共接口与安装流程，实际操作了安装后的[控件展示厅](../../../examples/docs/zh/README.md)和[模拟下载管理器](../../../examples/docs/zh/settings_download_demo.md)。版本号、标签和兼容承诺均未确定。
 
@@ -90,4 +92,4 @@ Windows 11 26300，x64，Core i9-14900HX，MSVC 19.51，CMake 4.4.2，Ninja。�
 
 审查机器上的本地复现包为 `build/rc-review-827cb13/ViewFerry-Windows-review-827cb13.zip`，包含独立 CMake 工程、隔离桌面启动程序和各用例日志。解压后重建 Release，复现相同的 5 项失败。生成物未纳入 Git。
 
-**下一工作单元** — 修复 S1，增加有明确时间上限的回归测试，用安装版下载管理器复验后再评估发布。
+**审查时的下一工作单元** — 修复 S1，增加有明确时间上限的回归测试，用安装版下载管理器复验后再评估发布。

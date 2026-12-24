@@ -327,8 +327,9 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R1 through R9 have passed their individual checks. The [Windows review](../measurements/windows_release_review.md)
-reproduced lost window commands during native menus. Fix S1 and repeat the
-installed manager shutdown test next. Versioning and release timing remain
-open. Linux support currently covers the shared example and the four
-read-only view controls. Keep new platform work separate from release tagging.
+R1 through R9 and the [Windows fixes](../measurements/windows_stabilization.md)
+have passed their checks. The next work unit is an external C++11 model
+using only installed headers. Verify subscription, ordered changes and
+cancellation, including removal during a callback. Preserve every logical
+revision. Versioning and release timing remain open. Linux currently supports
+the shared example and four read-only view controls.

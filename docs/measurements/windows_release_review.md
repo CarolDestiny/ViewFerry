@@ -2,7 +2,9 @@
 
 **English** · [简体中文](zh/windows_release_review.md)
 
-**Hold the first Windows candidate.** A worker can wait indefinitely for a
+> **Follow-up**　See the [fix verification](windows_stabilization.md) for `f66f870`. The [original review](https://github.com/CarolDestiny/ViewFerry/blob/e5a010ea909ed9f2e0b20d77bf86bdc9f7806748/docs/measurements/windows_release_review.md) below describes `827cb13`. Source line numbers refer to that baseline.
+
+**Original recommendation — hold the first Windows candidate.** A worker can wait indefinitely for a
 window command while a ComboBox popup is open. The installed download manager
 can remain running after both windows close. Fix that path first, then settle
 when window closure permits an application to release its controls.
@@ -168,5 +170,5 @@ on the review machine. It contains an independent CMake project, an isolated
 desktop launcher and per-test logs. An extracted Release build reproduced the
 same five failures. Generated files stay outside Git.
 
-**Next work unit** — fix S1, add bounded regression tests and rerun the
+**Next work unit at review time** — fix S1, add bounded regression tests and rerun the
 installed manager before reconsidering the release.

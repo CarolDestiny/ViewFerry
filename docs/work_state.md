@@ -8,13 +8,19 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — First Windows release candidate review
+- **Work unit** — Windows stabilization after the first candidate review
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `827cb13` compared with stable `e040491`
-- **Status** — Review complete. Hold the release. No version, tag or runtime change.
+- **Verified implementation** — `f66f870` on top of the review at `e5a010e`
+- **Status** — S1–S3, nested scrolling and embedded builds verified. No release tag or version.
 - **Owner** — ViewFerry maintainers
 
-## Windows review results
+## Windows stabilization
+
+- `ab595dd` keeps a message-only dispatcher alive through native modal loops and visible window teardown. `wait_closed()` now waits for child detachment. `8fd4c36` adds the manager popup regression. `08a5a05` routes wheel input under the pointer. `e446775` preserves static SDK libraries in shared hosts. `f66f870` aligns headers and API documentation.
+- [Verification](measurements/windows_stabilization.md) covers 12/12 independent installed checks and 106/106 [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51524070117) tests in both configurations. Each isolated GCC run passed 98/106. Seven pixel checks failed and the 36-window stress test exceeded 10 seconds. The stress program passed separately. Physical pointer capture, cross-monitor DPI and frame rate still need hardware checks.
+- The local Release review archive is `build/ViewFerry-win64-msvc-f66f870-review.zip`. All 111 entries matched their installed files. The unpacked Gallery and manager popup-close checks passed.
+
+## Windows review results at `827cb13`
 
 - The [review and capability matrix](measurements/windows_release_review.md)
   record reproduction steps, package integration, shutdown ordering, drawing
@@ -1109,10 +1115,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Fix [S1 lost synchronous requests during native menus](measurements/windows_release_review.md).
-Add bounded regression tests for title updates, close, destruction and
-installed manager exit. Cover menu cancellation, callback reentrancy and
-teardown races. Ensure each accepted request receives exactly one outcome.
+Provide a supported subscription path for an external [custom model](../source/model/docs/README.md).
+Use a C++11 consumer with only installed headers to verify ordered notifications,
+cancellation during a callback and observer lifetime. Keep revision history lossless.
 
 ## Work unit protocol
 
