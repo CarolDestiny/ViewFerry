@@ -38,8 +38,15 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         target_link_libraries(vf_scroll_view_scrollbar_test PRIVATE
             ViewFerry::scroll_view ViewFerry::main_windows gdi32)
         add_test(NAME scroll_view.scrollbar COMMAND vf_scroll_view_scrollbar_test)
+        add_executable(vf_scroll_view_scroll_repaint_test test/scroll_repaint.cpp)
+        target_link_libraries(vf_scroll_view_scroll_repaint_test PRIVATE
+            ViewFerry::scroll_view ViewFerry::main_windows ViewFerry::panel
+            dwmapi gdi32)
+        add_test(NAME scroll_view.scroll_repaint
+            COMMAND vf_scroll_view_scroll_repaint_test)
+        set_tests_properties(scroll_view.scroll_repaint PROPERTIES RUN_SERIAL TRUE)
         set_tests_properties(scroll_view.lifecycle scroll_view.responsive
-            scroll_view.scrollbar
+            scroll_view.scrollbar scroll_view.scroll_repaint
             PROPERTIES TIMEOUT 10)
     endif()
 endif()

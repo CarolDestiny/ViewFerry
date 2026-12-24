@@ -37,18 +37,21 @@ namespace view_ferry {
             position.y == request.position.y) {
             return ErrorCode::SUCCESS;
         }
-        if (window &&
-            !SetWindowPos(window, nullptr, request.position.x,
-                          request.position.y, 0, 0,
-                          SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER)) {
+        // A moved container can include independently presented child HWNDs.
+        // Copying its old client pixels can duplicate a clipped descendant
+        // when a ScrollView crosses the viewport edge.
+        const UINT flags =
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER |
+            (window && GetWindow(window, GW_CHILD) ? SWP_NOCOPYBITS : 0);
+        if (window && !SetWindowPos(window, nullptr, request.position.x,
+                                    request.position.y, 0, 0, flags)) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
 #endif
         position = request.position;
         const auto x = publish_integer(*this, "x", position.x);
-        return x == ErrorCode::SUCCESS
-                   ? publish_integer(*this, "y", position.y)
-                   : x;
+        return x == ErrorCode::SUCCESS ? publish_integer(*this, "y", position.y)
+                                       : x;
     }
 
     ErrorCode Backend::query_position(Request& request) noexcept {
