@@ -35,7 +35,12 @@ choose a mirror. Select Percent or Fraction, drag the slider and click
 **Read slider value**. Run a simulated background task, switch tabs, or use
 the toolbar to change both the tab and scroll position. Add, rename and remove
 items with the menu next to the list. Each action updates the model revision.
-The default client is 724 by 632. Responsive reflow is tracked in R4.
+The default client is 844 by 672. Drag the right edge to collapse the two
+control groups and the three container columns into a single scrolling page.
+Choose **Dark theme** or **Light theme** to switch the window palette.
+Scroll over the nested preview or drag its vertical thumb. At the boundary,
+the wheel scrolls the page. Run `ctest --preset debug -R examples.responsive_gallery`
+to check both arrangements in a hidden window.
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

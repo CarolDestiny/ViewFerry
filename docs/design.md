@@ -83,7 +83,11 @@ Start with explicit detachment. Once it completes, stale messages must never rea
 
 ### Layout contract
 
-The [layout module](../source/layout/docs/README.md) resolves a parent rectangle and six values into a child rectangle without knowing about Win32, Direct2D, or a control class. Pixel values are absolute, percentage values use the parent axis, and auto or stretch dimensions consume the space left after optional anchors. Fixed dimensions take precedence over anchors. A failed resolution leaves the caller's output unchanged.
+The [layout module](../source/layout/docs/README.md) resolves anchors, dimensions, percentages, margins, alignment and bounds. The caller determines the available width and asks `Control::measure` for the content height. A failed resolution leaves the output rectangle unchanged.
+
+[Panel](../source/panel/docs/README.md) arranges rows, columns and grids, with a breakpoint for stacking. [ScrollView](../source/scroll_view/docs/README.md) measures a long page at its viewport width. A parent exposes its new size before native resize callbacks run. During measurement and arrangement, control calls on the same UI thread execute directly. The tree stays fixed for the pass.
+
+Each window owns its [theme](../source/control/docs/theme.md). Built-in controls use the palette and metrics directly on native targets. Custom painters can query the same value. Hover transitions use elapsed time and release their timer when finished.
 
 `MainWindows::set_layout()` evaluates this contract on the owning UI thread and stores the successful constraints for the current attachment. A top-level or nested parent resize reapplies stored policies. `clear_layout()` returns the control to manual geometry. `relayout()` traverses policies in parent-first attachment order and returns the first error while continuing to process the remaining policies. This makes the layout values suitable for a future state snapshot. Native window handles, device resources, and renderer-specific measurements remain outside the shareable layout state.
 

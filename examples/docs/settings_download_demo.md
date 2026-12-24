@@ -21,5 +21,12 @@ progress to a label and progress bar. The worker inserts each completed
 entry into a `MutableItemModel`. The `ListView` follows it automatically.
 The button enables again after each run.
 
+The responsive page uses [shared example helpers](../responsive.hpp).
+A two-column form stacks when its available width falls below 400 client
+units. Use the wheel, scrollbar or Tab key to reach the history. The latest
+entry wraps above the single-line list. An empty destination or mirror
+receives the theme's error outline on submission. Switch the window theme
+without resetting the job or the form.
+
 Run `ctest --preset release -R examples.settings_download` for the hidden
-`--smoke` check of the editable mirror, final progress, status and history.
+`--smoke` check of validation, reflow, theme changes, editable mirror, final progress, status and history.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <windows.h>
-
 #include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
@@ -11,7 +11,6 @@
 #include <view_ferry/check_box.hpp>
 #include <view_ferry/combo_box.hpp>
 #include <view_ferry/control.hpp>
-#include <view_ferry/drawing.hpp>
 #include <view_ferry/image.hpp>
 #include <view_ferry/item_model.hpp>
 #include <view_ferry/label.hpp>
@@ -31,40 +30,14 @@
 #include <view_ferry/toggle_switch.hpp>
 #include <view_ferry/toolbar.hpp>
 
+#include "responsive.hpp"
+
 namespace {
     using namespace view_ferry;
 
     constexpr ErrorCode OK = ErrorCode::SUCCESS;
 
-    LayoutConstraints fixed_layout(int left, int top, int width, int height) {
-        LayoutConstraints result;
-        result.left = layout_pixels(static_cast<float>(left));
-        result.top = layout_pixels(static_cast<float>(top));
-        result.width = layout_pixels(static_cast<float>(width));
-        result.height = layout_pixels(static_cast<float>(height));
-        return result;
-    }
-
-    class Surface final : public Control {
-    public:
-        Surface(Color fill, Color border, int radius = 12) noexcept
-            : fill_(fill), border_(border), radius_(radius) {}
-
-    private:
-        bool on_tab_stop() const noexcept override { return false; }
-
-        void on_draw(const ControlDrawEvent& event) noexcept override {
-            const auto bounds = event.context.bounds();
-            (void)event.context.fill_rounded_rect(bounds, radius_, fill_);
-            (void)event.context.draw_rounded_rect(bounds, radius_, border_, 1);
-        }
-
-        Color fill_;
-        Color border_;
-        int radius_;
-    };
-
-    using ButtonAction = void (*)(void* context) noexcept;
+    using ButtonAction = void (*)(void* context);
 
     class ActionButton final : public Button {
     public:
@@ -170,7 +143,7 @@ namespace {
                 }
                 (void)progress_.set_value(value);
                 (void)status_.set_progress(value);
-                Sleep(16);
+                std::this_thread::sleep_for(std::chrono::milliseconds(16));
             }
             if (!cancelled_.load()) {
                 (void)status_.set_text("Background task complete");
@@ -264,29 +237,29 @@ namespace {
     }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     using namespace view_ferry;
 
-    MainWindows window;
+    using namespace demo;
+    const bool smoke = argc == 2 && std::strcmp(argv[1], "--smoke") == 0;
+    ThemeButton theme_button;
+    ScrollView viewport;
+    Panel header, sections, inputs, feedback, demo_grid, tabs_column, scrolling,
+        list_column, choices, toggle_row, toolbar_row, list_actions;
+    Separator divider, section_rule;
     Panel canvas;
     Label heading;
     Label subtitle;
-    Label component_count;
     Label status_text;
     StatusBar status_bar;
     MutableItemModel navigation_model;
     ListView navigation;
     GalleryMenu menu(status_text, navigation_model, navigation);
-    Surface inputs_card({255, 255, 255, 255}, {226, 232, 240, 255});
-    Surface feedback_card({255, 255, 255, 255}, {226, 232, 240, 255});
-    Surface composition_card({255, 255, 255, 255}, {226, 232, 240, 255});
-
     Label inputs_heading;
     Label feedback_heading;
     Label composition_heading;
     Label text_edit_caption;
     Label combo_caption;
-    Label selection_caption;
     Label progress_caption;
     Label scroll_caption;
     Label tab_caption;
@@ -336,35 +309,46 @@ int main() {
     actions.percent = &radio_button;
     actions.scroll = &scroll_view;
 
-    // Keep the gallery usable on a small laptop or remote desktop. The
-    // sections are arranged as a vertical showcase instead of requiring a
-    // second column to remain visible after a resize.
-    constexpr unsigned int client_width = 724;
-    constexpr unsigned int client_height = 632;
+    MainWindows window;
+    theme_button.bind(window);
+    std::vector<MenuItem> commands(3);
+    commands[0].id = "add";
+    commands[0].text = "Add";
+    commands[1].id = "rename";
+    commands[1].text = "Rename";
+    commands[2].id = "remove";
+    commands[2].text = "Remove";
+    auto menu_slot = caption(100);
+    menu_slot.min_height = 120;
+    constexpr int page_padding = 16;
+    constexpr int inputs_breakpoint = 600;
     if (window.construct() != OK ||
         window.set_title("ViewFerry Control Gallery") != OK ||
-        window.set_position(0, 0) != OK ||
-        window.set_size(client_width, client_height) != OK ||
-        canvas.set_size({724, 632}) != OK ||
-        heading.set_text("ViewFerry Control Gallery") != OK ||
-        subtitle.set_text("D2D1 controls · composable · thread-safe updates") !=
-            OK ||
-        component_count.set_text("Win32 + Direct2D") != OK ||
-        status_text.set_text("Ready") != OK ||
-        status_bar.set_text("Ready") != OK ||
+        window.set_size(844, 672) != OK ||
+        theme_button.set_text("Dark theme") != OK ||
+        heading.set_style(LabelStyle::TITLE) != OK ||
+        heading.set_text("Control gallery") != OK ||
+        subtitle.set_style(LabelStyle::MUTED) != OK ||
+        subtitle.set_text("ViewFerry   /   Win32 + Direct2D") != OK ||
+        inputs_heading.set_style(LabelStyle::HEADING) != OK ||
+        feedback_heading.set_style(LabelStyle::HEADING) != OK ||
+        composition_heading.set_style(LabelStyle::HEADING) != OK ||
+        interaction_hint.set_style(LabelStyle::MUTED) != OK ||
+        status_text.set_style(LabelStyle::MUTED) != OK ||
+        status_text.set_text("Select an item to edit it.") != OK ||
+        status_bar.set_text("Ready for a background task") != OK ||
         status_bar.set_progress_visible(false) != OK ||
-        inputs_heading.set_text("Interactive controls") != OK ||
-        feedback_heading.set_text("Task feedback") != OK ||
-        composition_heading.set_text("Composition and live models") != OK ||
-        interaction_hint.set_text("Type a mirror or press F4 to choose. Use "
-                                  "Tab to move between controls.") != OK ||
+        inputs_heading.set_text("Text and selection") != OK ||
+        feedback_heading.set_text("Values and feedback") != OK ||
+        composition_heading.set_text("Containers and live data") != OK ||
+        interaction_hint.set_text(
+            "Press F4 to choose a mirror, or type your own.") != OK ||
         text_edit_caption.set_text("TextEdit") != OK ||
         combo_caption.set_text("Editable ComboBox") != OK ||
-        selection_caption.set_text("CheckBox") != OK ||
-        toggle_caption.set_text("Toggle") != OK ||
-        slider_caption.set_text("Slider") != OK ||
-        progress_caption.set_text("ProgressBar") != OK ||
-        scroll_caption.set_text("ScrollView") != OK ||
+        toggle_caption.set_text("Toggle switch") != OK ||
+        slider_caption.set_text("Slider display format") != OK ||
+        progress_caption.set_text("Background progress") != OK ||
+        scroll_caption.set_text("ScrollView and Image") != OK ||
         list_caption.set_text("Menu and ListView") != OK ||
         tab_caption.set_text("TabView and Toolbar") != OK ||
         text_edit.set_text("Edit a value") != OK ||
@@ -387,11 +371,7 @@ int main() {
         start_button.set_text("Run background task") != OK ||
         navigation.set_model(&navigation_model) != OK ||
         navigation.set_current_index(0) != OK ||
-        menu.set_items(std::vector<MenuItem>{
-            {"add", "Add", MenuItemKind::COMMAND, true, false},
-            {"rename", "Rename", MenuItemKind::COMMAND, true, false},
-            {"remove", "Remove", MenuItemKind::COMMAND, true, false}}) != OK ||
-        scroll_content.set_size({166, 176}) != OK ||
+        menu.set_items(commands) != OK ||
         scroll_item_one.set_text("Preview settings") != OK ||
         scroll_item_two.set_text("Shared controls") != OK ||
         scroll_item_three.set_text("Details below") != OK ||
@@ -402,130 +382,107 @@ int main() {
         toolbar_button_one.set_text("Preview") != OK ||
         toolbar_button_two.set_text("Details") != OK ||
         image.set_pixels({96, 64}, make_gallery_image()) != OK ||
-        window.attach(canvas) != OK ||
-        window.set_layout(canvas, LayoutConstraints{}) != OK) {
-        progress_driver.join();
-        (void)window.destruct();
+        canvas.set_flow_layout(column(page_padding, 8)) != OK ||
+        header.set_flow_layout(row(370)) != OK ||
+        header.add_child(heading, field(36)) != OK ||
+        header.add_child(theme_button, caption(128)) != OK ||
+        sections.set_flow_layout(grid(inputs_breakpoint)) != OK ||
+        inputs.set_flow_layout(column()) != OK ||
+        feedback.set_flow_layout(column()) != OK ||
+        choices.set_flow_layout(grid(230)) != OK ||
+        toggle_row.set_flow_layout(row(205)) != OK ||
+        inputs.add_child(inputs_heading) != OK ||
+        inputs.add_child(text_edit_caption) != OK ||
+        inputs.add_child(text_edit, field(36)) != OK ||
+        inputs.add_child(combo_caption) != OK ||
+        inputs.add_child(combo_box, field(36)) != OK ||
+        inputs.add_child(interaction_hint) != OK ||
+        inputs.add_child(check_box, field(30)) != OK ||
+        toggle_row.add_child(toggle_caption, field(30)) != OK ||
+        toggle_row.add_child(toggle_switch, caption(64)) != OK ||
+        inputs.add_child(toggle_row) != OK ||
+        feedback.add_child(feedback_heading) != OK ||
+        feedback.add_child(slider_caption) != OK ||
+        choices.add_child(radio_button, field(28)) != OK ||
+        choices.add_child(fraction, field(28)) != OK ||
+        feedback.add_child(choices) != OK ||
+        feedback.add_child(slider, band(28)) != OK ||
+        feedback.add_child(basic_button, field(34)) != OK ||
+        feedback.add_child(progress_caption) != OK ||
+        feedback.add_child(progress_bar, band(14)) != OK ||
+        feedback.add_child(start_button, field(34)) != OK ||
+        feedback.add_child(status_bar, field(32)) != OK ||
+        sections.add_child(inputs) != OK ||
+        sections.add_child(feedback) != OK ||
+        preview_page.set_flow_layout(column(6)) != OK ||
+        details_page.set_flow_layout(column(6)) != OK ||
+        preview_page.add_child(preview_label) != OK ||
+        details_page.add_child(details_label) != OK ||
+        toolbar_row.set_flow_layout(grid(0)) != OK ||
+        toolbar_row.add_child(toolbar_button_one, field(34)) != OK ||
+        toolbar_row.add_child(toolbar_button_two, field(34)) != OK ||
+        toolbar.add_item(toolbar_row, {}) != OK ||
+        tabs_column.set_flow_layout(column()) != OK ||
+        tabs_column.add_child(tab_caption) != OK ||
+        tabs_column.add_child(tabs, band(96)) != OK ||
+        tabs_column.add_child(toolbar, band(42)) != OK ||
+        scroll_content.set_flow_layout(column(0, 12)) != OK ||
+        scroll_content.add_child(scroll_item_one, field(34)) != OK ||
+        scroll_content.add_child(scroll_item_two, field(34)) != OK ||
+        scroll_content.add_child(scroll_separator, band(1)) != OK ||
+        scroll_content.add_child(scroll_item_three, field(34)) != OK ||
+        scroll_view.set_auto_size(true) != OK ||
+        scroll_view.set_vertical_scrollbar(true) != OK ||
+        scroll_view.set_content(scroll_content) != OK ||
+        scrolling.set_flow_layout(column()) != OK ||
+        scrolling.add_child(scroll_caption) != OK ||
+        scrolling.add_child(scroll_view, band(84)) != OK ||
+        scrolling.add_child(image, band(54)) != OK ||
+        list_column.set_flow_layout(column()) != OK ||
+        list_actions.set_flow_layout(row(220)) != OK ||
+        list_actions.add_child(menu, menu_slot) != OK ||
+        list_actions.add_child(navigation, band(120)) != OK ||
+        list_column.add_child(list_caption) != OK ||
+        list_column.add_child(list_actions) != OK ||
+        list_column.add_child(status_text) != OK ||
+        demo_grid.set_flow_layout(grid(740, 3)) != OK ||
+        demo_grid.add_child(tabs_column) != OK ||
+        demo_grid.add_child(scrolling) != OK ||
+        demo_grid.add_child(list_column) != OK ||
+        canvas.add_child(header) != OK || canvas.add_child(subtitle) != OK ||
+        canvas.add_child(divider, band(1)) != OK ||
+        canvas.add_child(sections) != OK ||
+        canvas.add_child(section_rule, band(1)) != OK ||
+        canvas.add_child(composition_heading) != OK ||
+        canvas.add_child(demo_grid) != OK || !mount(window, viewport, canvas)) {
         return 1;
     }
 
-    const auto add_root = [&](Control& control, int left, int top, int width,
-                              int height) noexcept {
-        const auto result =
-            canvas.add_child(control, fixed_layout(left, top, width, height));
-        return result == OK;
-    };
-    const auto add_card = [&](Surface& card, int left, int top, int width,
-                              int height) noexcept {
-        return add_root(card, left, top, width, height);
-    };
-    const auto place = [](Control& control, int left, int top, int width,
-                          int height) noexcept {
-        const auto position = control.set_position({left, top});
-        const auto size = control.set_size({width, height});
-        return position == OK && size == OK;
-    };
-
-    bool configured = add_root(heading, 16, 6, 460, 26) &&
-                      add_root(subtitle, 16, 32, 460, 24) &&
-                      add_root(component_count, 490, 6, 218, 26) &&
-                      add_root(status_text, 490, 32, 218, 24) &&
-                      add_card(inputs_card, 16, 64, 692, 204) &&
-                      add_card(feedback_card, 16, 278, 692, 114) &&
-                      add_card(composition_card, 16, 402, 692, 214);
-
-    configured =
-        configured && place(inputs_heading, 16, 8, 660, 24) &&
-        place(interaction_hint, 16, 32, 660, 22) &&
-        place(text_edit_caption, 16, 58, 312, 22) &&
-        place(text_edit, 16, 82, 312, 34) &&
-        place(combo_caption, 356, 58, 320, 22) &&
-        place(combo_box, 356, 82, 320, 34) &&
-        place(selection_caption, 16, 124, 96, 30) &&
-        place(check_box, 118, 124, 210, 30) &&
-        place(radio_button, 356, 124, 150, 30) &&
-        place(fraction, 516, 124, 160, 30) &&
-        place(toggle_caption, 16, 162, 96, 30) &&
-        place(toggle_switch, 118, 162, 64, 30) &&
-        place(slider_caption, 356, 162, 60, 30) &&
-        place(slider, 422, 162, 254, 30) &&
-        place(feedback_heading, 16, 6, 660, 24) &&
-        place(basic_button, 16, 34, 196, 34) &&
-        place(start_button, 222, 34, 196, 34) &&
-        place(progress_caption, 16, 78, 104, 24) &&
-        place(progress_bar, 126, 80, 550, 20) &&
-        place(status_bar, 428, 34, 248, 34) &&
-        place(composition_heading, 16, 8, 660, 24) &&
-        place(tab_caption, 16, 34, 202, 24) && place(tabs, 16, 64, 202, 80) &&
-        place(toolbar, 16, 154, 202, 40) &&
-        place(scroll_caption, 232, 34, 166, 24) &&
-        place(scroll_view, 232, 64, 166, 90) &&
-        place(image, 232, 164, 166, 30) &&
-        place(list_caption, 412, 34, 264, 24) &&
-        place(menu, 412, 64, 102, 90) && place(navigation, 524, 64, 152, 112);
-
-    const auto nested_step = [&](ErrorCode result) noexcept {
-        if (result != OK) {
-            configured = false;
+    if (smoke) {
+        for (unsigned width : {844u, 320u, 575u, 643u, 644u, 944u}) {
+            auto style = width == 320 ? dark_theme() : light_theme();
+            style.font_size = width == 320 ? 18.0f : 14.0f;
+            ControlPosition left = {}, right = {};
+            ControlSize size = {}, extent = {}, available = {};
+            if (window.set_size(width, 430) != OK ||
+                window.set_theme(style) != OK || inputs.position(left) != OK ||
+                inputs.size(size) != OK || feedback.position(right) != OK ||
+                viewport.content_size(extent) != OK ||
+                viewport.viewport_size(available) != OK ||
+                available.width > static_cast<int>(width) ||
+                available.width < static_cast<int>(width) - 20 ||
+                extent.width != available.width ||
+                (available.width - 2 * page_padding < inputs_breakpoint
+                     ? right.y < left.y + size.height
+                     : right.x < left.x + size.width)) {
+                return 1;
+            }
         }
-    };
-    nested_step(
-        scroll_content.add_child(scroll_item_one, fixed_layout(4, 4, 158, 28)));
-    nested_step(scroll_content.add_child(scroll_item_two,
-                                         fixed_layout(4, 36, 158, 28)));
-    nested_step(scroll_content.add_child(scroll_separator,
-                                         fixed_layout(4, 72, 158, 2)));
-    nested_step(scroll_content.add_child(scroll_item_three,
-                                         fixed_layout(4, 98, 158, 30)));
-    nested_step(scroll_view.set_content_size({166, 176}));
-    nested_step(scroll_view.set_content(scroll_content));
-    nested_step(
-        preview_page.add_child(preview_label, fixed_layout(8, 8, 184, 28)));
-    nested_step(
-        details_page.add_child(details_label, fixed_layout(8, 8, 184, 28)));
-    nested_step(
-        toolbar.add_item(toolbar_button_one, fixed_layout(4, 4, 94, 32)));
-    nested_step(
-        toolbar.add_item(toolbar_button_two, fixed_layout(104, 4, 94, 32)));
-
-    const auto attach_to = [&](Control& control, Control& parent) noexcept {
-        const auto result = window.attach(control, parent);
-        return result == OK;
-    };
-    configured = configured && attach_to(inputs_heading, inputs_card) &&
-                 attach_to(interaction_hint, inputs_card) &&
-                 attach_to(text_edit_caption, inputs_card) &&
-                 attach_to(text_edit, inputs_card) &&
-                 attach_to(combo_caption, inputs_card) &&
-                 attach_to(combo_box, inputs_card) &&
-                 attach_to(selection_caption, inputs_card) &&
-                 attach_to(check_box, inputs_card) &&
-                 attach_to(radio_button, inputs_card) &&
-                 attach_to(fraction, inputs_card) &&
-                 attach_to(toggle_caption, inputs_card) &&
-                 attach_to(toggle_switch, inputs_card) &&
-                 attach_to(slider_caption, inputs_card) &&
-                 attach_to(slider, inputs_card) &&
-                 attach_to(feedback_heading, feedback_card) &&
-                 attach_to(basic_button, feedback_card) &&
-                 attach_to(start_button, feedback_card) &&
-                 attach_to(progress_caption, feedback_card) &&
-                 attach_to(progress_bar, feedback_card) &&
-                 attach_to(status_bar, feedback_card) &&
-                 attach_to(composition_heading, composition_card) &&
-                 attach_to(scroll_caption, composition_card) &&
-                 attach_to(scroll_view, composition_card) &&
-                 attach_to(tab_caption, composition_card) &&
-                 attach_to(tabs, composition_card) &&
-                 attach_to(toolbar, composition_card) &&
-                 attach_to(image, composition_card) &&
-                 attach_to(list_caption, composition_card) &&
-                 attach_to(menu, composition_card) &&
-                 attach_to(navigation, composition_card);
-
-    if (!configured || window.show() != OK) {
-        progress_driver.join();
-        (void)window.destruct();
+        if (menu.activate("add") != OK || tabs.set_current_index(1) != OK ||
+            window.close() != OK) {
+            return 1;
+        }
+    } else if (window.show() != OK) {
         return 1;
     }
 

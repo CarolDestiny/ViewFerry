@@ -8,11 +8,20 @@
 
 ## 当前工作单元
 
-- **工作单元** — R3 控件语义、模型绑定和呈现基线
+- **工作单元** — R4 响应式布局与窗口主题
 - **分支** — `feature/continuous-development`
-- **基准提交** — `9ee02b1 Optimize dirty-region Direct2D rendering`
-- **状态** — Windows 验收完成。Debug 和 Release 各通过 82/82。
+- **基准提交** — `8f9d933 Exercise R3 in the gallery and settings demo and record acceptance`
+- **状态** — Windows 验收完成。Debug 和 Release 各通过 87/87。
 - **维护者** — ViewFerry 维护者
+
+## R4 验收
+
+- `source/layout` 和 `source/panel` 增加内容尺寸、上下限、边距、锚点、对齐、加权行列、等宽网格和窄窗断点。[设置页](../../examples/settings_download_demo.cpp) 和 [Gallery](../../examples/control_gallery_demo.cpp) 现由容器测量和排列。
+- `source/control` 和 `source/main_windows` 在原生尺寸回调前更新父级几何。排列期间，同窗口的控件请求直接在 UI 线程执行，修改控件树会被拒绝。文本更新合并重排请求。默认绘制直接使用[窗口主题](../../source/control/docs/zh/theme.md)、原生画刷和 DirectWrite 度量，悬停过渡由计时器推进。自定义绘制保持独立，ComboBox 原生弹出菜单沿用 Windows 外观。
+- `source/scroll_view`、`source/tab_view` 和 `source/toolbar` 支持嵌套重排。内置竖向滚动条可选，最多预留 12 个客户区单位，派生滚动视图保留自己的绘制路径。列表长行使用省略号，最新一条模拟下载记录还会在列表上方完整换行显示。
+- 运行了 `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug` 和对应 Release 命令。专项检查覆盖两个示例、容器测量、控件命中、主题像素、状态过渡、滚动和两套消费者。早期滚动条捕获测试会受到无关鼠标移动干扰，改为在一次 UI 回调内派发每组模拟手势后，Release 连续通过 10 次。
+- GCC 使用 `-pedantic-errors` 对 34 个公共头文件分别做 C++11、C++17 独立检查，上一阶段的聚合初始化问题已修正。另用 `cmake --preset debug -B build/r4-std -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_TESTING=OFF` 配置并构建严格 C++11 版本的库和示例，两个响应式示例均通过该构建下的 `--smoke`。
+- 手动缩窄两个窗口、切换主题、运行后台任务，核对了滑块、标签页、文字换行和嵌套滚动条。自动化使用 96、120、144 和 192 DPI 通知以及 14、18 两种字号。未实测物理跨屏移动、Linux 或其他编译器。进程 DPI 策略由应用决定，固定高度项目仍需为大字号留出空间。
 
 ## R3 验收
 
@@ -619,7 +628,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R4 布局与主题。先补齐最小和最大尺寸、边距和内容测量。用设置页和 Gallery 验证窄窗口重排，再替换现有固定几何布局。默认绘制继续走平台原生路径。
+R5 模拟下载管理器。先由应用层管理任务、限制并发并通过模型展示任务列表。验收多个任务在窗口关闭后继续运行，以及重开窗口时重新绑定最新状态。
 
 ## 工作单元流程
 

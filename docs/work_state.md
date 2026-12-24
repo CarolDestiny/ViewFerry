@@ -8,11 +8,45 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R3 control semantics, model binding and presentation baseline
+- **Work unit** — R4 responsive layout and window themes
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `9ee02b1 Optimize dirty-region Direct2D rendering`
-- **Status** — Accepted on Windows. Debug and Release each pass 82/82.
+- **Base commit** — `8f9d933 Exercise R3 in the gallery and settings demo and record acceptance`
+- **Status** — Accepted on Windows. Debug and Release each pass 87/87.
 - **Owner** — ViewFerry maintainers
+
+## R4 acceptance
+
+- `source/layout` and `source/panel` handle content dimensions, bounds,
+  margins, anchors, alignment, weighted rows and columns, equal-width grids
+  and breakpoints. The [settings form](../examples/settings_download_demo.cpp)
+  and [gallery](../examples/control_gallery_demo.cpp) use measured containers.
+- `source/control` and `source/main_windows` update parent geometry before
+  native resize callbacks. A pass handles same-window child requests directly
+  and rejects tree mutation. Text changes coalesce layout requests. Default
+  painters use [window themes](../source/control/docs/theme.md), native brushes,
+  DirectWrite metrics and timer-driven hover transitions. Custom drawing
+  remains separate. Native ComboBox popups keep the Windows menu appearance.
+- `source/scroll_view`, `source/tab_view` and `source/toolbar` reflow nested
+  content. The optional vertical scrollbar reserves up to 12 client units.
+  Derived scroll views keep their own drawing path. List rows use ellipses
+  and the latest simulated transfer is also shown in full above the list.
+- Ran `cmake --preset debug`, `cmake --build --preset debug`,
+  `ctest --preset debug` and the Release equivalents. Focused checks covered
+  both demos, measured containers, hit targets, theme pixels, transitions,
+  scrolling and both consumers. An early scrollbar capture test was sensitive
+  to unrelated cursor movement. Dispatching each synthetic gesture in one UI
+  turn passed ten consecutive Release runs.
+- GCC checked 34 public headers independently with `-pedantic-errors` in both
+  C++11 and C++17. The previous aggregate initialization failure is resolved.
+  Configured `cmake --preset debug -B build/r4-std -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_TESTING=OFF`.
+  The library and demos built in strict C++11 mode. Both responsive demos
+  passed their `--smoke` checks in that build.
+- Manually narrowed both windows, toggled themes, ran background tasks and
+  checked the slider, tabs, text wrapping and nested scrollbars. Automated
+  coverage uses 96, 120, 144 and 192 DPI notifications and 14/18-unit fonts.
+  This does not cover a physical monitor transition, Linux or other compilers.
+  Applications still choose their DPI policy and must budget space for
+  unusually large fonts in fixed-height controls.
 
 ## R3 acceptance
 
@@ -865,9 +899,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R4 layout and themes. Start with minimum and maximum extents, margins and
-content measurement. Exercise narrow-window reflow on the settings page and
-gallery before replacing their fixed geometry. Keep default painting native.
+R5 simulated download manager. Start with application-owned tasks, a bounded
+queue and a model-backed task list. Verify that multiple jobs continue when
+a window closes and that a reopened window can rebind to their current state.
 
 ## Work unit protocol
 

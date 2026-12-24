@@ -35,7 +35,7 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
         ViewFerry::binding ViewFerry::button ViewFerry::check_box
         ViewFerry::combo_box ViewFerry::label ViewFerry::list_view ViewFerry::main_windows
         ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
-        ViewFerry::slider ViewFerry::text_edit)
+        ViewFerry::scroll_view ViewFerry::slider ViewFerry::text_edit)
 
     add_executable(view_ferry_control_gallery_demo
         examples/control_gallery_demo.cpp)
@@ -52,5 +52,9 @@ endif()
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
+    add_test(NAME examples.responsive_gallery
+        COMMAND view_ferry_control_gallery_demo --smoke)
+    set_tests_properties(examples.settings_download examples.responsive_gallery
+        PROPERTIES TIMEOUT 30)
     add_subdirectory(toolchain)
 endif()

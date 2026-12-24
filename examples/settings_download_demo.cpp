@@ -20,6 +20,8 @@
 #include <view_ferry/text_edit.hpp>
 #include <view_ferry/value_model.hpp>
 
+#include "responsive.hpp"
+
 namespace {
     using namespace view_ferry;
 
@@ -29,15 +31,16 @@ namespace {
     public:
         StartButton(TextEdit& destination, ComboBox& mirror, Slider& priority,
                     CheckBox& retry, MutableValueModel& progress,
-                    MutableValueModel& status,
-                    MutableItemModel& history) noexcept
+                    MutableValueModel& status, MutableItemModel& history,
+                    Label& details) noexcept
             : destination_(destination),
               mirror_(mirror),
               priority_(priority),
               retry_(retry),
               progress_(progress),
               status_(status),
-              history_(history) {}
+              history_(history),
+              details_(details) {}
 
         ~StartButton() noexcept override { stop(); }
 
@@ -50,8 +53,13 @@ namespace {
             std::string path, mirror;
             int priority = 0;
             bool retry = false;
-            if (destination_.text(path) != OK || path.empty() ||
-                mirror_.text(mirror) != OK || mirror.empty() ||
+            const bool invalid_path =
+                destination_.text(path) != OK || path.empty();
+            const bool invalid_mirror =
+                mirror_.text(mirror) != OK || mirror.empty();
+            destination_.set_error(invalid_path);
+            mirror_.set_error(invalid_mirror);
+            if (invalid_path || invalid_mirror ||
                 priority_.value(priority) != OK ||
                 retry_.is_checked(retry) != OK) {
                 write_status("Enter a destination and a mirror");
@@ -126,6 +134,9 @@ namespace {
                         item.key = std::to_string(history_.revision() + 1);
                         item.text = description;
                         success = history_.insert(0, item, change) == OK;
+                        if (success) {
+                            (void)details_.set_text("Latest: " + description);
+                        }
                     } catch (...) {
                         success = false;
                     }
@@ -145,6 +156,7 @@ namespace {
         MutableValueModel& progress_;
         MutableValueModel& status_;
         MutableItemModel& history_;
+        Label& details_;
         std::atomic<bool> running_{false};
         std::atomic<bool> cancelled_{false};
         std::thread worker_;
@@ -156,7 +168,7 @@ int main(int argc, char** argv) {
     const bool smoke = argc == 2 && std::strcmp(argv[1], "--smoke") == 0;
     MutableItemModel history;
     ListView completed;
-    Label history_title;
+    Label history_title, details;
     Panel panel;
     Label title;
     Label destination_label;
@@ -180,69 +192,24 @@ int main(int argc, char** argv) {
     IntegerBindingTarget<ProgressBar> amount_target(progress);
     ValueBinding status_binding, amount_binding;
     StartButton start(destination, mirror, priority, retry, amount_model,
-                      status_model, history);
+                      status_model, history, details);
+    ScrollView viewport;
+    Panel heading, form;
+    demo::ThemeButton theme_button;
     MainWindows window;
+    theme_button.bind(window);
 
-    LayoutConstraints title_layout;
-    title_layout.left = layout_pixels(24.0f);
-    title_layout.top = layout_pixels(20.0f);
-    title_layout.width = layout_pixels(500.0f);
-    title_layout.height = layout_pixels(32.0f);
-
-    LayoutConstraints row_layout;
-    row_layout.left = layout_pixels(24.0f);
-    // Keep the label column separate from the value column. The previous
-    // width overlapped the value controls by 60 logical pixels, so the label
-    // child could cover the left side of a ComboBox or Slider.
-    row_layout.width = layout_pixels(130.0f);
-    row_layout.height = layout_pixels(32.0f);
-
-    LayoutConstraints destination_row = row_layout;
-    destination_row.top = layout_pixels(72.0f);
-    LayoutConstraints mirror_row = row_layout;
-    mirror_row.top = layout_pixels(116.0f);
-    LayoutConstraints priority_row = row_layout;
-    priority_row.top = layout_pixels(160.0f);
-    LayoutConstraints retry_row = row_layout;
-    retry_row.top = layout_pixels(204.0f);
-
-    LayoutConstraints value_layout = row_layout;
-    value_layout.left = layout_pixels(170.0f);
-    value_layout.width = layout_pixels(330.0f);
-
-    LayoutConstraints destination_value = value_layout;
-    destination_value.top = layout_pixels(72.0f);
-    LayoutConstraints mirror_value = value_layout;
-    mirror_value.top = layout_pixels(116.0f);
-    LayoutConstraints priority_value = value_layout;
-    priority_value.top = layout_pixels(160.0f);
-    LayoutConstraints retry_value = value_layout;
-    retry_value.top = layout_pixels(204.0f);
-
-    LayoutConstraints status_layout;
-    status_layout.left = layout_pixels(24.0f);
-    status_layout.top = layout_pixels(242.0f);
-    status_layout.width = layout_pixels(476.0f);
-    status_layout.height = layout_pixels(32.0f);
-
-    LayoutConstraints progress_layout = status_layout;
-    progress_layout.top = layout_pixels(280.0f);
-    progress_layout.height = layout_pixels(24.0f);
-
-    LayoutConstraints start_layout = status_layout;
-    start_layout.top = layout_pixels(320.0f);
-    start_layout.width = layout_pixels(220.0f);
-    start_layout.height = layout_pixels(40.0f);
-
-    LayoutConstraints history_heading = status_layout;
-    history_heading.top = layout_pixels(372.0f);
-    LayoutConstraints history_rows = status_layout;
-    history_rows.top = layout_pixels(410.0f);
-    history_rows.height = layout_pixels(84.0f);
-
+    using namespace demo;
     if (window.construct() != OK ||
         window.set_title("ViewFerry Settings and Download") != OK ||
-        window.set_size(524, 518) != OK || panel.set_size({524, 518}) != OK ||
+        window.set_size(596, 550) != OK ||
+        panel.set_flow_layout(column(20, 12)) != OK ||
+        heading.set_flow_layout(row(390)) != OK ||
+        form.set_flow_layout(grid(400)) != OK ||
+        title.set_style(LabelStyle::TITLE) != OK ||
+        history_title.set_style(LabelStyle::HEADING) != OK ||
+        status.set_style(LabelStyle::MUTED) != OK ||
+        theme_button.set_text("Dark theme") != OK ||
         title.set_text("Download settings") != OK ||
         destination_label.set_text("Destination") != OK ||
         mirror_label.set_text("Mirror") != OK ||
@@ -261,29 +228,61 @@ int main(int argc, char** argv) {
         amount_binding.bind(amount_model, amount_target) != OK ||
         start.set_text("Start simulated download") != OK ||
         status_binding.bind(status_model, status_target) != OK ||
-        panel.add_child(title, title_layout) != OK ||
-        panel.add_child(destination_label, destination_row) != OK ||
-        panel.add_child(destination, destination_value) != OK ||
-        panel.add_child(mirror_label, mirror_row) != OK ||
-        panel.add_child(mirror, mirror_value) != OK ||
-        panel.add_child(priority_label, priority_row) != OK ||
-        panel.add_child(priority, priority_value) != OK ||
-        panel.add_child(retry_label, retry_row) != OK ||
-        panel.add_child(retry, retry_value) != OK ||
-        panel.add_child(status, status_layout) != OK ||
-        panel.add_child(progress, progress_layout) != OK ||
-        panel.add_child(start, start_layout) != OK ||
-        panel.add_child(history_title, history_heading) != OK ||
-        panel.add_child(completed, history_rows) != OK ||
-        window.attach(panel) != OK || (!smoke && window.show() != OK)) {
+        heading.add_child(title, field(36)) != OK ||
+        heading.add_child(theme_button, caption(128)) != OK ||
+        form.add_child(destination_label, field(22)) != OK ||
+        form.add_child(destination, field(36)) != OK ||
+        form.add_child(mirror_label, field(22)) != OK ||
+        form.add_child(mirror, field(36)) != OK ||
+        form.add_child(priority_label, field(22)) != OK ||
+        form.add_child(priority, band(32)) != OK ||
+        form.add_child(retry_label, field(22)) != OK ||
+        form.add_child(retry, field()) != OK ||
+        panel.add_child(heading) != OK || panel.add_child(form) != OK ||
+        panel.add_child(status, field(24)) != OK ||
+        panel.add_child(progress, band(14)) != OK ||
+        panel.add_child(start, field(38)) != OK ||
+        panel.add_child(history_title) != OK ||
+        details.set_style(LabelStyle::MUTED) != OK ||
+        details.set_text("Finished tasks will appear here.") != OK ||
+        panel.add_child(details) != OK ||
+        panel.add_child(completed, band(96)) != OK ||
+        !mount(window, viewport, panel) || (!smoke && window.show() != OK)) {
         return 1;
     }
 
     if (smoke) {
-        if (mirror.set_text("Local mirror") != OK || !start.start()) {
+        bool invalid = false;
+        if (destination.set_text("") != OK || start.start() ||
+            destination.has_error(invalid) != OK || !invalid ||
+            destination.set_text("downloads/viewferry.bin") != OK ||
+            mirror.set_text("Local mirror") != OK || !start.start()) {
             return 1;
         }
+        bool layout_ok = true;
+        for (unsigned width : {320u, 640u, 380u, 720u}) {
+            auto style = width < 400 ? dark_theme() : light_theme();
+            style.font_size = width < 400 ? 18.0f : 14.0f;
+            ControlPosition prompt = {}, editor = {};
+            ControlSize label = {}, size = {};
+            layout_ok =
+                layout_ok && window.set_size(width, 360) == OK &&
+                window.set_theme(style) == OK &&
+                destination_label.set_text(
+                    "Destination folder for the current download") == OK &&
+                window.relayout() == OK &&
+                destination_label.position(prompt) == OK &&
+                destination_label.size(label) == OK &&
+                destination.position(editor) == OK &&
+                destination.size(size) == OK &&
+                (width < 400 ? editor.y >= prompt.y + label.height
+                             : editor.x >= prompt.x + label.width) &&
+                editor.x + size.width <= static_cast<int>(width) - 40;
+        }
         start.wait();
+        if (!layout_ok || destination.has_error(invalid) != OK || invalid) {
+            return 1;
+        }
         unsigned int amount = 0;
         std::string message;
         ModelItem item;

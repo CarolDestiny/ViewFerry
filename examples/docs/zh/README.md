@@ -29,7 +29,7 @@ build\debug\view_ferry_download_demo.exe
 选择 Percent 或 Fraction，拖动滑块并点击 **Read slider value** 查看读数。
 可以启动模拟后台任务、切换标签页，或用工具栏同时修改标签页和滚动位置。
 通过列表旁的菜单添加、重命名和移除条目，观察模型修订号的变化。
-默认客户区为 724 × 632，窄窗口重排安排在 R4。
+默认客户区为 844 × 672。拖动窗口右边缘，双列控件组和三列容器会按各自断点改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

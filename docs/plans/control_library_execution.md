@@ -54,7 +54,8 @@ integration, acceptance, and the final branch update.
 - [x] R1 Win32 frame pacing, resize invalidation and interactive presentation
 - [x] R2 dirty-region clipping, target resize avoidance, resource caching and DPI
 - [x] R3 control semantics, model snapshots, binding, target recovery and presentation comparison
-- [ ] R4 layout and themes, starting with measured content and size limits
+- [x] R4 measured layout, responsive examples, scrolling and window themes
+- [ ] R5 simulated download manager, starting with the task queue and list
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
 and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
@@ -323,4 +324,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R4 uses the public settings page and gallery as layout fixtures. Panel and ScrollView continue to borrow their children.
+R5 starts with the application-owned queue and task list. Keep jobs alive across
+window lifetimes and reconnect views through public models. The gallery remains
+the control and layout regression fixture.
