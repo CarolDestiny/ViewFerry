@@ -8,8 +8,13 @@ add_library(view_ferry_observation
     docs/README.md
     docs/zh/README.md
     include/view_ferry/observation_read_only.hpp
+    include/view_ferry/observation_interaction.hpp
+    include/view_ferry/observation_interaction_wire.hpp
     src/observation_read_only.cpp
+    src/observation_interaction.cpp
+    src/observation_interaction_wire.cpp
     src/observation_tree.hpp
+    src/observation_utf8.hpp
     src/observation.cpp
     src/observation_wire.cpp
     src/observation_session.cpp
@@ -27,6 +32,12 @@ if(WIN32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    add_executable(vf_observation_interaction_wire_test test/interaction_wire.cpp)
+    target_link_libraries(vf_observation_interaction_wire_test
+        PRIVATE ViewFerry::observation)
+    add_test(NAME observation.interaction_wire
+        COMMAND vf_observation_interaction_wire_test)
+
     add_executable(vf_observation_read_only_test test/read_only.cpp)
     target_link_libraries(vf_observation_read_only_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.read_only COMMAND vf_observation_read_only_test)

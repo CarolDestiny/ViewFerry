@@ -7,6 +7,7 @@
 #include <view_ferry/observation_wire.hpp>
 
 #include "observation_tree.hpp"
+#include "observation_utf8.hpp"
 
 namespace view_ferry {
     namespace {
@@ -38,30 +39,7 @@ namespace view_ferry {
                                 ObservationWireFrameKind::CHANGE);
         }
 
-        bool valid_utf8(const std::string& text) noexcept {
-            unsigned remaining = 0;
-            unsigned low = 0x80;
-            unsigned high = 0xbf;
-            for (unsigned char byte : text) {
-                if (remaining) {
-                    if (byte < low || byte > high) {
-                        return false;
-                    }
-                    --remaining;
-                    low = 0x80;
-                    high = 0xbf;
-                } else if (byte < 0x80) {
-                    continue;
-                } else if (byte < 0xc2 || byte > 0xf4) {
-                    return false;
-                } else {
-                    remaining = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3;
-                    low = byte == 0xe0 ? 0xa0 : byte == 0xf0 ? 0x90 : 0x80;
-                    high = byte == 0xed ? 0x9f : byte == 0xf4 ? 0x8f : 0xbf;
-                }
-            }
-            return remaining == 0;
-        }
+        using observation_detail::valid_utf8;
 
         std::uint32_t read_u32_value(const std::uint8_t* bytes) noexcept;
         std::uint64_t read_u64_value(const std::uint8_t* bytes) noexcept;

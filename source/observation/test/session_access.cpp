@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <vector>
+#include <view_ferry/observation_interaction.hpp>
 #include <view_ferry/observation_session.hpp>
 
 #define VF_CHECK(expression)                                              \
@@ -53,6 +54,25 @@ int main() {
     VF_CHECK(result.controls.size() == 2 && result.controls[0].identity == 1 &&
              result.controls[1].identity == 2 &&
              result.controls[1].properties[0].value == "Run");
+
+    InteractionResult query;
+    query.snapshot = result;
+    query.click_targets.push_back(2);
+    VF_CHECK(!query.can_click(2) && !query.find_unique("button", "Run"));
+    query.status = InteractionStatus::SNAPSHOT;
+    VF_CHECK(query.can_click(2) && !query.can_click(1) &&
+             !query.can_click(OBSERVATION_ROOT));
+    VF_CHECK(query.find_unique("button", "Run") == 2 &&
+             !query.find_unique("panel", "Run") &&
+             !query.find_unique("secret", "Hidden") &&
+             !query.find_unique("button", ""));
+    query.snapshot.controls.push_back({4, 1, "button", {{"text", "Run"}}});
+    VF_CHECK(!query.find_unique("button", "Run"));
+    selected.hidden_properties.push_back("text");
+    VF_CHECK(observation_session_filter_snapshot(
+                 source, selected, query.snapshot) == ErrorCode::SUCCESS &&
+             !query.find_unique("button", "Run"));
+    selected.hidden_properties.clear();
 
     selected.visible_controls.clear();
     VF_CHECK(observation_session_filter_snapshot(source, selected, result) ==
