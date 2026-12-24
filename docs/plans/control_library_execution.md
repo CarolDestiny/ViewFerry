@@ -59,7 +59,7 @@ integration, acceptance, and the final branch update.
 - [x] R6 [CMake installation](../quick_start.md), exported targets and [independent consumers](../../toolchain/installed_consumer/)
 - [x] R7 [read-only synchronization across local processes](../protocol/observation_read_only.md), resume and [measurements](../measurements/r7_read_only.md)
 - [x] R8 [host-authorized interaction and Agent access](../protocol/observation_interaction.md), receipts and [multi-process example](../../examples/docs/README.md)
-- [ ] R9 second platform and shared native example
+- [x] R9 [Linux X11](../../source/main_windows/docs/linux_x11.md) and the shared [Task Tally example](../../examples/button_demo.cpp)
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
 and [acceptance record](../work_state.md). The Windows backend keeps per-control HWNDs.
@@ -307,9 +307,8 @@ callback policy explicit without adding a second native HWND.
 Register completed modules in the source tree, add public-header probes, update
 English and Chinese module indexes, and migrate the download demo to the public
 ProgressBar. Run the smallest focused tests first, then the full Windows Debug
-and Release suites. Linux remains a separate environment check because the
-current cached Linux presets point to an unavailable `/mnt/d` path in this
-shell.
+and Release suites. Use a fresh Linux build directory to check both portable and X11
+configurations in a Linux shell.
 
 ## Acceptance gate for Phase 1
 
@@ -328,8 +327,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R9 starts by checking top-level Windows contracts and choosing a second
-platform. Build one public example on both platforms. It should open a
-window, accept a click, update state and close safely. Document threading,
-input and rendering differences in the backend guide. Preserve the separation
-between read-only viewing and host-authorized actions.
+R1 through R9 have passed their acceptance checks. The next proposed review
+is the Windows release candidate. Verify the installed Gallery and download
+manager against the public API and list remaining gaps before assigning a
+version. Linux support currently covers the shared example and the four
+read-only view controls. Keep new platform work separate from release tagging.

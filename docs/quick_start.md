@@ -2,6 +2,39 @@
 
 **English** · [简体中文](zh/quick_start.md)
 
+## Linux X11
+
+Task Tally uses the same source as the Windows button example. Run these
+commands from the checkout on Ubuntu. The installed SDK uses pkg-config to
+find the same development libraries when you build your application.
+Use Xvfb for isolated tests, or launch `./build/x11/view_ferry_button_demo`
+on your X display and click **Mark task complete**.
+
+```bash
+sudo apt-get install build-essential cmake ninja-build pkg-config libxcb1-dev \
+  libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev fonts-dejavu-core xvfb xauth
+cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+cmake --build build/x11
+xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+  ctest --test-dir build/x11 --output-on-failure --no-tests=error
+```
+
+```bash
+sdk="$PWD/build/ViewFerry X11 SDK"
+cmake --install build/x11 --prefix "$sdk"
+cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
+  -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
+cmake --build build/x11-apps
+xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
+xvfb-run -a ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
+```
+
+Set `VIEW_FERRY_X11=OFF` for a portable library without native windows.
+The complete Gallery and download manager currently require Windows.
+
+## Windows
+
 Use Windows, CMake 3.21 or newer, Ninja and a compiler with Win32, Direct2D
 and DirectWrite development files. Use one compiler, architecture, runtime
 and build configuration per install directory. For MSVC, open an x64
@@ -102,7 +135,7 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-The four tests run the Gallery, manager, read-only pair and interaction demo with hidden windows.
+The five tests run Task Tally, the Gallery, manager, read-only pair and interaction demo with hidden windows.
 The default install places headers in `include/view_ferry`, package files in
 `lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
 You can move the entire directory. Update `$sdk` and configure in a new build

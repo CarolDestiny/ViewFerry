@@ -187,4 +187,4 @@ Expose names, roles, availability, and allowed actions from the same window mode
 
 - **Local controls.** How should detachment interact with destruction? May a callback destroy its own control? Which error codes let callers decide whether to retry, cancel, or release resources?
 - **Remote interaction.** Should focus, selection, scrolling, and window dimensions be shared or independent? The first demo can share only text, results, and button state.
-- **Transport and tools.** The encoding, transport, agent protocol, optional generator syntax, and second platform remain open.
+- **Transport and tools.** Cross-machine transport, external Agent integration and optional generator syntax remain open. The [Linux X11 backend](../source/main_windows/docs/linux_x11.md) is the second native implementation.

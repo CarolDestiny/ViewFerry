@@ -2,7 +2,19 @@
 
 [English](../README.md) · **简体中文**
 
-示例是使用 ViewFerry 公共接口的 Windows 小程序。
+## Windows 和 Linux 共用的任务计数器
+
+[Task Tally](../../button_demo.cpp) 只调用 C++11 公共接口。点击 **Mark task complete**，
+拉宽窗口，在按钮新增的区域再点一次。标签显示完成任务的数量。按钮获得焦点后可以按空格或回车，
+关闭窗口后程序退出。加上 `--smoke` 可在隐藏窗口中验证布局、授权点击、观察和关闭。
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_button_demo
+.\build\release\view_ferry_button_demo.exe
+```
+
+Linux 用户请按 [X11 后端说明](../../../source/main_windows/docs/zh/linux_x11.md)构建。其余示例使用 Windows 后端。
 
 ## 主机、控制端与 Agent
 

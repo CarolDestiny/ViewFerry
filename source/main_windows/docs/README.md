@@ -53,11 +53,12 @@
 - Cross-thread control requests remain synchronous. While Win32 is in its
   native move or size loop, control requests use the top-level window message
   path so background control updates can still be dispatched.
-- On a non-Windows build, `MainWindows` is an unsupported backend. Its object
-  remains in `EMPTY`, `construct()` returns `WINDOW_CREATION_FAILED`, and
-  operations that require a constructed window return `NOT_CONSTRUCTED`.
+- Enable the [Linux X11 backend](linux_x11.md) with `-DVIEW_FERRY_X11=ON`.
+  A portable build without a native backend or an X11 build with no display
+  returns `WINDOW_CREATION_FAILED` from `construct()`. The object remains
+  `EMPTY` and operations requiring a window return `NOT_CONSTRUCTED`.
 - Title reads and writes use UTF-8 strings and return after the UI thread applies the operation. The input string is copied before dispatch.
-- Position uses the active Win32 screen coordinate space for the outer window. Size uses the active backend's client-area units and rejects zero or values greater than `INT_MAX`. The backend does not silently rescale an existing placement when a window moves between monitors.
+- On Windows, position uses the active Win32 screen coordinate space for the outer window. Size uses the active backend's client-area units and rejects zero or values greater than `INT_MAX`. The backend does not silently rescale an existing placement when a window moves between monitors.
 - The class is non-copyable and non-movable. Keep the object at a stable address while it is constructed.
 
 ## API reference

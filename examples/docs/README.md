@@ -2,8 +2,22 @@
 
 **English** · [简体中文](zh/README.md)
 
-The examples are small Windows programs that exercise the public ViewFerry
-interfaces.
+## Task Tally on Windows and Linux
+
+[Task Tally](../button_demo.cpp) uses only public C++11 APIs. Click **Mark
+task complete**, widen the window and activate the expanded button again.
+The label counts completed tasks. Press Space or Enter with the button
+focused. Closing the window ends the program. Use `--smoke` for a hidden
+check of layout, authorized interaction, observation and shutdown.
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_button_demo
+.\build\release\view_ferry_button_demo.exe
+```
+
+For Linux, follow the [X11 setup](../../source/main_windows/docs/linux_x11.md).
+The remaining examples use the Windows backend.
 
 ## Host, controller and Agent
 

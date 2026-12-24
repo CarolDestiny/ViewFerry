@@ -8,6 +8,8 @@
 
 **当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布、只读同步与[主机授权交互](../protocol/zh/observation_interaction.md)的进度见[执行计划](../plans/zh/control_library_execution.md)。
 
+**Linux X11**　[第二后端](../../source/main_windows/docs/zh/linux_x11.md)和 Windows 运行同一份[任务计数器](../../examples/button_demo.cpp)。目前支持 Button、Label、CheckBox、ProgressBar、自绘 Control 和只读查看器。完整控件展示厅和下载管理器仍需 Windows。
+
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
 ## 第一版要保留的体验
@@ -19,7 +21,7 @@
 
 ## 快速入门
 
-按 [Windows 快速入门](quick_start.md) 安装 ViewFerry，运行 Gallery，编译一个可点击的按钮。已有 `app` 目标的项目可以按需链接模块。
+按[快速入门](quick_start.md)安装 ViewFerry。Windows 还可运行 Gallery，编译一个可点击的按钮。已有 `app` 目标的项目可以按需链接模块。
 
 ```cmake
 find_package(ViewFerry CONFIG REQUIRED)
@@ -55,7 +57,15 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-接下来进入[阶段计划](plan.md)里的第七阶段，先建立控件树和通用模型接口，再丰富通用桌面控件。
+默认的 `linux-debug` 和 `linux-release` 预设仍用于测试可移植模块和未启用窗口后端时的错误码。需要原生窗口时，[安装 X11 依赖](../../source/main_windows/docs/zh/linux_x11.md)，使用独立目录构建。
+
+```bash
+cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/x11 --target view_ferry_button_demo
+./build/x11/view_ferry_button_demo
+```
+
+[阶段计划](plan.md)记录已验收的里程碑和后续可独立推进的方向。
 
 [设计稿](design.md)记录线程、控件寿命、远程同步和 Agent 如何衔接，也标出哪些做法还可以换。
 

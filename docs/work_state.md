@@ -8,11 +8,43 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R8 host-authorized interaction and Agent queries
+- **Work unit** — R9 Linux X11 backend and shared Task Tally example
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `7aa9eb8 Document the R7 read-only protocol, measurements and acceptance and queue R8`
-- **Status** — Accepted. Windows CI passed 98/98 per configuration and Linux passed 44/44.
+- **Base commit** — `324d2a5 Document R8 permissions and receipt recovery, record acceptance and queue R9`
+- **Status** — Accepted. Both configurations passed Windows 99/99, Linux X11 51/51 and portable Linux 44/44.
 - **Owner** — ViewFerry maintainers
+
+## R9 acceptance
+
+- `0bd994b` adds Linux control routing and four native Cairo/Pango painters.
+  `4d6da36` makes [Task Tally](../examples/button_demo.cpp) a shared C++11
+  application. `28a1d81` connects the [X11 backend](../source/main_windows/docs/linux_x11.md)
+  to the same window commands, layout, observation, permission checks and
+  click receipts used by Windows. No public header changed.
+- `712e6f8` passed [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516506944)
+  with 99 tests, two installed consumers and five rebuilt example tests in
+  each configuration. [Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516507570)
+  passed 51 X11 tests, 44 portable tests, two consumers and one rebuilt example
+  per configuration. [Drawing CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516507066)
+  passed on Windows, Ubuntu and macOS. The relocated packages verified all
+  39 headers in C++11 and C++17 with GCC, and C++14 and C++17 with MSVC.
+- WSL Ubuntu 26.04 with GCC 15.2 matched the Linux counts. Each configuration
+  repeated eight window and example tests 50 times in Xvfb with `-noreset`.
+  Reopening a rendered window previously hit a Cairo assertion. The backend
+  now finishes the per-connection device before disconnecting XCB.
+  An isolated virtual pointer clicked Task Tally at 448 × 236, then again in
+  the expanded area at 560 × 270. Native captures showed 0, 1 and 2 tasks,
+  followed by a clean window-manager close.
+- Windows GCC 16.2 passed seven focused tests in Debug and Release. Both full
+  private-desktop runs passed 91/99. Seven pixel checks and the
+  `main_windows.repeated_lifecycle` timeout matched R8. On that desktop the
+  real example opened, resized its button from 392 to 504, received two
+  directed clicks and exited in both configurations and in the extracted
+  MSVC 19.51 static-runtime build. No input desktop change was needed.
+- Enable `VIEW_FERRY_X11` explicitly. Button, Label, CheckBox, ProgressBar,
+  custom Control drawing and ObservationView are covered. Other built-ins
+  fail attachment cleanly. The full Gallery, manager and named-pipe demos
+  remain Windows-only. See the [quick start](quick_start.md) for dependencies.
 
 ## R8 acceptance
 
@@ -1062,10 +1094,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R9 second platform. Review the Windows public contracts before selecting
-the backend. Build and run one shared example with a window, a clickable
-button and a status update. Keep native types private and document differences
-in thread ownership, input, presentation and shutdown.
+R1–R9 are complete. The proposed next unit is to review Windows release readiness
+using the installed Gallery and simulated download manager. Record outstanding
+API, packaging and user-facing issues before choosing a version or tagging a
+release.
 
 ## Work unit protocol
 

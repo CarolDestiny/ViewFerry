@@ -166,14 +166,15 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] R8. [Host-authorized clicks and Agent queries](protocol/observation_interaction.md)
   now use the same application callback as local input. The [example](../examples/docs/README.md)
   verifies lost replies, duplicate suppression and a read-only observer.
-- [ ] R9. Run one shared example on a second native platform after reviewing
-  Windows API stability. Document platform-specific threading and presentation.
+- [x] R9. [Task Tally](../examples/button_demo.cpp) runs on Windows and
+  [Linux X11](../source/main_windows/docs/linux_x11.md) with shared window,
+  click, observation and shutdown semantics.
 
 ## Independent follow-up work
 
 | Direction | When to start | How to evaluate it |
 |---|---|---|
-| Second platform | The local Windows example is stable | Check whether the application example carries over and document platform-specific thread constraints. |
+| Linux control coverage | An additional application needs an unsupported control | Port the control and verify native input, redraw, observation and shutdown in the shared application. |
 | Layout and optional code generation | Handwritten windows repeat the same structures | Check generated C++ readability and support for handwritten subclasses. |
 | Remote custom controls | A control needs more than ordinary properties to reconstruct its view | Compare sample data with drawing commands for the same moving waveform. Measure bytes, latency, and implementation cost. |
 | Control gallery and performance reports | A control works independently | Let new users download the example, inspect the implementation, and repeat measurements locally. |

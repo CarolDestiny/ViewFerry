@@ -54,7 +54,7 @@
 - [x] R6 [CMake 安装](../../zh/quick_start.md)、目标导出与[独立消费者](../../../toolchain/installed_consumer/)
 - [x] R7 [本机跨进程只读同步](../../protocol/zh/observation_read_only.md)、重连和[传输测量](../../measurements/zh/r7_read_only.md)
 - [x] R8 [主机授权的远程交互与 Agent](../../protocol/zh/observation_interaction.md)、回执和[多进程示例](../../../examples/docs/zh/README.md)
-- [ ] R9 第二平台与共用示例
+- [x] R9 [Linux X11 后端](../../../source/main_windows/docs/zh/linux_x11.md)与共用的[任务计数器](../../../examples/button_demo.cpp)
 
 参见 [R2 审查](../../measurements/zh/r2_rendering.md)、[R3 对比](../../measurements/zh/r3_presentation.md)和[验收记录](../../zh/work_state.md)。Windows 后端继续使用独立子窗口。
 
@@ -105,8 +105,7 @@
 
 注册已完成的模块，加入公共头文件探针，更新中英文模块索引，并把下载 demo
 迁移到公共 ProgressBar。先运行聚焦测试，再运行 Windows Debug 和 Release
-完整测试。Linux 仍需在对应环境单独检查，因为当前 shell 中缓存的 Linux preset
-指向无法访问的 `/mnt/d` 路径。
+完整测试。Linux 在独立目录分别检查可移植构建和 X11 构建。
 
 ### VF-05 · Label 和 Separator 基础控件
 
@@ -273,4 +272,4 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 ## 后续顺序
 
-R9 先核对 Windows 顶级接口的行为，再选择第二平台。以同一份公共示例在两个平台都能编译、打开窗口、响应按钮、更新状态并安全关闭为验收目标。底层线程、输入和绘制差异写入后端文档。保留 R7 只读和 R8 主机授权的分工。
+R1 至 R9 已通过各自的验收。建议下一步评审 Windows 发布候选，在安装后的控件展示厅和下载管理器中检查公共接口，列出定版前的缺口。Linux 当前支持共用示例和只读查看器所需的四种控件。平台扩展和版本发布分别安排。

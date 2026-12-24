@@ -8,11 +8,19 @@
 
 ## 当前工作单元
 
-- **工作单元** — R8 主机授权的交互与 Agent 查询
+- **工作单元** — R9 Linux X11 后端与共用任务计数器
 - **分支** — `feature/continuous-development`
-- **基准提交** — `7aa9eb8 Document the R7 read-only protocol, measurements and acceptance and queue R8`
-- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 98/98，Linux 各通过 44/44。
+- **基准提交** — `324d2a5 Document R8 permissions and receipt recovery, record acceptance and queue R9`
+- **状态** — 已验收。Debug 和 Release 各通过 Windows 99/99、Linux X11 51/51、Linux 可移植构建 44/44。
 - **维护者** — ViewFerry 维护者
+
+## R9 验收
+
+- `0bd994b` 增加 Linux 控件路由和四种 Cairo/Pango 默认绘制。`4d6da36` 将[任务计数器](../../examples/button_demo.cpp)改为跨平台 C++11 示例。`28a1d81` 将 [X11 后端](../../source/main_windows/docs/zh/linux_x11.md)接入 Windows 已有的窗口命令、布局、观察、权限检查和点击回执。公共头文件没有改动。
+- `712e6f8` 在 [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516506944) 两种配置各通过 99 项测试、2 个安装后消费者和 5 个重建示例测试。[Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516507570) 各通过 51 项 X11 测试、44 项可移植测试、2 个消费者和 1 个重建示例测试。[绘制 CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51516507066) 在 Windows、Ubuntu 和 macOS 通过。移动安装目录后，用 GCC 的 C++11 和 C++17、MSVC 的 C++14 和 C++17 分别验证全部 39 个头文件。
+- WSL Ubuntu 26.04、GCC 15.2 的结果与 Linux CI 一致。两种配置各在 Xvfb 的 `-noreset` 模式下将 8 项窗口和示例测试重复 50 次。原先绘制后重新开窗可触发 Cairo 断言，已在断开 XCB 连接前结束对应的 Cairo 设备。虚拟鼠标在 448 × 236 的窗口点击一次，拉宽到 560 × 270 后再点击新增区域。原生画面依次显示完成 0、1、2 项任务，随后通过窗口管理器关闭。
+- Windows GCC 16.2 的 Debug 和 Release 各通过 7 项针对性测试。隔离桌面全量各通过 91/99，与 R8 相同的 7 项像素检查失败，`main_windows.repeated_lifecycle` 超时。两个配置及解压后的 MSVC 19.51 静态运行库版本均实际开窗，按钮宽度从 392 变为 504，接收两次定向点击后正常退出。全程没有切换用户桌面。
+- `VIEW_FERRY_X11` 需要显式开启。已覆盖 Button、Label、CheckBox、ProgressBar、自绘 Control 和 ObservationView。其他内建控件会明确返回挂载失败。完整控件展示厅、下载管理器和命名管道示例仍需 Windows。依赖和命令见[快速入门](quick_start.md)。
 
 ## R8 验收
 
@@ -664,7 +672,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R9 第二平台。先核对 Windows 公共接口约定，再选择后端。用同一份示例验证窗口创建、按钮点击、状态更新和安全关闭。保持原生类型私有，记录线程归属、输入、绘制和关闭流程的差异。
+R1 至 R9 已验收。建议下一单元评审 Windows 发布候选，使用安装后的控件展示厅和模拟下载管理器检查公共接口、打包和用户体验，先记录剩余问题，再决定版本号与发布安排。
 
 ## 工作单元流程
 

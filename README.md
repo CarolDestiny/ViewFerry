@@ -8,6 +8,11 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 **Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, [read-only synchronization across two local processes](docs/protocol/observation_read_only.md), an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. The [execution plan](docs/plans/control_library_execution.md) tracks distribution, read-only synchronization and [host-authorized interaction](docs/protocol/observation_interaction.md).
 
+**Linux X11** — The [second backend](source/main_windows/docs/linux_x11.md)
+runs the same [Task Tally](examples/button_demo.cpp) as Windows. It supports
+Button, Label, CheckBox, ProgressBar, custom Control drawing and the read-only
+view. The full Gallery and download manager still run on Windows.
+
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
 ## Goals for the first release
@@ -19,7 +24,7 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 ## Getting started
 
-Follow the [Windows quick start](docs/quick_start.md) to install ViewFerry, run
+Follow the [quick start](docs/quick_start.md) to install ViewFerry. On Windows, run
 the Gallery and compile a clickable button. An application with an existing
 `app` target can link just the modules it uses.
 
@@ -81,7 +86,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-The non-Windows backend can be checked from a Linux or WSL shell with the
+The default portable build can be checked from a Linux or WSL shell with the
 `linux-debug` or `linux-release` presets. Run them from the repository root.
 
 ```bash
@@ -90,11 +95,17 @@ cmake --build --preset linux-debug
 ctest --preset linux-debug
 ```
 
-This build exercises portable modules and verifies that the unsupported
-`MainWindows` backend returns its documented error codes without creating
-native resources.
+These presets test the portable modules and the no-backend error contract.
+To open windows, [install the X11 dependencies](source/main_windows/docs/linux_x11.md)
+and use a separate build directory.
 
-The first [roadmap milestone](docs/plan.md) is a demo in which a worker opens two windows. Both should stay responsive and close independently while the original program continues to run.
+```bash
+cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/x11 --target view_ferry_button_demo
+./build/x11/view_ferry_button_demo
+```
+
+The [roadmap](docs/plan.md) records the accepted milestones and independent follow-up work.
 
 The [design notes](docs/design.md) describe threading, control lifetimes, synchronization, and agent access. They also identify open decisions.
 

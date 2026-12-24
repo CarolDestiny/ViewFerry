@@ -2,6 +2,35 @@
 
 [English](../quick_start.md) · **简体中文**
 
+## Linux X11
+
+任务计数器与 Windows 按钮示例共用一份源码。在 Ubuntu 的仓库根目录执行以下命令。使用安装后的 SDK 构建应用时，pkg-config 会查找相同的开发库。
+隔离测试使用 Xvfb。也可在 X 桌面上运行 `./build/x11/view_ferry_button_demo`，点击 **Mark task complete**。
+
+```bash
+sudo apt-get install build-essential cmake ninja-build pkg-config libxcb1-dev \
+  libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev fonts-dejavu-core xvfb xauth
+cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+cmake --build build/x11
+xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+  ctest --test-dir build/x11 --output-on-failure --no-tests=error
+```
+
+```bash
+sdk="$PWD/build/ViewFerry X11 SDK"
+cmake --install build/x11 --prefix "$sdk"
+cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
+  -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
+cmake --build build/x11-apps
+xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
+xvfb-run -a ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
+```
+
+设置 `VIEW_FERRY_X11=OFF` 可构建无原生窗口的可移植库。完整控件展示厅和下载管理器目前需要 Windows。
+
+## Windows
+
 准备 Windows、CMake 3.21 或更高版本、Ninja，以及带 Win32、Direct2D 和 DirectWrite 开发文件的编译器。不同编译器、架构、运行库和构建配置分别使用独立的安装目录。MSVC 用户请打开 x64 开发者 PowerShell。MinGW 用户请把对应工具链的 `bin` 目录放在 `PATH` 最前面，保证示例能找到配套的运行时 DLL。
 
 ## 从源码安装
@@ -83,4 +112,4 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-四个测试分别在隐藏窗口中运行 Gallery、下载管理器、双进程只读示例和交互示例。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
+五个测试分别在隐藏窗口中运行任务计数器、Gallery、下载管理器、双进程只读示例和交互示例。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
