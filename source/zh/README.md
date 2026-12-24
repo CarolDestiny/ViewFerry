@@ -7,6 +7,8 @@
 
 ## 当前模块层次
 
+[安装后](../../docs/zh/quick_start.md)按 `ViewFerry::<模块名>` 链接所需模块。[模块列表](../CMakeLists.txt)决定要导出的目标，各模块保留自己的构建规则。
+
 | 层次 | 模块 | 作用 |
 | --- | --- | --- |
 | 公共基础 | `error` | 所有公共接口共享的错误码 |
@@ -15,6 +17,7 @@
 | 控件运行时 | `control` | 控件寿命、输入、焦点、状态和绘制回调 |
 | 顶级窗口 | `main_windows` | UI 线程、Win32 窗口、控件挂载和观察所有权 |
 | 模型 | `model` | 可编辑值和项目模型以及带版本的变化 |
+| 绑定 | `binding` | 通过控件适配器应用值模型更新 |
 | 内置控件 | `button`、`text_edit`、`progress_bar`、`label`、`separator`、`image`、`check_box`、`toggle_switch`、`radio_button`、`combo_box`、`slider`、`panel`、`scroll_view`、`tab_view`、`toolbar`、`status_bar`、`list_view`、`menu`、`dialog` | 基于 `Control` 的交互、展示、组合、模型和应用控件 |
 | 观察 | `observation` | 快照、变化、会话和与传输无关的帧 |
 
@@ -30,7 +33,7 @@ error
   ├── drawing
   ├── layout
   ├── observation
-  ├── model
+  ├── model → binding
   └── control
         ↓
       button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  status_bar  list_view  menu  dialog  future controls
@@ -38,7 +41,7 @@ error
 main_windows 依赖 error、control、layout 和 observation。
 ```
 
-后续的 `model` 模块只依赖 `error`，并且保持独立于 Win32、Direct2D 和具体控件。
+`model` 依赖 `error` 和系统线程库。
 控件可以依赖模型接口，模型不能依赖控件或窗口实现。
 
 ## 新增模块

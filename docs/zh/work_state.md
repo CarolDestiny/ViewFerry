@@ -8,11 +8,19 @@
 
 ## 当前工作单元
 
-- **工作单元** — R5 模拟下载管理器
+- **工作单元** — R6 CMake 安装与外部工程接入
 - **分支** — `feature/continuous-development`
-- **基准提交** — `e17597b Make the gallery and simulated downloads responsive and record R4 acceptance`
-- **状态** — Windows 验收完成。Debug 和 Release 各通过 90/90。
+- **基准提交** — `8d634c1 Record R5 acceptance and queue CMake distribution for R6`
+- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 90/90，Linux 各通过 41/41。
 - **维护者** — ViewFerry 维护者
+
+## R6 验收
+
+- `eeef0de` 修复测试的编译兼容性。`02e3bb8` 加入[包配置](../../toolchain/ViewFerryConfig.cmake.in)、[模块导出列表](../../source/CMakeLists.txt)、[独立示例工程](../../examples/CMakeLists.txt)和[双语快速入门](quick_start.md)。`61ecf7b` 加入[独立消费者](../../toolchain/installed_consumer/)和 [Windows CI](../../.github/workflows/package.yml)。
+- 按快速入门执行 `cmake -S . -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF`、`cmake --build build/sdk` 和 `cmake --install build/sdk --prefix "build/ViewFerry SDK"`。中英文代码块一致，按钮示例已通过严格 C++11 编译。Windows 默认安装包提供 27 个导入目标、26 个静态库、34 个头文件、七个示例程序、示例源码、双语指南、LICENSE 和 NOTICE。当前尚未指定发行版本号。不同配置和工具链使用独立安装目录，运行时 DLL 由对应工具链提供。
+- 本机验证了 GCC 16.2 的 Debug、Release，以及 LLVM-MinGW 22.1.8 和 MSVC 19.51 的 Release。将安装目录改到含空格的新路径，运行安装好的两个 `--smoke`，再用安装的源码重建全部示例并运行两项示例测试。按[开发规范](CONTRIBUTING.md#验证安装包)打开 `VIEW_FERRY_CONSUMER_CHECK_HEADERS=ON`，每个头文件单独编译，C++11/17 消费者通过，MSVC 使用 C++14/17。另验证了只装库、自定义 `libs` 与 `public_api` 路径，以及宿主通过 `add_subdirectory` 接入时默认不引入测试、示例和安装规则。
+- [Windows CI 记录](https://github.com/CarolDestiny/ViewFerry/actions/runs/51505213178)对应 `61ecf7b`。MSVC 19.44 的 Debug 和 Release 各通过 90/90，并分别通过 2/2 安装后消费者和 2/2 重建示例检查。[绘制 CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51505213004)六项任务全部通过。WSL Ubuntu、GCC 15.2 的两种配置各通过 41/41 和外部消费者 2/2。Linux 仍按不支持创建原生窗口的契约验证。三项观察层测试因聚合初始化单独使用 C++14，库和公开头文件仍兼容 C++11。
+- 本机用 `cmake --preset debug`、`cmake --build --preset debug` 和对应 Release 命令构建。为避免抢占用户输入，在独立 Win32 桌面运行 `ctest --preset debug` 和 `ctest --preset release`。十项专项测试通过。R5 基线和 R6 的两个配置在此环境中均为 82/90，七项像素检查失败，`main_windows.repeated_lifecycle` 超时。另一次 Release 整套执行中 `combo_box.interaction` 也发生超时，随后单独连续十次和整套重跑均通过该项。可见窗口以 Windows CI 结果验收，原有断言和超时限制保持不变。
 
 ## R5 验收
 
@@ -638,7 +646,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R6 发布工程。先实现 CMake 安装与目标导出，再从干净工程用 `find_package` 验证安装结果，检查 Gallery、下载管理器、C++11 与 C++17 消费者和双语快速入门。
+R7 远程只读同步。从[现有观察接口](../../source/observation/docs/zh/README.md)出发，通过本机管道向第二个进程提供过滤后的快照和有序增量，明确能力协商、未知控件占位、缺失增量恢复与重连规则，测量单字段变化的实际字节数。
 
 ## 工作单元流程
 

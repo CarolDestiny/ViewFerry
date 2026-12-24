@@ -56,7 +56,8 @@ integration, acceptance, and the final branch update.
 - [x] R3 control semantics, model snapshots, binding, target recovery and presentation comparison
 - [x] R4 measured layout, responsive examples, scrolling and window themes
 - [x] R5 [simulated download manager](../../examples/docs/settings_download_demo.md), task scheduling and window reopening
-- [ ] R6 CMake installation, exported targets and independent consumers
+- [x] R6 [CMake installation](../quick_start.md), exported targets and [independent consumers](../../toolchain/installed_consumer/)
+- [ ] R7 read-only window synchronization across processes
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
 and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
@@ -325,7 +326,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R6 starts with CMake install and exported targets. Use `find_package` in
-a clean external project and verify C++11 and C++17 consumers, the Gallery
-and the download manager against the installed library. Include bilingual
-quick starts and check available Windows toolchains.
+R7 starts with the [observation module](../../source/observation/docs/README.md).
+Specify the supported controls, capabilities, protocol version, filtered
+snapshot, revision continuity and error handling. Use a local pipe to test
+a read-only second process, a dropped update and reconnect. Measure a
+one-field change before selecting a network transport.

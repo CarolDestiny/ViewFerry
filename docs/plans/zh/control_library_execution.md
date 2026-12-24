@@ -51,7 +51,8 @@
 - [x] R3 控件语义、模型快照、绑定、目标恢复和呈现对比
 - [x] R4 内容测量、响应式示例、滚动和窗口主题
 - [x] R5 [模拟下载管理器](../../../examples/docs/zh/settings_download_demo.md)、任务调度和窗口重开
-- [ ] R6 CMake 安装、目标导出与独立消费者
+- [x] R6 [CMake 安装](../../zh/quick_start.md)、目标导出与[独立消费者](../../../toolchain/installed_consumer/)
+- [ ] R7 跨进程窗口只读同步
 
 参见 [R2 审查](../../measurements/zh/r2_rendering.md)、[R3 对比](../../measurements/zh/r3_presentation.md)和[验收记录](../../zh/work_state.md)。下一阶段继续使用独立子窗口。
 
@@ -270,4 +271,4 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 ## 后续顺序
 
-R6 从 CMake 安装与目标导出开始。在干净的外部工程中使用 `find_package`，从安装目录构建 C++11、C++17 消费者、Gallery 和下载管理器。补齐双语快速入门并检查本机可用的 Windows 工具链。
+R7 从[观察模块](../../../source/observation/docs/zh/README.md)开始，明确支持的控件、能力声明、协议版本、快照过滤、版本连续性与错误处理。先通过本机管道验证第二进程只读重建、丢失更新与断线重连，测量单字段变化的实际字节数后再选择网络传输。

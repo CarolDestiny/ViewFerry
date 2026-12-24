@@ -75,7 +75,7 @@ ViewFerry/
 
 ## 增加模块
 
-1. 在 `source/` 下创建模块目录和四个子目录，在 [source/CMakeLists.txt](../../source/CMakeLists.txt) 中用 `add_subdirectory` 注册。
+1. 在 `source/` 下创建模块目录和四个子目录，把目录名加入 [source/CMakeLists.txt](../../source/CMakeLists.txt) 中的 `view_ferry_modules`。该列表负责注册子目录，并将 `view_ferry_<module>` 安装为 `ViewFerry::<module>`。
 2. 在模块自己的 `CMakeLists.txt` 中直接定义目标、文件、依赖、平台选择和测试。各模块可以独立选择目标类型和构建方式，不引入统一的项目级 `.cmake` 模板。
 3. 只向调用方导出本模块的 `include/` 和确实需要的依赖。实现使用的 `src/` 搜索路径、额外编译选项和内部依赖保持私有。
 4. 在 `test/` 里验证公开接口，在 `docs/` 里说明用法和限制。模块测试随独立构建的 `BUILD_TESTING` 开关启用。项目根目录的 [toolchain/](../../toolchain/) 负责跨模块的编译环境检查。
@@ -104,7 +104,19 @@ ctest --preset debug
 
 构建时分别编译各模块的公开头文件检查，验证控件可派生、窗口类型已声明。随后 CTest 应报告工具链测试和 `main_windows.lifecycle` 运行时测试。`view_ferry_main_windows_demo` 目标可用于启动交互式窗口。
 
-### 接入已有项目
+### 验证安装包
+
+按 [Windows 快速入门](quick_start.md) 安装到 `$sdk`。在仓库根目录用相同工具链和配置构建[独立消费者](../../toolchain/installed_consumer/)。
+
+```powershell
+cmake -S toolchain/installed_consumer -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" -DVIEW_FERRY_CONSUMER_CHECK_HEADERS=ON
+cmake --build build/consumer
+ctest --test-dir build/consumer --no-tests=error --output-on-failure
+```
+
+测试只链接 `ViewFerry::main_windows` 和 `ViewFerry::button`。Windows 下会挂载按钮到隐藏窗口、更新文字并释放窗口。启用头文件检查后，会在两种语言模式下分别单独编译安装的每个头文件。[Windows 安装包检查](../../.github/workflows/package.yml)还会移动安装目录，并重新编译安装的示例。
+
+### 以子目录接入源码
 
 假设把仓库检出到宿主项目的 `vendor/ViewFerry`，已有可执行目标 `app`。在宿主的 CMake 中按需链接模块。
 
@@ -118,7 +130,7 @@ target_link_libraries(app PRIVATE ViewFerry::control ViewFerry::main_windows)
 #include <view_ferry/main_windows.hpp>
 ```
 
-嵌入构建不会引入模块测试或工具链检查。直接从源码使用其他构建系统时，按需将 `source/control/include` 和 `source/main_windows/include` 加入头文件搜索路径。
+嵌入构建不引入示例、模块测试或工具链检查，默认也不会添加安装规则。如果宿主需要一起分发 ViewFerry，在引入子目录前设置 `VIEW_FERRY_INSTALL=ON`。
 
 ### 切换工具链
 
@@ -139,7 +151,7 @@ ctest --test-dir build/clang-debug --output-on-failure --no-tests=error
 - 编译标准、依赖和选项按目标设置。只在实现中用到的较新特性标成 `PRIVATE`。避免在根目录替宿主设置全局标准或修改全局编译参数。参见 [CMake 的编译特性说明](https://cmake.org/cmake/help/latest/manual/cmake-compile-features.7.html)。
 - 公开头文件中的模板、内联实现、包含的头和函数签名都会由调用者编译。C++20 专用类型若出现在这些位置，私有编译选项也无法保护 C++11 调用者。
 - 目前 [toolchain](../../toolchain/) 用独立静态库模拟上述关系。GCC 和 LLVM-MinGW 使用 C++11、C++17 两个调用方。[MSVC 没有严格的 C++11 模式](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version?view=msvc-170)，因此测试 C++14、C++17。测试检查实际编译模式，防止依赖悄悄提高调用方标准。
-- 现有检查覆盖公开头文件的编译。窗口实现落地后，增加调用公开接口、链接实际库并运行的测试。修改公开接口时复测最低语言模式。
+- 修改公开接口时复测最低语言模式。更改依赖后同时运行源码树测试和独立消费者测试。
 
 这些检查覆盖的是同一套工具链内的混合标准构建。使用老语言模式、使用老版本编译器、混用不同编译器的二进制文件是三个独立问题。[标准库的 ABI 配置](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html)也会影响链接。当前未承诺跨工具链二进制兼容。
 

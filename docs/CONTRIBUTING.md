@@ -75,7 +75,7 @@ Link to the design notes for planned behavior. Keep the index limited to declara
 
 ## Adding a module
 
-1. Create the module under `source/` with the four directories above. Register it with `add_subdirectory` in [source/CMakeLists.txt](../source/CMakeLists.txt).
+1. Create the module under `source/` with the four directories above. Add its directory name to `view_ferry_modules` in [source/CMakeLists.txt](../source/CMakeLists.txt). The list registers the subdirectory and installs the `view_ferry_<module>` target as `ViewFerry::<module>`.
 2. Define targets, files, dependencies, platform selection, and tests in the module's own `CMakeLists.txt`. Each module chooses its target type and build strategy. Avoid a shared project-wide `.cmake` template.
 3. Export only the module's `include/` directory and dependencies its consumers need. Keep `src/` paths, implementation flags, and internal dependencies private.
 4. Test the public interface in `test/` and document usage and limitations in `docs/`. Enable module tests with `BUILD_TESTING` in standalone builds. The root [toolchain/](../toolchain/) directory checks the build environment across modules.
@@ -111,7 +111,25 @@ ctest --preset linux-debug
 These presets must run in a Linux or WSL shell. They do not turn a Windows
 compiler into a non-Windows target.
 
-### Integrating with an existing project
+### Checking the installed package
+
+Use the [Windows quick start](quick_start.md) to create an install prefix
+in `$sdk`. From the repository root, configure the [independent consumer](../toolchain/installed_consumer/)
+with the same toolchain and configuration.
+
+```powershell
+cmake -S toolchain/installed_consumer -B build/consumer -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" -DVIEW_FERRY_CONSUMER_CHECK_HEADERS=ON
+cmake --build build/consumer
+ctest --test-dir build/consumer --no-tests=error --output-on-failure
+```
+
+The tests link only `ViewFerry::main_windows` and `ViewFerry::button`. On
+Windows they attach a button to a hidden window, update its text and tear
+down the window. The header option compiles every installed header separately
+in both language modes. The [Windows package job](../.github/workflows/package.yml)
+also moves the prefix and rebuilds the installed examples.
+
+### Embedding the source tree
 
 Assume the checkout is in `vendor/ViewFerry` and the parent project already defines an executable called `app`. Link the modules you need.
 
@@ -125,7 +143,9 @@ target_link_libraries(app PRIVATE ViewFerry::control ViewFerry::main_windows)
 #include <view_ferry/main_windows.hpp>
 ```
 
-Embedding ViewFerry excludes its module tests and toolchain checks. With other build systems, add `source/control/include` and `source/main_windows/include` to the header search path as needed.
+An embedded build excludes examples, module tests and toolchain checks. It
+contributes no install rules by default. Set `VIEW_FERRY_INSTALL=ON` before
+adding the subdirectory if the host project also distributes ViewFerry.
 
 ### Switching toolchains
 
@@ -146,7 +166,7 @@ For GCC, use `build/gcc-debug` and `g++`. For MSVC, use `build/msvc-debug` and `
 - Set language features, dependencies, and options per target. Mark implementation-only features `PRIVATE`. Leave the parent project's global compiler settings alone. See [CMake compile features](https://cmake.org/cmake/help/latest/manual/cmake-compile-features.7.html).
 - Callers compile templates, inline definitions, includes, and signatures in public headers. Private compiler flags cannot make C++20-only types in those headers usable by a C++11 caller.
 - The [toolchain checks](../toolchain/) model this arrangement with a separate static library. GCC and LLVM-MinGW test C++11 and C++17 callers. [MSVC lacks a strict C++11 mode](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version?view=msvc-170), so it tests C++14 and C++17. The tests verify the actual language mode to catch silent upgrades by dependencies.
-- Today the checks compile the public headers. Once windows work, add tests that call the API, link the real library, and run. Retest the oldest supported mode after public API changes.
+- Retest the oldest supported mode after public API changes. Run both the source-tree tests and the independent consumer after changing dependencies.
 
 These checks cover mixed language modes within a single toolchain. Compiler age, language mode, and binary compatibility across compilers are separate concerns. [Standard library ABI settings](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html) also affect linking. ViewFerry makes no cross-toolchain binary compatibility guarantee.
 

@@ -8,6 +8,10 @@ keeps its public headers under `include/view_ferry`, its implementation under
 
 ## Current module layers
 
+With [an installed package](../docs/quick_start.md), link each module by its
+`ViewFerry::<module>` name. The [module list](CMakeLists.txt) also defines
+the export set. Each module supplies its own build rules.
+
 | Layer | Modules | Role |
 | --- | --- | --- |
 | Common | `error` | Error codes shared by every public interface |
@@ -16,6 +20,7 @@ keeps its public headers under `include/view_ferry`, its implementation under
 | Control runtime | `control` | Control lifetime, input, focus, state, and drawing callbacks |
 | Top-level window | `main_windows` | UI thread, Win32 window, attachment, and observation ownership |
 | Models | `model` | Editable value and item models with revisioned changes |
+| Binding | `binding` | Apply value-model updates to control adapters |
 | Built-in controls | `button`, `text_edit`, `progress_bar`, `label`, `separator`, `image`, `check_box`, `toggle_switch`, `radio_button`, `combo_box`, `slider`, `panel`, `scroll_view`, `tab_view`, `toolbar`, `status_bar`, `list_view`, `menu`, `dialog` | Interactive, display, composition, model, and application controls built on `Control` |
 | Observation | `observation` | Snapshots, changes, sessions, and transport-neutral frames |
 
@@ -32,7 +37,7 @@ error
   ├── drawing
   ├── layout
   ├── observation
-  ├── model
+  ├── model → binding
   └── control
         ↓
       button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  status_bar  list_view  menu  dialog  future controls
@@ -40,9 +45,9 @@ error
 main_windows depends on error, control, layout, and observation.
 ```
 
-The model module will depend on `error` and remain independent of Win32,
-Direct2D, and concrete controls. Controls may depend on model interfaces, but
-the model must not depend on control or window implementations.
+The model depends on `error` and the system thread library. Controls can
+depend on model interfaces. The model stays independent of window and
+control implementations.
 
 ## Adding a module
 

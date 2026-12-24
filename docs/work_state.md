@@ -8,11 +8,54 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R5 simulated download manager
+- **Work unit** — R6 CMake installation and downstream builds
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `e17597b Make the gallery and simulated downloads responsive and record R4 acceptance`
-- **Status** — Accepted on Windows. Debug and Release each pass 90/90.
+- **Base commit** — `8d634c1 Record R5 acceptance and queue CMake distribution for R6`
+- **Status** — Accepted. Windows CI passed 90/90 per configuration and Linux passed 41/41.
 - **Owner** — ViewFerry maintainers
+
+## R6 acceptance
+
+- `eeef0de` fixes test portability. `02e3bb8` adds the
+  [package](../toolchain/ViewFerryConfig.cmake.in), the [module export list](../source/CMakeLists.txt),
+  [standalone examples](../examples/CMakeLists.txt) and both
+  [quick starts](quick_start.md). `61ecf7b` adds the [consumer](../toolchain/installed_consumer/)
+  and [Windows CI](../.github/workflows/package.yml).
+- Followed the quick start with `cmake -S . -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF`,
+  `cmake --build build/sdk` and `cmake --install build/sdk --prefix "build/ViewFerry SDK"`.
+  The two guides have identical code blocks. The button example built in
+  strict C++11. The default Windows package includes 27 imported targets,
+  26 static libraries, 34 headers, seven executables, example sources, the
+  guides, LICENSE and NOTICE. The package has no release version yet.
+  Use separate prefixes per configuration and toolchain. Compiler runtime
+  DLLs are supplied by the toolchain.
+- For GCC 16.2 Debug and Release, LLVM-MinGW 22.1.8 Release and MSVC 19.51
+  Release, renamed the prefix to a path with spaces. Ran the two installed
+  `--smoke` commands, rebuilt all examples from the moved sources, then ran
+  both example tests. Ran the [consumer checks](CONTRIBUTING.md#checking-the-installed-package)
+  with `VIEW_FERRY_CONSUMER_CHECK_HEADERS=ON`. Every header compiled on its
+  own and both consumers passed under C++11/17 or MSVC C++14/17.
+  A library-only GCC build also passed with custom `libs` and `public_api`
+  directories. A separate `add_subdirectory` host built with no ViewFerry
+  tests, examples or install rules.
+- [Windows CI at 61ecf7b](https://github.com/CarolDestiny/ViewFerry/actions/runs/51505213178)
+  passed 90/90 in Debug and Release with MSVC 19.44. Each also passed 2/2
+  installed consumers and 2/2 rebuilt example tests.
+  [Drawing CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51505213004)
+  passed all six jobs. In WSL Ubuntu with GCC 15.2, both configurations passed
+  41/41 plus 2/2 installed consumers. The Linux window backend reports
+  unsupported creation. Three observation test fixtures privately require
+  C++14 aggregate initialization. The library and headers remain C++11.
+- Local desktop isolation matters. Configured and built with
+  `cmake --preset debug`, `cmake --build --preset debug` and the Release
+  equivalents. Ran `ctest --preset debug` and `ctest --preset release` on
+  private Win32 desktops to avoid activating user windows. The ten focused
+  tests passed. Full private-desktop checks passed 82/90 on R5 and R6 in
+  both configurations. Seven pixel checks failed and
+  `main_windows.repeated_lifecycle` timed out. One additional Release run
+  timed out in `combo_box.interaction`, which passed ten consecutive retries
+  and a full rerun. Use the Windows CI runner for visible-window acceptance.
+  No assertions or timeouts were relaxed.
 
 ## R5 acceptance
 
@@ -942,9 +985,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R6 release engineering. Start with CMake installation, target exports and
-a clean `find_package` consumer. Check the installed Gallery and manager,
-C++11 and C++17 consumers and bilingual setup instructions.
+R7 read-only synchronization. Start with the [existing observation contracts](../source/observation/docs/README.md).
+Define a filtered snapshot and ordered changes for a second process over a
+local pipe, with capability negotiation, placeholders, gap recovery and
+reconnection. Measure actual bytes for one field change.
 
 ## Work unit protocol
 

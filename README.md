@@ -6,7 +6,7 @@ ViewFerry is a C++ GUI library in development for local and remote interaction. 
 
 Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine or authorize an agent to inspect its state and request actions.
 
-**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. See the [control library plan](docs/plans/control_library.md) and the [execution plan](docs/plans/control_library_execution.md) for release engineering work.
+**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, in-process observation, transport-neutral session logic, an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. The [execution plan](docs/plans/control_library_execution.md) tracks release engineering and read-only synchronization.
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -18,6 +18,17 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 - **Close windows independently.** The caller decides when to wait for a window. Closing a window leaves application shutdown under the caller's control.
 
 ## Getting started
+
+Follow the [Windows quick start](docs/quick_start.md) to install ViewFerry, run
+the Gallery and compile a clickable button. An application with an existing
+`app` target can link just the modules it uses.
+
+```cmake
+find_package(ViewFerry CONFIG REQUIRED)
+target_link_libraries(app PRIVATE ViewFerry::main_windows ViewFerry::button)
+```
+
+## Source modules
 
 The [source tree](source/) groups code by feature. Its [module index](source/README.md) records the dependency direction. [error](source/error/docs/README.md) defines shared errors, [drawing](source/drawing/docs/README.md) defines drawing operations and consistency requirements, [layout](source/layout/docs/README.md) defines platform-independent geometry constraints, [control](source/control/docs/README.md) defines the base control, [model](source/model/docs/README.md) defines editable value and item models, [button](source/button/docs/README.md) provides a semantic-click control, [text_edit](source/text_edit/docs/README.md) provides logical UTF-8 text values, [progress_bar](source/progress_bar/docs/README.md) provides a bounded progress display, [label](source/label/docs/README.md) provides a text display control, [separator](source/separator/docs/README.md) provides an orientation-aware divider, [observation](source/observation/docs/README.md) provides an in-memory snapshot model, and [main_windows](source/main_windows/docs/README.md) defines the top-level window API. Include them with the following paths.
 

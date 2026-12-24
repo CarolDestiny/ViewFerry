@@ -154,6 +154,14 @@ built from public modules. Worker-thread model mutations update controls safely,
 observation retains every logical revision, and the full Windows Debug and
 Release suites pass with the C++11 and C++17 public-header checks.
 
+## Distribution and read-only synchronization
+
+- [x] R6. [Install the CMake package](quick_start.md), relocate it and use
+  `find_package` to rebuild the Gallery, the manager and independent consumers.
+- [ ] R7. Reconstruct a supported window in a second process using a filtered
+  snapshot and ordered changes. Detect a missing revision, recover from a
+  snapshot and measure the bytes for one field change.
+
 ## Independent follow-up work
 
 | Direction | When to start | How to evaluate it |
