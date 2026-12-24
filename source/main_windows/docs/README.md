@@ -39,6 +39,7 @@
 | Observation | [`observation_subscribe()`](#observation) | Capture a snapshot and revision cursor |
 | Observation | [`observation_changes()`](#observation) | Read changes after a revision |
 | Observation | [`observation_prepare()`](#observation) | Prepare a filtered snapshot or changes for delivery |
+| Interaction | [`interact()`](#interact) | Query controls, request a click or look up its receipt |
 
 ## Usage notes
 
@@ -67,6 +68,9 @@
 #include <string>
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/layout.hpp>
+#include <view_ferry/observation_interaction.hpp>
+#include <view_ferry/observation_transport.hpp>
 
 namespace view_ferry {
     enum class MainWindowsState : unsigned int;
@@ -113,6 +117,9 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode interact(const InteractionAccess& access,
+                       const InteractionRequest& request,
+                       InteractionResult& result) noexcept;
     MainWindowsState state() const noexcept;
 };
 ```
@@ -265,6 +272,26 @@ batch and decision stay unchanged.
 The first attachment starts at revision one. Explicit detachment and destruction caused by closing the window publish a `REMOVE` change. `observation_changes(after, result)` returns every retained change with a revision greater than `after`, in order. Passing a revision greater than the current revision returns `INVALID_ARGUMENT`. The result remains unchanged when the call fails. The current implementation keeps the complete in-memory history until the `MainWindows` runtime is destructed.
 
 Observation data contains logical identities, control types, and the basic `x`, `y`, `width`, `height`, `visible`, and `enabled` properties. These properties are initialized on attachment and updated by the corresponding Control operations. Built-in Button and TextEdit controls also publish their current UTF-8 value as the `text` property, both when they are attached and when their value changes through a public request or local editing path. A completed Button activation publishes the stable `click` action before its application callback runs, so a callback-produced property change receives a later revision. It does not contain pointers, HWND values, device resources, or application callbacks. Each ObservationHost receives a process-wide non-zero window identity, and separate MainWindows instances therefore produce distinguishable snapshots.
+
+### `interact()`
+
+`interact(access, request, result)` synchronously processes a query, click or
+receipt lookup on the window thread. The host supplies trusted `InteractionAccess`
+on every call. Keep both borrowed inputs alive and unchanged until return.
+Workers wait. The owner pumps its queue. Synchronous calls from a different
+window's UI thread return `INVALID_STATE`.
+
+`SUCCESS` means a result is available. Inspect `result.status` for a snapshot,
+completed action, unconfirmed outcome or refusal. Errors leave `result` unchanged.
+These include `NOT_CONSTRUCTED`, `WINDOW_CLOSING`, `INVALID_ARGUMENT` for an
+invalid selection, `OUT_OF_MEMORY` and `WINDOW_OPERATION_FAILED` for a failed
+post. Stop accepting work and let callers finish before runtime destruction.
+
+The window resolves the actual button by attachment ID. The callback runs
+without an observation lock. A nested duplicate sees `PENDING`. Wait for the
+callback to return before closing the window or detaching directly. See the
+[protocol and example](../../../docs/protocol/observation_interaction.md)
+and [integration test](../test/interaction.cpp).
 
 ## Example
 

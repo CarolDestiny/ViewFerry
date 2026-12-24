@@ -21,6 +21,8 @@ cmake --install build/sdk --prefix "$sdk"
 
 运行 `& "$sdk\bin\view_ferry_read_only_demo.exe"` 打开主机和独立的只读查看进程。请把 `view_ferry_read_only_viewer.exe` 保留在主机程序旁边。暂停传输或调整主机窗口大小，右侧窗口会同步共享的控件。添加 `--smoke` 可以隐藏运行，验证缺失更新恢复并输出字节数。
 
+运行 `& "$sdk\bin\view_ferry_interaction_demo.exe"` 打开主机、控制端与只读查看端。在两个可操作窗口各记录一次审批，再在主机点击 **Run Agent**，同一个回调会执行三次。添加 `--smoke` 可以验证丢失回执后的恢复流程。
+
 ## 接入独立应用
 
 在当前目录新建 `hello` 文件夹，放入下面两个文件。工程无需引用 ViewFerry 源码路径。
@@ -81,4 +83,4 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-三个测试分别在隐藏窗口中运行 Gallery、下载管理器和双进程只读示例。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
+四个测试分别在隐藏窗口中运行 Gallery、下载管理器、双进程只读示例和交互示例。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。

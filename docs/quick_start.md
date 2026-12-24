@@ -34,6 +34,11 @@ read-only process. Keep `view_ferry_read_only_viewer.exe` beside the host.
 Pause the transfer or resize the host. Only shared controls appear on the
 right. Add `--smoke` for a hidden run with gap recovery and byte counts.
 
+Run `& "$sdk\bin\view_ferry_interaction_demo.exe"` for a host, a controller
+and a read-only viewer. Record an approval on each interactive window, then
+choose **Run Agent** on the host. The same callback runs three times.
+Use `--smoke` to exercise a dropped reply and safe recovery.
+
 ## Link an independent application
 
 Create a folder named `hello` under your current working directory. Keep the
@@ -97,7 +102,7 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-The three tests use hidden windows for the Gallery, manager and read-only pair.
+The four tests run the Gallery, manager, read-only pair and interaction demo with hidden windows.
 The default install places headers in `include/view_ferry`, package files in
 `lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
 You can move the entire directory. Update `$sdk` and configure in a new build

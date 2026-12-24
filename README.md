@@ -4,9 +4,9 @@
 
 ViewFerry is a C++ GUI library in development for local and remote interaction. Your application keeps control of its main thread. Windows can open, run, and close independently.
 
-Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine or authorize an agent to inspect its state and request actions.
+Imagine a long computation already in progress. A worker thread opens a monitor and updates its progress. Closing the monitor leaves the computation running. Eventually, you should be able to open the same view on another machine while keeping application logic on the host.
 
-**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, [read-only synchronization across two local processes](docs/protocol/observation_read_only.md), an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. The [execution plan](docs/plans/control_library_execution.md) tracks release engineering and read-only synchronization.
+**Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, [read-only synchronization across two local processes](docs/protocol/observation_read_only.md), an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. The [execution plan](docs/plans/control_library_execution.md) tracks distribution, read-only synchronization and [host-authorized interaction](docs/protocol/observation_interaction.md).
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -33,6 +33,11 @@ To see synchronization, run `view_ferry_read_only_demo.exe` with its sibling
 The second process rebuilds shared controls, displays an unsupported type as a
 placeholder and omits a private label. [Measure the traffic](docs/measurements/r7_read_only.md)
 with `--smoke`.
+
+Run `view_ferry_interaction_demo.exe` to try [host-authorized clicks](examples/docs/README.md).
+Record an approval locally, then on the controller. Use **Run Agent** on
+the host for a third click. All three use the same callback. A separate
+viewer displays the result and keeps input disabled.
 
 ## Source modules
 

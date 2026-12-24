@@ -5,6 +5,39 @@
 The examples are small Windows programs that exercise the public ViewFerry
 interfaces.
 
+## Host, controller and Agent
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_interaction_demo
+.\build\release\view_ferry_interaction_demo.exe
+```
+
+The executable starts the [host](../interaction/host.cpp), a [controller](../interaction/client.cpp)
+and a [read-only viewer](../interaction/observer.cpp) in separate processes.
+The example records a simulated approval in memory. No external service is
+involved.
+
+1. Click **Record approval** on the host. The count becomes 1 and the source
+   reads **Local**. The controller and viewer show the same count.
+2. Click **Record approval** on the controller. The host checks the displayed
+   revision, records approval 2 and reports **Controller**. If the host changed
+   meanwhile, review the refreshed state before trying again.
+3. Click **Run Agent** on the host. A scripted child finds the button by role
+   and name, invokes it and reads the changed status. The count becomes 3 and
+   the source reads **Agent**. The host logs one line per callback.
+4. The viewer's button stays disabled. The internal note and Agent launcher
+   remain private. Close the host to end the session. Closing either child
+   independently leaves local operation available.
+
+The live viewer uses the R7 stream with an idle heartbeat. The controller
+polls filtered snapshots for its small status panel. Add `--smoke` to run
+without visible windows. The host drops the controller reply after execution.
+The controller reconnects, checks the receipt, replays the request and checks
+a stale revision and an unknown receipt. The Agent then records approval 2.
+A viewer on the interaction endpoint checks the filtered state and attempts
+a denied click. The total must remain 2. See the [protocol](../../docs/protocol/observation_interaction.md).
+
 ## Read-only window pair
 
 ```powershell

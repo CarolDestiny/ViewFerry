@@ -8,11 +8,20 @@
 
 ## 当前工作单元
 
-- **工作单元** — R7 本机双进程只读窗口同步
+- **工作单元** — R8 主机授权的交互与 Agent 查询
 - **分支** — `feature/continuous-development`
-- **基准提交** — `edcf18f Record R6 distribution checks and queue read-only synchronization for R7`
-- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 95/95，Linux 各通过 43/43。
+- **基准提交** — `7aa9eb8 Document the R7 read-only protocol, measurements and acceptance and queue R8`
+- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 98/98，Linux 各通过 44/44。
 - **维护者** — ViewFerry 维护者
+
+## R8 验收
+
+- `cb6140b` 增加 [VFIA v1](../protocol/zh/observation_interaction.md)、过滤查询和主机授权。`05e2618` 把 `MainWindows::interact` 接入所属 UI 线程。本地点击、获准的控制端和脚本 Agent 共用一份 `Button::on_click`。观察日志中点击在前，回调引发的属性变更在后。目标缺失、过期、禁用或越权时不执行业务回调。
+- `669716b` 添加[审批示例](../../examples/docs/zh/README.md)和 SDK 验证。运行 `view_ferry_interaction_demo.exe --smoke`，主机执行后故意断开管道，控制端重连查回执并重放请求。控制端和 Agent 合计只产生 2 次审批。只读身份无法再增加计数。实窗查看端接收 R7 增量，控制端轮询小型过滤快照。Windows 安装包现有 39 个公共头文件、10 个可执行程序。
+- GCC 16.2 的 Debug 和 Release 在 Windows 独立桌面下各通过 28 项聚焦测试。`main_windows.interaction`、`observation.interaction_wire` 和 `examples.interaction` 分别用 `--repeat until-fail:20` 连续运行，两种构建均通过。全量 `ctest --preset debug` 和 `ctest --preset release` 各通过 90/98。未通过的 7 项像素检查和 `main_windows.repeated_lifecycle` 超时与 R7 相同。没有切换用户桌面或使用实体输入。
+- 独立桌面实窗检查确认主机 5 个子控件、控制端 4 个、查看端 3 个。三个来源各增加一次计数，只读按钮保持禁用。Debug、Release 和解压后的 MSVC 19.51 静态运行库版本均通过两种关闭顺序测试。Agent 收到最终状态后，主机不再额外等待它重连。
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51512349728) 在 `669716b` 上使用 MSVC 19.44，两种配置各通过 98/98，另各通过 2/2 个安装后消费者与 4/4 个重建示例。[绘制 CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51512349732) 的 6 项作业通过。本机 GCC 移动安装路径后通过相同的包验证，全部公共头文件分别用 C++11、C++17 独立编译。WSL Ubuntu GCC 15.2 两种配置各通过 44/44 项可移植测试和 2/2 个消费者。
+- 当前仅支持可信的 Windows 本机进程，动作仅开放无参数的 `click`。每扇窗口为每个实际执行过操作的客户端保存一份内存回执。结果未确认时，先查询回执并核对状态，再决定是否发起新动作。未接入跨机器网络、重启后持久去重或外部模型。
 
 ## R7 验收
 
@@ -655,7 +664,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R8 远程交互与 Agent。保持 R7 只读连接隔离，先实现主机校验的语义动作入口。验证本地、远程和 Agent 都只触发一次相同的应用回调，拒绝过期或越权请求，处理掉线、重复提交和结果未确认。
+R9 第二平台。先核对 Windows 公共接口约定，再选择后端。用同一份示例验证窗口创建、按钮点击、状态更新和安全关闭。保持原生类型私有，记录线程归属、输入、绘制和关闭流程的差异。
 
 ## 工作单元流程
 

@@ -58,10 +58,11 @@ integration, acceptance, and the final branch update.
 - [x] R5 [simulated download manager](../../examples/docs/settings_download_demo.md), task scheduling and window reopening
 - [x] R6 [CMake installation](../quick_start.md), exported targets and [independent consumers](../../toolchain/installed_consumer/)
 - [x] R7 [read-only synchronization across local processes](../protocol/observation_read_only.md), resume and [measurements](../measurements/r7_read_only.md)
-- [ ] R8 host-authorized remote interaction and Agent access
+- [x] R8 [host-authorized interaction and Agent access](../protocol/observation_interaction.md), receipts and [multi-process example](../../examples/docs/README.md)
+- [ ] R9 second platform and shared native example
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
-and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
+and [acceptance record](../work_state.md). The Windows backend keeps per-control HWNDs.
 
 ### VF-01 · Model contract and implementation
 
@@ -327,8 +328,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R8 starts with the session permissions and read-only protocol. Have the
-host validate the target, revision, parameters and permission, run the same
-callback as local input, then publish the outcome. Test hidden fields, stale
-identities, unauthorized actions, disconnects and duplicate requests. Agent
-queries and actions share the permission checks. Preserve R7 read-only sessions.
+R9 starts by checking top-level Windows contracts and choosing a second
+platform. Build one public example on both platforms. It should open a
+window, accept a click, update state and close safely. Document threading,
+input and rendering differences in the backend guide. Preserve the separation
+between read-only viewing and host-authorized actions.

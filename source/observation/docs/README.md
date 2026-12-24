@@ -12,6 +12,26 @@
 | [`<view_ferry/observation_transport.hpp>`](../include/view_ferry/observation_transport.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_read_only.hpp>`](../include/view_ferry/observation_read_only.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_pipe.hpp>`](../include/view_ferry/observation_pipe.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_interaction.hpp>`](../include/view_ferry/observation_interaction.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_interaction_wire.hpp>`](../include/view_ferry/observation_interaction_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+
+## Host-authorized interaction
+
+The host supplies `InteractionAccess` independently. It defaults to deny.
+`InteractionRequest` carries only a query, invocation or receipt lookup.
+`InteractionResult::find_unique(role, name)` returns the only matching filtered
+control ID or zero for missing or ambiguous names. `can_click(identity)` checks
+the current snapshot. [`MainWindows::interact`](../../main_windows/docs/README.md#interact)
+rechecks permission and revision before dispatch.
+
+`interaction_encode_request`, `interaction_decode_request`,
+`interaction_encode_result` and `interaction_decode_result` are synchronous
+`noexcept` functions returning `ErrorCode`. They borrow inputs for the call
+and preserve caller-owned outputs on failure. Invalid records return
+`INVALID_ARGUMENT`. Allocation failures can return `OUT_OF_MEMORY`. See the
+[VFIA protocol, example and retry rules](../../../docs/protocol/observation_interaction.md).
+The in-memory `observation_session_execute_action` below does not manage
+window receipts.
 
 ## Read-only viewing across processes
 

@@ -4,9 +4,9 @@
 
 一个面向本地与远程交互的 C++ GUI 库。应用掌握自己的主线程，窗口可以随时打开、独立运行和关闭。
 
-假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
+假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。目前可授权本机另一个进程或脚本 Agent 查询状态、点击按钮。跨机器访问仍在规划中。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布与只读同步的进度见[执行计划](../plans/zh/control_library_execution.md)。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布、只读同步与[主机授权交互](../protocol/zh/observation_interaction.md)的进度见[执行计划](../plans/zh/control_library_execution.md)。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -27,6 +27,8 @@ target_link_libraries(app PRIVATE ViewFerry::main_windows ViewFerry::button)
 ```
 
 将 `view_ferry_read_only_demo.exe` 与 `view_ferry_read_only_viewer.exe` 放在同一目录，运行前者。主机模拟传输，查看端重建共享控件，对未知控件显示占位，私有标签只留在主机。添加 `--smoke` 可以[测量实际传输字节](../measurements/zh/r7_read_only.md)。
+
+运行 `view_ferry_interaction_demo.exe` 体验[主机授权点击](../../examples/docs/zh/README.md)。依次在主机和控制端记录审批，再在主机点击 **Run Agent**。三次操作进入同一份业务回调，独立的查看端显示结果并禁用输入。
 
 ## 源码模块
 

@@ -4,6 +4,23 @@
 
 示例是使用 ViewFerry 公共接口的 Windows 小程序。
 
+## 主机、控制端与 Agent
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_interaction_demo
+.\build\release\view_ferry_interaction_demo.exe
+```
+
+一个程序启动三个独立进程，分别显示[主机](../../interaction/host.cpp)、[控制端](../../interaction/client.cpp)和[只读查看端](../../interaction/observer.cpp)。审批计数只保存在内存中，不连接外部服务。
+
+1. 在主机点击 **Record approval**，计数变成 1，来源为 **Local**。控制端和查看端显示相同的计数。
+2. 在控制端点击 **Record approval**，主机核对点击时界面显示的修订号，计数变成 2，来源为 **Controller**。如果主机已发生变化，请先核对刷新后的状态。
+3. 在主机点击 **Run Agent**。脚本子进程按角色和名称查找按钮，调用后读取新的状态。计数变成 3，来源为 **Agent**。主机每执行一次回调就输出一行。
+4. 查看端按钮一直禁用，内部备注和 Agent 启动按钮只在主机显示。关闭主机结束会话。单独关闭任一子窗口后，主机仍可操作。
+
+实窗查看端使用 R7 增量流和空闲心跳，控制端轮询过滤后的快照以刷新小型状态区。加上 `--smoke` 可以隐藏运行。主机执行控制端操作后故意断开连接，控制端重连查询回执、重放原请求，再验证过期修订和未知回执。随后 Agent 记录第 2 次审批。只读身份通过交互端点检查过滤结果并尝试一次被拒绝的点击。最终计数必须仍为 2。详见[交互协议](../../../docs/protocol/zh/observation_interaction.md)。
+
 ## 双进程只读窗口
 
 ```powershell

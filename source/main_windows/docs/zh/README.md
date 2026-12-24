@@ -39,6 +39,7 @@
 | 观察 | [`observation_subscribe()`](#观察) | 获取快照和版本游标 |
 | 观察 | [`observation_changes()`](#观察) | 读取某版本之后的变化 |
 | 观察 | [`observation_prepare()`](#观察) | 准备可传输的过滤快照或增量 |
+| 交互 | [`interact()`](#interact) | 按主机授权查询控件、执行动作或核对回执 |
 
 ## 调用约定
 
@@ -65,6 +66,9 @@
 #include <string>
 #include <view_ferry/control.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/layout.hpp>
+#include <view_ferry/observation_interaction.hpp>
+#include <view_ferry/observation_transport.hpp>
 
 namespace view_ferry {
     enum class MainWindowsState : unsigned int;
@@ -111,6 +115,9 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode interact(const InteractionAccess& access,
+                       const InteractionRequest& request,
+                       InteractionResult& result) noexcept;
     MainWindowsState state() const noexcept;
 };
 ```
@@ -252,6 +259,14 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 第一次挂载产生版本一。显式卸载，以及关闭窗口导致的销毁，都会发布 `REMOVE` 变化。`observation_changes(after, result)` 按顺序返回所有版本大于 `after` 的保留变化。传入大于当前版本的版本号返回 `INVALID_ARGUMENT`，失败时保持结果不变。当前实现会把全部进程内变化保留到 `MainWindows` 运行时析构。
 
 观察数据包含逻辑身份、控件类型，以及基础的 `x`、`y`、`width`、`height`、`visible` 和 `enabled` 属性。这些属性会在挂载时初始化，并由对应的 Control 操作更新。内置 Button 和 TextEdit 还会把当前 UTF-8 值作为 `text` 属性发布，既覆盖挂载时的初始值，也覆盖公开请求或本地编辑路径产生的值变化。一次完成的 Button 激活会在应用回调执行前发布稳定的 `click` 动作，因此回调产生的属性变化会获得更晚的版本。它不包含指针、HWND、设备资源或应用回调。每个 ObservationHost 都会获得进程内非零窗口身份，因此不同 MainWindows 实例产生的快照可以区分。
+
+### `interact()`
+
+`interact(access, request, result)` 在窗口 UI 线程同步处理查询、点击或回执请求。主机为每次调用提供可信的 `InteractionAccess`。`access` 和 `request` 只在调用期间借用，返回前必须保持有效且不变。工作线程会等待，当前窗口的 UI 线程会处理排队消息，来自其他窗口 UI 线程的同步调用返回 `INVALID_STATE`。
+
+返回 `SUCCESS` 表示已生成结果。`result.status` 区分查询成功、动作完成、尚未确认和拒绝。失败时 `result` 保留原值。未构造返回 `NOT_CONSTRUCTED`，关闭期间返回 `WINDOW_CLOSING`，无效共享列表返回 `INVALID_ARGUMENT`，分配失败返回 `OUT_OF_MEMORY`，投递失败返回 `WINDOW_OPERATION_FAILED`。销毁窗口运行时前先停止接收请求并等待调用结束。
+
+窗口按挂载标识解析真实按钮。回调运行期间不持有观察锁，同一请求重入返回 `PENDING`。回调返回后才能关闭窗口或直接卸载控件。详见[交互协议与示例](../../../../docs/protocol/zh/observation_interaction.md)和[集成测试](../../test/interaction.cpp)。
 
 ## 使用示例
 

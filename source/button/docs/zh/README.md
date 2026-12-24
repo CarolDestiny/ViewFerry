@@ -22,7 +22,9 @@
 
 每次完成鼠标或键盘激活都会在 `on_click()` 执行前发布 `click` 动作。这个动作记录本地用户事件，在观察者上应用记录时不会调用应用回调。
 
-`ButtonClickEvent::source` 为 `MOUSE` 或 `KEYBOARD`。点击回调在所属 UI 线程执行，此时按压状态已清除、鼠标捕获已释放。Windows 后端使用 Direct2D 和 DirectWrite 绘制默认按钮外观。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
+`ButtonClickEvent::source` 区分 `MOUSE`、`KEYBOARD`、`CONTROLLER` 和 `AGENT`。回调在所属 UI 线程执行，本地激活会先清除按压状态并释放捕获。[主机授权的点击](../../../../docs/protocol/zh/observation_interaction.md)直接记录一次 `click` 并调用同一个 `on_click()`，不改变焦点或合成输入。重放已确认请求不会再次调用回调。
+
+Windows 后端用 Direct2D 和 DirectWrite 绘制默认按钮。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
 
 ## 激活规则
 

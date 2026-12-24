@@ -22,7 +22,15 @@ When the parent exposes its observation stream, the button publishes its label a
 
 Each completed mouse or keyboard activation publishes the `click` action before `on_click()` runs. The action is a record of the local user event. Applying the record on an observer never calls the application callback.
 
-`ButtonClickEvent::source` is `MOUSE` or `KEYBOARD`. The callback runs on the owning UI thread after press state has been cleared and mouse capture released. The Windows backend draws the default button with Direct2D and DirectWrite. Override `void on_click(const ButtonClickEvent& event) noexcept` for actions. The event is borrowed until the callback returns.
+`ButtonClickEvent::source` distinguishes `MOUSE`, `KEYBOARD`, `CONTROLLER` and
+`AGENT`. The callback runs on the owning UI thread. Local activation clears
+the press and releases capture first. A [host-authorized click](../../../docs/protocol/observation_interaction.md)
+records one `click` and calls the same `on_click()` without moving focus or
+synthesizing input. A confirmed replay never enters the callback again.
+
+The Windows backend draws the default button with Direct2D and DirectWrite.
+Override `void on_click(const ButtonClickEvent& event) noexcept` for actions.
+The event is borrowed until the callback returns.
 
 ## Activation rules
 

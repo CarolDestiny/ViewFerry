@@ -8,11 +8,49 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R7 read-only window synchronization between local processes
+- **Work unit** — R8 host-authorized interaction and Agent queries
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `edcf18f Record R6 distribution checks and queue read-only synchronization for R7`
-- **Status** — Accepted. Windows CI passed 95/95 per configuration and Linux passed 43/43.
+- **Base commit** — `7aa9eb8 Document the R7 read-only protocol, measurements and acceptance and queue R8`
+- **Status** — Accepted. Windows CI passed 98/98 per configuration and Linux passed 44/44.
 - **Owner** — ViewFerry maintainers
+
+## R8 acceptance
+
+- `cb6140b` adds [VFIA v1](protocol/observation_interaction.md), filtered
+  discovery and host-only grants. `05e2618` connects `MainWindows::interact`
+  to the owning UI thread. A local click, an authorized controller and a
+  scripted Agent reach the same `Button::on_click`. The action precedes its
+  effects in the observation log. A missing, stale, disabled or unauthorized
+  target never reaches the callback.
+- `669716b` adds the [approval example](../examples/docs/README.md) and SDK
+  checks. Run `view_ferry_interaction_demo.exe --smoke` to drop the reply
+  after execution, reconnect, query the receipt, replay the call and verify
+  exactly two approvals across the controller and Agent. A viewer cannot add a
+  third. The visible viewer uses R7 deltas. The controller polls small filtered
+  snapshots. The Windows install has 39 public headers and ten executables.
+- GCC 16.2 Debug and Release each passed the 28 focused tests on a private
+  Windows desktop. Repeated `main_windows.interaction`, `observation.interaction_wire`
+  and `examples.interaction` with `--repeat until-fail:20` in both builds.
+  Each full `ctest --preset debug` and `ctest --preset release` run passed
+  90/98 on that desktop. The seven pixel checks and `main_windows.repeated_lifecycle`
+  timeout match R7. No user desktop switching or physical input was used.
+- Verified visible windows on the private desktop with five host controls, four
+  controller controls and three viewer controls. Each source advanced the
+  count once. The viewer button stayed disabled. Both close orders passed
+  in Debug, Release and an extracted MSVC 19.51 static-runtime build. The host
+  no longer waits for another Agent connection after sending its final state.
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51512349728)
+  on `669716b` with MSVC 19.44 passed 98/98 in both configurations, plus 2/2
+  installed consumers and 4/4 rebuilt examples per configuration.
+  [Drawing CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51512349732)
+  passed all six jobs. Local GCC passed the same package checks and compiled
+  all headers independently in C++11 and C++17. WSL Ubuntu GCC 15.2 passed
+  44/44 portable tests and 2/2 installed consumers per configuration.
+- The transport is limited to trusted local Windows processes. Only an empty
+  argument `click` is actionable. Each acting client has one volatile receipt
+  per window. For an unconfirmed outcome, look up the receipt and reconcile
+  state before deciding on another action. No cross-host networking, persistent
+  deduplication or external model integration is included.
 
 ## R7 acceptance
 
@@ -1024,10 +1062,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R8 host-authorized interaction and Agent access. Keep R7 sessions read-only.
-Start with a semantic action that reaches the same application callback
-from local input, a remote controller or an Agent. Reject stale and unauthorized
-requests and prevent duplicate effects after a disconnect or lost result.
+R9 second platform. Review the Windows public contracts before selecting
+the backend. Build and run one shared example with a window, a clickable
+button and a status update. Keep native types private and document differences
+in thread ownership, input, presentation and shutdown.
 
 ## Work unit protocol
 

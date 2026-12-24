@@ -72,6 +72,9 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 ## Stage 4 · Observe from a second machine
 
+R7 and R8 exercise the session and action contracts between local Windows
+processes. Connecting two machines remains a future transport milestone.
+
 **Demo.** Connect a second machine while the host runs. The client draws the window locally. The host keeps working through a disconnect, and the client displays current state after reconnecting.
 
 - [x] Start with controls both sides recognize. Clearly mark unsupported custom controls.
@@ -127,9 +130,8 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 
 ## Stage 7 · Build the general desktop control library
 
-The remote observation roadmap is complete for the current in-process scope.
-The next execution phase turns the small control prototype into a reusable
-desktop control library. The detailed design and phase order are maintained in
+This stage expanded the initial control prototype into a reusable desktop
+control library. The detailed design and phase order are maintained in
 the [control library plan](plans/control_library.md).
 
 - [x] Establish child ownership, focus traversal, and input routing for
@@ -154,15 +156,18 @@ built from public modules. Worker-thread model mutations update controls safely,
 observation retains every logical revision, and the full Windows Debug and
 Release suites pass with the C++11 and C++17 public-header checks.
 
-## Distribution and read-only synchronization
+## Distribution and cross-process interaction
 
 - [x] R6. [Install the CMake package](quick_start.md), relocate it and use
   `find_package` to rebuild the Gallery, the manager and independent consumers.
 - [x] R7. Reconstruct a supported window in a [second process](protocol/observation_read_only.md)
   using filtered state, recover from gaps, resume after disconnect, and
   [measure one field change](measurements/r7_read_only.md).
-- [ ] R8. Route permitted remote and Agent actions to the host. Verify the
-  same callbacks as local input, filtered queries and safe retries.
+- [x] R8. [Host-authorized clicks and Agent queries](protocol/observation_interaction.md)
+  now use the same application callback as local input. The [example](../examples/docs/README.md)
+  verifies lost replies, duplicate suppression and a read-only observer.
+- [ ] R9. Run one shared example on a second native platform after reviewing
+  Windows API stability. Document platform-specific threading and presentation.
 
 ## Independent follow-up work
 

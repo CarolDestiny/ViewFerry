@@ -53,9 +53,10 @@
 - [x] R5 [模拟下载管理器](../../../examples/docs/zh/settings_download_demo.md)、任务调度和窗口重开
 - [x] R6 [CMake 安装](../../zh/quick_start.md)、目标导出与[独立消费者](../../../toolchain/installed_consumer/)
 - [x] R7 [本机跨进程只读同步](../../protocol/zh/observation_read_only.md)、重连和[传输测量](../../measurements/zh/r7_read_only.md)
-- [ ] R8 远程交互与 Agent 权限边界
+- [x] R8 [主机授权的远程交互与 Agent](../../protocol/zh/observation_interaction.md)、回执和[多进程示例](../../../examples/docs/zh/README.md)
+- [ ] R9 第二平台与共用示例
 
-参见 [R2 审查](../../measurements/zh/r2_rendering.md)、[R3 对比](../../measurements/zh/r3_presentation.md)和[验收记录](../../zh/work_state.md)。下一阶段继续使用独立子窗口。
+参见 [R2 审查](../../measurements/zh/r2_rendering.md)、[R3 对比](../../measurements/zh/r3_presentation.md)和[验收记录](../../zh/work_state.md)。Windows 后端继续使用独立子窗口。
 
 ### VF-01 · 模型合同与实现
 
@@ -272,4 +273,4 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 ## 后续顺序
 
-R8 从现有会话权限与只读协议出发。主机校验目标、修订号、动作参数和权限，串行执行与本地输入相同的回调，再广播结果。验证隐藏字段、过期标识、未授权动作、断线和重复请求。Agent 查询与交互复用同一权限边界。保留 R7 的只读连接语义。
+R9 先核对 Windows 顶级接口的行为，再选择第二平台。以同一份公共示例在两个平台都能编译、打开窗口、响应按钮、更新状态并安全关闭为验收目标。底层线程、输入和绘制差异写入后端文档。保留 R7 只读和 R8 主机授权的分工。
