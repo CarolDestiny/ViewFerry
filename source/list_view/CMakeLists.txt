@@ -30,6 +30,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         target_link_libraries(vf_list_view_lifecycle_test PRIVATE
             ViewFerry::list_view ViewFerry::main_windows)
         add_test(NAME list_view.lifecycle COMMAND vf_list_view_lifecycle_test)
-        set_tests_properties(list_view.lifecycle PROPERTIES TIMEOUT 10)
+        add_executable(vf_list_view_scrolling_test test/scrolling.cpp)
+        target_link_libraries(vf_list_view_scrolling_test PRIVATE
+            ViewFerry::list_view ViewFerry::main_windows ViewFerry::scroll_view)
+        add_test(NAME list_view.scrolling COMMAND vf_list_view_scrolling_test)
+        set_tests_properties(list_view.lifecycle list_view.scrolling
+            PROPERTIES TIMEOUT 10)
     endif()
 endif()

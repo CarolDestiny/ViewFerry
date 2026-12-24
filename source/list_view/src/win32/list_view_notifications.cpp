@@ -64,6 +64,7 @@ namespace view_ferry {
             if (state.host.owner && state.host.ready &&
                 !state.host.destroying) {
                 control_detail::Host::Activity activity(*state.host.owner);
+                SelectionChange change(state);
                 (void)state.reload(false);
             }
             return 0;

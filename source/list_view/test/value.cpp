@@ -4,6 +4,25 @@
 #include <view_ferry/item_model.hpp>
 #include <view_ferry/list_view.hpp>
 
+namespace {
+    using namespace view_ferry;
+
+    struct SelectionProbe final : ListView {
+        unsigned calls = 0;
+        std::size_t reported = NO_SELECTION;
+        bool coherent = true;
+
+        void on_selection_changed(std::size_t index) noexcept override {
+            std::size_t current = NO_SELECTION;
+            coherent = coherent &&
+                       current_index(current) == ErrorCode::SUCCESS &&
+                       current == index;
+            reported = index;
+            ++calls;
+        }
+    };
+}  // namespace
+
 int main() {
     using namespace view_ferry;
     MutableItemModel model;
@@ -20,7 +39,13 @@ int main() {
     if (model.insert(1, second, change) != ErrorCode::SUCCESS) {
         return 2;
     }
-    ListView list;
+    SelectionProbe list;
+    ControlSize desired = {};
+    if (list.set_size({720, 640}) != ErrorCode::SUCCESS ||
+        list.measure(200, desired) != ErrorCode::SUCCESS ||
+        desired.width != 200 || desired.height != 112) {
+        return 19;
+    }
     if (list.set_model(&model) != ErrorCode::SUCCESS) {
         return 3;
     }
@@ -28,7 +53,8 @@ int main() {
     if (list.item_count(count) != ErrorCode::SUCCESS || count != 2) {
         return 4;
     }
-    if (list.set_current_index(1) != ErrorCode::SUCCESS) {
+    if (list.set_current_index(1) != ErrorCode::SUCCESS || list.reported != 1 ||
+        list.calls != 1) {
         return 5;
     }
     ModelItem selected;
@@ -47,6 +73,7 @@ int main() {
     }
     std::size_t current = ListView::NO_SELECTION;
     if (list.current_index(current) != ErrorCode::SUCCESS || current != 2 ||
+        list.reported != 2 || list.calls != 2 ||
         list.set_current_index(0) != ErrorCode::INVALID_ARGUMENT) {
         return 9;
     }
@@ -58,18 +85,20 @@ int main() {
     if (list.selected_item(selected) != ErrorCode::SUCCESS ||
         selected.text != "Updated" ||
         list.model_revision(revision) != ErrorCode::SUCCESS ||
-        revision != change.revision) {
+        revision != change.revision || list.calls != 2) {
         return 11;
     }
     second.enabled = false;
     if (model.update(2, second, change) != ErrorCode::SUCCESS ||
-        list.selected_item(selected) != ErrorCode::INVALID_STATE) {
+        list.selected_item(selected) != ErrorCode::INVALID_STATE ||
+        list.reported != ListView::NO_SELECTION || list.calls != 3) {
         return 12;
     }
     if (list.set_current_index(1) != ErrorCode::SUCCESS ||
         model.remove(1, change) != ErrorCode::SUCCESS ||
         list.current_index(current) != ErrorCode::SUCCESS ||
-        current != ListView::NO_SELECTION) {
+        current != ListView::NO_SELECTION || list.calls != 5 ||
+        list.reported != ListView::NO_SELECTION || !list.coherent) {
         return 13;
     }
     if (model.clear(change) != ErrorCode::SUCCESS ||
@@ -85,6 +114,20 @@ int main() {
         list.item_count(count) != ErrorCode::SUCCESS || count != 0 ||
         list.model_revision(revision) != ErrorCode::SUCCESS || revision != 0) {
         return 16;
+    }
+    second.enabled = true;
+    if (list.set_model(&model) != ErrorCode::SUCCESS ||
+        list.set_current_index(0) != ErrorCode::SUCCESS || list.calls != 6 ||
+        model.remove(0, change) != ErrorCode::SUCCESS ||
+        model.insert(0, second, change) != ErrorCode::SUCCESS) {
+        return 17;
+    }
+    // The new row has a different key, even though its index is unchanged.
+    if (list.set_current_index(0) != ErrorCode::SUCCESS || list.calls != 7 ||
+        list.reported != 0 || !list.coherent ||
+        list.selected_item(selected) != ErrorCode::SUCCESS ||
+        selected.key != "two") {
+        return 18;
     }
     return 0;
 }

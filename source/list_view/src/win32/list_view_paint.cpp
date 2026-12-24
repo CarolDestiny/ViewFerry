@@ -64,7 +64,7 @@ namespace view_ferry {
         const int pad = state.host.theme.spacing;
         const bool enabled = state.host.accepts_input();
         const bool focused = enabled && GetFocus() == state.host.window;
-        state.keep_selection_visible(height);
+        state.clamp_first_row(height);
         const auto visible_rows =
             static_cast<std::size_t>((height - 1) / row_height + 1);
         const auto rows =

@@ -17,14 +17,29 @@
 
 struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
     struct ModelRequest;
+    struct SelectionChange {
+        explicit SelectionChange(Impl& state) noexcept
+            : state(state), previous(state.selection_generation) {}
+        ~SelectionChange() noexcept {
+            if (previous != state.selection_generation) {
+                state.list().on_selection_changed(state.current);
+            }
+        }
+        Impl& state;
+        std::uint64_t previous;
+    };
 
     explicit Impl(control_detail::Backend& host) noexcept : host(host) {}
+    ListView& list() const noexcept {
+        return static_cast<ListView&>(host.control);
+    }
 
     control_detail::Backend& host;
     ItemModel* model = nullptr;
     ModelSubscription subscription;
     std::vector<ModelItem> items;
     std::size_t current = ListView::NO_SELECTION;
+    std::uint64_t selection_generation = 0;
     ModelRevision revision = 0;
     int row_height() const noexcept {
         const int height =
@@ -32,16 +47,21 @@ struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
         return height < 28 ? 28 : height;
     }
     std::size_t first_visible = 0;
+    std::size_t page_rows(int height) const noexcept;
+    std::size_t last_first_row(int height) const noexcept;
+    void clamp_first_row(int height) noexcept;
 
     ErrorCode set_model(ItemModel* value) noexcept;
     ErrorCode reload(bool force, bool publish = false) noexcept;
     ErrorCode set_index(std::size_t index) noexcept;
+    void set_selection(std::size_t index) noexcept;
     ErrorCode selected(ModelItem& result) const noexcept;
     ErrorCode publish_state() noexcept;
     void refresh_native() noexcept;
     void keep_selection_visible(int height) noexcept;
 
 #ifdef _WIN32
+    int wheel_remainder = 0;
     ErrorCode attach_notifications() noexcept;
     void detach_notifications() noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

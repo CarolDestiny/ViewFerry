@@ -29,11 +29,16 @@ public:
     ErrorCode selected_item(ModelItem& result) const noexcept;
 
 protected:
+    ErrorCode on_measure(int available_width,
+                         ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {
         return "list_view";
     }
     ErrorCode on_observation_attached() noexcept override;
     void on_destroy() noexcept override;
+    // Runs on the window thread when attached, or the caller when detached.
+    // An index of NO_SELECTION indicates that the selection was cleared.
+    virtual void on_selection_changed(std::size_t index) noexcept;
 
 private:
     struct Impl;
@@ -42,6 +47,7 @@ private:
     ErrorCode on_create() noexcept override;
     void on_key_down(const KeyEvent& event) noexcept override;
     void on_mouse_down(const MouseEvent& event) noexcept override;
+    bool on_mouse_wheel(int delta) noexcept override;
 };
 
 #endif  // VIEW_FERRY_LIST_VIEW_HPP_

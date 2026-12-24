@@ -39,6 +39,22 @@ Click an enabled row to select it. Up and Down move through enabled rows and
 Home and End select the first or last enabled row. Keyboard navigation keeps
 the selection visible.
 
+Override `on_selection_changed(index)` to react to a new selection,
+including an item that moved to another index or a cleared selection
+(`NO_SELECTION`). An update to the selected item's text alone leaves the
+index unchanged. The callback runs on the owning window thread when attached
+and on the invoking thread after the request unlocks the list when detached.
+Detached callbacks can overlap when multiple callers use the list concurrently.
+
+The mouse wheel scrolls the rows with the system wheel setting. The selection
+stays in place while browsing, including during model updates. At the top or
+bottom, further wheel input in that direction can scroll an enclosing
+`ScrollView`.
+
+The preferred height is four rows and the preferred width is capped at 240
+client units. A stretch layout can allocate more space. The previous allocation
+does not force a tall list when the window narrows.
+
 The Win32 renderer sizes rows from the theme font and spacing. Pointer
 selection uses the same row height. Text that exceeds the available width is
 shown with an ellipsis, and the model keeps the full text.

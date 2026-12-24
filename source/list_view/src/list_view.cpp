@@ -64,12 +64,20 @@ namespace view_ferry {
                 needs_reload_ = true;
                 return status;
             }
+            const auto previous = current;
+            const bool selection_was_visible =
+                current != ListView::NO_SELECTION && current >= first_visible &&
+                current - first_visible < page_rows(host.size.height);
             if (current != ListView::NO_SELECTION) {
-                current = retained_selection(next, items[current], current);
+                set_selection(
+                    retained_selection(next, items[current], current));
             }
             items.swap(next);
             revision = next_revision;
-            keep_selection_visible(host.size.height);
+            clamp_first_row(host.size.height);
+            if (selection_was_visible && previous != current) {
+                keep_selection_visible(host.size.height);
+            }
             refresh_native();
             publish = true;
         }
@@ -90,9 +98,12 @@ namespace view_ferry {
         (void)subscription.reset();
         model = nullptr;
         items.clear();
-        current = ListView::NO_SELECTION;
+        set_selection(ListView::NO_SELECTION);
         first_visible = 0;
         revision = 0;
+#ifdef _WIN32
+        wheel_remainder = 0;
+#endif
         if (value) {
             auto status = value->subscribe(*this, subscription);
             if (status == ErrorCode::SUCCESS) {
@@ -120,12 +131,24 @@ namespace view_ferry {
             return ErrorCode::INVALID_ARGUMENT;
         }
         if (current == index) {
+            const auto previous = first_visible;
+            keep_selection_visible(host.size.height);
+            if (first_visible != previous) {
+                refresh_native();
+            }
             return ErrorCode::SUCCESS;
         }
-        current = index;
+        set_selection(index);
         keep_selection_visible(host.size.height);
         refresh_native();
         return publish_state();
+    }
+
+    void ListView::Impl::set_selection(std::size_t index) noexcept {
+        if (current != index) {
+            current = index;
+            ++selection_generation;
+        }
     }
 
     ErrorCode ListView::Impl::selected(ModelItem& result) const noexcept {
@@ -159,15 +182,25 @@ namespace view_ferry {
 #endif
     }
 
+    std::size_t ListView::Impl::page_rows(int height) const noexcept {
+        return static_cast<std::size_t>(std::max(1, height / row_height()));
+    }
+
+    std::size_t ListView::Impl::last_first_row(int height) const noexcept {
+        const auto visible = page_rows(height);
+        return items.size() > visible ? items.size() - visible : 0;
+    }
+
+    void ListView::Impl::clamp_first_row(int height) noexcept {
+        first_visible = std::min(first_visible, last_first_row(height));
+    }
+
     void ListView::Impl::keep_selection_visible(int height) noexcept {
-        if (first_visible >= items.size()) {
-            first_visible = 0;
-        }
+        clamp_first_row(height);
         if (current == ListView::NO_SELECTION) {
             return;
         }
-        const auto visible =
-            static_cast<std::size_t>(std::max(1, height / row_height()));
+        const auto visible = page_rows(height);
         if (current < first_visible) {
             first_visible = current;
         } else if (current - first_visible >= visible) {
@@ -196,8 +229,36 @@ namespace view_ferry {
         bool flag = false;
         std::size_t index = 0;
         ModelRevision revision = 0;
+        bool notify_after_dispatch = false;
+        std::size_t changed_index = 0;
+
+        ErrorCode run() noexcept {
+            const auto status =
+                control_detail::Backend::run(&state.host, *this);
+            if (notify_after_dispatch) {
+                state.list().on_selection_changed(changed_index);
+            }
+            return status;
+        }
 
         ErrorCode apply() noexcept override {
+            const auto previous = state.selection_generation;
+            const auto status = perform();
+            if (previous != state.selection_generation) {
+#ifdef _WIN32
+                if (state.host.owner) {
+                    state.list().on_selection_changed(state.current);
+                    return status;
+                }
+#endif
+                // Detached requests hold the backend mutex during apply().
+                notify_after_dispatch = true;
+                changed_index = state.current;
+            }
+            return status;
+        }
+
+        ErrorCode perform() noexcept {
             switch (kind) {
                 case Kind::SET_MODEL:
                     return state.set_model(model);
@@ -254,6 +315,15 @@ namespace view_ferry {
         }
     }
 
+    ErrorCode ListView::on_measure(int width,
+                                   ControlSize& result) const noexcept {
+        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        // A previous stretch allocation must not become the minimum height
+        // when a wide task list is stacked into a narrow scrolling column.
+        result = {std::min(width, 240), 4 * impl_->row_height()};
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ListView::on_create() noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
@@ -265,15 +335,22 @@ namespace view_ferry {
 #endif
     }
     ErrorCode ListView::on_observation_attached() noexcept {
-        return impl_ ? impl_->reload(false, true) : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::SelectionChange change(*impl_);
+        return impl_->reload(false, true);
     }
     void ListView::on_destroy() noexcept {
 #ifdef _WIN32
         if (impl_) {
             impl_->detach_notifications();
+            impl_->wheel_remainder = 0;
         }
 #endif
     }
+
+    void ListView::on_selection_changed(std::size_t) noexcept {}
 
     ErrorCode ListView::set_model(ItemModel* model) noexcept {
         if (!impl_) {
@@ -281,14 +358,14 @@ namespace view_ferry {
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::SET_MODEL);
         request.model = model;
-        return control_detail::Backend::run(&impl_->host, request);
+        return request.run();
     }
     ErrorCode ListView::has_model(bool& result) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::HAS_MODEL);
-        const auto status = control_detail::Backend::run(&impl_->host, request);
+        const auto status = request.run();
         if (status == ErrorCode::SUCCESS) {
             result = request.flag;
         }
@@ -299,14 +376,14 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::REFRESH);
-        return control_detail::Backend::run(&impl_->host, request);
+        return request.run();
     }
     ErrorCode ListView::item_count(std::size_t& result) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::COUNT);
-        const auto status = control_detail::Backend::run(&impl_->host, request);
+        const auto status = request.run();
         if (status == ErrorCode::SUCCESS) {
             result = request.index;
         }
@@ -317,7 +394,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::REVISION);
-        const auto status = control_detail::Backend::run(&impl_->host, request);
+        const auto status = request.run();
         if (status == ErrorCode::SUCCESS) {
             result = request.revision;
         }
@@ -329,14 +406,14 @@ namespace view_ferry {
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::SELECT);
         request.index = index;
-        return control_detail::Backend::run(&impl_->host, request);
+        return request.run();
     }
     ErrorCode ListView::current_index(std::size_t& result) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::INDEX);
-        const auto status = control_detail::Backend::run(&impl_->host, request);
+        const auto status = request.run();
         if (status == ErrorCode::SUCCESS) {
             result = request.index;
         }
@@ -348,13 +425,16 @@ namespace view_ferry {
         }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::ITEM);
         request.item = &result;
-        return control_detail::Backend::run(&impl_->host, request);
+        return request.run();
     }
 
     void ListView::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
-        if (!impl_ || !impl_->host.accepts_input() ||
-            impl_->reload(false) != ErrorCode::SUCCESS) {
+        if (!impl_ || !impl_->host.accepts_input()) {
+            return;
+        }
+        Impl::SelectionChange change(*impl_);
+        if (impl_->reload(false) != ErrorCode::SUCCESS) {
             return;
         }
         const auto count = impl_->items.size();
@@ -389,19 +469,77 @@ namespace view_ferry {
 #ifdef _WIN32
         if (!impl_ || event.button != MouseButton::LEFT ||
             !impl_->host.accepts_input() ||
+            !impl_->host.contains(event.position)) {
+            return;
+        }
+        SetFocus(impl_->host.window);
+        Impl::SelectionChange change(*impl_);
+        if (!impl_->host.accepts_input() ||
             !impl_->host.contains(event.position) ||
             impl_->reload(false) != ErrorCode::SUCCESS) {
             return;
         }
-        SetFocus(impl_->host.window);
-        const auto index =
-            impl_->first_visible +
+        impl_->clamp_first_row(impl_->host.size.height);
+        const auto row =
             static_cast<std::size_t>(event.position.y / impl_->row_height());
-        if (index < impl_->items.size()) {
-            (void)impl_->set_index(index);
+        if (row < impl_->items.size() - impl_->first_visible) {
+            (void)impl_->set_index(impl_->first_visible + row);
         }
 #else
         (void)event;
+#endif
+    }
+
+    bool ListView::on_mouse_wheel(int delta) noexcept {
+#ifdef _WIN32
+        if (!impl_ || delta == 0) {
+            return false;
+        }
+        auto& state = *impl_;
+        const auto height = state.host.size.height;
+        state.clamp_first_row(height);
+        const auto last = state.last_first_row(height);
+        if ((delta > 0 && state.first_visible == 0) ||
+            (delta < 0 && state.first_visible == last)) {
+            state.wheel_remainder = 0;
+            return false;
+        }
+
+        UINT lines = 3;
+        (void)SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+        if (lines == 0) {
+            state.wheel_remainder = 0;
+            return false;
+        }
+        const auto accumulated =
+            static_cast<std::int64_t>(state.wheel_remainder) + delta;
+        const auto notches = accumulated / WHEEL_DELTA;
+        state.wheel_remainder = static_cast<int>(accumulated % WHEEL_DELTA);
+        if (notches == 0) {
+            return true;
+        }
+        const auto step = lines == WHEEL_PAGESCROLL
+                              ? state.page_rows(height)
+                              : static_cast<std::size_t>(lines);
+        const auto amount =
+            step * static_cast<std::uint64_t>(notches > 0 ? notches : -notches);
+        if (notches > 0) {
+            const auto moved =
+                std::min<std::uint64_t>(amount, state.first_visible);
+            state.first_visible -= static_cast<std::size_t>(moved);
+        } else {
+            const auto moved =
+                std::min<std::uint64_t>(amount, last - state.first_visible);
+            state.first_visible += static_cast<std::size_t>(moved);
+        }
+        if (state.first_visible == 0 || state.first_visible == last) {
+            state.wheel_remainder = 0;
+        }
+        state.refresh_native();
+        return true;
+#else
+        (void)delta;
+        return false;
 #endif
     }
 }  // namespace view_ferry
