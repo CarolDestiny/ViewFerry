@@ -55,7 +55,8 @@ integration, acceptance, and the final branch update.
 - [x] R2 dirty-region clipping, target resize avoidance, resource caching and DPI
 - [x] R3 control semantics, model snapshots, binding, target recovery and presentation comparison
 - [x] R4 measured layout, responsive examples, scrolling and window themes
-- [ ] R5 simulated download manager, starting with the task queue and list
+- [x] R5 [simulated download manager](../../examples/docs/settings_download_demo.md), task scheduling and window reopening
+- [ ] R6 CMake installation, exported targets and independent consumers
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
 and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
@@ -324,6 +325,7 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R5 starts with the application-owned queue and task list. Keep jobs alive across
-window lifetimes and reconnect views through public models. The gallery remains
-the control and layout regression fixture.
+R6 starts with CMake install and exported targets. Use `find_package` in
+a clean external project and verify C++11 and C++17 consumers, the Gallery
+and the download manager against the installed library. Include bilingual
+quick starts and check available Windows toolchains.

@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[设置与下载示例](../../examples/docs/zh/settings_download_demo.md)。下一阶段按照[控件库计划](../plans/control_library.md)及[执行计划](../plans/control_library_execution.md)继续构建通用桌面控件库。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。下一阶段将按[控件库计划](../plans/zh/control_library.md)及[执行计划](../plans/zh/control_library_execution.md)完善安装与发布。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 

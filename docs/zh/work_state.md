@@ -8,11 +8,21 @@
 
 ## 当前工作单元
 
-- **工作单元** — R4 响应式布局与窗口主题
+- **工作单元** — R5 模拟下载管理器
 - **分支** — `feature/continuous-development`
-- **基准提交** — `8f9d933 Exercise R3 in the gallery and settings demo and record acceptance`
-- **状态** — Windows 验收完成。Debug 和 Release 各通过 87/87。
+- **基准提交** — `e17597b Make the gallery and simulated downloads responsive and record R4 acceptance`
+- **状态** — Windows 验收完成。Debug 和 Release 各通过 90/90。
 - **维护者** — ViewFerry 维护者
+
+## R5 验收
+
+实现提交为 `065dbe5`（列表）、`d8ac746`（滚动重绘）和 `bd8ac08`（下载管理器与测试）。
+
+- [模拟下载管理器](../../examples/docs/zh/settings_download_demo.md) 沿用 `view_ferry_settings_download_demo` 目标。[任务调度](../../examples/download_manager/queue.cpp)、[新建表单](../../examples/download_manager/add_dialog.cpp)和[窗口展示](../../examples/download_manager/manager.cpp)均在应用层实现。一个工作线程同时推进最多四个模拟任务，无需调用控件。管理器根据快照更新变化的行和绑定的进度。活动日志保留最近 64 条，任务和模型历史在内存中可持续增长，退出时释放。
+- 管理器、小窗和新建表单各自拥有 UI 线程。主窗口销毁时，更新请求可能先于子控件销毁通知返回失败。应用会核对窗口状态再决定是否报错。[隐藏窗口测试](../../examples/download_manager/smoke.cpp)覆盖六轮更新与关窗并发、表单未关闭时销毁主窗口，以及重开窗口后恢复进度。[队列测试](../../examples/download_manager/queue_test.cpp)覆盖优先级、并发上限、取消、重试、停止与重启，以及四线程并发提交 128 个任务。
+- [ListView](../../source/list_view/docs/zh/README.md) 支持选择变化回调和模型更新期间的滚轮浏览。按四行测量首选高度，避免窗口缩窄后沿用上次拉伸的高度。`source/control/src/control_geometry.cpp` 在移动有子窗口的容器时禁止复制旧像素。[滚动像素测试](../../source/scroll_view/test/scroll_repaint.cpp)检查嵌套页脚滚动前后的像素，测试窗口需保持可见且无遮挡。
+- 已运行 `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug` 及对应 Release 命令。两种配置各通过 15 项专项测试和 90 项完整测试。GCC 16.2 使用 `-pedantic-errors` 对全部 34 个公共头文件分别做 C++11 和 C++17 独立检查。另用 `cmake --preset debug -B build/r5-std -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_TESTING=OFF` 和 `cmake --build build/r5-std` 构建严格 C++11 的库和示例，管理器与 Gallery 均通过 `--smoke`。
+- 实窗验证新建、暂停、失败、重试、日志、优先级、切换主题、窄窗滚动和并发更新期间关窗重开。改用稳定时钟的固定时间点调度后，Release 执行 `view_ferry_download_queue_test.exe --cadence` 测得 100 次队列更新的平均间隔为 16.17 毫秒。此前使用相对等待时，本地探针测得 31.45 毫秒。以上仅代表模拟任务更新间隔。本轮未验证屏幕实际帧率、真实下载、跨进程持久化、Linux 或其他工具链。
 
 ## R4 验收
 
@@ -628,7 +638,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R5 模拟下载管理器。先由应用层管理任务、限制并发并通过模型展示任务列表。验收多个任务在窗口关闭后继续运行，以及重开窗口时重新绑定最新状态。
+R6 发布工程。先实现 CMake 安装与目标导出，再从干净工程用 `find_package` 验证安装结果，检查 Gallery、下载管理器、C++11 与 C++17 消费者和双语快速入门。
 
 ## 工作单元流程
 

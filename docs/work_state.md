@@ -8,11 +8,54 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R4 responsive layout and window themes
+- **Work unit** — R5 simulated download manager
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `8f9d933 Exercise R3 in the gallery and settings demo and record acceptance`
-- **Status** — Accepted on Windows. Debug and Release each pass 87/87.
+- **Base commit** — `e17597b Make the gallery and simulated downloads responsive and record R4 acceptance`
+- **Status** — Accepted on Windows. Debug and Release each pass 90/90.
 - **Owner** — ViewFerry maintainers
+
+## R5 acceptance
+
+Implementation commits are `065dbe5` for ListView, `d8ac746` for repainting
+and `bd8ac08` for the manager and its tests.
+
+- [Download manager](../examples/docs/settings_download_demo.md) keeps the
+  existing `view_ferry_settings_download_demo` target. The application owns
+  [scheduling](../examples/download_manager/queue.cpp), the
+  [new task form](../examples/download_manager/add_dialog.cpp) and the
+  [views](../examples/download_manager/manager.cpp). A single worker advances
+  up to four simulated tasks. It never calls a control. The manager publishes
+  changed rows and bound progress from snapshots. The activity log retains
+  64 events. Tasks and model histories are in memory and can grow until exit.
+- The manager, compact window and form have separate UI lifetimes. A rejected
+  update during parent destruction can precede child destruction notifications.
+  The application checks window state before treating it as an error. The
+  [smoke test](../examples/download_manager/smoke.cpp) includes six concurrent
+  close cycles, owner shutdown with a form open and progress across windows.
+  The [queue test](../examples/download_manager/queue_test.cpp) covers priority,
+  limits, cancellation, retries, stop and restart, and 128 concurrent submissions
+  from four threads.
+- [ListView](../source/list_view/docs/README.md) now supports selection
+  callbacks and wheel navigation during model updates. Measuring four rows
+  prevents the last stretch allocation from forcing empty space after reflow.
+  When moving containers, `source/control/src/control_geometry.cpp` suppresses
+  Win32 pixel copying for windows with descendants. The [pixel regression](../source/scroll_view/test/scroll_repaint.cpp)
+  checks a nested footer while scrolling on an unobstructed desktop.
+- Ran `cmake --preset debug`, `cmake --build --preset debug`,
+  `ctest --preset debug` and the corresponding Release commands. Each preset
+  passed 15 focused tests and the full 90 tests. GCC 16.2 checked all 34
+  public headers independently in C++11 and C++17 with `-pedantic-errors`.
+  The library and examples also built with
+  `cmake --preset debug -B build/r5-std -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_EXTENSIONS=OFF -DBUILD_TESTING=OFF`
+  and `cmake --build build/r5-std`. Both the manager and Gallery passed
+  `--smoke` in that build.
+- Manually tested new tasks, pause, failure, retry, the activity log, priority,
+  themes, narrow scrolling and closing and reopening during concurrent updates.
+  In Release, `view_ferry_download_queue_test.exe --cadence` averaged 16.17 ms
+  over 100 queue updates using steady clock deadlines. A local relative-wait
+  probe had averaged 31.45 ms. This measures simulation timing only.
+  Real transfers, persistent sessions, display FPS, Linux and other toolchains
+  were outside this check.
 
 ## R4 acceptance
 
@@ -899,9 +942,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R5 simulated download manager. Start with application-owned tasks, a bounded
-queue and a model-backed task list. Verify that multiple jobs continue when
-a window closes and that a reopened window can rebind to their current state.
+R6 release engineering. Start with CMake installation, target exports and
+a clean `find_package` consumer. Check the installed Gallery and manager,
+C++11 and C++17 consumers and bilingual setup instructions.
 
 ## Work unit protocol
 
