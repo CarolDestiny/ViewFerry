@@ -24,6 +24,8 @@ public:
     ErrorCode is_progress_visible(bool& visible) const noexcept;
 
 protected:
+    ErrorCode on_measure(int available_width,
+                         ControlSize& result) const noexcept override;
     bool on_tab_stop() const noexcept override { return false; }
     const char* on_observation_type() const noexcept override {
         return "status_bar";

@@ -23,7 +23,8 @@ foreach(level IN ITEMS ${oldest} 17)
     target_link_libraries(${client} PRIVATE vf_probe ViewFerry::control
         ViewFerry::main_windows ViewFerry::model ViewFerry::progress_bar
         ViewFerry::binding ViewFerry::combo_box ViewFerry::radio_button
-        ViewFerry::menu ViewFerry::dialog ViewFerry::list_view)
+        ViewFerry::menu ViewFerry::dialog ViewFerry::list_view
+        ViewFerry::panel ViewFerry::scroll_view ViewFerry::label)
     add_test(NAME toolchain.cpp${level} COMMAND ${client})
     set_tests_properties(toolchain.cpp${level} PROPERTIES TIMEOUT 15)
 endforeach()

@@ -14,12 +14,14 @@ namespace view_ferry {
                                  ID2D1HwndRenderTarget& target,
                                  const RECT& client) noexcept {
         auto& state = *static_cast<Label&>(control).impl_;
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
-        if (state.value.empty() || client.right <= 4 || client.bottom <= 4) {
+        const int inset = state.host.theme.spacing;
+        if (state.value.empty() || client.right <= 2 * inset ||
+            client.bottom <= 4) {
             return ErrorCode::SUCCESS;
         }
         if (state.value.size() > INT_MAX) {
@@ -47,26 +49,39 @@ namespace view_ferry {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
+        const float font_size = state.font_size();
+        if (state.text_format_revision != state.host.theme_revision ||
+            state.text_format_size != font_size) {
+            state.text_format.Reset();
+        }
         if (!state.text_format) {
             if (FAILED(state.write_factory->CreateTextFormat(
-                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                    state.host.theme.font_family, nullptr,
+                    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL, font_size, L"",
+                    state.text_format.GetAddressOf()))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            state.text_format_revision = state.host.theme_revision;
+            state.text_format_size = font_size;
             state.text_format->SetParagraphAlignment(
                 DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        const auto brush_result =
-            state.host.solid_brush(D2D1::ColorF(0x1F2937), brush);
+        const auto& style = state.host.theme;
+        const auto text_color =
+            state.style == LabelStyle::MUTED ? style.muted : style.text;
+        const auto brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.enabled ? text_color : style.disabled_text),
+            brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
-        const auto bounds = D2D1::RectF(6.0f, 2.0f,
-                                        static_cast<float>(client.right - 6),
-                                        static_cast<float>(client.bottom - 2));
+        const auto bounds =
+            D2D1::RectF(static_cast<float>(inset), 2.0f,
+                        static_cast<float>(client.right - inset),
+                        static_cast<float>(client.bottom - 2));
         target.DrawText(text.get(), static_cast<UINT32>(count),
                         state.text_format.Get(),
                         bounds, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);

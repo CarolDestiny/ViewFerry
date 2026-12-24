@@ -13,11 +13,14 @@
 
 struct view_ferry::Label::Impl {
     struct TextRequest;
+    struct StyleRequest;
 
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;
     std::string value;
+    LabelStyle style = LabelStyle::BODY;
+    float font_size() const noexcept;
 
     void refresh() noexcept;
     ErrorCode publish_text() noexcept;
@@ -26,6 +29,8 @@ struct view_ferry::Label::Impl {
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
+    float text_format_size = 0.0f;
 #endif
 };
 

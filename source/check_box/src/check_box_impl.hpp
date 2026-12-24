@@ -36,6 +36,7 @@ struct view_ferry::CheckBox::Impl {
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
 #endif
 };
 

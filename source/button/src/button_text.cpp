@@ -43,6 +43,7 @@ namespace view_ferry {
                 }
                 state.label.swap(value);
                 state.refresh();
+                state.host.request_layout();
                 return state.publish_text();
             } else {
                 try {

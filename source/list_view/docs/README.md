@@ -38,3 +38,7 @@ with an empty key. Replacing the model clears selection.
 Click an enabled row to select it. Up and Down move through enabled rows and
 Home and End select the first or last enabled row. Keyboard navigation keeps
 the selection visible.
+
+The Win32 renderer sizes rows from the theme font and spacing. Pointer
+selection uses the same row height. Text that exceeds the available width is
+shown with an ellipsis, and the model keeps the full text.

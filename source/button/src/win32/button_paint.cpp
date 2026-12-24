@@ -3,6 +3,7 @@
 #include <dwrite.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <climits>
 #include <memory>
 #include <new>
@@ -15,53 +16,62 @@ namespace view_ferry {
                                   ID2D1HwndRenderTarget& target,
                                   const RECT& client) noexcept {
         auto& state = *static_cast<Button&>(control).impl_;
-        const bool enabled = state.host.enabled;
+        const auto& style = state.host.theme;
+        const bool enabled = state.host.accepts_input();
         const bool down = state.press == Press::MOUSE
                               ? state.hovered
                               : state.press != Press::NONE;
+        const int width = client.right - client.left;
+        const int height = client.bottom - client.top;
+        if (width <= 2 || height <= 2) {
+            return ErrorCode::SUCCESS;
+        }
         const auto bounds = D2D1::RoundedRect(
             D2D1::RectF(1.0f, 1.0f, static_cast<float>(client.right - 1),
                         static_cast<float>(client.bottom - 1)),
-            6.0f, 6.0f);
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+            style.radius, style.radius);
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
-        const auto background = enabled
-                                    ? (down            ? D2D1::ColorF(0xD7E7FF)
-                                       : state.hovered ? D2D1::ColorF(0xE8F1FF)
-                                                       : D2D1::ColorF(0xF5F7FA))
-                                    : D2D1::ColorF(0xF0F1F3);
-        const auto border = enabled ? (state.hovered ? D2D1::ColorF(0x3978D3)
-                                                     : D2D1::ColorF(0xB8C2D0))
-                                    : D2D1::ColorF(0xD0D4DA);
+        const auto background =
+            enabled
+                ? (down ? style.pressed
+                        : state.host.hover_color(style.surface, style.hover))
+                : style.disabled;
+        const auto border =
+            enabled ? state.host.hover_color(style.border, style.focus)
+                    : style.border;
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        auto brush_result = state.host.solid_brush(background, brush);
+        auto brush_result =
+            state.host.solid_brush(D2D1::ColorF(background), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
         target.FillRoundedRectangle(bounds, brush.Get());
         brush.Reset();
-        brush_result = state.host.solid_brush(border, brush);
+        brush_result = state.host.solid_brush(D2D1::ColorF(border), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
         target.DrawRoundedRectangle(bounds, brush.Get(), 1.0f);
         if (state.active() && client.right > 12 && client.bottom > 12) {
+            const auto radius = (std::max)(0.0f, style.radius - 2.0f);
             const auto focus = D2D1::RoundedRect(
                 D2D1::RectF(4.0f, 4.0f, static_cast<float>(client.right - 4),
                             static_cast<float>(client.bottom - 4)),
-                4.0f, 4.0f);
+                radius, radius);
             brush.Reset();
-            brush_result = state.host.solid_brush(
-                D2D1::ColorF(0x2B6CB0), brush);
+            brush_result =
+                state.host.solid_brush(D2D1::ColorF(style.focus), brush);
             if (brush_result != ErrorCode::SUCCESS) {
                 return brush_result;
             }
             target.DrawRoundedRectangle(focus, brush.Get(), 1.5f);
         }
-        if (state.label.empty() || client.right <= 12 || client.bottom <= 6) {
+        const auto inset = static_cast<float>(style.spacing);
+        if (state.label.empty() || width <= 2 * inset || height <= 2 * inset) {
             return ErrorCode::SUCCESS;
         }
         if (state.label.size() > INT_MAX) {
@@ -89,24 +99,28 @@ namespace view_ferry {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
+        if (state.text_format_revision != state.host.theme_revision) {
+            state.text_format.Reset();
+        }
         if (!state.text_format) {
             if (FAILED(state.write_factory->CreateTextFormat(
-                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    14.0f, L"", state.text_format.GetAddressOf()))) {
+                    state.host.theme.font_family, nullptr,
+                    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL, state.host.theme.font_size, L"",
+                    state.text_format.GetAddressOf()))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            state.text_format_revision = state.host.theme_revision;
             state.text_format->SetParagraphAlignment(
                 DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
-        const auto label = D2D1::RectF(
-            7.0f + (down ? 1.0f : 0.0f), 4.0f + (down ? 1.0f : 0.0f),
-            static_cast<float>(client.right - 7) + (down ? 1.0f : 0.0f),
-            static_cast<float>(client.bottom - 4) + (down ? 1.0f : 0.0f));
+        const auto label =
+            D2D1::RectF(inset, inset, width - inset, height - inset);
         brush.Reset();
         const auto text_color =
-            enabled ? D2D1::ColorF(0x1F2937) : D2D1::ColorF(0x9AA1AA);
+            enabled ? D2D1::ColorF(state.host.theme.text)
+                    : D2D1::ColorF(state.host.theme.disabled_text);
         brush_result = state.host.solid_brush(text_color, brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;

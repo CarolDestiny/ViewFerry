@@ -105,16 +105,15 @@ namespace view_ferry {
             !state.host.contains(event.position) || !state.host.begin_press()) {
             return;
         }
-        RECT client = {};
-        GetClientRect(state.host.window, &client);
         state.selecting =
             state.editable &&
-            event.position.x < client.right - Impl::DROPDOWN_WIDTH;
+            event.position.x < state.host.size.width - state.dropdown_width();
         state.pressed = !state.selecting;
         if (state.selecting) {
             state.set_caret(event.position,
                             (GetKeyState(VK_SHIFT) & 0x8000) != 0);
         }
+        state.refresh();
     }
 
     void ComboBox::on_mouse_move(const MouseEvent& event) noexcept {
@@ -131,15 +130,14 @@ namespace view_ferry {
         }
         const bool activate =
             state.pressed && state.host.contains(event.position);
-        RECT client = {};
-        GetClientRect(state.host.window, &client);
         const bool over_arrow =
-            event.position.x >= client.right - Impl::DROPDOWN_WIDTH;
+            event.position.x >= state.host.size.width - state.dropdown_width();
         if (state.selecting) {
             state.set_caret(event.position, true);
         }
         state.pressed = state.selecting = false;
         (void)state.host.release_pointer();
+        state.refresh();
         if (activate && (!state.editable || over_arrow)) {
             (void)state.open_popup();
         }
@@ -147,6 +145,7 @@ namespace view_ferry {
 
     void ComboBox::on_mouse_capture_lost() noexcept {
         impl_->pressed = impl_->selecting = false;
+        impl_->refresh();
     }
 
     void ComboBox::on_cancel_interaction() noexcept {
@@ -342,8 +341,7 @@ namespace view_ferry {
 
     void ComboBox::Impl::set_caret(ControlPosition point,
                                    bool extend) noexcept {
-        RECT client = {};
-        if (!GetClientRect(host.window, &client) || client.bottom <= 2) {
+        if (host.size.height <= 2) {
             return;
         }
         if (edit_text.empty()) {
@@ -357,15 +355,15 @@ namespace view_ferry {
         std::wstring text;
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
         if (to_wide(edit_text, text) != ErrorCode::SUCCESS ||
-            text_layout(text, static_cast<float>(client.bottom - 2), layout) !=
-                ErrorCode::SUCCESS) {
+            text_layout(text, static_cast<float>(host.size.height - 2),
+                        layout) != ErrorCode::SUCCESS) {
             return;
         }
         DWRITE_HIT_TEST_METRICS hit = {};
         BOOL trailing = FALSE;
         BOOL inside = FALSE;
         if (FAILED(layout->HitTestPoint(
-                static_cast<float>(point.x - TEXT_INSET) + horizontal_offset,
+                static_cast<float>(point.x - text_inset()) + horizontal_offset,
                 static_cast<float>(point.y - 1), &trailing, &inside, &hit))) {
             return;
         }

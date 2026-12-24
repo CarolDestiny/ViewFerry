@@ -20,7 +20,11 @@ struct view_ferry::Menu::Impl {
     struct ActivateRequest;
     enum class Press { NONE, POINTER, SPACE, ENTER };
 
-    static constexpr int ROW_HEIGHT = 30;
+    int row_height() const noexcept {
+        const int height =
+            static_cast<int>(host.theme.font_size * 1.5f) + host.theme.spacing;
+        return height < 30 ? 30 : height;
+    }
     static constexpr std::size_t NO_ITEM = static_cast<std::size_t>(-1);
 
     explicit Impl(Menu& owner, control_detail::Backend& host) noexcept
@@ -48,6 +52,7 @@ struct view_ferry::Menu::Impl {
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
 #endif
 };
 

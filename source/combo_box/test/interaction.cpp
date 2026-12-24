@@ -130,13 +130,11 @@ int main() {
     const auto thread = GetWindowThreadProcessId(child.value, nullptr);
     const auto popup = wait_for_popup(thread);
     VF_CHECK(popup != nullptr);
-    RECT popup_rect = {};
-    VF_CHECK(GetWindowRect(popup, &popup_rect));
-    const auto popup_height = popup_rect.bottom - popup_rect.top;
-    const auto second_item_y = popup_height / 2;
-    SetCursorPos(popup_rect.left + 10, popup_rect.top + second_item_y);
-    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    // Post keyboard messages to the owner queue that TrackPopupMenuEx pumps.
+    // This lets the test select a popup row without moving the desktop cursor.
+    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
+    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
+    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_RETURN, 1));
 
     std::size_t index = ComboBox::NO_SELECTION;
     for (int attempt = 0; attempt < 100; ++attempt) {

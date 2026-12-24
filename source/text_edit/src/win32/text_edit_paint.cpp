@@ -7,6 +7,7 @@
 #include <climits>
 #include <memory>
 #include <new>
+#include <vector>
 
 #include "../text_edit_impl.hpp"
 
@@ -39,12 +40,61 @@ namespace view_ferry {
         }
     }  // namespace
 
+    ErrorCode TextEdit::Impl::text_layout(
+        const std::string& presented, float height,
+        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept {
+        if (presented.size() > INT_MAX) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        const int length = static_cast<int>(presented.size());
+        std::unique_ptr<wchar_t[]> text;
+        int count = 0;
+        if (length != 0) {
+            text.reset(new (std::nothrow) wchar_t[length]);
+            if (!text) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                        presented.data(), length, text.get(),
+                                        length);
+            if (!count) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+        }
+        if (!write_factory &&
+            FAILED(DWriteCreateFactory(
+                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                reinterpret_cast<IUnknown**>(write_factory.GetAddressOf())))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        if (text_format_revision != host.theme_revision) {
+            text_format.Reset();
+        }
+        if (!text_format) {
+            if (FAILED(write_factory->CreateTextFormat(
+                    host.theme.font_family, nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    host.theme.font_size, L"", text_format.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            text_format_revision = host.theme_revision;
+        }
+        const auto result = write_factory->CreateTextLayout(
+            count != 0 ? text.get() : L"", static_cast<UINT32>(count),
+            text_format.Get(), 1000000.0f, height, layout.GetAddressOf());
+        return SUCCEEDED(result) ? ErrorCode::SUCCESS
+                                 : ErrorCode::WINDOW_OPERATION_FAILED;
+    }
+
     ErrorCode TextEdit::Impl::paint(Control& control,
                                     ID2D1HwndRenderTarget& target,
                                     const RECT& client) noexcept {
         auto& state = *static_cast<TextEdit&>(control).impl_;
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
@@ -52,29 +102,34 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
 
+        const auto& style = state.host.theme;
+        const bool enabled = state.host.accepts_input();
+        const bool focused = enabled && GetFocus() == state.host.window;
         const auto bounds = D2D1::RoundedRect(
             D2D1::RectF(1.0f, 1.0f, static_cast<float>(client.right - 1),
                         static_cast<float>(client.bottom - 1)),
-            5.0f, 5.0f);
+            style.radius, style.radius);
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        auto brush_result =
-            state.host.solid_brush(D2D1::ColorF(0xFFFFFF), brush);
+        auto brush_result = state.host.solid_brush(
+            D2D1::ColorF(enabled ? style.surface : style.disabled), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
         target.FillRoundedRectangle(bounds, brush.Get());
         brush.Reset();
-        const bool focused =
-            state.host.window && GetFocus() == state.host.window;
         const auto border =
-            focused ? D2D1::ColorF(0x3978D3) : D2D1::ColorF(0xB8C2D0);
-        brush_result = state.host.solid_brush(border, brush);
+            focused
+                ? style.focus
+                : (enabled ? state.host.hover_color(style.border, style.focus)
+                           : style.border);
+        brush_result = state.host.solid_brush(D2D1::ColorF(border), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
         target.DrawRoundedRectangle(bounds, brush.Get(), focused ? 1.5f : 1.0f);
 
-        if (client.right <= 12 || client.bottom <= 8) {
+        const int inset = state.horizontal_inset();
+        if (client.right <= 2 * inset || client.bottom <= 2 * VERTICAL_INSET) {
             return ErrorCode::SUCCESS;
         }
         std::string display_value;
@@ -96,58 +151,16 @@ namespace view_ferry {
             composition_caret =
                 state.selection_start + code_point_count(state.composition);
         }
-        if (presented->size() > INT_MAX) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        const int length = static_cast<int>(presented->size());
-        std::unique_ptr<wchar_t[]> text;
-        int count = 0;
-        if (length > 0) {
-            text.reset(new (std::nothrow)
-                           wchar_t[static_cast<std::size_t>(length) + 1]);
-            if (!text) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
-            count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-                                        presented->data(), length, text.get(),
-                                        length);
-            if (!count) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            text[count] = L'\0';
-        }
-        if (!state.write_factory) {
-            const auto result = DWriteCreateFactory(
-                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                reinterpret_cast<IUnknown**>(
-                    state.write_factory.GetAddressOf()));
-            if (FAILED(result)) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-        }
-        if (!state.text_format) {
-            if (FAILED(state.write_factory->CreateTextFormat(
-                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    14.0f, L"", state.text_format.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            state.text_format->SetParagraphAlignment(
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            state.text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        }
-        const auto text_bounds =
-            D2D1::RectF(10.0f, 3.0f, static_cast<float>(client.right - 10),
-                        static_cast<float>(client.bottom - 3));
+        const auto text_bounds = D2D1::RectF(
+            static_cast<float>(inset), static_cast<float>(VERTICAL_INSET),
+            static_cast<float>(client.right - inset),
+            static_cast<float>(client.bottom - VERTICAL_INSET));
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
-        if (count > 0 || focused) {
-            if (FAILED(state.write_factory->CreateTextLayout(
-                    count > 0 ? text.get() : L"", static_cast<UINT32>(count),
-                    state.text_format.Get(), 1000000.0f,
-                    text_bounds.bottom - text_bounds.top,
-                    layout.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
+        if (!presented->empty() || focused) {
+            const auto result = state.text_layout(
+                *presented, text_bounds.bottom - text_bounds.top, layout);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
             }
         }
         float horizontal_offset = 0.0f;
@@ -191,38 +204,47 @@ namespace view_ferry {
             if (start_utf16 < 0 || end_utf16 < start_utf16) {
                 return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
-            DWRITE_HIT_TEST_METRICS metrics = {};
+            const auto start = static_cast<UINT32>(start_utf16);
+            const auto length = static_cast<UINT32>(end_utf16 - start_utf16);
             UINT actual = 0;
-            if (FAILED(layout->HitTestTextRange(
-                    static_cast<UINT32>(start_utf16),
-                    static_cast<UINT32>(end_utf16 - start_utf16), 0.0f, 0.0f,
-                    &metrics, 1, &actual)) ||
-                actual == 0) {
+            (void)layout->HitTestTextRange(start, length, draw_bounds.left,
+                                           draw_bounds.top, nullptr, 0,
+                                           &actual);
+            if (actual == 0) {
                 return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
             }
             brush.Reset();
-            brush_result = state.host.solid_brush(
-                D2D1::ColorF(0xCFE3FF), brush);
+            brush_result =
+                state.host.solid_brush(D2D1::ColorF(style.selection), brush);
             if (brush_result != ErrorCode::SUCCESS) {
                 return draw_failure(brush_result);
             }
-            const auto selection = D2D1::RectF(
-                draw_bounds.left + metrics.left, draw_bounds.top + metrics.top,
-                draw_bounds.left + metrics.left + metrics.width,
-                draw_bounds.top + metrics.top + metrics.height);
-            target.FillRectangle(selection, brush.Get());
+            try {
+                std::vector<DWRITE_HIT_TEST_METRICS> parts(actual);
+                if (FAILED(layout->HitTestTextRange(
+                        start, length, draw_bounds.left, draw_bounds.top,
+                        parts.data(), actual, &actual))) {
+                    return draw_failure(ErrorCode::WINDOW_OPERATION_FAILED);
+                }
+                for (UINT index = 0; index < actual; ++index) {
+                    const auto& part = parts[index];
+                    target.FillRectangle(
+                        D2D1::RectF(part.left, part.top, part.left + part.width,
+                                    part.top + part.height),
+                        brush.Get());
+                }
+            } catch (...) {
+                return draw_failure(ErrorCode::OUT_OF_MEMORY);
+            }
         }
         brush.Reset();
         brush_result = state.host.solid_brush(
-            D2D1::ColorF(0x1F2937), brush);
+            D2D1::ColorF(enabled ? style.text : style.disabled_text), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return draw_failure(brush_result);
         }
-        if (count > 0) {
-            target.DrawText(text.get(), static_cast<UINT32>(count),
-                            state.text_format.Get(), draw_bounds, brush.Get(),
-                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
-        }
+        target.DrawTextLayout(D2D1::Point2F(draw_bounds.left, draw_bounds.top),
+                              layout.Get(), brush.Get());
         if (focused) {
             float caret_x = draw_bounds.left;
             const auto caret =
@@ -230,7 +252,7 @@ namespace view_ferry {
                     ? composition_caret
                     : (state.selection_reversed ? state.selection_start
                                                 : state.selection_end);
-            if (count > 0) {
+            if (!presented->empty()) {
                 const auto caret_byte = byte_offset(*presented, caret);
                 const int caret_utf16 = MultiByteToWideChar(
                     CP_UTF8, MB_ERR_INVALID_CHARS, presented->data(),
@@ -252,7 +274,7 @@ namespace view_ferry {
                                  (std::min)(caret_x, text_bounds.right - 1.0f));
             brush.Reset();
             brush_result = state.host.solid_brush(
-                D2D1::ColorF(0x3978D3), brush);
+                D2D1::ColorF(state.host.theme.focus), brush);
             if (brush_result != ErrorCode::SUCCESS) {
                 return draw_failure(brush_result);
             }

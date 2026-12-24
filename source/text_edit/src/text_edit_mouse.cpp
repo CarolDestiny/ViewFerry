@@ -6,8 +6,6 @@
 
 #include <algorithm>
 #include <climits>
-#include <memory>
-#include <new>
 
 #include "text_edit_impl.hpp"
 
@@ -49,57 +47,6 @@ namespace view_ferry {
             return code_point;
         }
     }  // namespace
-
-    bool TextEdit::Impl::ensure_text_layout(
-        Impl& state,
-        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept {
-        if (state.value.size() > INT_MAX) {
-            return false;
-        }
-        std::unique_ptr<wchar_t[]> text;
-        const int length = static_cast<int>(state.value.size());
-        int count = 0;
-        if (length > 0) {
-            text.reset(new (std::nothrow)
-                           wchar_t[static_cast<std::size_t>(length) + 1]);
-            if (!text) {
-                return false;
-            }
-            count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-                                        state.value.data(), length, text.get(),
-                                        length);
-            if (!count) {
-                return false;
-            }
-            text[count] = L'\0';
-        }
-        if (!state.write_factory) {
-            if (FAILED(DWriteCreateFactory(
-                    DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                    reinterpret_cast<IUnknown**>(
-                        state.write_factory.GetAddressOf())))) {
-                return false;
-            }
-        }
-        if (!state.text_format) {
-            if (FAILED(state.write_factory->CreateTextFormat(
-                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    14.0f, L"", state.text_format.GetAddressOf()))) {
-                return false;
-            }
-            state.text_format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-            state.text_format->SetParagraphAlignment(
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            state.text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        }
-        const float width = 1000000.0f;
-        const float height =
-            (std::max)(1.0f, static_cast<float>(state.host.size.height - 6));
-        return SUCCEEDED(state.write_factory->CreateTextLayout(
-            count > 0 ? text.get() : L"", static_cast<UINT32>(count),
-            state.text_format.Get(), width, height, layout.GetAddressOf()));
-    }
 
     bool TextEdit::Impl::update_horizontal_offset(
         Impl& state, const std::string& value, std::size_t caret,
@@ -143,13 +90,17 @@ namespace view_ferry {
     bool TextEdit::Impl::point_to_code_point(Impl& state, ControlPosition point,
                                              std::size_t& result) noexcept {
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
-        if (!ensure_text_layout(state, layout)) {
+        const auto height =
+            static_cast<float>(state.host.size.height - 2 * VERTICAL_INSET);
+        if (height <= 0.0f || state.text_layout(state.value, height, layout) !=
+                                  ErrorCode::SUCCESS) {
             return false;
         }
         const auto caret = state.selection_reversed ? state.selection_start
                                                     : state.selection_end;
         const float viewport_width =
-            (std::max)(1.0f, static_cast<float>(state.host.size.width - 20));
+            (std::max)(1.0f, static_cast<float>(state.host.size.width -
+                                                2 * state.horizontal_inset()));
         if (!update_horizontal_offset(state, state.value, caret, *layout.Get(),
                                       viewport_width)) {
             return false;
@@ -158,10 +109,11 @@ namespace view_ferry {
         DWRITE_HIT_TEST_METRICS metrics = {};
         BOOL inside = FALSE;
         const auto hit = layout->HitTestPoint(
-            (std::max)(0.0f, static_cast<float>(point.x - 10) +
-                                 state.horizontal_offset),
-            (std::max)(0.0f, static_cast<float>(point.y - 3)), &trailing,
-            &inside, &metrics);
+            (std::max)(0.0f,
+                       static_cast<float>(point.x - state.horizontal_inset()) +
+                           state.horizontal_offset),
+            (std::max)(0.0f, static_cast<float>(point.y - VERTICAL_INSET)),
+            &trailing, &inside, &metrics);
         if (FAILED(hit)) {
             return false;
         }
@@ -190,13 +142,17 @@ namespace view_ferry {
             state.selection_reversed = false;
         }
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
-        if (ensure_text_layout(state, layout)) {
+        const auto height =
+            static_cast<float>(state.host.size.height - 2 * VERTICAL_INSET);
+        if (height > 0.0f && state.text_layout(state.value, height, layout) ==
+                                 ErrorCode::SUCCESS) {
             const auto active_caret = state.selection_reversed
                                           ? state.selection_start
                                           : state.selection_end;
             const float viewport_width =
                 (std::max)(1.0f,
-                           static_cast<float>(state.host.size.width - 20));
+                           static_cast<float>(state.host.size.width -
+                                              2 * state.horizontal_inset()));
             update_horizontal_offset(state, state.value, active_caret,
                                      *layout.Get(), viewport_width);
         }

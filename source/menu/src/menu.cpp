@@ -5,7 +5,6 @@
 #include "menu_impl.hpp"
 
 namespace view_ferry {
-    constexpr int Menu::Impl::ROW_HEIGHT;
     constexpr std::size_t Menu::Impl::NO_ITEM;
 
     namespace {
@@ -244,7 +243,7 @@ namespace view_ferry {
 #ifdef _WIN32
     std::size_t Menu::Impl::row_at(ControlPosition position) const noexcept {
         return host.contains(position)
-                   ? static_cast<std::size_t>(position.y / ROW_HEIGHT)
+                   ? static_cast<std::size_t>(position.y / row_height())
                    : NO_ITEM;
     }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <new>
 
 #include "check_box_impl.hpp"
@@ -53,6 +54,7 @@ namespace view_ferry {
             }
             state.label.swap(value);
             state.refresh();
+            state.host.request_layout();
             return state.publish_text();
         }
     };
@@ -81,11 +83,26 @@ namespace view_ferry {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
+            host->animate_on_hover = true;
 #endif
         }
     }
 
     CheckBox::~CheckBox() noexcept { delete impl_; }
+
+    ErrorCode CheckBox::on_measure(int available_width,
+                                   ControlSize& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto status =
+            impl_->host.measure_text(impl_->label, available_width,
+                                     20 + impl_->host.theme.spacing, 4, result);
+        if (status == ErrorCode::SUCCESS) {
+            result.height = (std::max)(result.height, 22);
+        }
+        return status;
+    }
 
     ErrorCode CheckBox::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;

@@ -4,12 +4,16 @@
 #include <view_ferry/control.hpp>
 #include <view_ferry/control_binding.hpp>
 #include <view_ferry/dialog.hpp>
+#include <view_ferry/label.hpp>
 #include <view_ferry/list_view.hpp>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/menu.hpp>
 #include <view_ferry/model.hpp>
+#include <view_ferry/panel.hpp>
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/radio_button.hpp>
+#include <view_ferry/scroll_view.hpp>
+#include <view_ferry/theme.hpp>
 #include <view_ferry/value_model.hpp>
 
 #include "probe.hpp"
@@ -41,7 +45,24 @@ int main() {
     IntegerBindingTarget<ProgressBar> target(progress);
     ValueBinding binding;
     unsigned int amount = 0;
-    return ProbeWindowsDependencies() &&
+    Label heading;
+    Panel page;
+    ScrollView viewport;
+    PanelFlowLayout flow;
+    flow.mode = PanelLayoutMode::COLUMN;
+    flow.padding = {8, 8, 8, 8};
+    ControlSize measured = {};
+    return ProbeWindowsDependencies() && valid_theme(dark_theme()) &&
+                   heading.set_style(LabelStyle::TITLE) == ErrorCode::SUCCESS &&
+                   heading.set_text("Tasks") == ErrorCode::SUCCESS &&
+                   page.set_flow_layout(flow) == ErrorCode::SUCCESS &&
+                   page.add_child(heading) == ErrorCode::SUCCESS &&
+                   page.measure(300, measured) == ErrorCode::SUCCESS &&
+                   measured.height > 16 &&
+                   viewport.set_auto_size(true) == ErrorCode::SUCCESS &&
+                   viewport.set_vertical_scrollbar(true) ==
+                       ErrorCode::SUCCESS &&
+                   viewport.set_content(page) == ErrorCode::SUCCESS &&
                    binding.bind(model, target) == ErrorCode::SUCCESS &&
                    progress.value(amount) == ErrorCode::SUCCESS && amount == 25
                ? 0

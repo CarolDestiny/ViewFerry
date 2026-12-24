@@ -27,6 +27,8 @@ public:
     ErrorCode text(std::string& result) const noexcept;
 
 protected:
+    ErrorCode on_measure(int available_width,
+                         ControlSize& result) const noexcept override;
     // Called on the owner UI thread after the press has ended.
     virtual void on_click(const ButtonClickEvent& event) noexcept;
     const char* on_observation_type() const noexcept override {

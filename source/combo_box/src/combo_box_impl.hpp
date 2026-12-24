@@ -37,8 +37,11 @@ struct view_ferry::ComboBox::Impl {
     void reset_editor() noexcept;
 
 #ifdef _WIN32
-    static constexpr int TEXT_INSET = 7;
-    static constexpr int DROPDOWN_WIDTH = 24;
+    int text_inset() const noexcept { return host.theme.spacing; }
+    int dropdown_width() const noexcept {
+        const auto width = 3 * host.theme.spacing;
+        return width < 24 ? 24 : width;
+    }
     bool pressed = false;
     bool selecting = false;
     bool popup_open = false;
@@ -64,6 +67,7 @@ struct view_ferry::ComboBox::Impl {
                              std::wstring& result) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
 #endif
 };
 

@@ -26,7 +26,11 @@ struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
     std::vector<ModelItem> items;
     std::size_t current = ListView::NO_SELECTION;
     ModelRevision revision = 0;
-    static constexpr int ROW_HEIGHT = 28;
+    int row_height() const noexcept {
+        const int height =
+            static_cast<int>(host.theme.font_size * 1.4f) + host.theme.spacing;
+        return height < 28 ? 28 : height;
+    }
     std::size_t first_visible = 0;
 
     ErrorCode set_model(ItemModel* value) noexcept;
@@ -44,6 +48,7 @@ struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
 #endif
 
 private:

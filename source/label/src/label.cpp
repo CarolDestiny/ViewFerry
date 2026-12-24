@@ -53,9 +53,42 @@ namespace view_ferry {
             }
             state.value.swap(value);
             state.refresh();
+            state.host.request_layout();
             return state.publish_text();
         }
     };
+
+    struct Label::Impl::StyleRequest final : control_detail::ExtensionRequest {
+        explicit StyleRequest(Impl& state) noexcept : state(state) {}
+
+        Impl& state;
+        LabelStyle value = LabelStyle::BODY;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                value = state.style;
+                return ErrorCode::SUCCESS;
+            }
+            if (value != state.style) {
+                state.style = value;
+                state.refresh();
+                state.host.request_layout();
+            }
+            return ErrorCode::SUCCESS;
+        }
+    };
+
+    float Label::Impl::font_size() const noexcept {
+        const float base = host.theme.font_size;
+        if (style == LabelStyle::TITLE) {
+            return base * 1.5f;
+        }
+        if (style == LabelStyle::HEADING) {
+            return base * 1.2f;
+        }
+        return base;
+    }
 
     Label::Label() noexcept : impl_(nullptr) {
         auto* host = control_detail::Backend::get(*this);
@@ -68,6 +101,17 @@ namespace view_ferry {
     }
 
     Label::~Label() noexcept { delete impl_; }
+
+    ErrorCode Label::on_measure(int available_width,
+                                ControlSize& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto status = impl_->host.measure_text(
+            impl_->value, available_width, 2 * impl_->host.theme.spacing, 4,
+            result, impl_->font_size());
+        return status;
+    }
 
     ErrorCode Label::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
@@ -99,6 +143,32 @@ namespace view_ferry {
         const auto status = control_detail::Backend::run(&impl_->host, request);
         if (status == ErrorCode::SUCCESS) {
             result.swap(request.value);
+        }
+        return status;
+    }
+
+    ErrorCode Label::set_style(LabelStyle style) noexcept {
+        if (style != LabelStyle::BODY && style != LabelStyle::TITLE &&
+            style != LabelStyle::HEADING && style != LabelStyle::MUTED) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::StyleRequest request(*impl_);
+        request.write = true;
+        request.value = style;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode Label::style(LabelStyle& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::StyleRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value;
         }
         return status;
     }

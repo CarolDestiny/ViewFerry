@@ -2,6 +2,10 @@
 
 #include <windows.h>
 
+#include <climits>
+#include <memory>
+#include <new>
+
 #include "../status_bar_impl.hpp"
 
 namespace view_ferry {
@@ -11,14 +15,15 @@ namespace view_ferry {
         auto& state = *static_cast<StatusBar&>(control).impl_;
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
         if (width <= 4 || height <= 4) return ErrorCode::SUCCESS;
 
-        if (!state.value.empty()) {
+        const int pad = state.host.theme.spacing;
+        if (!state.value.empty() && width > 2 * pad && height > 8) {
             if (!state.write_factory) {
                 const auto result = DWriteCreateFactory(
                     DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
@@ -26,38 +31,50 @@ namespace view_ferry {
                         state.write_factory.GetAddressOf()));
                 if (FAILED(result)) return ErrorCode::WINDOW_OPERATION_FAILED;
             }
+            if (state.text_format_revision != state.host.theme_revision) {
+                state.text_format.Reset();
+            }
             if (!state.text_format) {
                 if (FAILED(state.write_factory->CreateTextFormat(
-                        L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                        12.0f, L"", state.text_format.GetAddressOf()))) {
+                        state.host.theme.font_family, nullptr,
+                        DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                        DWRITE_FONT_STRETCH_NORMAL, state.host.theme.font_size,
+                        L"", state.text_format.GetAddressOf()))) {
                     return ErrorCode::WINDOW_OPERATION_FAILED;
                 }
+                state.text_format_revision = state.host.theme_revision;
                 state.text_format->SetParagraphAlignment(
                     DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
             }
+            if (state.value.size() > INT_MAX) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
             const int length = static_cast<int>(state.value.size());
-            std::wstring wide(static_cast<std::size_t>(length) + 1, L'\0');
-            const int count = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, state.value.data(), length,
-                &wide[0], length);
+            std::unique_ptr<wchar_t[]> wide(new (std::nothrow) wchar_t[length]);
+            if (!wide) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                                  state.value.data(), length,
+                                                  wide.get(), length);
             if (!count) return ErrorCode::WINDOW_OPERATION_FAILED;
             Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
             auto brush_result = state.host.solid_brush(
-                D2D1::ColorF(0x374151), brush);
+                D2D1::ColorF(state.host.theme.muted), brush);
             if (brush_result != ErrorCode::SUCCESS) {
                 return brush_result;
             }
-            target.DrawText(wide.data(), static_cast<UINT32>(count),
-                            state.text_format.Get(), D2D1::RectF(8.0f, 2.0f,
-                            static_cast<float>(width - 8),
-                            static_cast<float>(height - 2)), brush.Get(),
-                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            target.DrawText(wide.get(), static_cast<UINT32>(count),
+                            state.text_format.Get(),
+                            D2D1::RectF(static_cast<float>(pad), 2.0f,
+                                        static_cast<float>(width - pad),
+                                        static_cast<float>(height - 6)),
+                            brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         if (state.progress_visible && height >= 5) {
             Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
             auto brush_result = state.host.solid_brush(
-                D2D1::ColorF(0x3B82F6), brush);
+                D2D1::ColorF(state.host.theme.accent), brush);
             if (brush_result != ErrorCode::SUCCESS) {
                 return brush_result;
             }

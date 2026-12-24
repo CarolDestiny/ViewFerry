@@ -9,8 +9,8 @@ namespace view_ferry {
                                      ID2D1HwndRenderTarget& target,
                                      const RECT& client) noexcept {
         auto& state = *static_cast<Separator&>(control).impl_;
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
@@ -20,8 +20,8 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        const auto brush_result =
-            state.host.solid_brush(D2D1::ColorF(0xD1D5DB), brush);
+        const auto brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.theme.border), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }

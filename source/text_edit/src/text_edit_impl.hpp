@@ -45,9 +45,11 @@ struct view_ferry::TextEdit::Impl {
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
-    static bool ensure_text_layout(
-        Impl& state,
+    ErrorCode text_layout(
+        const std::string& presented, float height,
         Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
+    int horizontal_inset() const noexcept { return host.theme.spacing; }
+    static constexpr int VERTICAL_INSET = 3;
     static bool point_to_code_point(Impl& state, ControlPosition point,
                                     std::size_t& result) noexcept;
     static bool update_horizontal_offset(Impl& state, const std::string& value,
@@ -58,6 +60,7 @@ struct view_ferry::TextEdit::Impl {
                                       ControlPosition point) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+    std::uint64_t text_format_revision = 0;
 #endif
 };
 

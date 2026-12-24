@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <new>
 
 #include "button_impl.hpp"
@@ -11,11 +12,26 @@ namespace view_ferry {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
+            host->animate_on_hover = true;
 #endif
         }
     }
 
     Button::~Button() noexcept { delete impl_; }
+
+    ErrorCode Button::on_measure(int available_width,
+                                 ControlSize& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto status = impl_->host.measure_text(
+            impl_->label, available_width, 2 * impl_->host.theme.spacing,
+            2 * impl_->host.theme.spacing, result);
+        if (status == ErrorCode::SUCCESS) {
+            result.height = (std::max)(result.height, 32);
+        }
+        return status;
+    }
 
     ErrorCode Button::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;

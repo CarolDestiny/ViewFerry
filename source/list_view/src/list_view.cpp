@@ -167,7 +167,7 @@ namespace view_ferry {
             return;
         }
         const auto visible =
-            static_cast<std::size_t>(std::max(1, height / ROW_HEIGHT));
+            static_cast<std::size_t>(std::max(1, height / row_height()));
         if (current < first_visible) {
             first_visible = current;
         } else if (current - first_visible >= visible) {
@@ -396,7 +396,7 @@ namespace view_ferry {
         SetFocus(impl_->host.window);
         const auto index =
             impl_->first_visible +
-            static_cast<std::size_t>(event.position.y / Impl::ROW_HEIGHT);
+            static_cast<std::size_t>(event.position.y / impl_->row_height());
         if (index < impl_->items.size()) {
             (void)impl_->set_index(index);
         }

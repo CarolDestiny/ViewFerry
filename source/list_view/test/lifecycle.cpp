@@ -120,6 +120,15 @@ int main() {
     VF_CHECK(list.current_index(index) == ErrorCode::SUCCESS && index == 3);
     SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(9, 5));
     VF_CHECK(list.current_index(index) == ErrorCode::SUCCESS && index == 0);
+    auto theme = dark_theme();
+    theme.font_size = 24.0f;
+    VF_CHECK(window.set_theme(theme) == ErrorCode::SUCCESS);
+    // At the default 28-unit row height, y=34 would select the second item.
+    SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(9, 34));
+    VF_CHECK(list.current_index(index) == ErrorCode::SUCCESS && index == 0);
+    SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(9, 48));
+    VF_CHECK(list.current_index(index) == ErrorCode::SUCCESS && index == 1);
+    VF_CHECK(list.set_current_index(0) == ErrorCode::SUCCESS);
     VF_CHECK(list.disable() == ErrorCode::SUCCESS);
     SendMessageW(child, WM_KEYDOWN, VK_END, 0);
     SendMessageW(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(9, 90));

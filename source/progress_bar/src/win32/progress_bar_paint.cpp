@@ -18,12 +18,12 @@ namespace view_ferry {
         // Rounded geometry does not cover the corner pixels. Clear the full
         // render target first so an invalidated frame cannot retain the
         // native window's background in those pixels.
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
-        const auto background = D2D1::ColorF(0xE7EBF0);
+        const auto background = D2D1::ColorF(state.host.theme.track);
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
         auto brush_result = state.host.solid_brush(background, brush);
         if (brush_result != ErrorCode::SUCCESS) {
@@ -44,18 +44,21 @@ namespace view_ferry {
         const int inset = 3;
         const int inner_width = width - inset * 2;
         const int inner_height = height - inset * 2;
-        const auto numerator = static_cast<unsigned long long>(inner_width) *
-                               static_cast<unsigned long long>(
-                                   state.current - state.minimum);
+        const auto numerator =
+            static_cast<unsigned long long>(inner_width) *
+            static_cast<unsigned long long>(
+                static_cast<long long>(state.current) - state.minimum);
         const auto denominator = static_cast<unsigned long long>(
-            state.maximum - state.minimum);
+            static_cast<long long>(state.maximum) - state.minimum);
         const auto fill_width = static_cast<int>(numerator / denominator);
         if (fill_width <= 0) {
             return ErrorCode::SUCCESS;
         }
         brush.Reset();
         brush_result = state.host.solid_brush(
-            D2D1::ColorF(0x3B82F6), brush);
+            D2D1::ColorF(state.host.enabled ? state.host.theme.accent
+                                            : state.host.theme.disabled_text),
+            brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }

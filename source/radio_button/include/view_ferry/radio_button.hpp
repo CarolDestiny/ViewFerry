@@ -23,6 +23,8 @@ public:
     ErrorCode group(std::string& result) const noexcept;
 
 protected:
+    ErrorCode on_measure(int available_width,
+                         ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {
         return "radio_button";
     }

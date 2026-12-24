@@ -103,6 +103,7 @@ namespace view_ferry {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
+            host->animate_on_hover = true;
 #endif
         }
     }
@@ -204,10 +205,17 @@ namespace view_ferry {
         int coordinate = direction == SliderOrientation::HORIZONTAL
                              ? point.x
                              : host.size.height - point.y;
-        coordinate = std::max(0, std::min(coordinate, extent));
+        const int inset = track_inset(extent);
+        const int travel = extent - 2 * inset;
+        if (travel <= 0) {
+            return ErrorCode::SUCCESS;
+        }
+        coordinate = (std::max)(0, (std::min)(coordinate - inset, travel));
         const long long value =
             static_cast<long long>(minimum) +
-            (static_cast<long long>(maximum) - minimum) * coordinate / extent;
+            ((static_cast<long long>(maximum) - minimum) * coordinate +
+             travel / 2) /
+                travel;
         ValueRequest request(*this);
         request.value = static_cast<int>(value);
         request.write = true;

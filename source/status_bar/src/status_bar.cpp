@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <new>
 
 #include "status_bar_impl.hpp"
@@ -35,6 +36,7 @@ namespace view_ferry {
             }
             state.value.swap(value);
             state.refresh();
+            state.host.request_layout();
             return state.publish_state();
         }
     };
@@ -89,6 +91,20 @@ namespace view_ferry {
     }
 
     StatusBar::~StatusBar() noexcept { delete impl_; }
+
+    ErrorCode StatusBar::on_measure(int available_width,
+                                    ControlSize& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto status =
+            impl_->host.measure_text(impl_->value, available_width,
+                                     2 * impl_->host.theme.spacing, 8, result);
+        if (status == ErrorCode::SUCCESS) {
+            result.height = (std::max)(result.height, 24);
+        }
+        return status;
+    }
 
     ErrorCode StatusBar::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;

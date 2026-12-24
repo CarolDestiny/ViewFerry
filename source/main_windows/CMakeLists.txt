@@ -34,6 +34,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_main_windows_header_test PRIVATE ViewFerry::main_windows)
 
     if(WIN32)
+        add_executable(vf_responsive_test test/responsive.cpp)
+        target_link_libraries(vf_responsive_test PRIVATE ViewFerry::main_windows
+            ViewFerry::button ViewFerry::label ViewFerry::scroll_view ViewFerry::panel)
+        add_test(NAME main_windows.responsive COMMAND vf_responsive_test)
+        set_tests_properties(main_windows.responsive PROPERTIES TIMEOUT 30)
         add_executable(vf_main_windows_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_main_windows_lifecycle_test PRIVATE ViewFerry::main_windows)
         add_test(NAME main_windows.lifecycle COMMAND vf_main_windows_lifecycle_test)

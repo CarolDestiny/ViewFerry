@@ -12,6 +12,10 @@
 #endif
 
 struct view_ferry::Slider::Impl {
+    static constexpr int THUMB_RADIUS = 7;
+    static int track_inset(int extent) noexcept {
+        return extent > 2 * THUMB_RADIUS ? THUMB_RADIUS : extent / 2;
+    }
     struct RangeRequest;
     struct StepRequest;
     struct ValueRequest;

@@ -29,6 +29,7 @@ namespace view_ferry {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
+            host->animate_on_hover = true;
 #endif
         }
     }

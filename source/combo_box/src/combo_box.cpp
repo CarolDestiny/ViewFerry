@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <new>
 
 #include "combo_box_impl.hpp"
@@ -170,12 +171,28 @@ namespace view_ferry {
 #ifdef _WIN32
             if (impl_) {
                 host->native_paint = &Impl::paint;
+                host->animate_on_hover = true;
             }
 #endif
         }
     }
 
     ComboBox::~ComboBox() noexcept { delete impl_; }
+
+    ErrorCode ComboBox::on_measure(int available_width,
+                                   ControlSize& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto status = impl_->host.measure_text(
+            {}, available_width, 2 * impl_->host.theme.spacing + 24,
+            2 * impl_->host.theme.spacing, result);
+        if (status == ErrorCode::SUCCESS) {
+            result.height = (std::max)(result.height, 30);
+            result.width = (std::min)(available_width, 160);
+        }
+        return status;
+    }
 
     ErrorCode ComboBox::on_create() noexcept {
         return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
