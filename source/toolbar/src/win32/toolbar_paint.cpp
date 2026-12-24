@@ -14,14 +14,14 @@ namespace view_ferry {
         if (width <= 0 || height <= 0) {
             return ErrorCode::SUCCESS;
         }
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(state.host.theme.background));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        auto brush_result =
-            state.host.solid_brush(D2D1::ColorF(0xF3F4F6), brush);
+        auto brush_result = state.host.solid_brush(
+            D2D1::ColorF(state.host.theme.surface), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
@@ -31,7 +31,7 @@ namespace view_ferry {
                              brush.Get());
         brush.Reset();
         brush_result = state.host.solid_brush(
-            D2D1::ColorF(0xD1D5DB), brush);
+            D2D1::ColorF(state.host.theme.border), brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }

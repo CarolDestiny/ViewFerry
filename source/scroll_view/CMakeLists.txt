@@ -12,6 +12,12 @@ target_include_directories(view_ferry_scroll_view PUBLIC
 target_include_directories(view_ferry_scroll_view PRIVATE ../control/src)
 target_compile_features(view_ferry_scroll_view PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_scroll_view PUBLIC ViewFerry::control ViewFerry::layout)
+if(WIN32)
+    target_sources(view_ferry_scroll_view PRIVATE
+        src/win32/scroll_view_input.cpp
+        src/win32/scroll_view_scrollbar.cpp)
+    target_link_libraries(view_ferry_scroll_view PRIVATE gdi32)
+endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_scroll_view_header_test OBJECT test/public_header.cpp)
@@ -24,6 +30,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         target_link_libraries(vf_scroll_view_lifecycle_test PRIVATE
             ViewFerry::scroll_view ViewFerry::main_windows)
         add_test(NAME scroll_view.lifecycle COMMAND vf_scroll_view_lifecycle_test)
-        set_tests_properties(scroll_view.lifecycle PROPERTIES TIMEOUT 10)
+        add_executable(vf_scroll_view_responsive_test test/responsive.cpp)
+        target_link_libraries(vf_scroll_view_responsive_test PRIVATE
+            ViewFerry::scroll_view ViewFerry::main_windows)
+        add_test(NAME scroll_view.responsive COMMAND vf_scroll_view_responsive_test)
+        add_executable(vf_scroll_view_scrollbar_test test/scrollbar.cpp)
+        target_link_libraries(vf_scroll_view_scrollbar_test PRIVATE
+            ViewFerry::scroll_view ViewFerry::main_windows gdi32)
+        add_test(NAME scroll_view.scrollbar COMMAND vf_scroll_view_scrollbar_test)
+        set_tests_properties(scroll_view.lifecycle scroll_view.responsive
+            scroll_view.scrollbar
+            PROPERTIES TIMEOUT 10)
     endif()
 endif()

@@ -121,6 +121,38 @@ int main() {
     std::string title;
     VF_CHECK(tabs.set_title(first, "\xff") == ErrorCode::INVALID_ARGUMENT);
     VF_CHECK(tabs.title(first, title) == ok && title == "Renamed");
+
+    ControlSize page_size = {};
+    ControlPosition page_position = {};
+    VF_CHECK(tabs.set_size({122, 100}) == ok);
+    VF_CHECK(first.size(page_size) == ok && page_size.width == 122 &&
+             page_size.height == 70);
+    VF_CHECK(second.size(page_size) == ok && page_size.width == 122 &&
+             page_size.height == 70);
+
+    auto theme = light_theme();
+    theme.font_size = 30.0f;
+    theme.spacing = 10;
+    VF_CHECK(window.set_theme(theme) == ok);
+    VF_CHECK(second.position(page_position) == ok && page_position.x == 0 &&
+             page_position.y == 55);
+    VF_CHECK(first.size(page_size) == ok && page_size.height == 45);
+    SendMessageW(tabs.native, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(94, 48));
+    SendMessageW(tabs.native, WM_LBUTTONUP, 0, MAKELPARAM(94, 48));
+    VF_CHECK(tabs.current_index(selected) == ok && selected == 1);
+    const auto root = GetAncestor(tabs.native, GA_ROOT);
+    RECT suggested = {};
+    VF_CHECK(root && GetWindowRect(root, &suggested));
+    SendMessageW(root, WM_DPICHANGED, MAKEWPARAM(144, 144),
+                 reinterpret_cast<LPARAM>(&suggested));
+    VF_CHECK(second.position(page_position) == ok && page_position.y == 55);
+    SendMessageW(tabs.native, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(20, 48));
+    SendMessageW(tabs.native, WM_LBUTTONUP, 0, MAKELPARAM(20, 48));
+    VF_CHECK(tabs.current_index(selected) == ok && selected == 0);
+    VF_CHECK(tabs.set_size({94, 18}) == ok);
+    VF_CHECK(second.position(page_position) == ok && page_position.y == 18);
+    VF_CHECK(second.size(page_size) == ok && page_size.width == 94 &&
+             page_size.height == 1);
     VF_CHECK(tabs.remove_page(first) == ErrorCode::SUCCESS);
     VF_CHECK(tabs.remove_page(second) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(tabs) == ErrorCode::SUCCESS);

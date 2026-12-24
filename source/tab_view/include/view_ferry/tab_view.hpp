@@ -5,7 +5,6 @@
 
 #include <cstddef>
 #include <string>
-
 #include <view_ferry/control.hpp>
 
 namespace view_ferry {
@@ -39,6 +38,7 @@ private:
     Impl* impl_;
 
     ErrorCode on_create() noexcept override;
+    ErrorCode on_layout() noexcept override;
     void on_mouse_down(const MouseEvent& event) noexcept override;
     void on_mouse_up(const MouseEvent& event) noexcept override;
     void on_mouse_capture_lost() noexcept override;

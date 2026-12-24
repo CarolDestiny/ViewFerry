@@ -1,49 +1,66 @@
-# ScrollView contract notes
+# ScrollView contract
+
+**English** · [简体中文](zh/contract.md)
 
 ## Content lifetime
 
-The view stores a borrowed `Control&`. A content control can belong to one
-parent at a time. `set_content()` rejects a second content while one is still
-registered. `clear_content()` completes on the owning window thread and only
-then releases the borrowed registration. The view destructor requires the
-content to have been cleared or detached by the owning window lifecycle.
+A view borrows one `Control` at a time. Repeating a registration for the same
+control succeeds. Registering the view itself returns `INVALID_ARGUMENT`.
+Attempting to register a different control while content is registered
+returns `INVALID_STATE`. Call `clear_content()` before replacing it. Follow the
+[window's detachment order](../../main_windows/docs/README.md#detach) and
+detach any descendants of the content before clearing it. Detaching the view
+releases the content registration. Registration before attachment defers
+application of the content geometry until attachment.
 
-## Geometry
+## Geometry and errors
 
-`viewport_size()` reports the current client size of the view. A content size
-must have non-negative dimensions. The effective range for each axis is
+`set_content_size(const ControlSize&)` selects manual sizing. Negative
+dimensions return `INVALID_ARGUMENT` and leave the extent unchanged.
+`set_auto_size(bool)` enables or disables measurement. Automatic sizing
+runs on attachment and reflow, as well as when adding content or enabling
+automatic sizing while attached. Failed measurement returns the control's
+error when the operation returns a result. Disabling measurement retains the
+last calculated extent. Queries leave their output arguments unchanged on
+failure.
 
-```text
-maximum_offset = max(content_extent - viewport_extent, 0)
-```
+The content origin is the negative of the effective scroll offset.
+Each axis clamps the offset to the interval from zero to the extent minus the
+viewport size, or to zero when the content fits. The view also clamps the
+stored offset after its viewport or content size changes.
 
-`set_scroll_offset()` stores the clamped result and moves the content to
-`(-offset_x, -offset_y)`. Repeating a request with the same clamped value does
-not publish a duplicate state change.
+## Input and observation
 
-## Threading and stale requests
+The built-in vertical scrollbar starts disabled. When enabled, the view
+reserves up to 12 client units on its right edge and keeps the content
+viewport at least one unit wide. The reserved strip remains stable when
+content starts or stops overflowing. `viewport_size()` and automatic content
+measurement use the width excluding the strip. Horizontal offsets remain
+available through the existing API.
 
-All public calls may originate on any application thread. Attached operations
-use the existing synchronous owner-thread queue. A content registration has a
-generation. `clear_content()`, replacement after a clear, and window shutdown
-advance the generation, so queued geometry work from the old registration
-returns `INVALID_STATE` and cannot update a replacement content control.
+On Windows, the themed track and thumb appear when content overflows
+vertically and the strip has space for it. Drag the thumb to scroll or click
+the track to move one viewport height. Hiding or disabling the view,
+losing mouse capture, or removing the need for the thumb ends a drag.
+The scrollbar is part of built-in ScrollView drawing. Enabling it on a
+derived ScrollView returns `INVALID_STATE`, so custom painting keeps its
+own drawing path for the entire attachment.
 
-## Focus and observation
+Small wheel deltas accumulate into a full notch. ScrollView follows the
+Windows wheel setting for lines or pages. A vertical wheel event can reach
+another ScrollView when the inner view cannot scroll further in that direction.
+Focusing a descendant reveals its visible region in nested viewports. Scrolling
+does not transfer focus.
 
-The view does not take focus for ordinary scrolling. The focused descendant
-remains focused while its window stays attached. A detached or destroyed child
-cannot receive later focus or geometry requests. State publication uses the
-logical properties `content_width`, `content_height`, `offset_x`, `offset_y`,
-and `has_content`.
+The observation host exposes the logical properties `content_width`,
+`content_height`, `offset_x`, `offset_y`, and `has_content`.
 
-## Required tests
+## Threading
 
-- detached content size and offset clamping
-- viewport smaller and larger than content
-- replacing content only after clear
-- content position equals the negated clamped offset
-- stale geometry request rejected after clear
-- parent close clears the content registration
-- focused descendant remains focused after scrolling
-- public header compiles under C++11 and C++17
+All public calls are synchronous and may originate on any application
+thread. Attached operations run on the owning UI thread. Detached operations
+store the registration and size under the view's lock. The control attachment
+checks cancel requests when its window closes or the view detaches. Reentrant
+writes during a content or layout update return `INVALID_STATE`. A scroll
+request queued for an active ScrollView uses the content it has when the
+request is executed.

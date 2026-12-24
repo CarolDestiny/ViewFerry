@@ -31,6 +31,7 @@ protected:
         return "toolbar";
     }
     ErrorCode on_observation_attached() noexcept override;
+    ErrorCode on_layout() noexcept override;
     void on_destroy() noexcept override;
 
 private:

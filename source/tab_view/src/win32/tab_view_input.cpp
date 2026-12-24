@@ -6,7 +6,7 @@ namespace view_ferry {
     std::size_t TabView::Impl::header_at(
         ControlPosition position) const noexcept {
         RECT bounds = {};
-        if (pages.empty() || position.y >= HEADER_HEIGHT ||
+        if (pages.empty() || position.y >= header_height() ||
             !GetClientRect(host.window, &bounds) ||
             !PtInRect(&bounds, {position.x, position.y})) {
             return NO_SELECTION;

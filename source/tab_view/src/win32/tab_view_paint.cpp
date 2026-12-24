@@ -8,7 +8,7 @@
 
 namespace view_ferry {
     ErrorCode TabView::Impl::prepare_text_format() noexcept {
-        if (text_format) {
+        if (text_format && text_format_revision == host.theme_revision) {
             return ErrorCode::SUCCESS;
         }
         if (!write_factory &&
@@ -19,9 +19,9 @@ namespace view_ferry {
         }
         Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
         if (FAILED(write_factory->CreateTextFormat(
-                L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f,
-                L"", format.GetAddressOf())) ||
+                host.theme.font_family, nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                host.theme.font_size, L"", format.GetAddressOf())) ||
             FAILED(format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)) ||
             FAILED(format->SetParagraphAlignment(
                 DWRITE_PARAGRAPH_ALIGNMENT_CENTER)) ||
@@ -36,17 +36,21 @@ namespace view_ferry {
             FAILED(format->SetTrimming(&trimming, ellipsis.Get()))) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
+        for (auto& page : pages) {
+            page.title_layout.Reset();
+        }
         text_format = std::move(format);
+        text_format_revision = host.theme_revision;
         return ErrorCode::SUCCESS;
     }
 
     ErrorCode TabView::Impl::prepare_title_layout(Page& page, float width,
                                                   float height) noexcept {
+        const auto prepared = prepare_text_format();
+        if (prepared != ErrorCode::SUCCESS) {
+            return prepared;
+        }
         if (!page.title_layout) {
-            const auto prepared = prepare_text_format();
-            if (prepared != ErrorCode::SUCCESS) {
-                return prepared;
-            }
             const auto created = write_factory->CreateTextLayout(
                 page.native_title.data(),
                 static_cast<UINT32>(page.native_title.size()),
@@ -70,20 +74,20 @@ namespace view_ferry {
         using Microsoft::WRL::ComPtr;
         auto& state = *static_cast<TabView&>(control).impl_;
         auto result = state.host.fill_background(
-            client, D2D1::ColorF(D2D1::ColorF::White));
+            client, D2D1::ColorF(state.host.theme.background));
         if (result != ErrorCode::SUCCESS) {
             return result;
         }
         const auto width = static_cast<float>(client.right - client.left);
         const auto height = static_cast<float>(
-            (std::min)(HEADER_HEIGHT,
+            (std::min)(state.header_height(),
                        static_cast<int>(client.bottom - client.top)));
         if (width <= 0.0f || height <= 0.0f) {
             return ErrorCode::SUCCESS;
         }
         result = state.host.fill_background(
             {0, 0, client.right - client.left, static_cast<LONG>(height)},
-            D2D1::ColorF(0xF1F5F9));
+            D2D1::ColorF(state.host.theme.surface));
         if (result != ErrorCode::SUCCESS || state.pages.empty()) {
             return result;
         }
@@ -93,11 +97,14 @@ namespace view_ferry {
         ComPtr<ID2D1SolidColorBrush> text;
         ComPtr<ID2D1SolidColorBrush> active;
         for (const auto& color :
-             {std::make_pair(enabled ? 0x2563EBu : 0x9CA3AFu,
+             {std::make_pair(enabled ? state.host.theme.accent
+                                     : state.host.theme.disabled_text,
                              std::addressof(accent)),
-              std::make_pair(enabled ? 0x1F2937u : 0x9CA3AFu,
+              std::make_pair(enabled ? state.host.theme.text
+                                     : state.host.theme.disabled_text,
                              std::addressof(text)),
-              std::make_pair(0xDBEAFEu, std::addressof(active))}) {
+              std::make_pair(state.host.theme.selection,
+                             std::addressof(active))}) {
             result = state.host.solid_brush(D2D1::ColorF(color.first),
                                             *color.second);
             if (result != ErrorCode::SUCCESS) {
@@ -105,7 +112,7 @@ namespace view_ferry {
             }
         }
 
-        constexpr float padding = 7.0f;
+        const auto padding = static_cast<float>(state.host.theme.spacing);
         const auto tab_width = width / static_cast<float>(state.pages.size());
         for (std::size_t index = 0; index < state.pages.size(); ++index) {
             const auto left = tab_width * index;

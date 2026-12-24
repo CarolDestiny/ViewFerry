@@ -1,29 +1,57 @@
 # ScrollView
 
-`ViewFerry::ScrollView` presents one borrowed content control through a
-clipped viewport. The first public contract separates the viewport size,
-content extent, and scroll offset.
+**English** · [简体中文](zh/README.md)
+
+`view_ferry::ScrollView` shows one borrowed control through a clipped
+viewport. Link `ViewFerry::scroll_view` and include
+[`<view_ferry/scroll_view.hpp>`](../include/view_ferry/scroll_view.hpp).
+
+## API index
+
+| API | Behavior |
+| --- | --- |
+| `set_content`, `clear_content`, `has_content` | Register, detach, or query the single content control. |
+| `set_content_size` | Set an explicit nonnegative extent and switch to manual sizing. |
+| `set_auto_size` | Enable content measurement at the viewport width, or keep the last extent as a manual size. |
+| `set_vertical_scrollbar` | Enable the built-in vertical scrollbar and reserve its strip. |
+| `content_size`, `viewport_size` | Read the current scrollable extent or the viewport size. |
+| `set_scroll_offset`, `scroll_offset` | Set or read the clamped offset on both axes. |
+
+## Usage
+
+The application owns the content object and keeps it alive until
+`clear_content()` completes or the view detaches. The default sizing mode is
+manual. In automatic mode, the attached view measures its content at the
+current viewport width. The content fills the viewport and grows when its
+measurement is larger. Use a responsive container as content to reflow a
+long form when the window narrows.
+
+Win32 sends vertical wheel input from descendants up through their parents.
+A ScrollView passes scrolling onward when it reaches its limit. Keyboard
+focus entering a descendant adjusts the offset to show it. Ordinary scrolling
+leaves focus on its current control.
+
+Enable the optional Windows scrollbar with `set_vertical_scrollbar(true)`.
+Drag its thumb for continuous scrolling or click the track to move by one
+viewport height. The track and thumb use the current window theme.
+
+See [geometry, lifetime, and threading](contract.md) for details.
+
+## Example
 
 ```cpp
-view_ferry::ScrollView view;
-view.set_content_size({1200, 800});
-view.set_scroll_offset({240, 160});
-view.set_content(content);
+#include <view_ferry/panel.hpp>
+#include <view_ferry/scroll_view.hpp>
+
+view_ferry::ErrorCode configure_view(view_ferry::ScrollView& view,
+                                     view_ferry::Panel& content) noexcept {
+    const auto status = view.set_auto_size(true);
+    if (status != view_ferry::ErrorCode::SUCCESS) {
+        return status;
+    }
+    return view.set_content(content);
+}
 ```
 
-The content control remains owned by the application. `set_content()` does not
-transfer ownership. The application keeps the content object alive until
-`clear_content()` completes and the view no longer uses it.
-
-The offset is clamped independently on both axes. The maximum offset is the
-content extent minus the viewport extent, with zero used when content fits in
-the viewport. The content child is positioned at the negated clamped offset.
-
-The control publishes `content_width`, `content_height`, `offset_x`,
-`offset_y`, and `has_content` through the observation host after attachment and
-after a successful state change.
-
-The owning window thread performs content attachment, geometry changes, and
-detachment. A close or clear operation invalidates queued operations from the
-previous content generation. Scrolling changes geometry without changing the
-focused descendant, so focus remains on the same child when it stays attached.
+Populate the panel and give the view its viewport size through the outer
+layout. Attach the view to enable measurement, clipping, and scrolling.

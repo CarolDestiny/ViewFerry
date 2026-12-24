@@ -19,3 +19,7 @@ toolbar.add_item(save, constraints);
 
 `relayout()` reapplies each item's constraints. The observation type is
 `toolbar`, and `item_count` is published after attachment and item removal.
+
+Changes to toolbar size or window theme reapply item constraints.
+Use `layout_content()` to size a measured item or add a Panel to arrange a
+row of buttons.

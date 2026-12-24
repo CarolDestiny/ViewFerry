@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <new>
 #include <string>
+#include <typeinfo>
+#include <utility>
 
 #include "scroll_view_impl.hpp"
 
@@ -16,63 +18,174 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-
-        ErrorCode publish_bool(control_detail::Backend& host, const char* name,
-                               bool value) noexcept {
-            return host.publish_property(name, value ? "true" : "false");
-        }
     }  // namespace
 
+    struct ScrollView::Impl::Update {
+        explicit Update(Impl& state) noexcept : state(state) {
+            state.updating = true;
+        }
+
+        ~Update() noexcept {
+            state.updating = false;
+            if (state.layout_pending) {
+                state.layout_pending = false;
+                state.host.request_layout();
+            }
+        }
+
+        Impl& state;
+    };
+
     ControlSize ScrollView::Impl::viewport() const noexcept {
-        return host.size;
+        auto result = host.size;
+        if (vertical_scrollbar) {
+            result.width = std::max(1, result.width - 12);
+        }
+        return result;
     }
 
-    ControlPosition ScrollView::Impl::clamp(ControlPosition value) const noexcept {
+    bool ScrollView::Impl::attached() const noexcept {
+#ifdef _WIN32
+        return host.owner && host.ready && !host.destroying;
+#else
+        return false;
+#endif
+    }
+
+    ControlPosition ScrollView::Impl::limit(
+        ControlPosition value, const ControlSize& bounds) const noexcept {
         const auto view = viewport();
-        const int max_x = std::max(0, extent.width - std::max(0, view.width));
-        const int max_y = std::max(0, extent.height - std::max(0, view.height));
-        value.x = std::max(0, std::min(value.x, max_x));
-        value.y = std::max(0, std::min(value.y, max_y));
-        return value;
+        const int max_x = std::max(0, bounds.width - view.width);
+        const int max_y = std::max(0, bounds.height - view.height);
+        return {std::max(0, std::min(value.x, max_x)),
+                std::max(0, std::min(value.y, max_y))};
     }
 
-    ErrorCode ScrollView::Impl::apply_geometry() noexcept {
-        if (!content) {
+    ErrorCode ScrollView::Impl::apply_geometry(ControlSize bounds,
+                                               ControlPosition next) noexcept {
+        const auto position = limit(next, bounds);
+#ifdef _WIN32
+        if (content && attached()) {
+            const auto* child = control_detail::Backend::get(*content);
+            if (!child || child->parent != &host) {
+                return ErrorCode::INVALID_STATE;
+            }
+            // The public extent may be empty. Win32 controls use a nonempty
+            // size even when their logical content has no scrollable area.
+            const ControlSize child_size = {std::max(1, bounds.width),
+                                            std::max(1, bounds.height)};
+            if (child->size.width != child_size.width ||
+                child->size.height != child_size.height) {
+                const auto changed = content->set_size(child_size);
+                if (changed != ErrorCode::SUCCESS) {
+                    return changed;
+                }
+            }
+            if (child->position.x != -position.x ||
+                child->position.y != -position.y) {
+                const auto moved =
+                    content->set_position({-position.x, -position.y});
+                if (moved != ErrorCode::SUCCESS) {
+                    return moved;
+                }
+            }
+            const auto clipped =
+                clip_content(child->window, child_size, position);
+            if (clipped != ErrorCode::SUCCESS) {
+                return clipped;
+            }
+        }
+#endif
+        const bool changed = extent.width != bounds.width ||
+                             extent.height != bounds.height ||
+                             offset.x != position.x || offset.y != position.y;
+        extent = bounds;
+        offset = position;
+#ifdef _WIN32
+        if (vertical_scrollbar) {
+            VerticalBar bar = {};
+            if (!vertical_bar(bar)) {
+                cancel_bar(true);
+            }
+            if (changed) {
+                repaint_bar();
+            }
+        }
+#else
+        (void)changed;
+#endif
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ScrollView::Impl::resolve_extent(bool automatic,
+                                               ControlSize& result) noexcept {
+        result = extent;
+        if (!automatic || !attached()) {
             return ErrorCode::SUCCESS;
         }
-        const auto resized = content->set_size(extent);
-        if (resized != ErrorCode::SUCCESS) {
-            return resized;
+        const auto view = viewport();
+        result = view;
+        if (content) {
+            ControlSize preferred = {};
+            const auto measured = content->measure(view.width, preferred);
+            if (measured != ErrorCode::SUCCESS) {
+                return measured;
+            }
+            result.width = std::max(view.width, preferred.width);
+            result.height = std::max(view.height, preferred.height);
         }
-        return content->set_position({-offset.x, -offset.y});
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ScrollView::Impl::relayout(bool publish) noexcept {
+        const auto previous_size = extent;
+        const auto previous_offset = offset;
+        ControlSize bounds = {};
+        auto result = resolve_extent(auto_size, bounds);
+        if (result == ErrorCode::SUCCESS) {
+            result = apply_geometry(bounds, previous_offset);
+        }
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+        if (publish || extent.width != previous_size.width ||
+            extent.height != previous_size.height ||
+            offset.x != previous_offset.x || offset.y != previous_offset.y) {
+            return publish_state();
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode ScrollView::Impl::set_offset(ControlPosition value) noexcept {
+        if (updating) {
+            return ErrorCode::INVALID_STATE;
+        }
+        const auto next = clamp(value);
+        if (next.x == offset.x && next.y == offset.y) {
+            return ErrorCode::SUCCESS;
+        }
+        Update guard(*this);
+        const auto result = apply_geometry(extent, next);
+        return result == ErrorCode::SUCCESS ? publish_state() : result;
     }
 
     ErrorCode ScrollView::Impl::publish_state() noexcept {
-        const auto width = publish_number(host, "content_width", extent.width);
-        if (width != ErrorCode::SUCCESS) {
-            return width;
+        for (const auto& field :
+             {std::make_pair("content_width", extent.width),
+              std::make_pair("content_height", extent.height),
+              std::make_pair("offset_x", offset.x),
+              std::make_pair("offset_y", offset.y)}) {
+            const auto result = publish_number(host, field.first, field.second);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
         }
-        const auto height = publish_number(host, "content_height", extent.height);
-        if (height != ErrorCode::SUCCESS) {
-            return height;
+        try {
+            return host.publish_property("has_content",
+                                         content ? "true" : "false");
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
         }
-        const auto x = publish_number(host, "offset_x", offset.x);
-        if (x != ErrorCode::SUCCESS) {
-            return x;
-        }
-        const auto y = publish_number(host, "offset_y", offset.y);
-        if (y != ErrorCode::SUCCESS) {
-            return y;
-        }
-        return publish_bool(host, "has_content", content != nullptr);
-    }
-
-    void ScrollView::Impl::refresh() noexcept {
-#ifdef _WIN32
-        if (host.ready && !host.destroying) {
-            InvalidateRect(host.window, nullptr, FALSE);
-        }
-#endif
     }
 
     struct ScrollView::Impl::ContentRequest final
@@ -87,77 +200,100 @@ namespace view_ferry {
                 value = state.content;
                 return ErrorCode::SUCCESS;
             }
+            if (state.updating) {
+                return ErrorCode::INVALID_STATE;
+            }
             if (value == state.content) {
                 return ErrorCode::SUCCESS;
             }
             if (state.content && value) {
                 return ErrorCode::INVALID_STATE;
             }
-            if (state.content && !value) {
-#ifdef _WIN32
-                if (state.host.owner) {
-                    const auto detached = state_host_detach(
-                        state, *state.content);
+            Update guard(state);
+            auto& view = static_cast<ScrollView&>(state.host.control);
+            if (state.content) {
+                if (state.attached()) {
+                    const auto detached = view.detach_child(*state.content);
                     if (detached != ErrorCode::SUCCESS) {
                         return detached;
                     }
                 }
-#endif
                 state.content = nullptr;
-                ++state.content_generation;
-                return state.publish_state();
-            }
-            if (value) {
 #ifdef _WIN32
-                if (state.host.owner) {
-                    const auto attached = state_host_attach(state, *value);
-                    if (attached != ErrorCode::SUCCESS) {
-                        return attached;
+                state.wheel_remainder = 0;
+                state.content_clipped = false;
+                state.cancel_bar(true);
+                state.repaint_bar();
+#endif
+                return state.relayout(true);
+            }
+            if (state.attached()) {
+                const auto attached = view.attach_child(*value);
+                if (attached != ErrorCode::SUCCESS) {
+                    return attached;
+                }
+            }
+            state.content = value;
+            ControlSize bounds = {};
+            auto result = state.resolve_extent(state.auto_size, bounds);
+            if (result == ErrorCode::SUCCESS) {
+                result = state.apply_geometry(bounds, state.offset);
+            }
+            if (result != ErrorCode::SUCCESS) {
+                if (state.attached()) {
+                    const auto detached = view.detach_child(*value);
+                    if (detached != ErrorCode::SUCCESS) {
+                        return detached;
                     }
                 }
+                state.content = nullptr;
+#ifdef _WIN32
+                state.content_clipped = false;
 #endif
-                state.content = value;
-                ++state.content_generation;
-                const auto geometry = state.apply_geometry();
-                if (geometry != ErrorCode::SUCCESS) {
-                    (void)state_host_detach(state, *value);
-                    state.content = nullptr;
-                    return geometry;
-                }
+                return result;
             }
+#ifdef _WIN32
+            state.repaint_bar();
+#endif
             return state.publish_state();
-        }
-
-        static ErrorCode state_host_attach(Impl& state, Control& child) noexcept {
-            return static_cast<ScrollView&>(state.host.control).attach_child(child);
-        }
-        static ErrorCode state_host_detach(Impl& state, Control& child) noexcept {
-            return static_cast<ScrollView&>(state.host.control).detach_child(child);
         }
     };
 
     struct ScrollView::Impl::ContentSizeRequest final
         : control_detail::ExtensionRequest {
-        explicit ContentSizeRequest(Impl& state) noexcept : state(state) {}
+        enum class Kind { GET, SET_MANUAL, SET_AUTO };
+
+        ContentSizeRequest(Impl& state, Kind kind) noexcept
+            : state(state), kind(kind) {}
         Impl& state;
+        Kind kind;
         ControlSize value = {};
-        bool write = false;
+        bool enabled = false;
 
         ErrorCode apply() noexcept override {
-            if (!write) {
+            if (kind == Kind::GET) {
                 value = state.extent;
                 return ErrorCode::SUCCESS;
             }
-            if (value.width < 0 || value.height < 0) {
+            if (state.updating) {
+                return ErrorCode::INVALID_STATE;
+            }
+            Update guard(state);
+            if (kind == Kind::SET_MANUAL &&
+                (value.width < 0 || value.height < 0)) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
-            state.extent = value;
-            state.offset = state.clamp(state.offset);
-            const auto geometry = state.apply_geometry();
-            if (geometry != ErrorCode::SUCCESS) {
-                return geometry;
+            const auto measured = kind == Kind::SET_AUTO
+                                      ? state.resolve_extent(enabled, value)
+                                      : ErrorCode::SUCCESS;
+            if (measured != ErrorCode::SUCCESS) {
+                return measured;
             }
-            state.refresh();
+            const auto arranged = state.apply_geometry(value, state.offset);
+            if (arranged != ErrorCode::SUCCESS) {
+                return arranged;
+            }
+            state.auto_size = kind == Kind::SET_AUTO && enabled;
             return state.publish_state();
         }
     };
@@ -174,19 +310,7 @@ namespace view_ferry {
                 value = state.offset;
                 return ErrorCode::SUCCESS;
             }
-            const auto clamped = state.clamp(value);
-            if (clamped.x == state.offset.x && clamped.y == state.offset.y) {
-                value = clamped;
-                return ErrorCode::SUCCESS;
-            }
-            state.offset = clamped;
-            value = clamped;
-            const auto geometry = state.apply_geometry();
-            if (geometry != ErrorCode::SUCCESS) {
-                return geometry;
-            }
-            state.refresh();
-            return state.publish_state();
+            return state.set_offset(value);
         }
     };
 
@@ -202,6 +326,49 @@ namespace view_ferry {
         }
     };
 
+    struct ScrollView::Impl::ScrollbarRequest final
+        : control_detail::ExtensionRequest {
+        ScrollbarRequest(Impl& state, bool enabled) noexcept
+            : state(state), enabled(enabled) {}
+        Impl& state;
+        bool enabled;
+
+        ErrorCode apply() noexcept override {
+            if (state.updating) {
+                return ErrorCode::INVALID_STATE;
+            }
+            if (enabled && typeid(state.host.control) != typeid(ScrollView)) {
+                return ErrorCode::INVALID_STATE;
+            }
+            if (state.vertical_scrollbar == enabled) {
+                return ErrorCode::SUCCESS;
+            }
+            Update guard(state);
+            const auto previous_extent = state.extent;
+            const auto previous_offset = state.offset;
+            state.vertical_scrollbar = enabled;
+            ControlSize bounds = {};
+            auto result = state.resolve_extent(state.auto_size, bounds);
+            if (result == ErrorCode::SUCCESS) {
+                result = state.apply_geometry(bounds, previous_offset);
+            }
+            if (result != ErrorCode::SUCCESS) {
+                state.vertical_scrollbar = !enabled;
+                (void)state.apply_geometry(previous_extent, previous_offset);
+                return result;
+            }
+#ifdef _WIN32
+            if (!enabled) {
+                state.cancel_bar(true);
+            }
+            if (state.attached()) {
+                InvalidateRect(state.host.window, nullptr, FALSE);
+            }
+#endif
+            return state.publish_state();
+        }
+    };
+
     ScrollView::ScrollView() noexcept : impl_(nullptr) {
         auto* host = control_detail::Backend::get(*this);
         if (host) {
@@ -212,35 +379,75 @@ namespace view_ferry {
     ScrollView::~ScrollView() noexcept { delete impl_; }
 
     ErrorCode ScrollView::on_create() noexcept {
-        return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        // Choose the paint path for this attachment. The scrollbar option
+        // changes the native painter's geometry without switching paths.
+        const bool native = typeid(*this) == typeid(ScrollView);
+        impl_->host.background_only = native;
+#ifdef _WIN32
+        impl_->host.native_paint = native ? &Impl::paint : nullptr;
+#endif
+        return ErrorCode::SUCCESS;
     }
 
     ErrorCode ScrollView::on_observation_attached() noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        Impl::Update guard(*impl_);
         if (impl_->content) {
             const auto attached = attach_child(*impl_->content);
             if (attached != ErrorCode::SUCCESS) {
                 return attached;
             }
-            const auto geometry = impl_->apply_geometry();
-            if (geometry != ErrorCode::SUCCESS) {
-                return geometry;
-            }
         }
-        return impl_->publish_state();
+        return impl_->relayout(true);
+    }
+
+    ErrorCode ScrollView::on_layout() noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (impl_->updating) {
+            impl_->layout_pending = true;
+            return ErrorCode::SUCCESS;
+        }
+        Impl::Update guard(*impl_);
+        return impl_->relayout(false);
     }
 
     void ScrollView::on_destroy() noexcept {
         if (impl_) {
             impl_->content = nullptr;
-            ++impl_->content_generation;
+            impl_->layout_pending = false;
+#ifdef _WIN32
+            impl_->wheel_remainder = 0;
+            impl_->content_clipped = false;
+            impl_->cancel_bar(false);
+#endif
         }
     }
 
+#ifndef _WIN32
+    bool ScrollView::on_mouse_wheel(int) noexcept { return false; }
+    void ScrollView::on_descendant_focus(Control&) noexcept {}
+    void ScrollView::on_mouse_down(const MouseEvent&) noexcept {}
+    void ScrollView::on_mouse_up(const MouseEvent&) noexcept {}
+    void ScrollView::on_mouse_move(const MouseEvent&) noexcept {}
+    void ScrollView::on_mouse_leave() noexcept {}
+    void ScrollView::on_mouse_capture_lost() noexcept {}
+    void ScrollView::on_cancel_interaction() noexcept {}
+#endif
+
     ErrorCode ScrollView::set_content(Control& content) noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (&content == this) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ContentRequest request(*impl_);
         request.write = true;
         request.value = &content;
@@ -248,58 +455,100 @@ namespace view_ferry {
     }
 
     ErrorCode ScrollView::clear_content() noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ContentRequest request(*impl_);
         request.write = true;
-        request.value = nullptr;
         return control_detail::Backend::run(&impl_->host, request);
     }
 
     ErrorCode ScrollView::has_content(bool& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ContentRequest request(*impl_);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.value != nullptr;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value != nullptr;
+        }
         return status;
     }
 
     ErrorCode ScrollView::set_content_size(const ControlSize& size) noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
-        Impl::ContentSizeRequest request(*impl_);
-        request.write = true;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ContentSizeRequest request(
+            *impl_, Impl::ContentSizeRequest::Kind::SET_MANUAL);
         request.value = size;
         return control_detail::Backend::run(&impl_->host, request);
     }
 
+    ErrorCode ScrollView::set_auto_size(bool enabled) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ContentSizeRequest request(
+            *impl_, Impl::ContentSizeRequest::Kind::SET_AUTO);
+        request.enabled = enabled;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ScrollView::set_vertical_scrollbar(bool enabled) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ScrollbarRequest request(*impl_, enabled);
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
     ErrorCode ScrollView::content_size(ControlSize& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
-        Impl::ContentSizeRequest request(*impl_);
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ContentSizeRequest request(*impl_,
+                                         Impl::ContentSizeRequest::Kind::GET);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.value;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value;
+        }
         return status;
     }
 
     ErrorCode ScrollView::viewport_size(ControlSize& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ViewportRequest request(*impl_);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.value;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value;
+        }
         return status;
     }
 
-    ErrorCode ScrollView::set_scroll_offset(const ControlPosition& offset) noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+    ErrorCode ScrollView::set_scroll_offset(
+        const ControlPosition& offset) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::OffsetRequest request(*impl_);
         request.write = true;
         request.value = offset;
         return control_detail::Backend::run(&impl_->host, request);
     }
 
-    ErrorCode ScrollView::scroll_offset(ControlPosition& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+    ErrorCode ScrollView::scroll_offset(
+        ControlPosition& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::OffsetRequest request(*impl_);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.value;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.value;
+        }
         return status;
     }
 }  // namespace view_ferry

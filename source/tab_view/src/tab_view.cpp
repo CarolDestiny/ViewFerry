@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <new>
 #include <utility>
 
@@ -9,7 +10,6 @@
 
 namespace view_ferry {
     constexpr std::size_t TabView::NO_SELECTION;
-    constexpr int TabView::Impl::HEADER_HEIGHT;
 
     namespace {
         ErrorCode publish_number(control_detail::Backend& host,
@@ -196,10 +196,33 @@ namespace view_ferry {
                                               : attached;
     }
 
+    ErrorCode TabView::on_layout() noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (!impl_->attached()) {
+            return ErrorCode::SUCCESS;
+        }
+        if (impl_->updating) {
+            impl_->layout_pending = true;
+            return ErrorCode::SUCCESS;
+        }
+        Impl::Update guard(*impl_);
+        ErrorCode first_error = ErrorCode::SUCCESS;
+        for (auto& page : impl_->pages) {
+            const auto status = impl_->apply_page_geometry(page);
+            if (first_error == ErrorCode::SUCCESS) {
+                first_error = status;
+            }
+        }
+        return first_error;
+    }
+
     void TabView::on_destroy() noexcept {
         if (impl_) {
             impl_->pages.clear();
             impl_->current = NO_SELECTION;
+            impl_->layout_pending = false;
         }
     }
 
@@ -260,13 +283,37 @@ namespace view_ferry {
         for (const auto& item : pages) if (item.control == &page) return &item;
         return nullptr;
     }
+    int TabView::Impl::header_height() const noexcept {
+        const auto text_height =
+            static_cast<int>(std::ceil(host.theme.font_size * 1.5f));
+        return (std::max)(30, text_height + host.theme.spacing);
+    }
+
     ErrorCode TabView::Impl::apply_page_geometry(Page& page) noexcept {
-        if (!attached()) return ErrorCode::SUCCESS;
-        const int width = std::max(1, host.size.width);
-        const int height = std::max(1, host.size.height - HEADER_HEIGHT);
-        auto result = page.control->set_position({0, HEADER_HEIGHT});
-        if (result != ErrorCode::SUCCESS) return result;
-        return page.control->set_size({width, height});
+#ifdef _WIN32
+        if (!attached()) {
+            return ErrorCode::SUCCESS;
+        }
+        const auto* child = control_detail::Backend::get(*page.control);
+        if (!child || child->parent != &host) {
+            return ErrorCode::INVALID_STATE;
+        }
+        const int top = std::min(host.size.height, header_height());
+        const int width = host.size.width;
+        const int height = std::max(1, host.size.height - top);
+        if (child->position.x != 0 || child->position.y != top) {
+            const auto moved = page.control->set_position({0, top});
+            if (moved != ErrorCode::SUCCESS) {
+                return moved;
+            }
+        }
+        if (child->size.width != width || child->size.height != height) {
+            return page.control->set_size({width, height});
+        }
+#else
+        (void)page;
+#endif
+        return ErrorCode::SUCCESS;
     }
     ErrorCode TabView::Impl::apply_visibility() noexcept {
 #ifdef _WIN32

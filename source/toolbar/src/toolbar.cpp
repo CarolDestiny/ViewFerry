@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <new>
 
+#include "control_layout.hpp"
 #include "toolbar_impl.hpp"
 
 namespace view_ferry {
@@ -68,6 +69,10 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+    }
+
+    ErrorCode Toolbar::on_layout() noexcept {
+        return impl_ ? impl_->relayout() : ErrorCode::OUT_OF_MEMORY;
     }
 
     void Toolbar::on_destroy() noexcept {
@@ -155,7 +160,8 @@ namespace view_ferry {
         parent.width = toolbar_size.width;
         parent.height = toolbar_size.height;
         LayoutRect resolved = {};
-        status = layout_resolve(parent, item.constraints, resolved);
+        status = control_detail::resolve_child(*item.control, parent,
+                                               item.constraints, resolved);
         if (status != ErrorCode::SUCCESS || resolved.width <= 0 ||
             resolved.height <= 0) {
             return status == ErrorCode::SUCCESS ? ErrorCode::INVALID_ARGUMENT : status;

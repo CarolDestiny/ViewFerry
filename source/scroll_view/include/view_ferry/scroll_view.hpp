@@ -19,6 +19,9 @@ public:
     ErrorCode has_content(bool& result) const noexcept;
 
     ErrorCode set_content_size(const ControlSize& size) noexcept;
+    ErrorCode set_auto_size(bool enabled) noexcept;
+    // Enables the built-in vertical scrollbar and reserves its strip.
+    ErrorCode set_vertical_scrollbar(bool enabled) noexcept;
     ErrorCode content_size(ControlSize& result) const noexcept;
     ErrorCode viewport_size(ControlSize& result) const noexcept;
 
@@ -38,6 +41,15 @@ private:
     Impl* impl_;
 
     ErrorCode on_create() noexcept override;
+    ErrorCode on_layout() noexcept override;
+    bool on_mouse_wheel(int delta) noexcept override;
+    void on_descendant_focus(Control& target) noexcept override;
+    void on_mouse_down(const MouseEvent& event) noexcept override;
+    void on_mouse_up(const MouseEvent& event) noexcept override;
+    void on_mouse_move(const MouseEvent& event) noexcept override;
+    void on_mouse_leave() noexcept override;
+    void on_mouse_capture_lost() noexcept override;
+    void on_cancel_interaction() noexcept override;
 };
 
 #endif  // VIEW_FERRY_SCROLL_VIEW_HPP_
