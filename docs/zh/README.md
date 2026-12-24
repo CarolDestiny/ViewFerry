@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。以后，同一扇窗口还能在另一台机器上查看和操作，或让获得授权的 Agent 查询状态、触发动作。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、进程内 observation、与传输无关的会话逻辑、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布与只读同步的进度见[执行计划](../plans/zh/control_library_execution.md)。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布与只读同步的进度见[执行计划](../plans/zh/control_library_execution.md)。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -26,9 +26,11 @@ find_package(ViewFerry CONFIG REQUIRED)
 target_link_libraries(app PRIVATE ViewFerry::main_windows ViewFerry::button)
 ```
 
+将 `view_ferry_read_only_demo.exe` 与 `view_ferry_read_only_viewer.exe` 放在同一目录，运行前者。主机模拟传输，查看端重建共享控件，对未知控件显示占位，私有标签只留在主机。添加 `--smoke` 可以[测量实际传输字节](../measurements/zh/r7_read_only.md)。
+
 ## 源码模块
 
-代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[model](../../source/model/docs/zh/README.md) 定义可编辑值和项目模型，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[progress_bar](../../source/progress_bar/docs/zh/README.md) 提供有范围的进度展示，[observation](../../source/observation/docs/zh/README.md) 提供进程内快照模型，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[model](../../source/model/docs/zh/README.md) 定义可编辑值和项目模型，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[progress_bar](../../source/progress_bar/docs/zh/README.md) 提供有范围的进度展示，[observation](../../source/observation/docs/zh/README.md) 提供过滤后的状态与本机管道，[observation_view](../../source/observation_view/docs/zh/README.md) 重建只读控件，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/button.hpp>

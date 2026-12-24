@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/observation_session.md)
 
-[Observation wire envelope](observation_wire.md) · [Project design](../design.md)
+[Local read-only profile](observation_read_only.md) · [Observation wire envelope](observation_wire.md) · [Project design](../design.md)
 
 This document defines the first remote observation session around the existing
 `SNAPSHOT` and `CHANGE` frames. It does not choose TCP, WebSocket, QUIC, or an

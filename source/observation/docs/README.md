@@ -10,6 +10,17 @@
 | [`<view_ferry/observation_wire.hpp>`](../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_session.hpp>`](../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
 | [`<view_ferry/observation_transport.hpp>`](../include/view_ferry/observation_transport.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_read_only.hpp>`](../include/view_ferry/observation_read_only.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+| [`<view_ferry/observation_pipe.hpp>`](../include/view_ferry/observation_pipe.hpp) | `view_ferry` | [`ViewFerry::observation`](../CMakeLists.txt) |
+
+## Read-only viewing across processes
+
+The Windows host calls [`MainWindows::observation_prepare`](../../main_windows/docs/README.md)
+to filter batches. A separate process uses [ObservationView](../../observation_view/docs/README.md)
+to reconstruct the controls. The control record codec is portable. The pipe
+endpoint is available on Windows. See the [version 1 protocol](../../../docs/protocol/observation_read_only.md)
+for capabilities, permissions, failure, deadlines and resume rules. The
+[two-process example](../../../examples/docs/README.md) includes [byte measurements](../../../docs/measurements/r7_read_only.md).
 
 ## Model
 
@@ -63,21 +74,14 @@ connection's pending storage without a policy.
 retry attempts, and rejected batches. They describe this connection object
 only. They do not claim network throughput or include transport overhead.
 
-`ObservationTransportPublisher` connects an `ObservationHost` to that seam for
-the in-memory stage. It takes a viewer hello, captures the current host
-snapshot, runs `observation_session_decide()`, and encodes either the snapshot
-or the retained changes. For a change batch it reads the host snapshot again
-  after collecting history as one host-locked pair. This keeps the batch
-  consistent even when the host advances while it is being prepared. Access
-  filtering and action permission
-remain explicit session-layer operations around this publisher.
-
-The overload that accepts `ObservationSessionAccessPolicy` filters snapshots
-before encoding. A disabled sharing policy sends an empty snapshot on every
-prepare call that would otherwise continue changes. A selected-control policy
-filters changes against `snapshot_at(last_revision)`. If a hidden revision
-would create a gap, the publisher sends a new filtered snapshot instead of an
-incomplete change stream.
+`ObservationTransportPublisher` chooses a snapshot, consecutive changes or
+rejection from the viewer hello. It obtains history and current state under
+one host lock. Pass an explicit sharing policy. Disabled sharing sends an
+empty snapshot. Selected-control filtering uses `snapshot_at(last_revision)`
+when attachments change. Property and action batches reuse the current
+ancestry. Hidden fields remain filtered even when sharing all controls.
+A hidden revision triggers a new filtered snapshot. Clear the resume cursor
+when changing policy or switching viewers.
 
 The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
 

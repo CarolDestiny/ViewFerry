@@ -1,6 +1,20 @@
 # 示例
 
+[English](../README.md) · **简体中文**
+
 示例是使用 ViewFerry 公共接口的 Windows 小程序。
+
+## 双进程只读窗口
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_read_only_demo
+.\build\release\view_ferry_read_only_demo.exe
+```
+
+[主机](../../read_only/host.cpp)启动同目录下的[查看程序](../../read_only/viewer.cpp)。在主机上点击 **Pause transfer** 暂停，点击 **Resume transfer** 恢复，勾选 **Repeat when complete** 让任务循环。拖动主机窗口边缘，查看端客户区尺寸也会改变。查看端用原生控件重建窗口，禁用输入，对 `transfer_rate` 显示占位标签。**Private workspace** 只出现在主机。关闭任一窗口结束示例。
+
+添加 `--smoke` 可以隐藏运行、检查恢复过程并输出[管道测量值](../../../docs/measurements/zh/r7_read_only.md)。[只读协议](../../../docs/protocol/zh/observation_read_only.md)使用 Windows 本机管道，无需外部服务。
 
 ## 下载器示例
 

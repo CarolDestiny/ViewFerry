@@ -1,7 +1,29 @@
 # Examples
 
+**English** · [简体中文](zh/README.md)
+
 The examples are small Windows programs that exercise the public ViewFerry
 interfaces.
+
+## Read-only window pair
+
+```powershell
+cmake --preset release
+cmake --build --preset release --target view_ferry_read_only_demo
+.\build\release\view_ferry_read_only_demo.exe
+```
+
+The [host](../read_only/host.cpp) starts the [viewer](../read_only/viewer.cpp)
+from the same directory. Use **Pause transfer**, **Resume transfer** and
+**Repeat when complete** on the host. Drag its edge to resize both client
+areas. The viewer builds native controls, disables input and uses a placeholder
+for `transfer_rate`. **Private workspace** stays on the host. Closing either
+window ends the demo.
+
+Add `--smoke` to run hidden windows, check recovery and print the
+[pipe measurements](../../docs/measurements/r7_read_only.md). The [read-only
+protocol](../../docs/protocol/observation_read_only.md) uses local Windows
+pipes and requires no external service.
 
 ## Download demo
 

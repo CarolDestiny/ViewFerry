@@ -10,6 +10,12 @@
 | [`<view_ferry/observation_wire.hpp>`](../../include/view_ferry/observation_wire.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 | [`<view_ferry/observation_session.hpp>`](../../include/view_ferry/observation_session.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
 | [`<view_ferry/observation_transport.hpp>`](../../include/view_ferry/observation_transport.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+| [`<view_ferry/observation_read_only.hpp>`](../../include/view_ferry/observation_read_only.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+| [`<view_ferry/observation_pipe.hpp>`](../../include/view_ferry/observation_pipe.hpp) | `view_ferry` | [`ViewFerry::observation`](../../CMakeLists.txt) |
+
+## 跨进程只读查看
+
+Windows 主机通过 [`MainWindows::observation_prepare`](../../../main_windows/docs/zh/README.md) 准备过滤后的批次，第二个进程用 [ObservationView](../../../observation_view/docs/zh/README.md) 重建控件。`observation_read_only.hpp` 是可移植的控制消息接口。`observation_pipe.hpp` 只在 Windows 提供端点。握手、能力、权限、错误码、重连和超时见[版本 1 协议](../../../../docs/protocol/zh/observation_read_only.md)。[双进程示例](../../../../examples/docs/zh/README.md)支持按实际收发记录[测量字节数](../../../../docs/measurements/zh/r7_read_only.md)。
 
 ## 模型
 
@@ -44,9 +50,7 @@
 
 `metrics()` 返回与传输方式无关的统计，包括已交付帧和字节、重试次数以及被拒绝的批次数。它只描述当前连接对象，不代表网络吞吐率，也不包含传输开销。
 
-`ObservationTransportPublisher` 在进程内阶段把 `ObservationHost` 接到这个接口。它接收观察者 hello，捕获当前主机快照，运行 `observation_session_decide()`，再通过一次主机加锁交接取得快照和保留变化。即使主机在准备期间推进，这个成对结果仍保持一致。访问过滤和动作权限仍由调用方在这个发布者外显式处理。
-
-接受 `ObservationSessionAccessPolicy` 的重载会在编码前过滤快照。共享关闭时，原本会继续发送变化的 prepare 调用会发送空快照。选择控件时，发布者使用 `snapshot_at(last_revision)` 作为基线过滤变化。如果隐藏版本会制造缺口，发布者会发送新的过滤快照，不会发送不完整的变化流。
+`ObservationTransportPublisher` 根据查看端的 HELLO 选择快照、连续增量或拒绝。读取增量时在同一把主机锁下获取快照和历史。共享策略必须由主机明确提供。禁用共享时只发送空快照。选择特定控件且挂载关系发生变化时，用 `snapshot_at(last_revision)` 恢复基线。属性和动作更新可复用当前的父子关系。即使共享全部控件，隐藏字段仍会被过滤。遇到隐藏修订时发送新过滤快照。改变策略或更换查看端时必须清空续传游标。
 
 可复现的尺寸基线记录在[观察载荷测量](../../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
 

@@ -8,11 +8,20 @@
 
 ## 当前工作单元
 
-- **工作单元** — R6 CMake 安装与外部工程接入
+- **工作单元** — R7 本机双进程只读窗口同步
 - **分支** — `feature/continuous-development`
-- **基准提交** — `8d634c1 Record R5 acceptance and queue CMake distribution for R6`
-- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 90/90，Linux 各通过 41/41。
+- **基准提交** — `edcf18f Record R6 distribution checks and queue read-only synchronization for R7`
+- **状态** — 已验收。Windows CI 的 Debug 和 Release 各通过 95/95，Linux 各通过 43/43。
 - **维护者** — ViewFerry 维护者
+
+## R7 验收
+
+- `88b8d06` 为 [MainWindows](../../source/main_windows/docs/zh/README.md) 接入过滤批次。共享全部控件时也会过滤隐藏字段。拒绝循环父级和超出帧内容的元素数量，修复删除多层子树残留孤立节点的问题。连续修订可直接定位保留日志的起始位置。
+- `d59ea51` 增加 [VFRO v1 与 Windows 管道](../protocol/zh/observation_read_only.md)。`1191371` 引入 [ObservationView](../../source/observation_view/docs/zh/README.md)。`93b8a8c` 提供[双进程示例](../../examples/docs/zh/README.md)和安装包检查。现有 Windows 安装包包含 28 个导出目标、37 个头文件和 9 个程序。
+- `cmake --preset debug`、`cmake --build --preset debug` 及对应 release 命令完成构建。用隔离桌面执行 `ctest --test-dir build/debug -R "^(observation[.]|observation_view[.]|main_windows.observation|examples.read_only)"`，两种配置各通过 23/23。`ctest --preset debug` 与 `ctest --preset release` 各通过 87/95，失败项与 R6 隔离桌面一致，含 7 项像素检查与一次 `main_windows.repeated_lifecycle` 超时。
+- 独立桌面实窗检查确认主机 7 个子控件、查看端 6 个，其中按钮和复选框禁用。主机改成 638 × 424 后查看端尺寸一致。修复先关查看端时主机误报断线，Debug 和 Release 分别用两种关闭顺序各跑 4 次，共 16 次通过。全程没有切换输入桌面。
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51508676773) 在 `93b8a8c` 上用 MSVC 19.44 运行，Debug 和 Release 各通过 95/95。另各通过 2/2 个安装后消费者和 3/3 个重建示例。[绘制 CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51508676663) 通过。GCC 16.2 在本机移动安装目录后也通过这两组检查，37 个公开头文件在 C++11 和 C++17 下各独立编译一次。WSL Ubuntu GCC 15.2 严格 C++11 两种配置各通过 43/43，外部消费者各通过 2/2。Linux 仍只验证可移植逻辑和无原生后端时的行为。
+- [五轮测量](../measurements/zh/r7_read_only.md)每轮各确认 100 次单字段变化。单次两位数进度更新载荷 24 字节，帧 52 字节，管道双向共 128 字节。实测验证漏发、快照恢复、断线续传、私有控件变更和客户区调整。只支持可信本机进程，原生重建范围为标签、进度条、按钮和复选框，其余类型显示占位。跨机网络、远程触发业务回调、主题同步和自定义绘制回放还未接入。窗口线程仍负责编码，主机保留完整历史。
 
 ## R6 验收
 
@@ -646,7 +655,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-R7 远程只读同步。从[现有观察接口](../../source/observation/docs/zh/README.md)出发，通过本机管道向第二个进程提供过滤后的快照和有序增量，明确能力协商、未知控件占位、缺失增量恢复与重连规则，测量单字段变化的实际字节数。
+R8 远程交互与 Agent。保持 R7 只读连接隔离，先实现主机校验的语义动作入口。验证本地、远程和 Agent 都只触发一次相同的应用回调，拒绝过期或越权请求，处理掉线、重复提交和结果未确认。
 
 ## 工作单元流程
 

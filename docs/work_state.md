@@ -8,11 +8,50 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R6 CMake installation and downstream builds
+- **Work unit** — R7 read-only window synchronization between local processes
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `8d634c1 Record R5 acceptance and queue CMake distribution for R6`
-- **Status** — Accepted. Windows CI passed 90/90 per configuration and Linux passed 41/41.
+- **Base commit** — `edcf18f Record R6 distribution checks and queue read-only synchronization for R7`
+- **Status** — Accepted. Windows CI passed 95/95 per configuration and Linux passed 43/43.
 - **Owner** — ViewFerry maintainers
+
+## R7 acceptance
+
+- `88b8d06` connects [MainWindows](../source/main_windows/docs/README.md) to
+  filtered publishing. Hidden fields stay private even when all controls are
+  selected. Tree validation rejects cycles, wire counts are checked before
+  allocation and deep subtree removal no longer leaves orphans. Consecutive
+  revisions directly index the retained log.
+- `d59ea51` adds [VFRO v1 and Windows pipes](protocol/observation_read_only.md).
+  `1191371` adds [ObservationView](../source/observation_view/docs/README.md).
+  `93b8a8c` ships the [two-process example](../examples/docs/README.md) with
+  package checks. The Windows install has 28 exported targets, 37 headers
+  and nine executables.
+- Built with `cmake --preset debug` and `cmake --build --preset debug` and
+  their release counterparts. On a private desktop, ran
+  `ctest --test-dir build/debug -R "^(observation[.]|observation_view[.]|main_windows.observation|examples.read_only)"`
+  for both builds. Each passed 23/23. Full `ctest --preset debug` and
+  `ctest --preset release` each passed 87/95 there. The seven pixel checks
+  and `main_windows.repeated_lifecycle` timeout match R6 on that desktop.
+- The private desktop showed seven host children and six viewer children
+  including two disabled inputs. A host resize to 638 × 424 reached the
+  viewer. Fixed a false disconnect on viewer-first exit. Each close order
+  passed four runs in each configuration, 16 total, without switching the
+  user's input desktop.
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51508676773)
+  at `93b8a8c` passed 95/95 with MSVC 19.44 per configuration, plus 2/2
+  installed consumers and 3/3 rebuilt examples. [Drawing CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51508676663)
+  passed. Local GCC 16.2 passed the relocated package checks and compiled all
+  37 headers individually as C++11 and C++17. WSL Ubuntu GCC 15.2 with strict
+  C++11 passed 43/43 in both builds and 2/2 consumers each. Linux exercises
+  portable code and the unsupported native backend contract.
+- [Five runs](measurements/r7_read_only.md) each confirmed 100 single-field
+  updates. A two-digit progress value used 24 payload bytes, 52 frame bytes
+  and 128 pipe bytes including the reply. Checks covered a lost update,
+  snapshot recovery, reconnect, a private control change and client resizing.
+  Supported native types are label, progress bar, button and checkbox.
+  Other types use placeholders. This is trusted local IPC only. No network,
+  remote callbacks, theme replication or custom drawing replay is implemented.
+  Encoding still runs on the window thread. The host retains full history.
 
 ## R6 acceptance
 
@@ -985,10 +1024,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R7 read-only synchronization. Start with the [existing observation contracts](../source/observation/docs/README.md).
-Define a filtered snapshot and ordered changes for a second process over a
-local pipe, with capability negotiation, placeholders, gap recovery and
-reconnection. Measure actual bytes for one field change.
+R8 host-authorized interaction and Agent access. Keep R7 sessions read-only.
+Start with a semantic action that reaches the same application callback
+from local input, a remote controller or an Agent. Reject stale and unauthorized
+requests and prevent duplicate effects after a disconnect or lost result.
 
 ## Work unit protocol
 

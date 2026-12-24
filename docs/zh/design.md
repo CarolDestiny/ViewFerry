@@ -36,7 +36,7 @@
 
 [main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择。Windows 后端让内置控件直接使用 Direct2D 绘制，CPU 绘制器保留为确定性参考实现和自定义绘制的回退路径。原生平台绘制仍然作为控件层的显式扩展。布局接入会按挂载关系保存与平台无关的约束，父客户区变化后重新应用，并提供 `relayout()` 让调用方显式检查错误。
 
-[observation](../../source/observation/docs/zh/README.md) 提供与平台无关的进程内状态模型。`MainWindows` 会分配进程内窗口身份，并为每次成功的控件挂载分配控件身份，再暴露快照和按顺序保留的变化。首轮接入已经发布逻辑控件类型、挂载生命周期，以及基础几何、可见性和启用状态。内置 Button 和 TextEdit 现在还会发布已提交的 UTF-8 `text` 值，Button 激活也会在回调产生的状态变化之前记录 `click` 动作。进程内订阅交接已经完成，远程状态同步仍待后续工作。
+[observation](../../source/observation/docs/zh/README.md) 提供与平台无关的进程内状态模型。`MainWindows` 会分配进程内窗口身份，并为每次成功的控件挂载分配控件身份，再暴露快照和按顺序保留的变化。首轮接入已经发布逻辑控件类型、挂载生命周期，以及基础几何、可见性和启用状态。内置 Button 和 TextEdit 现在还会发布已提交的 UTF-8 `text` 值，Button 激活也会在回调产生的状态变化之前记录 `click` 动作。[本机只读协议](../protocol/zh/observation_read_only.md)已支持向第二个进程发送过滤后的状态。跨机网络传输和远程交互留待后续工作。
 
 ## 建议的首版行为
 

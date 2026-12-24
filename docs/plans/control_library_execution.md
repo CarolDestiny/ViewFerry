@@ -57,7 +57,8 @@ integration, acceptance, and the final branch update.
 - [x] R4 measured layout, responsive examples, scrolling and window themes
 - [x] R5 [simulated download manager](../../examples/docs/settings_download_demo.md), task scheduling and window reopening
 - [x] R6 [CMake installation](../quick_start.md), exported targets and [independent consumers](../../toolchain/installed_consumer/)
-- [ ] R7 read-only window synchronization across processes
+- [x] R7 [read-only synchronization across local processes](../protocol/observation_read_only.md), resume and [measurements](../measurements/r7_read_only.md)
+- [ ] R8 host-authorized remote interaction and Agent access
 
 See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
 and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
@@ -326,8 +327,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R7 starts with the [observation module](../../source/observation/docs/README.md).
-Specify the supported controls, capabilities, protocol version, filtered
-snapshot, revision continuity and error handling. Use a local pipe to test
-a read-only second process, a dropped update and reconnect. Measure a
-one-field change before selecting a network transport.
+R8 starts with the session permissions and read-only protocol. Have the
+host validate the target, revision, parameters and permission, run the same
+callback as local input, then publish the outcome. Test hidden fields, stale
+identities, unauthorized actions, disconnects and duplicate requests. Agent
+queries and actions share the permission checks. Preserve R7 read-only sessions.

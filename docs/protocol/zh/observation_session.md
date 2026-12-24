@@ -2,7 +2,7 @@
 
 [English](../observation_session.md) · **简体中文**
 
-[观察线路封装](observation_wire.md) · [项目设计](../../zh/design.md)
+[本机只读协议](observation_read_only.md) · [观察线路封装](observation_wire.md) · [项目设计](../../zh/design.md)
 
 本文围绕现有 `SNAPSHOT` 和 `CHANGE` 帧定义首个远程观察会话，不选择 TCP、WebSocket、QUIC
 或认证库。传输层必须保留消息边界，并按顺序把帧交给会话状态机。

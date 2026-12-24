@@ -158,9 +158,11 @@ Release suites pass with the C++11 and C++17 public-header checks.
 
 - [x] R6. [Install the CMake package](quick_start.md), relocate it and use
   `find_package` to rebuild the Gallery, the manager and independent consumers.
-- [ ] R7. Reconstruct a supported window in a second process using a filtered
-  snapshot and ordered changes. Detect a missing revision, recover from a
-  snapshot and measure the bytes for one field change.
+- [x] R7. Reconstruct a supported window in a [second process](protocol/observation_read_only.md)
+  using filtered state, recover from gaps, resume after disconnect, and
+  [measure one field change](measurements/r7_read_only.md).
+- [ ] R8. Route permitted remote and Agent actions to the host. Verify the
+  same callbacks as local input, filtered queries and safe retries.
 
 ## Independent follow-up work
 
