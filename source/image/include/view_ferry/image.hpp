@@ -26,6 +26,7 @@ public:
     ErrorCode has_image(bool& result) const noexcept;
 
 protected:
+    bool on_tab_stop() const noexcept override { return false; }
     const char* on_observation_type() const noexcept override {
         return "image";
     }

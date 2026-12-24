@@ -39,6 +39,11 @@ private:
     Impl* impl_;
 
     ErrorCode on_create() noexcept override;
+    void on_mouse_down(const MouseEvent& event) noexcept override;
+    void on_mouse_up(const MouseEvent& event) noexcept override;
+    void on_mouse_capture_lost() noexcept override;
+    void on_cancel_interaction() noexcept override;
+    void on_key_down(const KeyEvent& event) noexcept override;
 };
 
 #endif  // VIEW_FERRY_TAB_VIEW_HPP_

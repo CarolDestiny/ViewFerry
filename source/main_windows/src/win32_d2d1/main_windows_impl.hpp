@@ -74,6 +74,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode detach_control(Command& command) noexcept;
     bool stopping = false;
     void dispatch(MSG& message) noexcept;
+    void move_tab_focus(HWND focus, bool reverse) noexcept;
     void dispatch_command(Command& command) noexcept;
     ErrorCode handle_command(Command& command) noexcept;
 

@@ -13,8 +13,10 @@ target_include_directories(view_ferry_tab_view PRIVATE ../control/src)
 target_compile_features(view_ferry_tab_view PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_tab_view PUBLIC ViewFerry::control ViewFerry::layout)
 if(WIN32)
-    target_sources(view_ferry_tab_view PRIVATE src/win32/tab_view_paint.cpp)
-    target_link_libraries(view_ferry_tab_view PRIVATE d2d1)
+    target_sources(view_ferry_tab_view PRIVATE
+        src/win32/tab_view_input.cpp
+        src/win32/tab_view_paint.cpp)
+    target_link_libraries(view_ferry_tab_view PRIVATE d2d1 dwrite)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -26,7 +28,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     if(WIN32)
         add_executable(vf_tab_view_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_tab_view_lifecycle_test PRIVATE
-            ViewFerry::tab_view ViewFerry::main_windows ViewFerry::label)
+            ViewFerry::tab_view ViewFerry::main_windows ViewFerry::label gdi32)
         add_test(NAME tab_view.lifecycle COMMAND vf_tab_view_lifecycle_test)
         set_tests_properties(tab_view.lifecycle PROPERTIES TIMEOUT 10)
     endif()

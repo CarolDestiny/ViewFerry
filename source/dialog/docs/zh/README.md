@@ -1,27 +1,21 @@
-# Dialog 合同
+# Dialog 生命周期
 
-`ViewFerry::Dialog` 定义由 `MainWindows` 运行时拥有的窗口生命周期。Dialog 保存对 owner
-的借用引用。owner 必须比 Dialog 更久，销毁任意一方前都必须完成 join。
+[English](../README.md) · **简体中文**
 
-`MODELESS` 打开窗口后立即返回。`MODAL` 打开同一种窗口，但从非 owner 线程调用 `open()`
-时会等待关闭结果。在 owner UI 线程调用时，如果等待会重新进入同一个消息循环，则返回
-`SELF_JOIN`。
+`view_ferry::Dialog` 管理应用提供的对话框内容的生命周期和结果。用
+`construct(owner, mode)` 借用一个就绪的 `MainWindows` 对象。保持窗口存活，
+并等待对话框操作结束后再销毁任一对象。应用提供原生窗口内容。
 
-`close()` 从调用方看是同步的。它把关闭请求排入 owner UI 线程，记录结果，并在该线程执行
-`on_close()`。`join()` 等待 Dialog 运行时结束，可以重复调用。关闭中的 Dialog 拒绝新的
-内容和动作请求。
+- `open()` 在调用线程执行 `on_open()`。`MODELESS` 模式初始化结束后返回。
+  `MODAL` 模式等待关闭结果。在所属窗口的 UI 线程上调用模态 `open()`
+  会返回 `SELF_JOIN`。
+- 已打开的对话框可以再次调用 `open()`。打开中、关闭中或已关闭时再次打开
+  会返回 `INVALID_STATE`。对话框关闭或打开失败后，可用 `construct()`
+  开始新的生命周期。
+- `close(result)` 保存已打开对话框的结果，然后在调用线程执行 `on_close()`。
+  如果 `on_open()` 正在执行，第一次关闭会暂存。初始化成功后，打开线程执行
+  关闭回调。初始化失败时丢弃暂存的关闭请求。
+- `join()` 等待关闭回调结束。在对话框回调或所属窗口 UI 线程上调用时，如果
+  仍需等待，则返回 `SELF_JOIN`。关闭结果可用前，`result(out)` 保留原值。
 
-第一版实现需要先明确以下生命周期边界，再增加标准按钮和结果辅助方法。
-
-当前模块实现了与后端无关的生命周期和结果状态，没有创建第二个原生 HWND。在
-MainWindows 暴露通用 UI 命令回调接口之前，`on_open()` 和 `on_close()` 会在调用对应
-Dialog 操作的线程执行。
-
-- `construct()` 绑定一个 owner 和一种模式。打开的 Dialog 再次 construct 返回 `INVALID_STATE`。
-- Dialog 已打开时，`open()` 可以保持幂等。关闭后再次 open 返回 `INVALID_STATE`。
-- `close()` 可以从 owner 回调中调用，并且必须复用现有排队请求边界。
-- `result()` 失败时保持输出不变，没有结果前返回 `INVALID_STATE`。
-- `join()` 不销毁 owner 窗口，也不会在调用方线程执行应用回调。
-
-模态策略、焦点限制和远程 agent 访问继续由 host 策略决定。Dialog 代码只暴露生命周期和
-结果状态。
+模态窗口的输入屏蔽和焦点限制由应用负责。

@@ -14,6 +14,7 @@ namespace view_ferry {
     enum class MainWindowsState : unsigned int;
 
     class MainWindows;
+    class Dialog;
 }  // namespace view_ferry
 
 enum class view_ferry::MainWindowsState : unsigned int {
@@ -73,8 +74,10 @@ public:
     MainWindowsState state() const noexcept;
 
 private:
+    friend class Dialog;
     struct Impl;
 
+    bool is_on_ui_thread() const noexcept;
     Impl* impl_;
 };
 

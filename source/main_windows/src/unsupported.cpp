@@ -83,4 +83,5 @@ namespace view_ferry {
     MainWindowsState MainWindows::state() const noexcept {
         return MainWindowsState::EMPTY;
     }
+    bool MainWindows::is_on_ui_thread() const noexcept { return false; }
 }  // namespace view_ferry

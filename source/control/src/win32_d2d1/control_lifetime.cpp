@@ -37,9 +37,9 @@ namespace view_ferry {
                 owner = &host;
                 parent = logical_parent;
             }
-            const DWORD style =
-                WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
-                (enabled ? 0 : WS_DISABLED);
+            const DWORD style = WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
+                                (control.on_tab_stop() ? WS_TABSTOP : 0) |
+                                (enabled ? 0 : WS_DISABLED);
             window = CreateWindowExW(0, CLASS_NAME, L"", style, position.x,
                                      position.y, size.width, size.height,
                                      parent_window, nullptr, instance, this);
@@ -81,6 +81,7 @@ namespace view_ferry {
             tracking_mouse = false;
             shift_down = false;
             control_down = false;
+            pending_high_surrogate = 0;
             owner = nullptr;
             parent = nullptr;
         }

@@ -5,6 +5,9 @@
 #include "menu_impl.hpp"
 
 namespace view_ferry {
+    constexpr int Menu::Impl::ROW_HEIGHT;
+    constexpr std::size_t Menu::Impl::NO_ITEM;
+
     namespace {
         bool valid_utf8(const std::string& text) noexcept {
             unsigned remaining = 0;
@@ -63,6 +66,8 @@ namespace view_ferry {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
             }
+            state.owner.on_cancel_interaction();
+            state.cursor = NO_ITEM;
             state.values.swap(values);
             state.refresh();
             return state.publish_state();
@@ -82,8 +87,15 @@ namespace view_ferry {
             if (!item || item->kind == MenuItemKind::SEPARATOR) {
                 return ErrorCode::INVALID_STATE;
             }
-            if (kind == Kind::ENABLED) item->enabled = value;
-            else item->checked = value;
+            if (kind == Kind::ENABLED) {
+                item->enabled = value;
+                if (!value && state.pressed != NO_ITEM &&
+                    !state.can_activate(state.pressed)) {
+                    state.owner.on_cancel_interaction();
+                }
+            } else {
+                item->checked = value;
+            }
             state.refresh();
             return state.publish_state();
         }
@@ -93,20 +105,23 @@ namespace view_ferry {
         : control_detail::ExtensionRequest {
         explicit ActivateRequest(Impl& state) noexcept : state(state) {}
         Impl& state;
-        std::string id;
-        MenuActionSource source = MenuActionSource::KEYBOARD;
+        MenuAction event;
+        bool notify_caller = false;
 
         ErrorCode apply() noexcept override {
-            auto* item = state.find(id);
-            if (!item || item->kind == MenuItemKind::SEPARATOR || !item->enabled) {
+            auto* item = state.find(event.id);
+            if (!item || !state.host.enabled || !item->enabled ||
+                item->kind == MenuItemKind::SEPARATOR) {
                 return ErrorCode::INVALID_STATE;
             }
-            const auto action = state.host.publish_action(item->id.c_str());
-            if (action != ErrorCode::SUCCESS) return action;
-            MenuAction event;
-            event.id = item->id;
-            event.source = source;
-            state.owner.on_action(event);
+#ifdef _WIN32
+            if (state.host.owner) {
+                return state.fire(*item, event.source);
+            }
+#endif
+            // The detached path runs under Backend::mutex. Invoke the
+            // callback after that lock has been released to permit reentry.
+            notify_caller = true;
             return ErrorCode::SUCCESS;
         }
     };
@@ -153,33 +168,215 @@ namespace view_ferry {
     }
 
     ErrorCode Menu::set_enabled(const std::string& id, bool enabled) noexcept {
-        if (!impl_ || id.empty()) return ErrorCode::INVALID_ARGUMENT;
+        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (id.empty()) return ErrorCode::INVALID_ARGUMENT;
         Impl::StateRequest request(*impl_, Impl::StateRequest::Kind::ENABLED);
-        request.id = id;
+        try {
+            request.id = id;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         request.value = enabled;
         return control_detail::Backend::run(&impl_->host, request);
     }
 
     ErrorCode Menu::set_checked(const std::string& id, bool checked) noexcept {
-        if (!impl_ || id.empty()) return ErrorCode::INVALID_ARGUMENT;
+        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (id.empty()) return ErrorCode::INVALID_ARGUMENT;
         Impl::StateRequest request(*impl_, Impl::StateRequest::Kind::CHECKED);
-        request.id = id;
+        try {
+            request.id = id;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         request.value = checked;
         return control_detail::Backend::run(&impl_->host, request);
     }
 
     ErrorCode Menu::activate(const std::string& id,
                              MenuActionSource source) noexcept {
-        if (!impl_ || id.empty()) return ErrorCode::INVALID_ARGUMENT;
+        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (id.empty()) return ErrorCode::INVALID_ARGUMENT;
         if (source != MenuActionSource::MOUSE &&
             source != MenuActionSource::KEYBOARD &&
             source != MenuActionSource::AGENT) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         Impl::ActivateRequest request(*impl_);
-        request.id = id;
-        request.source = source;
-        return control_detail::Backend::run(&impl_->host, request);
+        try {
+            request.event.id = id;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        request.event.source = source;
+        const auto result = control_detail::Backend::run(&impl_->host, request);
+        if (result == ErrorCode::SUCCESS && request.notify_caller) {
+            on_action(request.event);
+        }
+        return result;
+    }
+
+    ErrorCode Menu::Impl::fire(const MenuItem& item,
+                               MenuActionSource source) noexcept {
+        if (!host.enabled || !item.enabled ||
+            item.kind == MenuItemKind::SEPARATOR) {
+            return ErrorCode::INVALID_STATE;
+        }
+        MenuAction event;
+        try {
+            event.id = item.id;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        event.source = source;
+        const auto action = host.publish_action(event.id.c_str());
+        if (action == ErrorCode::SUCCESS) {
+            owner.on_action(event);
+        }
+        return action;
+    }
+
+    bool Menu::Impl::can_activate(std::size_t index) const noexcept {
+        return index < values.size() && values[index].enabled &&
+               values[index].kind != MenuItemKind::SEPARATOR;
+    }
+
+#ifdef _WIN32
+    std::size_t Menu::Impl::row_at(ControlPosition position) const noexcept {
+        return host.contains(position)
+                   ? static_cast<std::size_t>(position.y / ROW_HEIGHT)
+                   : NO_ITEM;
+    }
+
+    void Menu::Impl::move_cursor(bool reverse, bool from_edge) noexcept {
+        const auto count = values.size();
+        auto index =
+            from_edge || cursor >= count ? (reverse ? 0 : count) : cursor;
+        for (std::size_t visited = 0; visited < count; ++visited) {
+            index = reverse ? (index == 0 ? count - 1 : index - 1)
+                            : (index >= count - 1 ? 0 : index + 1);
+            if (can_activate(index)) {
+                cursor = index;
+                refresh();
+                return;
+            }
+        }
+    }
+
+    Menu::Impl::Press Menu::Impl::activate_key(unsigned key) noexcept {
+        return key == VK_SPACE    ? Press::SPACE
+               : key == VK_RETURN ? Press::ENTER
+                                  : Press::NONE;
+    }
+#endif
+
+    void Menu::on_mouse_down(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.button != MouseButton::LEFT ||
+            impl_->press != Impl::Press::NONE) {
+            return;
+        }
+        const auto index = impl_->row_at(event.position);
+        if (!impl_->can_activate(index)) {
+            return;
+        }
+        impl_->press = Impl::Press::POINTER;
+        impl_->pressed = index;
+        if (!impl_->host.begin_press() ||
+            impl_->press != Impl::Press::POINTER) {
+            on_cancel_interaction();
+            return;
+        }
+        impl_->cursor = index;
+        impl_->refresh();
+#else
+        (void)event;
+#endif
+    }
+
+    void Menu::on_mouse_up(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.button != MouseButton::LEFT ||
+            impl_->press != Impl::Press::POINTER) {
+            return;
+        }
+        const auto index = impl_->pressed;
+        impl_->press = Impl::Press::NONE;
+        impl_->pressed = Impl::NO_ITEM;
+        const bool released = impl_->host.release_pointer();
+        impl_->refresh();
+        if (released && index == impl_->row_at(event.position) &&
+            impl_->host.accepts_input() && impl_->can_activate(index)) {
+            (void)impl_->fire(impl_->values[index], MenuActionSource::MOUSE);
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void Menu::on_mouse_capture_lost() noexcept {
+        if (impl_->press == Impl::Press::POINTER) {
+            impl_->press = Impl::Press::NONE;
+            impl_->pressed = Impl::NO_ITEM;
+            impl_->refresh();
+        }
+    }
+
+    void Menu::on_key_down(const KeyEvent& event) noexcept {
+#ifdef _WIN32
+        if (GetFocus() != impl_->host.window ||
+            impl_->press != Impl::Press::NONE) {
+            return;
+        }
+        if (event.key == VK_UP || event.key == VK_DOWN ||
+            event.key == VK_HOME || event.key == VK_END) {
+            impl_->move_cursor(event.key == VK_UP || event.key == VK_END,
+                               event.key == VK_HOME || event.key == VK_END);
+            return;
+        }
+        const auto key = Impl::activate_key(event.key);
+        if (!event.repeat && key != Impl::Press::NONE) {
+            if (!impl_->can_activate(impl_->cursor)) {
+                impl_->move_cursor(false, true);
+            }
+            if (impl_->can_activate(impl_->cursor)) {
+                impl_->pressed = impl_->cursor;
+                impl_->press = key;
+                impl_->refresh();
+            }
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void Menu::on_key_up(const KeyEvent& event) noexcept {
+#ifdef _WIN32
+        const auto key = Impl::activate_key(event.key);
+        if (key == Impl::Press::NONE || impl_->press != key) {
+            return;
+        }
+        const auto index = impl_->pressed;
+        impl_->press = Impl::Press::NONE;
+        impl_->pressed = Impl::NO_ITEM;
+        impl_->refresh();
+        if (GetFocus() == impl_->host.window && impl_->can_activate(index)) {
+            (void)impl_->fire(impl_->values[index], MenuActionSource::KEYBOARD);
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void Menu::on_cancel_interaction() noexcept {
+        impl_->press = Impl::Press::NONE;
+        impl_->pressed = Impl::NO_ITEM;
+#ifdef _WIN32
+        if (impl_->host.window) {
+            impl_->host.release_pointer();
+        }
+#endif
+        impl_->refresh();
     }
 
     MenuItem* Menu::Impl::find(const std::string& id) noexcept {

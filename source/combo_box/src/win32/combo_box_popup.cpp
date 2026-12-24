@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <climits>
+
+#include "../combo_box_impl.hpp"
+
+namespace view_ferry {
+    namespace {
+        struct PopupMenu {
+            HMENU handle = CreatePopupMenu();
+            ~PopupMenu() noexcept {
+                if (handle) {
+                    DestroyMenu(handle);
+                }
+            }
+        };
+    }  // namespace
+
+    ErrorCode ComboBox::Impl::to_wide(const std::string& value,
+                                      std::wstring& result) noexcept {
+        if (value.empty()) {
+            result.clear();
+            return ErrorCode::SUCCESS;
+        }
+        if (value.size() > static_cast<std::size_t>(INT_MAX)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        const auto length = static_cast<int>(value.size());
+        const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                              value.data(), length, nullptr, 0);
+        if (count == 0) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        try {
+            result.resize(static_cast<std::size_t>(count));
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                length, &result[0], count) != count) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    void ComboBox::Impl::cancel_popup() noexcept {
+        if (popup_open && !popup_cancelled) {
+            popup_cancelled = true;
+            (void)EndMenu();
+        }
+    }
+
+    ErrorCode ComboBox::Impl::open_popup() noexcept {
+        if (popup_open || values.empty() || !host.accepts_input() ||
+            GetFocus() != host.window) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (values.size() >= static_cast<std::size_t>(UINT_MAX)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+
+        PopupMenu menu;
+        if (!menu.handle) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        for (std::size_t row = 0; row < values.size(); ++row) {
+            std::wstring label;
+            const auto converted = to_wide(values[row], label);
+            if (converted != ErrorCode::SUCCESS) {
+                return converted;
+            }
+            try {
+                // Prevent item text from declaring Win32 menu accelerators.
+                for (std::size_t amp = label.find(L'&');
+                     amp != std::wstring::npos;
+                     amp = label.find(L'&', amp + 2)) {
+                    label.insert(amp, 1, L'&');
+                }
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            const auto command = static_cast<UINT>(row + 1);
+            const UINT flags = MF_STRING | (row == index ? MF_CHECKED : 0);
+            if (!AppendMenuW(menu.handle, flags, command, label.c_str())) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+        }
+
+        TPMPARAMS placement = {};
+        placement.cbSize = sizeof(placement);
+        if (!GetWindowRect(host.window, &placement.rcExclude)) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        composition.clear();
+        popup_open = true;
+        popup_cancelled = false;
+        refresh();
+        const UINT command = TrackPopupMenuEx(
+            menu.handle,
+            TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY,
+            placement.rcExclude.left, placement.rcExclude.bottom, host.window,
+            &placement);
+        popup_open = false;
+        refresh();
+        if (popup_cancelled || command == 0 || command > values.size() ||
+            !host.accepts_input() || GetFocus() != host.window) {
+            return ErrorCode::SUCCESS;
+        }
+        return select(command - 1);
+    }
+
+    void ComboBox::Impl::select_relative(bool forward) noexcept {
+        if (values.empty()) {
+            return;
+        }
+        if (index == NO_SELECTION) {
+            (void)select(forward ? 0 : values.size() - 1);
+        } else if (forward) {
+            (void)select(index == values.size() - 1 ? 0 : index + 1);
+        } else {
+            (void)select(index == 0 ? values.size() - 1 : index - 1);
+        }
+    }
+}  // namespace view_ferry

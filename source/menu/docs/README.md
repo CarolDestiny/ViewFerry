@@ -6,8 +6,15 @@ the same serialized path as other control requests.
 
 `on_action()` runs on the owning UI thread after a command entry has passed the
 enabled check. A separator cannot be activated. A submenu entry records an
-action for the parent menu, while submenu presentation is a later composition
-step.
+action for the parent menu. The application can use this action to present the
+submenu.
+
+On Win32, click a row or focus the menu and use Up, Down, Home, and End to
+choose an entry. Space and Enter activate the selected entry on release.
+Selection skips unavailable entries and separators. A pointer press activates
+only if it retains capture and ends on the original row. Focus loss, hide,
+disable, or a replaced item list cancels a pending gesture. Size the vertical
+menu for its entries at 30 client pixels per row.
 
 The `AGENT` action source is reserved for authorized action requests that have
 already passed the host's session policy. Menu code does not perform transport,
@@ -22,7 +29,7 @@ The first implementation must preserve the following behavior.
 - Activation, observation publication, and the callback are ordered on the
   owning UI thread.
 - A callback may update the menu. Requests routed through a closing owner are
-  rejected, while detached operations follow the normal Control semantics.
+  rejected. Detached activation invokes the callback on the caller thread.
 
 Required tests cover item validation, state updates, activation sources,
 callback ordering, detached behavior, and shutdown races. The public header is

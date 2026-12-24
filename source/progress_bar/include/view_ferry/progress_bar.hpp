@@ -21,6 +21,7 @@ public:
     ErrorCode value(unsigned int& result) const noexcept;
 
 protected:
+    bool on_tab_stop() const noexcept override { return false; }
     const char* on_observation_type() const noexcept override {
         return "progress_bar";
     }

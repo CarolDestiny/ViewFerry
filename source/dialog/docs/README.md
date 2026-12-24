@@ -1,38 +1,25 @@
-# Dialog contract
+# Dialog lifecycle
 
-`ViewFerry::Dialog` is a lifecycle contract for a window owned by a
-`MainWindows` runtime. The dialog keeps a borrowed reference to its owner. The
-owner must outlive the dialog and the dialog must be joined before either object
-is destroyed.
+**English** · [简体中文](zh/README.md)
 
-`MODELESS` opens a window and returns immediately. `MODAL` opens the same kind
-of window but `open()` waits for its close result when called from a non-owner
-thread. Calls from the owner UI thread return `SELF_JOIN` when waiting would
-re-enter the same message loop.
+`view_ferry::Dialog` tracks the lifetime and result of application-provided
+dialog content. `construct(owner, mode)` borrows a ready `MainWindows` owner.
+Keep the owner alive and wait for dialog operations to finish before destroying
+either object. The application supplies any native content.
 
-`close()` is synchronous from the caller's perspective. It posts a close
-request to the owner UI thread, records the result, and runs `on_close()` on
-that thread. `join()` waits for the dialog runtime to finish and is safe to call
-more than once. A closing dialog rejects new content and action requests.
+- `open()` calls `on_open()` on the invoking thread. In `MODELESS` mode it
+  returns after opening. In `MODAL` mode it waits for the close result.
+  Calling modal `open()` on the owner UI thread returns `SELF_JOIN`.
+- An already open dialog accepts another `open()`. Opening again during a
+  transition or after closure returns `INVALID_STATE`. Use `construct()` to
+  start another lifetime after a close or failure.
+- `close(result)` records a completed dialog's result and runs `on_close()`
+  on the invoking thread. While `on_open()` is running, the first close is
+  queued and runs on the opening thread after successful initialization.
+  Initialization failure discards the queued close.
+- `join()` waits until the close callback finishes. It returns `SELF_JOIN`
+  when invoked from a dialog callback or the owner UI thread during a transition.
+  `result(out)` preserves its output while a close result is unavailable.
 
-The first implementation must define these lifecycle edges before adding
-standard buttons or result helpers.
-
-The current module implements the backend-independent lifecycle and result
-state. It does not create a second native HWND. `on_open()` and `on_close()`
-run on the thread that invokes the corresponding Dialog operation until
-MainWindows exposes a general UI-command callback seam.
-
-- `construct()` binds one owner and one mode. Reconstructing an open dialog
-  returns `INVALID_STATE`.
-- `open()` is idempotent only while the dialog is already open. Repeated calls
-  after close return `INVALID_STATE`.
-- `close()` may be called by an owner callback and must use the existing queued
-  request boundary.
-- `result()` preserves its output on failure and returns `INVALID_STATE` before
-  a result exists.
-- `join()` never destroys the owner window and never runs application callbacks
-  on the caller thread.
-
-Modal policy, focus trapping, and remote agent access remain host policies.
-Dialog code only exposes lifecycle and result state.
+Native modal input blocking and focus trapping belong to the application
+while the module supplies this lifecycle.

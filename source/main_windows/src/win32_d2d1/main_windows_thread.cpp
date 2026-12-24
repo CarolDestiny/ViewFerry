@@ -30,4 +30,8 @@ namespace view_ferry {
                    ? ErrorCode::SUCCESS
                    : ErrorCode::THREAD_JOIN_FAILED;
     }
+
+    bool MainWindows::is_on_ui_thread() const noexcept {
+        return impl_ && GetCurrentThreadId() == impl_->thread_id;
+    }
 }  // namespace view_ferry

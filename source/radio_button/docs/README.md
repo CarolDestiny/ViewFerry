@@ -1,11 +1,17 @@
 # RadioButton
 
-`ViewFerry::RadioButton` is a selectable text control. Activation sets its
-checked state to true. Group exclusivity is owned by application code or a
-future group controller, so this control never changes an unrelated instance.
-It exposes UTF-8 label text and a checked value through synchronous,
-thread-safe requests. The Win32 backend draws the radio mark and label with
-Direct2D and DirectWrite.
+`view_ferry::RadioButton` exposes label text and checked state through
+synchronous, thread-safe requests. Click the control or press Space or Enter
+while focused to select it. The arrow keys move focus and selection within an
+attached group, skipping hidden and disabled members.
+
+Assign a shared UTF-8 ID with `set_group(id)` and read it with `group(out)`.
+An empty ID gives the control independent selection. On Win32, controls with
+the same ID and direct parent form one group while attached. Selecting one
+member clears the previous selection. Attaching an already checked member or
+moving a checked member into a group also selects it. Explicitly clearing the
+selection is allowed. Detaching preserves the group's ID and the member's
+last checked value.
 
 The observation type is `radio_button`. Attached controls publish `text` and
-`checked` properties.
+`checked` properties, including when another member clears a selection.

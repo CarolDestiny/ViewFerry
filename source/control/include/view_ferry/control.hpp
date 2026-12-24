@@ -105,6 +105,7 @@ protected:
         return ErrorCode::SUCCESS;
     }
     virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
+    virtual bool on_tab_stop() const noexcept { return true; }
     virtual void on_destroy() noexcept {}
     virtual void on_draw(const ControlDrawEvent&) noexcept {}
     virtual void on_draw_error(ErrorCode) noexcept {}

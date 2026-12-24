@@ -100,6 +100,7 @@ namespace view_ferry {
                 break;
             }
             case WM_SHOWWINDOW:
+            case WM_ENABLE:
                 if (!w_param) {
                     // Hiding an ancestor need not send WM_SHOWWINDOW to its
                     // children. Cancel any pending keyboard or pointer gesture.
@@ -188,8 +189,41 @@ namespace view_ferry {
             dispatch_command(*command);
             return;
         }
+        if (window &&
+            (message.hwnd == window || IsChild(window, message.hwnd)) &&
+            (message.message == WM_KEYDOWN || message.message == WM_KEYUP) &&
+            message.wParam == VK_TAB) {
+            if (message.message == WM_KEYDOWN && message.hwnd == GetFocus() &&
+                IsWindowEnabled(window) && IsWindowVisible(window)) {
+                const bool reverse = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                control_detail::Host::Activity guard(*this);
+                move_tab_focus(message.hwnd, reverse);
+            }
+            return;
+        }
         TranslateMessage(&message);
         DispatchMessageW(&message);
+    }
+
+    void MainWindows::Impl::move_tab_focus(HWND focus, bool reverse) noexcept {
+        const auto count = observation_bindings.size();
+        std::size_t index = reverse ? 0 : count;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (observation_bindings[i].control->window == focus) {
+                index = i;
+                break;
+            }
+        }
+        for (std::size_t visited = 0; visited < count; ++visited) {
+            index = reverse ? (index == 0 ? count - 1 : index - 1)
+                            : (index >= count - 1 ? 0 : index + 1);
+            auto& candidate = *observation_bindings[index].control;
+            if (candidate.accepts_input() &&
+                (GetWindowLongPtrW(candidate.window, GWL_STYLE) & WS_TABSTOP)) {
+                SetFocus(candidate.window);
+                return;
+            }
+        }
     }
 
     ErrorCode MainWindows::Impl::post_and_wait(

@@ -34,10 +34,14 @@ protected:
     }
     ErrorCode on_observation_attached() noexcept override;
     void on_mouse_down(const MouseEvent& event) noexcept override;
+    void on_mouse_move(const MouseEvent& event) noexcept override;
     void on_mouse_up(const MouseEvent& event) noexcept override;
     void on_mouse_capture_lost() noexcept override;
     void on_cancel_interaction() noexcept override;
     void on_key_down(const KeyEvent& event) noexcept override;
+    void on_text_input(const TextInputEvent& event) noexcept override;
+    void on_text_composition(
+        const TextCompositionEvent& event) noexcept override;
 
 private:
     struct Impl;

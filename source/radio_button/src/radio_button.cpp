@@ -66,12 +66,35 @@ namespace view_ferry {
 
         ErrorCode apply() noexcept override {
             if (write) {
-                state.checked = value;
-                state.refresh();
-                return state.publish_checked();
+                return state.set_checked(value);
             }
             value = state.checked;
             return ErrorCode::SUCCESS;
+        }
+    };
+
+    struct RadioButton::Impl::GroupRequest final
+        : control_detail::ExtensionRequest {
+        explicit GroupRequest(Impl& state) noexcept : state(state) {}
+        Impl& state;
+        std::string value;
+        bool write = false;
+
+        ErrorCode apply() noexcept override {
+            if (!write) {
+                try {
+                    value = state.group;
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+                return ErrorCode::SUCCESS;
+            }
+            if (!valid_utf8(value)) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            state.group.swap(value);
+            return state.checked ? state.select_group_member()
+                                 : ErrorCode::SUCCESS;
         }
     };
 
@@ -80,7 +103,9 @@ namespace view_ferry {
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
-            host->native_paint = &Impl::paint;
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+            }
 #endif
         }
     }
@@ -96,8 +121,11 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         const auto text_result = impl_->publish_text();
-        return text_result == ErrorCode::SUCCESS ? impl_->publish_checked()
-                                                  : text_result;
+        if (text_result != ErrorCode::SUCCESS) {
+            return text_result;
+        }
+        return impl_->checked ? impl_->select_group_member()
+                              : impl_->publish_checked();
     }
 
     ErrorCode RadioButton::set_text(const std::string& text) noexcept {
@@ -147,6 +175,105 @@ namespace view_ferry {
         }
         return status;
     }
+
+    ErrorCode RadioButton::set_group(const std::string& group) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::GroupRequest request(*impl_);
+        request.write = true;
+        try {
+            request.value = group;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode RadioButton::group(std::string& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::GroupRequest request(*impl_);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result.swap(request.value);
+        }
+        return status;
+    }
+
+    ErrorCode RadioButton::Impl::set_checked(bool value) noexcept {
+        if (checked == value) {
+            return ErrorCode::SUCCESS;
+        }
+        checked = value;
+        refresh();
+        return checked ? select_group_member() : publish_checked();
+    }
+
+    ErrorCode RadioButton::Impl::select_group_member() noexcept {
+        auto result = ErrorCode::SUCCESS;
+#ifdef _WIN32
+        if (host.window && !group.empty()) {
+            for (HWND window = GetWindow(GetParent(host.window), GW_CHILD);
+                 window; window = GetWindow(window, GW_HWNDNEXT)) {
+                auto* radio = sibling(window);
+                if (radio && radio->checked) {
+                    const auto changed = radio->set_checked(false);
+                    if (result == ErrorCode::SUCCESS) {
+                        result = changed;
+                    }
+                }
+            }
+        }
+#endif
+        const auto published = publish_checked();
+        return result == ErrorCode::SUCCESS ? published : result;
+    }
+
+#ifdef _WIN32
+    RadioButton::Impl* RadioButton::Impl::sibling(HWND window) noexcept {
+        if (window == host.window ||
+            GetWindowLongPtrW(window, GWLP_WNDPROC) !=
+                reinterpret_cast<LONG_PTR>(
+                    &control_detail::Backend::window_proc)) {
+            return nullptr;
+        }
+        const auto* backend = reinterpret_cast<control_detail::Backend*>(
+            GetWindowLongPtrW(window, GWLP_USERDATA));
+        if (!backend || backend->owner != host.owner || !backend->ready ||
+            backend->destroying) {
+            return nullptr;
+        }
+        auto* radio = dynamic_cast<RadioButton*>(&backend->control);
+        return radio && radio->impl_->group == group ? radio->impl_ : nullptr;
+    }
+
+    void RadioButton::Impl::select_adjacent(bool reverse) noexcept {
+        if (group.empty() || !active()) {
+            return;
+        }
+        auto window = host.window;
+        while (true) {
+            const auto next =
+                GetWindow(window, reverse ? GW_HWNDPREV : GW_HWNDNEXT);
+            window = next ? next
+                          : GetWindow(host.window,
+                                      reverse ? GW_HWNDLAST : GW_HWNDFIRST);
+            if (!window || window == host.window) {
+                return;
+            }
+            auto* radio = sibling(window);
+            if (radio && radio->host.accepts_input()) {
+                SetFocus(window);
+                if (GetFocus() == window && radio->host.accepts_input()) {
+                    (void)radio->set_checked(true);
+                }
+                return;
+            }
+        }
+    }
+#endif
 
     bool RadioButton::Impl::active() const noexcept {
 #ifdef _WIN32
@@ -198,9 +325,7 @@ namespace view_ferry {
         impl_->host.track_pointer(event.position);
         impl_->refresh();
         if (released && inside && impl_->active()) {
-            impl_->checked = true;
-            impl_->refresh();
-            (void)impl_->publish_checked();
+            (void)impl_->set_checked(true);
         }
 #else
         (void)event;
@@ -225,6 +350,13 @@ namespace view_ferry {
     }
 
     void RadioButton::on_key_down(const KeyEvent& event) noexcept {
+#ifdef _WIN32
+        if (event.key == VK_LEFT || event.key == VK_UP ||
+            event.key == VK_RIGHT || event.key == VK_DOWN) {
+            impl_->select_adjacent(event.key == VK_LEFT || event.key == VK_UP);
+            return;
+        }
+#endif
         const auto key = Impl::key(event.key);
         if (!event.repeat && key != Impl::Press::NONE && impl_->active() &&
             impl_->press == Impl::Press::NONE) {
@@ -241,9 +373,7 @@ namespace view_ferry {
         impl_->press = Impl::Press::NONE;
         impl_->refresh();
         if (impl_->active()) {
-            impl_->checked = true;
-            impl_->refresh();
-            (void)impl_->publish_checked();
+            (void)impl_->set_checked(true);
         }
     }
 

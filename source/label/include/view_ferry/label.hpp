@@ -19,6 +19,7 @@ public:
     ErrorCode text(std::string& result) const noexcept;
 
 protected:
+    bool on_tab_stop() const noexcept override { return false; }
     const char* on_observation_type() const noexcept override {
         return "label";
     }

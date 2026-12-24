@@ -55,6 +55,7 @@ protected:
 
 private:
     struct Impl;
+    void finish_close(const DialogResult& result) noexcept;
     Impl* impl_;
 };
 

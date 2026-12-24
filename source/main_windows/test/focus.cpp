@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <windows.h>
+
 #include <cstdio>
 #include <view_ferry/main_windows.hpp>
 
@@ -14,12 +16,30 @@
 namespace {
     using namespace view_ferry;
 
-    struct Probe final : Control {
+    struct Probe : Control {
         int gained = 0;
         int lost = 0;
+        HWND native = nullptr;
 
-        void on_focus_gained() noexcept override { ++gained; }
+        void on_focus_gained() noexcept override {
+            native = GetFocus();
+            ++gained;
+        }
         void on_focus_lost() noexcept override { ++lost; }
+        void on_key_down(const KeyEvent& event) noexcept override {
+            // Set the synthetic Shift state on the receiving UI thread.
+            if (event.key == VK_F2) {
+                BYTE keys[256] = {};
+                if (GetKeyboardState(keys)) {
+                    keys[VK_SHIFT] = 0x80;
+                    SetKeyboardState(keys);
+                }
+            }
+        }
+    };
+
+    struct Passive final : Control {
+        bool on_tab_stop() const noexcept override { return false; }
     };
 }  // namespace
 
@@ -54,6 +74,24 @@ int main() {
     VF_CHECK(first.focus() == ErrorCode::SUCCESS);
     VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
 
+    Passive parent;
+    Probe nested;
+    Probe last;
+    VF_CHECK(window.attach(parent) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(nested, parent) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(last) == ErrorCode::SUCCESS);
+    VF_CHECK(parent.disable() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.focus() == ErrorCode::INVALID_STATE);
+    VF_CHECK(PostMessageW(first.native, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(last.is_focused(focused) == ErrorCode::SUCCESS && focused);
+    VF_CHECK(parent.enable() == ErrorCode::SUCCESS);
+    SendMessageW(last.native, WM_KEYDOWN, VK_F2, 0);
+    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(nested.is_focused(focused) == ErrorCode::SUCCESS && focused);
+
+    VF_CHECK(window.detach(last) == ErrorCode::SUCCESS);
+    VF_CHECK(window.detach(nested) == ErrorCode::SUCCESS);
+    VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(second) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(first) == ErrorCode::SUCCESS);
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);

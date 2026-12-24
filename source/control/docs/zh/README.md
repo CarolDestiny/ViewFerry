@@ -70,7 +70,7 @@ ErrorCode size(ControlSize& result) const noexcept;
 
 ### 可见性和启用状态
 
-控件自身的可见性和启用状态均默认 `true`。隐藏或禁用父窗口不会覆盖控件保存的设置。禁用控件不接收鼠标或键盘回调。
+控件自身的可见性和启用状态均默认 `true`。隐藏或禁用父窗口时，子控件保留自身设置，鼠标、键盘和文本提交暂时停用。
 
 ```cpp
 ErrorCode show() noexcept;
@@ -103,6 +103,8 @@ ErrorCode is_attached(bool& attached) const noexcept;
 ### 键盘焦点
 
 `ErrorCode focus() noexcept` 请求键盘焦点。控件必须完成挂载、可见且启用，否则返回 `INVALID_STATE`。系统未能设置焦点时返回 `WINDOW_OPERATION_FAILED`。`ErrorCode is_focused(bool& focused) const noexcept` 查询实际焦点，未挂载时结果为 `false`。两者遵循上面的队列和关闭约定。
+
+Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历在首尾循环，并跳过自身或祖先处于隐藏、禁用状态的控件。派生控件可重写 `on_tab_stop() const noexcept` 并返回 `false`。后端在挂载时读取该设置，符合条件的控件仍可以调用 `focus()`。
 
 ### 回调
 

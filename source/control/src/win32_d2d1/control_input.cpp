@@ -5,9 +5,17 @@
 namespace view_ferry {
     namespace control_detail {
         bool Backend::accepts_input() const noexcept {
-            return ready && !destroying && enabled && visible &&
-                   IsWindowVisible(window) && IsWindowEnabled(window) &&
-                   IsWindowEnabled(GetParent(window));
+            if (!ready || destroying || !enabled || !visible ||
+                !IsWindowVisible(window)) {
+                return false;
+            }
+            for (HWND ancestor = window; ancestor;
+                 ancestor = GetAncestor(ancestor, GA_PARENT)) {
+                if (!IsWindowEnabled(ancestor)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         bool Backend::contains(ControlPosition point) const noexcept {
@@ -55,6 +63,10 @@ namespace view_ferry {
         }
 
         void Backend::cancel_interaction() noexcept {
+            // Focus can move before the modifier or character message arrives.
+            shift_down = false;
+            control_down = false;
+            pending_high_surrogate = 0;
             control.on_cancel_interaction();
             release_pointer();
             if (tracking_mouse) {

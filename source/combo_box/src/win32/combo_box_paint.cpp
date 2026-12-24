@@ -3,21 +3,94 @@
 #include <dwrite.h>
 #include <windows.h>
 
-#include <climits>
-#include <memory>
-#include <new>
+#include <algorithm>
+#include <vector>
 
 #include "../combo_box_impl.hpp"
 
 namespace view_ferry {
+    ErrorCode ComboBox::Impl::text_layout(
+        const std::wstring& text, float height,
+        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept {
+        if (!write_factory &&
+            FAILED(DWriteCreateFactory(
+                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                reinterpret_cast<IUnknown**>(write_factory.GetAddressOf())))) {
+            return ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+        if (!text_format) {
+            if (FAILED(write_factory->CreateTextFormat(
+                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 14.0f,
+                    L"", text_format.GetAddressOf()))) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            text_format->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            text_format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        }
+
+        return SUCCEEDED(write_factory->CreateTextLayout(
+                   text.c_str(), static_cast<UINT32>(text.size()),
+                   text_format.Get(), 1000000.0f, height,
+                   layout.GetAddressOf()))
+                   ? ErrorCode::SUCCESS
+                   : ErrorCode::WINDOW_OPERATION_FAILED;
+    }
+
+    namespace {
+        UINT32 utf16_offset(const std::string& value,
+                            std::size_t end) noexcept {
+            UINT32 units = 0;
+            for (std::size_t offset = 0; offset < end; ++offset) {
+                const auto byte = static_cast<unsigned char>(value[offset]);
+                if ((byte & 0xc0u) != 0x80u) {
+                    units += byte >= 0xf0 ? 2u : 1u;
+                }
+            }
+            return units;
+        }
+
+        ErrorCode highlight(control_detail::Backend& host,
+                            ID2D1HwndRenderTarget& target,
+                            IDWriteTextLayout& layout, UINT32 first,
+                            UINT32 last, D2D1_POINT_2F origin) noexcept {
+            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+            const auto result = host.solid_brush(D2D1::ColorF(0xCFE3FF), brush);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            UINT32 count = 0;
+            (void)layout.HitTestTextRange(first, last - first, origin.x,
+                                          origin.y, nullptr, 0, &count);
+            try {
+                std::vector<DWRITE_HIT_TEST_METRICS> parts(count);
+                if (count == 0 || FAILED(layout.HitTestTextRange(
+                                      first, last - first, origin.x, origin.y,
+                                      parts.data(), count, &count))) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                for (const auto& part : parts) {
+                    target.FillRectangle(
+                        D2D1::RectF(part.left, part.top, part.left + part.width,
+                                    part.top + part.height),
+                        brush.Get());
+                }
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            return ErrorCode::SUCCESS;
+        }
+    }  // namespace
+
     ErrorCode ComboBox::Impl::paint(Control& control,
                                     ID2D1HwndRenderTarget& target,
                                     const RECT& client) noexcept {
         auto& state = *static_cast<ComboBox&>(control).impl_;
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
-        const auto background_result =
-            state.host.fill_background(client, D2D1::ColorF(D2D1::ColorF::White));
+        const auto background_result = state.host.fill_background(
+            client, D2D1::ColorF(D2D1::ColorF::White));
         if (background_result != ErrorCode::SUCCESS) {
             return background_result;
         }
@@ -37,13 +110,19 @@ namespace view_ferry {
             4.0f, 4.0f);
         target.FillRoundedRectangle(box, brush.Get());
         brush.Reset();
+        const bool focused =
+            state.host.enabled && GetFocus() == state.host.window;
         brush_result = state.host.solid_brush(
-            D2D1::ColorF(state.host.enabled ? 0xB8C2D0 : 0xD0D4DA), brush);
+            D2D1::ColorF(focused              ? 0x3978D3
+                         : state.host.enabled ? 0xB8C2D0
+                                              : 0xD0D4DA),
+            brush);
         if (brush_result != ErrorCode::SUCCESS) {
             return brush_result;
         }
         target.DrawRoundedRectangle(box, brush.Get(), 1.0f);
-        const float center_x = static_cast<float>(width - 14);
+        const float center_x = static_cast<float>(
+            (std::max)(width - DROPDOWN_WIDTH / 2, width / 2));
         const float center_y = static_cast<float>(height) / 2.0f;
         target.DrawLine(D2D1::Point2F(center_x - 4.0f, center_y - 2.0f),
                         D2D1::Point2F(center_x, center_y + 2.0f), brush.Get(),
@@ -52,56 +131,86 @@ namespace view_ferry {
                         D2D1::Point2F(center_x + 4.0f, center_y - 2.0f),
                         brush.Get(), 1.5f);
 
-        if (state.edit_text.empty() || width <= 22 || height <= 6) {
+        const bool editing = focused && state.editable && !state.popup_open;
+        if (width <= TEXT_INSET + DROPDOWN_WIDTH || height <= 6 ||
+            (!editing && state.edit_text.empty())) {
             return ErrorCode::SUCCESS;
         }
-        if (state.edit_text.size() > INT_MAX) {
-            return ErrorCode::INVALID_ARGUMENT;
+        const auto bounds =
+            D2D1::RectF(static_cast<float>(TEXT_INSET), 1.0f,
+                        static_cast<float>(width - DROPDOWN_WIDTH),
+                        static_cast<float>(height - 1));
+        std::wstring text;
+        auto result = to_wide(state.edit_text, text);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
         }
-        const int length = static_cast<int>(state.edit_text.size());
-        std::unique_ptr<wchar_t[]> text(
-            new (std::nothrow) wchar_t[static_cast<std::size_t>(length) + 1]);
-        if (!text) {
-            return ErrorCode::OUT_OF_MEMORY;
+
+        UINT32 caret = utf16_offset(state.edit_text, state.caret);
+        const UINT32 anchor = utf16_offset(state.edit_text, state.anchor);
+        const UINT32 first = (std::min)(anchor, caret);
+        UINT32 last = (std::max)(anchor, caret);
+        if (editing && !state.composition.empty()) {
+            std::wstring preview;
+            result = to_wide(state.composition, preview);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            try {
+                text.replace(first, last - first, preview);
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            caret = last = first + static_cast<UINT32>(preview.size());
         }
-        const int count = MultiByteToWideChar(
-            CP_UTF8, MB_ERR_INVALID_CHARS, state.edit_text.data(), length,
-            text.get(), length);
-        if (!count) {
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+
+        Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
+        result = state.text_layout(text, bounds.bottom - bounds.top, layout);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
         }
-        text[count] = L'\0';
-        if (!state.write_factory) {
-            const auto result = DWriteCreateFactory(
-                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                reinterpret_cast<IUnknown**>(
-                    state.write_factory.GetAddressOf()));
-            if (FAILED(result)) {
+        float caret_x = 0.0f;
+        DWRITE_HIT_TEST_METRICS metrics = {};
+        if (editing && !text.empty()) {
+            float y = 0.0f;
+            if (FAILED(layout->HitTestTextPosition(caret, FALSE, &caret_x, &y,
+                                                   &metrics))) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
         }
-        if (!state.text_format) {
-            if (FAILED(state.write_factory->CreateTextFormat(
-                    L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    14.0f, L"", state.text_format.GetAddressOf()))) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            state.text_format->SetParagraphAlignment(
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        const float viewport = bounds.right - bounds.left;
+        if (editing) {
+            const float minimum = (std::max)(0.0f, caret_x - viewport + 1.0f);
+            state.horizontal_offset =
+                (std::max)(minimum,
+                           (std::min)(caret_x, state.horizontal_offset));
+        } else {
+            state.horizontal_offset = 0.0f;
         }
+        const auto origin =
+            D2D1::Point2F(bounds.left - state.horizontal_offset, bounds.top);
+
         brush.Reset();
-        brush_result = state.host.solid_brush(
+        result = state.host.solid_brush(
             D2D1::ColorF(state.host.enabled ? 0x1F2937 : 0x9AA1AA), brush);
-        if (brush_result != ErrorCode::SUCCESS) {
-            return brush_result;
+        if (result != ErrorCode::SUCCESS) {
+            return result;
         }
-        const auto text_box = D2D1::RectF(
-            7.0f, 1.0f, static_cast<float>(width - 22),
-            static_cast<float>(height - 1));
-        target.DrawText(text.get(), static_cast<UINT32>(count),
-                        state.text_format.Get(),
-                        text_box, brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-        return ErrorCode::SUCCESS;
+        target.PushAxisAlignedClip(bounds, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        if (editing && first < last) {
+            result = highlight(state.host, target, *layout.Get(), first, last,
+                               origin);
+        }
+        if (result == ErrorCode::SUCCESS) {
+            target.DrawTextLayout(origin, layout.Get(), brush.Get());
+            if (editing) {
+                caret_x += origin.x;
+                target.DrawLine(D2D1::Point2F(caret_x, bounds.top + 3.0f),
+                                D2D1::Point2F(caret_x, bounds.bottom - 3.0f),
+                                brush.Get());
+            }
+        }
+        target.PopAxisAlignedClip();
+        return result;
     }
 }  // namespace view_ferry

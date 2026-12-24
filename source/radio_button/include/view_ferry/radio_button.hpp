@@ -19,6 +19,8 @@ public:
     ErrorCode text(std::string& result) const noexcept;
     ErrorCode set_checked(bool checked) noexcept;
     ErrorCode is_checked(bool& checked) const noexcept;
+    ErrorCode set_group(const std::string& group) noexcept;
+    ErrorCode group(std::string& result) const noexcept;
 
 protected:
     const char* on_observation_type() const noexcept override {

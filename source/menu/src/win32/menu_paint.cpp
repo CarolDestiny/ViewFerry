@@ -19,7 +19,7 @@ namespace view_ferry {
         }
         const int width = client.right - client.left;
         const int height = client.bottom - client.top;
-        if (width <= 0 || height <= 0) return ErrorCode::SUCCESS;
+        if (width <= 4 || height <= 0) return ErrorCode::SUCCESS;
         Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
         auto brush_result =
             state.host.solid_brush(D2D1::ColorF(0xE2E8F0), brush);
@@ -44,20 +44,40 @@ namespace view_ferry {
                 DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
         int y = 0;
+        std::size_t index = 0;
+        const bool focused = GetFocus() == state.host.window;
+        const bool interactive = state.host.accepts_input();
         for (const auto& item : state.values) {
             if (y >= height) break;
             if (item.kind == MenuItemKind::SEPARATOR) {
-                target.DrawLine(D2D1::Point2F(4.0f, static_cast<float>(y + 15)),
-                                D2D1::Point2F(static_cast<float>(width - 4),
-                                              static_cast<float>(y + 15)),
-                                brush.Get(), 1.0f);
+                if (width > 8) {
+                    target.DrawLine(
+                        D2D1::Point2F(4.0f, static_cast<float>(y + 15)),
+                        D2D1::Point2F(static_cast<float>(width - 4),
+                                      static_cast<float>(y + 15)),
+                        brush.Get(), 1.0f);
+                }
             } else {
                 const auto row = D2D1::RectF(2.0f, static_cast<float>(y + 2),
                                              static_cast<float>(width - 2),
                                              static_cast<float>(y + 28));
-                target.DrawRoundedRectangle(D2D1::RoundedRect(row, 3.0f, 3.0f),
-                                            brush.Get(), 1.0f);
-                if (!item.text.empty() && item.text.size() <= INT_MAX) {
+                const auto rounded = D2D1::RoundedRect(row, 3.0f, 3.0f);
+                if (interactive && item.enabled && focused &&
+                    state.cursor == index) {
+                    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> active;
+                    brush_result = state.host.solid_brush(
+                        D2D1::ColorF(state.pressed == index ? 0xDBEAFE
+                                                            : 0xEFF6FF),
+                        active);
+                    if (brush_result != ErrorCode::SUCCESS) {
+                        return brush_result;
+                    }
+                    target.FillRoundedRectangle(rounded, active.Get());
+                }
+                target.DrawRoundedRectangle(rounded, brush.Get(), 1.0f);
+                const float inset = item.checked ? 24.0f : 10.0f;
+                if (width - 10 > inset && !item.text.empty() &&
+                    item.text.size() <= INT_MAX) {
                     std::unique_ptr<wchar_t[]> text(
                         new (std::nothrow) wchar_t[item.text.size() + 1]);
                     if (!text) return ErrorCode::OUT_OF_MEMORY;
@@ -69,22 +89,31 @@ namespace view_ferry {
                     text[count] = L'\0';
                     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> text_brush;
                     brush_result = state.host.solid_brush(
-                        item.enabled ? D2D1::ColorF(0x1F2937)
-                                     : D2D1::ColorF(0x9CA3AF),
+                        item.enabled && interactive ? D2D1::ColorF(0x1F2937)
+                                                    : D2D1::ColorF(0x9CA3AF),
                         text_brush);
                     if (brush_result != ErrorCode::SUCCESS) {
                         return brush_result;
                     }
+                    if (item.checked) {
+                        target.DrawLine(D2D1::Point2F(10.0f, y + 15.0f),
+                                        D2D1::Point2F(13.0f, y + 18.0f),
+                                        text_brush.Get(), 1.5f);
+                        target.DrawLine(D2D1::Point2F(13.0f, y + 18.0f),
+                                        D2D1::Point2F(19.0f, y + 11.0f),
+                                        text_brush.Get(), 1.5f);
+                    }
                     target.DrawText(
                         text.get(), static_cast<UINT32>(count),
                         state.text_format.Get(),
-                        D2D1::RectF(10.0f, static_cast<float>(y + 2),
+                        D2D1::RectF(inset, static_cast<float>(y + 2),
                                     static_cast<float>(width - 10),
                                     static_cast<float>(y + 28)),
                         text_brush.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 }
             }
-            y += 30;
+            ++index;
+            y += ROW_HEIGHT;
         }
         return ErrorCode::SUCCESS;
     }

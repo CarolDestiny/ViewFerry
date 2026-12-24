@@ -134,6 +134,14 @@ namespace view_ferry {
                 case WM_ENABLE:
                     if (!w) {
                         cancel_interaction();
+                        const auto focus = GetFocus();
+                        const auto capture = GetCapture();
+                        if (IsChild(hwnd, focus)) {
+                            SendMessageW(focus, WM_CANCELMODE, 0, 0);
+                        }
+                        if (capture != focus && IsChild(hwnd, capture)) {
+                            SendMessageW(capture, WM_CANCELMODE, 0, 0);
+                        }
                     }
                     InvalidateRect(hwnd, nullptr, FALSE);
                     break;
@@ -155,7 +163,7 @@ namespace view_ferry {
                     }
                     return 0;
                 case WM_MOUSEMOVE:
-                    if (enabled) {
+                    if (accepts_input()) {
                         track_pointer(point);
                         control.on_mouse_move({point, MouseButton::NONE});
                     }
@@ -163,7 +171,7 @@ namespace view_ferry {
                 case WM_LBUTTONDOWN:
                 case WM_MBUTTONDOWN:
                 case WM_RBUTTONDOWN:
-                    if (enabled) {
+                    if (accepts_input()) {
                         control.on_mouse_down(
                             {point,
                              message == WM_LBUTTONDOWN   ? MouseButton::LEFT
@@ -174,7 +182,7 @@ namespace view_ferry {
                 case WM_LBUTTONUP:
                 case WM_MBUTTONUP:
                 case WM_RBUTTONUP:
-                    if (enabled) {
+                    if (accepts_input()) {
                         control.on_mouse_up({point, message == WM_LBUTTONUP
                                                         ? MouseButton::LEFT
                                                     : message == WM_MBUTTONUP
@@ -183,7 +191,7 @@ namespace view_ferry {
                     }
                     return 0;
                 case WM_KEYDOWN:
-                    if (enabled) {
+                    if (accepts_input()) {
                         if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) {
                             shift_down = true;
                         }
@@ -200,7 +208,7 @@ namespace view_ferry {
                     }
                     return 0;
                 case WM_KEYUP:
-                    if (enabled) {
+                    if (accepts_input()) {
                         control.on_key_up(
                             {static_cast<unsigned>(w), false,
                              shift_down ||
@@ -217,6 +225,9 @@ namespace view_ferry {
                     }
                     return 0;
                 case WM_CHAR: {
+                    if (!accepts_input()) {
+                        return 0;
+                    }
                     const auto unit = static_cast<wchar_t>(w);
                     if (unit >= 0xd800 && unit <= 0xdbff) {
                         pending_high_surrogate = unit;
@@ -246,6 +257,9 @@ namespace view_ferry {
                     return 0;
                 }
                 case WM_IME_COMPOSITION: {
+                    if (!accepts_input()) {
+                        return 0;
+                    }
                     HIMC context = ImmGetContext(hwnd);
                     if (!context) {
                         return 0;

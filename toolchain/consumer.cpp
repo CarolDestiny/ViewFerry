@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <view_ferry/combo_box.hpp>
 #include <view_ferry/control.hpp>
+#include <view_ferry/control_binding.hpp>
+#include <view_ferry/dialog.hpp>
+#include <view_ferry/list_view.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/menu.hpp>
 #include <view_ferry/model.hpp>
 #include <view_ferry/progress_bar.hpp>
+#include <view_ferry/radio_button.hpp>
+#include <view_ferry/value_model.hpp>
 
 #include "probe.hpp"
 
@@ -24,4 +31,19 @@ static_assert(VF_PROBE_STD == 201703L, "Expected C++17");
 #error Unexpected language mode
 #endif
 
-int main() { return ProbeWindowsDependencies() ? 0 : 1; }
+int main() {
+    using namespace view_ferry;
+    ModelValue value;
+    value.kind = ModelValueKind::INTEGER;
+    value.integer_value = 25;
+    MutableValueModel model(value);
+    ProgressBar progress;
+    IntegerBindingTarget<ProgressBar> target(progress);
+    ValueBinding binding;
+    unsigned int amount = 0;
+    return ProbeWindowsDependencies() &&
+                   binding.bind(model, target) == ErrorCode::SUCCESS &&
+                   progress.value(amount) == ErrorCode::SUCCESS && amount == 25
+               ? 0
+               : 1;
+}

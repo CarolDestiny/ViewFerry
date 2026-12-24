@@ -70,7 +70,7 @@ ErrorCode size(ControlSize& result) const noexcept;
 
 ### Visibility and enabled state
 
-Visibility and enabled state belong to the control and default to `true`. Hiding or disabling the parent does not overwrite these child settings. A disabled control does not receive mouse or key callbacks.
+Visibility and enabled state belong to the control and default to `true`. Hiding or disabling a parent preserves the child's settings and suppresses its pointer, keyboard, and committed text input.
 
 ```cpp
 ErrorCode show() noexcept;
@@ -103,6 +103,8 @@ The derived object's lifetime must enclose every attachment. Finish detachment o
 ### Keyboard focus
 
 `ErrorCode focus() noexcept` requests keyboard focus. The control must be attached, visible and enabled, otherwise it returns `INVALID_STATE`. A failed native focus change returns `WINDOW_OPERATION_FAILED`. `ErrorCode is_focused(bool& focused) const noexcept` queries actual focus and reports `false` when detached. Both follow the queue and shutdown rules above.
+
+Tab moves focus forward in each window's attachment order. Shift+Tab moves backward. Traversal wraps and skips controls hidden or disabled by themselves or an ancestor. Derived controls can override `on_tab_stop() const noexcept` to return `false`. The backend reads this setting on attachment and still supports programmatic `focus()` for eligible controls that opt out of traversal.
 
 ### Callbacks
 

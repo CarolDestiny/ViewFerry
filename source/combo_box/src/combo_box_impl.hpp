@@ -28,18 +28,40 @@ struct view_ferry::ComboBox::Impl {
     std::size_t index = ComboBox::NO_SELECTION;
     std::string edit_text;
     bool editable = false;
-    bool pressed = false;
 
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
-    ErrorCode select_relative(long long delta) noexcept;
-#ifdef _WIN32
-    ErrorCode open_popup() noexcept;
-#endif
+    ErrorCode select(std::size_t next_index) noexcept;
+    ErrorCode set_edit_text(std::string& value,
+                            std::size_t next_caret) noexcept;
+    void reset_editor() noexcept;
 
 #ifdef _WIN32
+    static constexpr int TEXT_INSET = 7;
+    static constexpr int DROPDOWN_WIDTH = 24;
+    bool pressed = false;
+    bool selecting = false;
+    bool popup_open = false;
+    bool popup_cancelled = false;
+    std::size_t anchor = 0;
+    std::size_t caret = 0;
+    float horizontal_offset = 0.0f;
+    std::string composition;
+
+    void cancel_popup() noexcept;
+    ErrorCode open_popup() noexcept;
+    void select_relative(bool forward) noexcept;
+    void edit_key(const KeyEvent& event) noexcept;
+    void set_caret(ControlPosition point, bool extend) noexcept;
+    void replace_selection(const char* data, std::size_t length) noexcept;
+    void edit_clipboard(unsigned key) noexcept;
+    ErrorCode text_layout(
+        const std::wstring& text, float height,
+        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+    static ErrorCode to_wide(const std::string& value,
+                             std::wstring& result) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
 #endif

@@ -18,6 +18,10 @@ struct view_ferry::Menu::Impl {
     struct ItemsRequest;
     struct StateRequest;
     struct ActivateRequest;
+    enum class Press { NONE, POINTER, SPACE, ENTER };
+
+    static constexpr int ROW_HEIGHT = 30;
+    static constexpr std::size_t NO_ITEM = static_cast<std::size_t>(-1);
 
     explicit Impl(Menu& owner, control_detail::Backend& host) noexcept
         : owner(owner), host(host) {}
@@ -25,13 +29,21 @@ struct view_ferry::Menu::Impl {
     Menu& owner;
     control_detail::Backend& host;
     std::vector<MenuItem> values;
+    std::size_t cursor = NO_ITEM;
+    std::size_t pressed = NO_ITEM;
+    Press press = Press::NONE;
 
     MenuItem* find(const std::string& id) noexcept;
     const MenuItem* find(const std::string& id) const noexcept;
     ErrorCode publish_state() noexcept;
+    ErrorCode fire(const MenuItem& item, MenuActionSource source) noexcept;
+    bool can_activate(std::size_t index) const noexcept;
     void refresh() noexcept;
 
 #ifdef _WIN32
+    std::size_t row_at(ControlPosition position) const noexcept;
+    void move_cursor(bool reverse, bool from_edge) noexcept;
+    static Press activate_key(unsigned key) noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;

@@ -16,12 +16,14 @@
 struct view_ferry::RadioButton::Impl {
     struct TextRequest;
     struct CheckedRequest;
+    struct GroupRequest;
     enum class Press { NONE, MOUSE, SPACE, ENTER };
 
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;
     std::string label;
+    std::string group;
     bool checked = false;
     bool hovered = false;
     Press press = Press::NONE;
@@ -29,9 +31,13 @@ struct view_ferry::RadioButton::Impl {
     void refresh() noexcept;
     ErrorCode publish_text() noexcept;
     ErrorCode publish_checked() noexcept;
+    ErrorCode set_checked(bool value) noexcept;
+    ErrorCode select_group_member() noexcept;
     bool active() const noexcept;
     static Press key(unsigned int code) noexcept;
 #ifdef _WIN32
+    Impl* sibling(HWND window) noexcept;
+    void select_adjacent(bool reverse) noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;

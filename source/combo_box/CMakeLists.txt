@@ -13,7 +13,10 @@ target_include_directories(view_ferry_combo_box PRIVATE ../control/src)
 target_compile_features(view_ferry_combo_box PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_combo_box PUBLIC ViewFerry::control)
 if(WIN32)
-    target_sources(view_ferry_combo_box PRIVATE src/win32/combo_box_paint.cpp)
+    target_sources(view_ferry_combo_box PRIVATE
+        src/win32/combo_box_input.cpp
+        src/win32/combo_box_paint.cpp
+        src/win32/combo_box_popup.cpp)
     target_link_libraries(view_ferry_combo_box PRIVATE d2d1 dwrite)
 endif()
 
@@ -34,6 +37,6 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         target_link_libraries(vf_combo_box_interaction_test PRIVATE
             ViewFerry::combo_box ViewFerry::main_windows)
         add_test(NAME combo_box.interaction COMMAND vf_combo_box_interaction_test)
-        set_tests_properties(combo_box.interaction PROPERTIES TIMEOUT 10)
+        set_tests_properties(combo_box.interaction PROPERTIES TIMEOUT 10 RUN_SERIAL TRUE)
     endif()
 endif()

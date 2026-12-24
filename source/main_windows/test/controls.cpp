@@ -145,7 +145,7 @@ namespace {
             }
         }
 
-        int phase = 1;
+        std::atomic<int> phase{1};
         DWORD thread = 0;
 
         ErrorCode on_create() noexcept override {
@@ -297,6 +297,7 @@ int main() {
     VF_CHECK(b.attach(control) == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(b.destruct() == OK && b.construct() == OK);
     VF_CHECK(control.enable() == OK && b.attach(control) == OK);
+    VF_CHECK(b.show() == OK && control.show() == OK && control.focus() == OK);
     child = child_on(control.thread);
     VF_CHECK(child && PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0));
     VF_CHECK(wait_until([&] { return control.inside_key_callback.load(); }));
@@ -333,8 +334,11 @@ int main() {
     VF_CHECK(new_outside == old_outside);
     const auto native_parent = GetParent(native_child);
     VF_CHECK(native_parent != nullptr);
-    SendMessageW(native_parent, WM_DPICHANGED, MAKELPARAM(144, 144), 0);
-    VF_CHECK(InvalidateRect(native_child, nullptr, FALSE));
+    RECT proposed = {};
+    VF_CHECK(GetWindowRect(native_parent, &proposed));
+    SendMessageW(native_parent, WM_DPICHANGED, MAKELPARAM(144, 144),
+                 reinterpret_cast<LPARAM>(&proposed));
+    // The DPI handler must schedule the full paint itself.
     SendMessageW(native_child, WM_PAINT, 0, 0);
     native_dc = GetDC(native_child);
     VF_CHECK(native_dc != nullptr);

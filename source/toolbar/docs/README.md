@@ -3,7 +3,8 @@
 `ViewFerry::Toolbar` manages borrowed controls arranged by application-provided
 layout constraints. Items may be registered before the toolbar is attached.
 The toolbar attaches them on its owning window thread and releases them without
-deleting application objects.
+deleting application objects. Tab traversal skips the toolbar container and
+visits its eligible child controls.
 
 ```cpp
 view_ferry::Toolbar toolbar;

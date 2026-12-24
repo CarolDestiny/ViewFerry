@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <algorithm>
+#include <climits>
 #include <new>
+#include <utility>
 
 #include "tab_view_impl.hpp"
 
 namespace view_ferry {
     constexpr std::size_t TabView::NO_SELECTION;
+    constexpr int TabView::Impl::HEADER_HEIGHT;
 
     namespace {
         ErrorCode publish_number(control_detail::Backend& host,
@@ -17,6 +20,35 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
+
+#ifdef _WIN32
+        ErrorCode native_title(const std::string& text,
+                               std::wstring& result) noexcept {
+            if (text.empty()) {
+                result.clear();
+                return ErrorCode::SUCCESS;
+            }
+            if (text.size() > INT_MAX) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            const auto length = static_cast<int>(text.size());
+            const int required = MultiByteToWideChar(
+                CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, nullptr, 0);
+            if (required == 0) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            try {
+                result.resize(static_cast<std::size_t>(required));
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                       text.data(), length, &result[0],
+                                       required) == required
+                       ? ErrorCode::SUCCESS
+                       : ErrorCode::INVALID_ARGUMENT;
+        }
+#endif
     }  // namespace
 
     struct TabView::Impl::PageRequest final
@@ -34,24 +66,53 @@ namespace view_ferry {
 
         ErrorCode apply() noexcept override {
             auto* item = page ? state.find(*page) : nullptr;
+            switch (kind) {
+                case Kind::GET_TITLE:
+                    if (!item) return ErrorCode::INVALID_STATE;
+                    try {
+                        title = item->title;
+                    } catch (...) {
+                        return ErrorCode::OUT_OF_MEMORY;
+                    }
+                    return ErrorCode::SUCCESS;
+                case Kind::COUNT:
+                    index = state.pages.size();
+                    return ErrorCode::SUCCESS;
+                case Kind::GET_INDEX:
+                    index = state.current;
+                    return ErrorCode::SUCCESS;
+                case Kind::SET_INDEX:
+                    return state.select_page(index);
+                default:
+                    break;
+            }
+            if (state.updating) {
+                return ErrorCode::INVALID_STATE;
+            }
+            Update guard(state);
             ErrorCode result = ErrorCode::SUCCESS;
             switch (kind) {
                 case Kind::ADD:
                 {
                     if (!page || item) return ErrorCode::INVALID_STATE;
+                    Page record;
+                    record.control = page;
+                    record.title.swap(title);
+#ifdef _WIN32
+                    result = native_title(record.title, record.native_title);
+                    if (result != ErrorCode::SUCCESS) return result;
+#endif
                     bool page_attached = false;
                     result = page->is_attached(page_attached);
                     if (result != ErrorCode::SUCCESS) return result;
                     if (page_attached) return ErrorCode::INVALID_STATE;
+                    state.owner.TabView::on_cancel_interaction();
                     if (state.attached()) {
                         result = state.owner.attach_child(*page);
                         if (result != ErrorCode::SUCCESS) return result;
                     }
                     try {
-                        Page record;
-                        record.control = page;
-                        record.title = title;
-                        state.pages.push_back(record);
+                        state.pages.push_back(std::move(record));
                     } catch (...) {
                         if (state.attached()) (void)state.owner.detach_child(*page);
                         return ErrorCode::OUT_OF_MEMORY;
@@ -65,10 +126,12 @@ namespace view_ferry {
                         if (state.pages.empty()) state.current = TabView::NO_SELECTION;
                         return result;
                     }
+                    state.refresh();
                     return state.publish_state();
                 }
                 case Kind::REMOVE:
                     if (!item) return ErrorCode::INVALID_STATE;
+                    state.owner.TabView::on_cancel_interaction();
                     if (state.attached()) {
                         const auto result = state.owner.detach_child(*page);
                         if (result != ErrorCode::SUCCESS) return result;
@@ -83,34 +146,27 @@ namespace view_ferry {
                             break;
                         }
                     }
-                    (void)state.apply_visibility();
+                    result = state.apply_visibility();
+                    state.refresh();
+                    if (result != ErrorCode::SUCCESS) return result;
                     return state.publish_state();
                 case Kind::SET_TITLE:
                     if (!item) return ErrorCode::INVALID_STATE;
+#ifdef _WIN32
+                    {
+                        std::wstring converted;
+                        result = native_title(title, converted);
+                        if (result != ErrorCode::SUCCESS) return result;
+                        item->native_title.swap(converted);
+                        item->title_layout.Reset();
+                    }
+#endif
                     item->title.swap(title);
                     state.refresh();
                     return state.publish_state();
-                case Kind::GET_TITLE:
-                    if (!item) return ErrorCode::INVALID_STATE;
-                    try { title = item->title; } catch (...) { return ErrorCode::OUT_OF_MEMORY; }
-                    return ErrorCode::SUCCESS;
-                case Kind::COUNT:
-                    index = state.pages.size();
-                    return ErrorCode::SUCCESS;
-                case Kind::SET_INDEX:
-                    if (index != TabView::NO_SELECTION && index >= state.pages.size()) {
-                        return ErrorCode::INVALID_ARGUMENT;
-                    }
-                    state.current = index;
-                    result = state.apply_visibility();
-                    if (result != ErrorCode::SUCCESS) return result;
-                    state.refresh();
-                    return state.publish_state();
-                case Kind::GET_INDEX:
-                    index = state.current;
-                    return ErrorCode::SUCCESS;
+                default:
+                    return ErrorCode::INVALID_STATE;
             }
-            return ErrorCode::INVALID_STATE;
         }
     };
 
@@ -131,7 +187,13 @@ namespace view_ferry {
     }
 
     ErrorCode TabView::on_observation_attached() noexcept {
-        return impl_ ? impl_->attach_pending() : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::Update guard(*impl_);
+        const auto attached = impl_->attach_pending();
+        return attached == ErrorCode::SUCCESS ? impl_->publish_state()
+                                              : attached;
     }
 
     void TabView::on_destroy() noexcept {
@@ -200,21 +262,67 @@ namespace view_ferry {
     }
     ErrorCode TabView::Impl::apply_page_geometry(Page& page) noexcept {
         if (!attached()) return ErrorCode::SUCCESS;
-        const int header = 30;
         const int width = std::max(1, host.size.width);
-        const int height = std::max(1, host.size.height - header);
-        auto result = page.control->set_position({0, header});
+        const int height = std::max(1, host.size.height - HEADER_HEIGHT);
+        auto result = page.control->set_position({0, HEADER_HEIGHT});
         if (result != ErrorCode::SUCCESS) return result;
         return page.control->set_size({width, height});
     }
     ErrorCode TabView::Impl::apply_visibility() noexcept {
+#ifdef _WIN32
         if (!attached()) return ErrorCode::SUCCESS;
+        control_detail::Request request(
+            &control_detail::Backend::set_visibility);
         for (std::size_t i = 0; i < pages.size(); ++i) {
-            const auto result = i == current ? pages[i].control->show()
-                                             : pages[i].control->hide();
+            auto* page = control_detail::Backend::get(*pages[i].control);
+            if (!page || page->parent != &host) {
+                return ErrorCode::INVALID_STATE;
+            }
+            request.flag = i == current;
+            if (page->visible == request.flag) {
+                continue;
+            }
+            const auto result = page->set_visibility(request);
             if (result != ErrorCode::SUCCESS) return result;
         }
+#endif
         return ErrorCode::SUCCESS;
+    }
+
+    ErrorCode TabView::Impl::select_page(std::size_t index) noexcept {
+        if (index != NO_SELECTION && index >= pages.size()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        if (updating) {
+            return ErrorCode::INVALID_STATE;
+        }
+        Update guard(*this);
+        owner.TabView::on_cancel_interaction();
+#ifdef _WIN32
+        bool restore_focus = false;
+        if (attached() && current != NO_SELECTION && current != index) {
+            const auto* old =
+                control_detail::Backend::get(*pages[current].control);
+            const auto focused = GetFocus();
+            restore_focus = old->window && (focused == old->window ||
+                                            IsChild(old->window, focused));
+        }
+#endif
+        const auto previous = current;
+        current = index;
+        const auto changed = apply_visibility();
+        if (changed != ErrorCode::SUCCESS) {
+            current = previous;
+            (void)apply_visibility();
+            return changed;
+        }
+#ifdef _WIN32
+        if (restore_focus && host.accepts_input()) {
+            SetFocus(host.window);
+        }
+#endif
+        refresh();
+        return publish_state();
     }
     ErrorCode TabView::Impl::attach_pending() noexcept {
         for (auto& page : pages) {
@@ -235,4 +343,11 @@ namespace view_ferry {
         if (host.ready && !host.destroying) InvalidateRect(host.window, nullptr, FALSE);
 #endif
     }
+#ifndef _WIN32
+    void TabView::on_mouse_down(const MouseEvent&) noexcept {}
+    void TabView::on_mouse_up(const MouseEvent&) noexcept {}
+    void TabView::on_mouse_capture_lost() noexcept {}
+    void TabView::on_cancel_interaction() noexcept {}
+    void TabView::on_key_down(const KeyEvent&) noexcept {}
+#endif
 }  // namespace view_ferry
