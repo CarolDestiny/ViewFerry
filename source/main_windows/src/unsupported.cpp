@@ -86,6 +86,12 @@ namespace view_ferry {
         ObservationRevision, std::vector<ObservationChange>&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::observation_prepare(
+        const ObservationSessionHello&, const ObservationSessionAccessPolicy&,
+        ObservationTransportBatch&,
+        ObservationSessionDecisionResult&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     MainWindowsState MainWindows::state() const noexcept {
         return MainWindowsState::EMPTY;
     }

@@ -15,6 +15,10 @@ namespace view_ferry {
 
     class MainWindows;
     class Dialog;
+    struct ObservationSessionHello;
+    struct ObservationSessionAccessPolicy;
+    struct ObservationTransportBatch;
+    struct ObservationSessionDecisionResult;
 }  // namespace view_ferry
 
 enum class view_ferry::MainWindowsState : unsigned int {
@@ -73,6 +77,11 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_prepare(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept;
 
     MainWindowsState state() const noexcept;
 

@@ -3,8 +3,8 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/observation_transport.hpp>
 
 #define VF_CHECK(expression)                                              \
     do {                                                                  \
@@ -41,6 +41,9 @@ int main() {
     ObservationSnapshot snapshot;
     ObservationRevision cursor = 7;
     std::vector<ObservationChange> changes;
+    view_ferry::ObservationTransportBatch batch;
+    view_ferry::ObservationSessionDecisionResult decision;
+    decision.revision = cursor;
 
     VF_CHECK(window.state() == MainWindowsState::EMPTY);
     VF_CHECK(window.construct() == ErrorCode::WINDOW_CREATION_FAILED);
@@ -73,6 +76,9 @@ int main() {
              ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.observation_changes(0, changes) == ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.state() == MainWindowsState::EMPTY);
+    VF_CHECK(window.observation_prepare({}, {}, batch, decision) ==
+                 ErrorCode::NOT_CONSTRUCTED &&
+             decision.revision == cursor);
     VF_CHECK(control.is_attached(attached) == ErrorCode::SUCCESS && !attached);
     return 0;
 }

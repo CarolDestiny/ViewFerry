@@ -78,6 +78,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::text_edit)
         add_test(NAME main_windows.observation_control_values
             COMMAND vf_main_windows_observation_control_values_test)
+        add_executable(vf_main_windows_observation_prepare_test
+            test/observation_prepare.cpp)
+        target_link_libraries(vf_main_windows_observation_prepare_test
+            PRIVATE ViewFerry::main_windows ViewFerry::button)
+        add_test(NAME main_windows.observation_prepare
+            COMMAND vf_main_windows_observation_prepare_test)
         add_executable(vf_main_windows_observation_actions_test
             test/observation_actions.cpp)
         target_link_libraries(vf_main_windows_observation_actions_test
@@ -107,6 +113,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             main_windows.creation_failure main_windows.placement control.lifecycle
             main_windows.observation_attachment
             main_windows.observation_control_values
+            main_windows.observation_prepare
             main_windows.observation_actions
             main_windows.observation_replacement
             main_windows.nested_controls main_windows.focus

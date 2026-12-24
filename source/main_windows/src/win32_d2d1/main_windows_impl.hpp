@@ -39,6 +39,10 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         ObservationRevision* output_observation_cursor = nullptr;
         std::vector<ObservationChange>* output_changes = nullptr;
         ObservationRevision observation_after = 0;
+        const ObservationSessionHello* observation_hello = nullptr;
+        const ObservationSessionAccessPolicy* observation_policy = nullptr;
+        ObservationTransportBatch* observation_batch = nullptr;
+        ObservationSessionDecisionResult* observation_decision = nullptr;
         std::condition_variable condition;
         std::mutex mutex;
         bool complete = false;
@@ -91,6 +95,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_geometry(Command& command) noexcept;
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
     ErrorCode handle_observation(Command& command) const noexcept;
+    ErrorCode prepare_observation(const Command& command) const noexcept;
     struct ObservationBinding {
         control_detail::Backend* control = nullptr;
         ObservationIdentity identity = OBSERVATION_ROOT;

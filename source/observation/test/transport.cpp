@@ -41,10 +41,77 @@ namespace {
         view_ferry::ErrorCode next_result = view_ferry::ErrorCode::SUCCESS;
         std::vector<std::vector<std::uint8_t>> frames;
     };
-}
+
+    int check_property_filtering(bool select_control) {
+        using namespace view_ferry;
+        ObservationHost host;
+        ObservationIdentity identity = OBSERVATION_ROOT;
+        ObservationChange change;
+        VF_CHECK(host.attach(OBSERVATION_ROOT, "button", identity, change) ==
+                 ErrorCode::SUCCESS);
+        VF_CHECK(host.set_property(identity, "text", "start", change) ==
+                 ErrorCode::SUCCESS);
+
+        ObservationSessionAccessPolicy policy;
+        policy.sharing_enabled = true;
+        policy.hidden_properties.push_back("private");
+        if (select_control) {
+            policy.visible_controls.push_back(identity);
+        }
+
+        ObservationTransportPublisher publisher(host);
+        ObservationTransportBatch batch;
+        ObservationSessionDecisionResult decision;
+        VF_CHECK(publisher.prepare({}, policy, batch, decision) ==
+                     ErrorCode::SUCCESS &&
+                 decision.decision == ObservationSessionDecision::SNAPSHOT);
+
+        ObservationSessionHello resume;
+        resume.last_window = decision.window;
+        resume.last_revision = decision.revision;
+
+        VF_CHECK(host.set_property(identity, "text", "progress", change) ==
+                 ErrorCode::SUCCESS);
+        VF_CHECK(host.set_property(identity, "private", "local only", change) ==
+                 ErrorCode::SUCCESS);
+        VF_CHECK(publisher.prepare(resume, policy, batch, decision) ==
+                     ErrorCode::SUCCESS &&
+                 decision.decision == ObservationSessionDecision::SNAPSHOT &&
+                 decision.revision == resume.last_revision + 2 &&
+                 batch.frames.size() == 1);
+        ObservationSnapshot snapshot;
+        VF_CHECK(observation_wire_decode_snapshot(
+                     batch.frames[0].data(), batch.frames[0].size(),
+                     snapshot) == ErrorCode::SUCCESS &&
+                 snapshot.revision == decision.revision &&
+                 snapshot.controls.size() == 1 &&
+                 snapshot.controls[0].properties.size() == 1 &&
+                 snapshot.controls[0].properties[0].name == "text" &&
+                 snapshot.controls[0].properties[0].value == "progress");
+
+        resume.last_revision = decision.revision;
+        VF_CHECK(host.set_property(identity, "text", "done", change) ==
+                 ErrorCode::SUCCESS);
+        VF_CHECK(publisher.prepare(resume, policy, batch, decision) ==
+                     ErrorCode::SUCCESS &&
+                 decision.decision == ObservationSessionDecision::CHANGES &&
+                 decision.revision == resume.last_revision + 1 &&
+                 batch.frames.size() == 1);
+        VF_CHECK(observation_wire_decode_change(batch.frames[0].data(),
+                                                batch.frames[0].size(),
+                                                change) == ErrorCode::SUCCESS &&
+                 change.identity == identity &&
+                 change.revision == decision.revision &&
+                 change.property_name == "text" &&
+                 change.property_value == "done");
+        return 0;
+    }
+}  // namespace
 
 int main() {
     using namespace view_ferry;
+    VF_CHECK(check_property_filtering(false) == 0);
+    VF_CHECK(check_property_filtering(true) == 0);
 
     ObservationHost host;
     ObservationIdentity identity = OBSERVATION_ROOT;

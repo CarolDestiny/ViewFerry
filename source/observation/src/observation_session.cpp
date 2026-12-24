@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <view_ferry/observation_session.hpp>
-
 #include <limits>
 #include <utility>
+#include <view_ferry/observation_session.hpp>
+
+#include "observation_tree.hpp"
 
 namespace view_ferry {
     namespace {
@@ -20,24 +21,8 @@ namespace view_ferry {
 
         bool valid_session_snapshot(
             const ObservationSnapshot& snapshot) noexcept {
-            if (snapshot.window == OBSERVATION_ROOT) {
-                return false;
-            }
-            for (std::size_t i = 0; i < snapshot.controls.size(); ++i) {
-                const auto& control = snapshot.controls[i];
-                if (control.identity == OBSERVATION_ROOT ||
-                    control.type.empty() ||
-                    (control.parent != OBSERVATION_ROOT &&
-                     !find_session_control(snapshot, control.parent))) {
-                    return false;
-                }
-                for (std::size_t j = 0; j < i; ++j) {
-                    if (snapshot.controls[j].identity == control.identity) {
-                        return false;
-                    }
-                }
-            }
-            return true;
+            return snapshot.window != OBSERVATION_ROOT &&
+                   observation_detail::valid_tree(snapshot);
         }
 
         bool policy_selects(

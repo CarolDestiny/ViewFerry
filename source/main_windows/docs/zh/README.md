@@ -38,6 +38,7 @@
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 | 观察 | [`observation_subscribe()`](#观察) | 获取快照和版本游标 |
 | 观察 | [`observation_changes()`](#观察) | 读取某版本之后的变化 |
+| 观察 | [`observation_prepare()`](#观察) | 准备可传输的过滤快照或增量 |
 
 ## 调用约定
 
@@ -105,6 +106,11 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_prepare(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept;
     MainWindowsState state() const noexcept;
 };
 ```
@@ -228,6 +234,16 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 等待运行时销毁请求之后的窗口 UI 线程退出。从同一个 UI 线程调用时返回 `SELF_JOIN`。成功返回表示线程绑定资源和消息循环已经释放。
 
 ### 观察
+
+调用 `observation_prepare(hello, policy, batch, decision)` 时请包含
+[`<view_ferry/observation_transport.hpp>`](../../../observation/include/view_ferry/observation_transport.hpp)。
+该接口和本地查询共用窗口线程的串行命令路径，让准备好的快照及后续修订反映原生控件更新顺序。
+准备过程可能分配内存和编码帧。调用返回后，由传输线程发送这些帧。该接口不读写管道或套接字，
+也不会调用应用回调。
+
+共享策略变化后应请求新快照。策略保持一致时，观察端可使用最后一次应用的窗口身份和修订号继续接收。
+过滤会跳过所请求的修订时，发布端发送新的过滤快照。握手被拒绝时函数返回 `SUCCESS`，
+决策为 `REJECTED` 且没有帧。返回错误码时，此次调用不会改动批次或决策。
 
 `observation_snapshot()` 和 `observation_changes()` 为当前窗口提供进程内观察模型。它们在所属 UI 线程执行，并在请求的状态复制完成后返回。成功挂载的控件会得到主机分配的身份。控件类型来自 `Control::observation_type()`，默认值为 `"control"`。内置 Button 和 TextEdit 分别报告 `"button"` 与 `"text_edit"`。
 

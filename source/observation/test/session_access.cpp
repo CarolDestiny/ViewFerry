@@ -80,6 +80,16 @@ int main() {
              ErrorCode::INVALID_ARGUMENT);
     VF_CHECK(result.controls.size() == previous.controls.size());
 
+    ObservationSnapshot cycle = source;
+    cycle.controls[0].parent = 3;
+    VF_CHECK(observation_session_filter_snapshot(cycle, selected, result) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(result.controls.size() == previous.controls.size() &&
+             result.window == previous.window);
+    cycle.controls[0].parent = cycle.controls[0].identity;
+    VF_CHECK(observation_session_filter_snapshot(cycle, selected, result) ==
+             ErrorCode::INVALID_ARGUMENT);
+
     VF_CHECK(!observation_session_role_can_act(
         ObservationSessionClientRole::READ_ONLY));
     VF_CHECK(observation_session_role_can_act(

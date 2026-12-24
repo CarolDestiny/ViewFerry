@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <view_ferry/observation_transport.hpp>
-
+#include <algorithm>
 #include <limits>
 #include <utility>
+#include <view_ferry/observation_transport.hpp>
 
 namespace view_ferry {
     ErrorCode observation_transport_summarize_batch(
@@ -70,8 +70,7 @@ namespace view_ferry {
     }
 
     ErrorCode ObservationTransportPublisher::prepare(
-        const ObservationSessionHello& hello,
-        ObservationTransportBatch& batch,
+        const ObservationSessionHello& hello, ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept {
         ObservationSessionAccessPolicy full_policy;
         full_policy.sharing_enabled = true;
@@ -98,32 +97,90 @@ namespace view_ferry {
         host_state.current_revision = current.revision;
         host_state.first_retained_revision = 1;
         ObservationSessionDecisionResult next_decision;
-        const auto decision_result = observation_session_decide(
-            hello, host_state, next_decision);
+        const auto decision_result =
+            observation_session_decide(hello, host_state, next_decision);
         if (decision_result != ErrorCode::SUCCESS) {
             return decision_result;
+        }
+
+        std::vector<ObservationChange> visible_changes;
+        if (next_decision.decision == ObservationSessionDecision::CHANGES) {
+            if (!policy.sharing_enabled) {
+                next_decision.decision = ObservationSessionDecision::SNAPSHOT;
+            } else {
+                std::vector<ObservationChange> changes;
+                const auto paired_result = host_->snapshot_and_changes_since(
+                    hello.last_revision, current, changes);
+                if (paired_result != ErrorCode::SUCCESS) {
+                    return paired_result;
+                }
+                next_decision.revision = current.revision;
+                if (policy.visible_controls.empty()) {
+                    const auto hidden = [&policy](
+                                            const ObservationChange& change) {
+                        return change.kind == ObservationChangeKind::PROPERTY &&
+                               std::find(policy.hidden_properties.begin(),
+                                         policy.hidden_properties.end(),
+                                         change.property_name) !=
+                                   policy.hidden_properties.end();
+                    };
+                    if (!policy.hidden_properties.empty() &&
+                        std::any_of(changes.begin(), changes.end(), hidden)) {
+                        next_decision.decision =
+                            ObservationSessionDecision::SNAPSHOT;
+                    } else {
+                        visible_changes = std::move(changes);
+                    }
+                } else {
+                    const auto changes_tree =
+                        [](const ObservationChange& change) {
+                            return change.kind == ObservationChangeKind::ADD ||
+                                   change.kind == ObservationChangeKind::REMOVE;
+                        };
+                    ErrorCode filter_result;
+                    if (std::any_of(changes.begin(), changes.end(),
+                                    changes_tree)) {
+                        ObservationSnapshot baseline;
+                        const auto baseline_result =
+                            host_->snapshot_at(hello.last_revision, baseline);
+                        if (baseline_result != ErrorCode::SUCCESS) {
+                            return baseline_result;
+                        }
+                        filter_result = observation_session_filter_changes(
+                            baseline, changes, policy, visible_changes);
+                    } else {
+                        // Property and action changes keep the selected
+                        // ancestry intact. Reuse that tree at the viewer's
+                        // cursor.
+                        current.revision = hello.last_revision;
+                        filter_result = observation_session_filter_changes(
+                            current, changes, policy, visible_changes);
+                        current.revision = next_decision.revision;
+                    }
+                    if (filter_result == ErrorCode::INVALID_STATE) {
+                        next_decision.decision =
+                            ObservationSessionDecision::SNAPSHOT;
+                    } else if (filter_result != ErrorCode::SUCCESS) {
+                        return filter_result;
+                    }
+                }
+            }
         }
 
         ObservationTransportBatch next_batch;
         next_batch.decision = next_decision.decision;
         next_batch.rejection = next_decision.rejection;
         next_batch.window = next_decision.window;
-        if (next_decision.decision == ObservationSessionDecision::REJECTED) {
-            batch = std::move(next_batch);
-            decision = next_decision;
-            return ErrorCode::SUCCESS;
-        }
-
         if (next_decision.decision == ObservationSessionDecision::SNAPSHOT) {
             ObservationSnapshot visible;
-            const auto filter_result = observation_session_filter_snapshot(
-                current, policy, visible);
+            const auto filter_result =
+                observation_session_filter_snapshot(current, policy, visible);
             if (filter_result != ErrorCode::SUCCESS) {
                 return filter_result;
             }
             std::vector<std::uint8_t> frame;
-            const auto encode_result = observation_wire_encode_snapshot(
-                visible, frame);
+            const auto encode_result =
+                observation_wire_encode_snapshot(visible, frame);
             if (encode_result != ErrorCode::SUCCESS) {
                 return encode_result;
             }
@@ -132,86 +189,10 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-        } else {
-            if (!policy.sharing_enabled) {
-                ObservationSnapshot visible;
-                const auto filter_result = observation_session_filter_snapshot(
-                    current, policy, visible);
-                if (filter_result != ErrorCode::SUCCESS) {
-                    return filter_result;
-                }
-                std::vector<std::uint8_t> frame;
-                const auto encode_result = observation_wire_encode_snapshot(
-                    visible, frame);
-                if (encode_result != ErrorCode::SUCCESS) {
-                    return encode_result;
-                }
-                try {
-                    next_batch.decision = ObservationSessionDecision::SNAPSHOT;
-                    next_batch.frames.push_back(std::move(frame));
-                } catch (...) {
-                    return ErrorCode::OUT_OF_MEMORY;
-                }
-                next_decision.decision = ObservationSessionDecision::SNAPSHOT;
-                next_decision.revision = current.revision;
-                batch = std::move(next_batch);
-                decision = next_decision;
-                return ErrorCode::SUCCESS;
-            }
-
-            std::vector<ObservationChange> changes;
-            ObservationSnapshot paired_snapshot;
-            const auto paired_result = host_->snapshot_and_changes_since(
-                hello.last_revision, paired_snapshot, changes);
-            if (paired_result != ErrorCode::SUCCESS) {
-                return paired_result;
-            }
-            current = std::move(paired_snapshot);
-            next_decision.revision = current.revision;
-            std::vector<ObservationChange> visible_changes;
-            if (policy.visible_controls.empty()) {
-                visible_changes = std::move(changes);
-            } else {
-                ObservationSnapshot baseline;
-                const auto baseline_result = host_->snapshot_at(
-                    hello.last_revision, baseline);
-                if (baseline_result != ErrorCode::SUCCESS) {
-                    return baseline_result;
-                }
-                const auto filter_result = observation_session_filter_changes(
-                    baseline, changes, policy, visible_changes);
-                if (filter_result == ErrorCode::INVALID_STATE) {
-                    ObservationSnapshot visible;
-                    const auto snapshot_filter_result =
-                        observation_session_filter_snapshot(
-                            current, policy, visible);
-                    if (snapshot_filter_result != ErrorCode::SUCCESS) {
-                        return snapshot_filter_result;
-                    }
-                    std::vector<std::uint8_t> frame;
-                    const auto encode_result = observation_wire_encode_snapshot(
-                        visible, frame);
-                    if (encode_result != ErrorCode::SUCCESS) {
-                        return encode_result;
-                    }
-                    try {
-                        next_batch.decision =
-                            ObservationSessionDecision::SNAPSHOT;
-                        next_batch.frames.push_back(std::move(frame));
-                    } catch (...) {
-                        return ErrorCode::OUT_OF_MEMORY;
-                    }
-                    next_decision.decision =
-                        ObservationSessionDecision::SNAPSHOT;
-                    batch = std::move(next_batch);
-                    decision = next_decision;
-                    return ErrorCode::SUCCESS;
-                }
-                if (filter_result != ErrorCode::SUCCESS) {
-                    return filter_result;
-                }
-            }
-            if (visible_changes.size() > OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+        } else if (next_decision.decision ==
+                   ObservationSessionDecision::CHANGES) {
+            if (visible_changes.size() >
+                OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
             std::size_t encoded_bytes = 0;
@@ -222,8 +203,8 @@ namespace view_ferry {
                 if (encode_result != ErrorCode::SUCCESS) {
                     return encode_result;
                 }
-                if (frame.size() > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES -
-                                      encoded_bytes) {
+                if (frame.size() >
+                    OBSERVATION_TRANSPORT_MAX_BATCH_BYTES - encoded_bytes) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 encoded_bytes += frame.size();
@@ -233,7 +214,6 @@ namespace view_ferry {
                     return ErrorCode::OUT_OF_MEMORY;
                 }
             }
-
         }
 
         batch = std::move(next_batch);

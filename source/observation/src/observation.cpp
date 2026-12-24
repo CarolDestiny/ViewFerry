@@ -8,6 +8,8 @@
 #include <utility>
 #include <view_ferry/observation.hpp>
 
+#include "observation_tree.hpp"
+
 namespace view_ferry {
     namespace {
         std::atomic<ObservationIdentity> next_window_identity(1);
@@ -69,33 +71,19 @@ namespace view_ferry {
 
         void erase_subtree(std::vector<ObservationControl>& controls,
                            ObservationIdentity identity) noexcept {
-            for (std::size_t index = 0; index < controls.size();) {
-                if (controls[index].identity == identity ||
-                    is_descendant(controls, controls[index].identity,
-                                  identity)) {
-                    controls.erase(controls.begin() + index);
-                } else {
-                    ++index;
+            // Keep every parent reachable until all descendants are marked.
+            for (auto& control : controls) {
+                if (is_descendant(controls, control.identity, identity)) {
+                    control.parent = identity;
                 }
             }
-        }
-
-        bool valid_snapshot(const ObservationSnapshot& snapshot) noexcept {
-            for (std::size_t i = 0; i < snapshot.controls.size(); ++i) {
-                const auto& control = snapshot.controls[i];
-                if (control.identity == OBSERVATION_ROOT ||
-                    control.type.empty() ||
-                    (control.parent != OBSERVATION_ROOT &&
-                     !has_control(snapshot.controls, control.parent))) {
-                    return false;
-                }
-                for (std::size_t j = 0; j < i; ++j) {
-                    if (snapshot.controls[j].identity == control.identity) {
-                        return false;
-                    }
-                }
-            }
-            return true;
+            controls.erase(
+                std::remove_if(controls.begin(), controls.end(),
+                               [identity](const ObservationControl& c) {
+                                   return c.identity == identity ||
+                                          c.parent == identity;
+                               }),
+                controls.end());
         }
 
         bool next_revision(ObservationRevision current,
@@ -333,11 +321,10 @@ namespace view_ferry {
         }
         std::vector<ObservationChange> next;
         try {
-            for (const auto& change : impl_->changes) {
-                if (change.revision > after) {
-                    next.push_back(change);
-                }
-            }
+            // The retained log starts at revision one and has no gaps.
+            next.assign(
+                impl_->changes.begin() + static_cast<std::size_t>(after),
+                impl_->changes.end());
             result = std::move(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
@@ -361,11 +348,9 @@ namespace view_ferry {
             next_snapshot.window = impl_->window_identity;
             next_snapshot.revision = impl_->current_revision;
             next_snapshot.controls = impl_->controls;
-            for (const auto& change : impl_->changes) {
-                if (change.revision > after) {
-                    next_changes.push_back(change);
-                }
-            }
+            next_changes.assign(
+                impl_->changes.begin() + static_cast<std::size_t>(after),
+                impl_->changes.end());
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -451,7 +436,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (!valid_snapshot(snapshot)) {
+        if (!observation_detail::valid_tree(snapshot)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationSnapshot next;

@@ -38,6 +38,7 @@
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 | Observation | [`observation_subscribe()`](#observation) | Capture a snapshot and revision cursor |
 | Observation | [`observation_changes()`](#observation) | Read changes after a revision |
+| Observation | [`observation_prepare()`](#observation) | Prepare a filtered snapshot or changes for delivery |
 
 ## Usage notes
 
@@ -107,6 +108,11 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_prepare(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept;
     MainWindowsState state() const noexcept;
 };
 ```
@@ -236,6 +242,21 @@ Reads the client area size in pixels. Output references remain unchanged when th
 Waits for the window's UI thread to exit after a runtime destruction request. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine resources and the message loop have been released.
 
 ### Observation
+
+Include [`<view_ferry/observation_transport.hpp>`](../../observation/include/view_ferry/observation_transport.hpp)
+to call `observation_prepare(hello, policy, batch, decision)`. It uses the same
+serialized window thread as the local queries so the snapshot and subsequent
+revisions follow native control updates. Preparing a batch can allocate and
+encode frames. Deliver the resulting frames from the transport thread after
+the call returns. The method performs no pipe or socket I/O and invokes no
+application callbacks.
+
+Use a fresh snapshot when the sharing policy changes. With a fixed policy,
+the viewer can resume at its last applied window and revision. If filtering
+would omit part of the requested revision sequence, the batch contains a new
+filtered snapshot. A rejected hello returns `SUCCESS` with a
+`REJECTED` decision and no frames. On an `ErrorCode` failure the caller's
+batch and decision stay unchanged.
 
 `observation_snapshot()` and `observation_changes()` expose the in-process observation model for this window. They run on the owning UI thread and return after the requested state has been copied. A successfully attached control receives a host-assigned identity. Its type is the value returned by `Control::observation_type()`, which defaults to `"control"`. The built-in Button and TextEdit controls report `"button"` and `"text_edit"`.
 

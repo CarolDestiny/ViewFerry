@@ -4,8 +4,9 @@
 #include <string>
 #include <utility>
 #include <vector>
-
 #include <view_ferry/observation_wire.hpp>
+
+#include "observation_tree.hpp"
 
 namespace view_ferry {
     namespace {
@@ -117,32 +118,11 @@ namespace view_ferry {
             std::size_t offset = 0;
         };
 
-        bool has_control(const std::vector<ObservationControl>& controls,
-                         ObservationIdentity identity) noexcept {
-            for (const auto& control : controls) {
-                if (control.identity == identity) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         bool valid_snapshot(const ObservationSnapshot& snapshot) noexcept {
-            for (std::size_t index = 0; index != snapshot.controls.size();
-                 ++index) {
-                const auto& control = snapshot.controls[index];
-                if (control.identity == OBSERVATION_ROOT ||
-                    control.type.empty() ||
-                    (control.parent != OBSERVATION_ROOT &&
-                     !has_control(snapshot.controls, control.parent))) {
-                    return false;
-                }
-                for (std::size_t previous = 0; previous != index; ++previous) {
-                    if (snapshot.controls[previous].identity ==
-                        control.identity) {
-                        return false;
-                    }
-                }
+            if (!observation_detail::valid_tree(snapshot)) {
+                return false;
+            }
+            for (const auto& control : snapshot.controls) {
                 for (const auto& property : control.properties) {
                     if (property.name.empty()) {
                         return false;
@@ -291,7 +271,9 @@ namespace view_ferry {
         next.window = header.window;
         next.revision = header.revision;
         std::uint32_t control_count = 0;
-        if (!reader.read_u32(control_count)) {
+        // Bound allocations by the minimum possible encoded record size.
+        if (!reader.read_u32(control_count) ||
+            control_count > (reader.size - reader.offset) / 25) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         try {
@@ -302,7 +284,8 @@ namespace view_ferry {
                 if (!reader.read_u64(control.identity) ||
                     !reader.read_u64(control.parent) ||
                     !reader.read_string(control.type) ||
-                    !reader.read_u32(property_count)) {
+                    !reader.read_u32(property_count) ||
+                    property_count > (reader.size - reader.offset) / 9) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
                 control.properties.reserve(property_count);

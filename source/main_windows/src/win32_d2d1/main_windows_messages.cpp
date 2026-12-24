@@ -32,6 +32,7 @@ namespace view_ferry {
             case CommandType::QUERY_OBSERVATION_SNAPSHOT:
             case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
             case CommandType::QUERY_OBSERVATION_CHANGES:
+            case CommandType::QUERY_OBSERVATION_PREPARE:
                 return handle_observation(command);
             case CommandType::SET_THEME:
                 return change_theme(*command.input_theme);
@@ -69,6 +70,9 @@ namespace view_ferry {
             }
             return observation.subscribe(*command.output_observation,
                                          *command.output_observation_cursor);
+        }
+        if (command.type == CommandType::QUERY_OBSERVATION_PREPARE) {
+            return prepare_observation(command);
         }
         if (!command.output_changes) {
             return ErrorCode::INVALID_ARGUMENT;
@@ -259,12 +263,15 @@ namespace view_ferry {
             }
             // Control updates originate from worker threads while the native
             // window may be inside its modal move/size loop. Window-targeted
-            // messages are dispatched by that loop, while lifecycle and
-            // geometry commands retain the ordinary thread-message route.
+            // messages also keep observation batches flowing in that loop.
+            // A viewer also polls lifecycle and size during native drags.
             const auto target =
                 (command.type == CommandType::CONTROL_REQUEST ||
                  command.type == CommandType::SET_THEME ||
-                 command.type == CommandType::QUERY_THEME)
+                 command.type == CommandType::QUERY_THEME ||
+                 command.type == CommandType::QUERY_STATE ||
+                 command.type == CommandType::QUERY_SIZE ||
+                 command.type == CommandType::QUERY_OBSERVATION_PREPARE)
                     ? dispatch_window.load(std::memory_order_acquire)
                     : nullptr;
             const auto posted = target
