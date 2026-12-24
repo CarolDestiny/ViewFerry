@@ -1,0 +1,62 @@
+name: Windows package
+on:
+  push:
+    paths-ignore: ['**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    env:
+      CONFIG: ${{ matrix.config }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ViewFerry and its tests
+        run: |
+          cmake -S . -B build -A x64 -DBUILD_TESTING=ON
+          cmake --build build --config $env:CONFIG --parallel 4
+
+      - name: Install and relocate the package
+        run: |
+          cmake --install build --config $env:CONFIG --prefix stage
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Rename-Item -LiteralPath stage -NewName 'ViewFerry SDK'
+          $sdk = (Resolve-Path -LiteralPath 'ViewFerry SDK').Path
+          "SDK=$sdk" >> $env:GITHUB_ENV
+          $headers = Get-ChildItem source/*/include/view_ferry -Recurse -Filter *.hpp
+          foreach ($header in $headers) {
+            $relative = $header.FullName.Split('\include\')[-1]
+            $installed = Join-Path "$sdk/include" $relative
+            if ((Get-FileHash $header).Hash -ne (Get-FileHash $installed).Hash) {
+              throw "Missing or different header $relative"
+            }
+          }
+          & "$sdk/bin/view_ferry_control_gallery_demo.exe" --smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$sdk/bin/view_ferry_settings_download_demo.exe" --smoke
+
+      - name: Build independent consumers and every installed header
+        run: |
+          cmake -S toolchain/installed_consumer -B consumer -A x64 "-DCMAKE_PREFIX_PATH=$env:SDK" -DVIEW_FERRY_CONSUMER_CHECK_HEADERS=ON
+          cmake --build consumer --config $env:CONFIG --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir consumer -C $env:CONFIG --no-tests=error --output-on-failure
+
+      - name: Rebuild and test the installed examples
+        run: |
+          cmake -S "$env:SDK/share/ViewFerry/examples" -B examples-build -A x64 "-DCMAKE_PREFIX_PATH=$env:SDK"
+          cmake --build examples-build --config $env:CONFIG --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir examples-build -C $env:CONFIG --no-tests=error --output-on-failure
+
+      - name: Run the complete Windows suite
+        run: ctest --test-dir build -C $env:CONFIG --no-tests=error --output-on-failure --timeout 30
