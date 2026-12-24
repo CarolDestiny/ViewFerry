@@ -72,3 +72,7 @@ manager's `--smoke` check uses hidden windows and an accelerated simulation
 to exercise the form, menu, settings, reflow, close races and rebinding.
 `--cadence` measures 100 worker updates at a requested 16 ms interval.
 It does not measure presentation or monitor refresh.
+
+`--smoke-popup-close` shows the manager and its new-task form, posts F4 to
+Mirror and verifies that its native menu is open before closing the main window.
+The test requires the form and process to exit within the 30-second CTest limit.

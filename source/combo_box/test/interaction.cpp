@@ -54,16 +54,34 @@ namespace {
         return TRUE;
     }
     HWND wait_for_popup(DWORD thread) noexcept {
-        ChildHandle popup;
         for (int attempt = 0; attempt < 100; ++attempt) {
+            ChildHandle popup;
             EnumThreadWindows(thread, find_popup_window,
                               reinterpret_cast<LPARAM>(&popup));
-            if (popup.value) {
+            GUITHREADINFO info = {};
+            info.cbSize = sizeof(info);
+            if (popup.value && GetGUIThreadInfo(thread, &info) &&
+                (info.flags & GUI_INMENUMODE)) {
                 return popup.value;
             }
             Sleep(10);
         }
         return nullptr;
+    }
+
+    int highlighted(HWND popup) noexcept {
+        MENUBARINFO info = {};
+        info.cbSize = sizeof(info);
+        if (!GetMenuBarInfo(popup, OBJID_CLIENT, 0, &info)) {
+            return -2;
+        }
+        for (int i = 0; i < GetMenuItemCount(info.hMenu); ++i) {
+            const auto flags = GetMenuState(info.hMenu, i, MF_BYPOSITION);
+            if (flags != static_cast<UINT>(-1) && (flags & MF_HILITE)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     bool menu_is_closed(DWORD thread) noexcept {
@@ -130,10 +148,20 @@ int main() {
     const auto thread = GetWindowThreadProcessId(child.value, nullptr);
     const auto popup = wait_for_popup(thread);
     VF_CHECK(popup != nullptr);
-    // Post keyboard messages to the owner queue that TrackPopupMenuEx pumps.
-    // This lets the test select a popup row without moving the desktop cursor.
-    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
-    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
+    // Post keys to the menu owner without moving the desktop cursor.
+    // Wait for each native highlight instead of assuming a starting row.
+    int row = highlighted(popup);
+    VF_CHECK(row >= -1);
+    for (int i = 0; i < 3 && row != 1; ++i) {
+        const int previous = row;
+        VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
+        for (int attempt = 0; attempt < 100 && row == previous; ++attempt) {
+            Sleep(5);
+            row = highlighted(popup);
+        }
+        VF_CHECK(row >= 0 && row != previous);
+    }
+    VF_CHECK(row == 1);
     VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_RETURN, 1));
 
     std::size_t index = ComboBox::NO_SELECTION;

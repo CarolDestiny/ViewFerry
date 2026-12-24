@@ -63,7 +63,7 @@ target_link_libraries(view_ferry_settings_download_demo PRIVATE
     ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
     ViewFerry::radio_button ViewFerry::scroll_view ViewFerry::separator
     ViewFerry::slider ViewFerry::status_bar ViewFerry::tab_view
-    ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar)
+    ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar user32)
 
 add_executable(view_ferry_control_gallery_demo
     control_gallery_demo.cpp)
@@ -102,9 +102,12 @@ if(BUILD_TESTING)
     set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
+    add_test(NAME examples.settings_download_popup_close
+        COMMAND view_ferry_settings_download_demo --smoke-popup-close)
     add_test(NAME examples.responsive_gallery
         COMMAND view_ferry_control_gallery_demo --smoke)
     set_tests_properties(examples.settings_download
+        examples.settings_download_popup_close
         examples.responsive_gallery
         PROPERTIES TIMEOUT 30)
 endif()

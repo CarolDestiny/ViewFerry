@@ -100,6 +100,7 @@ namespace downloads {
     };
 
     bool smoke();
+    bool smoke_popup_close();
 
     class Manager {
     public:
@@ -109,6 +110,7 @@ namespace downloads {
 
     private:
         friend bool smoke();
+        friend bool smoke_popup_close();
         bool open(bool hidden);
         bool build_queue();
         bool build_settings();

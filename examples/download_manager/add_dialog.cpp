@@ -280,6 +280,10 @@ namespace downloads {
         return impl_ ? impl_->id.load() : 0;
     }
 
+    bool AddDialog::focus_mirror_for_smoke() noexcept {
+        return impl_ && impl_->mirror.focus() == OK;
+    }
+
     bool AddDialog::smoke() noexcept {
         if (!impl_ || !impl_->hidden || state() != DialogState::OPEN ||
             !impl_->check_columns(320, true) ||

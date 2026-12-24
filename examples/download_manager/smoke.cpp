@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include "manager.hpp"
+
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <chrono>
 #include <cstdio>
+#include <cwchar>
 #include <thread>
-
-#include "manager.hpp"
 
 namespace downloads {
     namespace {
@@ -28,6 +32,32 @@ namespace downloads {
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             } while (std::chrono::steady_clock::now() < until);
             return false;
+        }
+
+        struct WindowSearch {
+            const wchar_t* title;
+            HWND result;
+        };
+
+        BOOL CALLBACK match_window(HWND window, LPARAM parameter) noexcept {
+            auto& search = *reinterpret_cast<WindowSearch*>(parameter);
+            DWORD process_id = 0;
+            wchar_t title[64] = {};
+            GetWindowThreadProcessId(window, &process_id);
+            if (process_id != GetCurrentProcessId() ||
+                !IsWindowVisible(window) ||
+                GetWindowTextW(window, title, 64) == 0 ||
+                std::wcscmp(title, search.title) != 0) {
+                return TRUE;
+            }
+            search.result = window;
+            return FALSE;
+        }
+
+        HWND find_own_window(const wchar_t* title) noexcept {
+            WindowSearch search{title, nullptr};
+            EnumWindows(match_window, reinterpret_cast<LPARAM>(&search));
+            return search.result;
         }
     }  // namespace
 
@@ -175,6 +205,42 @@ namespace downloads {
             if (screen == Screen::MANAGER) screen = live.dispatch(true);
             CHECK(screen == Screen::COMPACT);
         }
+        return true;
+    }
+
+    bool smoke_popup_close() {
+        Session session;
+        CHECK(session.queue.start(60000, SUBSTEPS) == OK);
+        Manager manager(session);
+        CHECK(manager.open(false));
+        manager.add_.request();
+        CHECK(manager.dispatch(false) == Screen::MANAGER && manager.dialog_);
+
+        const auto main_window = find_own_window(L"ViewFerry Download Manager");
+        const auto form = find_own_window(L"New download - ViewFerry");
+        CHECK(main_window && form);
+        CHECK(manager.dialog_->focus_mirror_for_smoke());
+        const auto thread = GetWindowThreadProcessId(form, nullptr);
+        CHECK(thread != 0);
+        GUITHREADINFO info = {};
+        info.cbSize = sizeof(info);
+        CHECK(GetGUIThreadInfo(thread, &info));
+        const auto mirror = info.hwndFocus;
+        CHECK(mirror && IsChild(form, mirror));
+        CHECK(PostMessageW(mirror, WM_KEYDOWN, VK_F4, 1));
+        CHECK(eventually([&] {
+            return GetGUIThreadInfo(thread, &info) &&
+                   (info.flags & GUI_INMENUMODE) &&
+                   info.hwndMenuOwner == mirror;
+        }));
+
+        // Close the owner while the form's native menu is still running.
+        // The demo must retire the form through its ordinary shutdown path.
+        CHECK(PostMessageW(main_window, WM_CLOSE, 0, 0));
+        CHECK(eventually([&] { return manager.add_.closed(); }));
+        std::fputs("Owner closing with the Mirror popup open.\n", stderr);
+        CHECK(manager.dispatch(false) == Screen::QUIT);
+        CHECK(!manager.dialog_ && !IsWindow(form));
         return true;
     }
 }  // namespace downloads

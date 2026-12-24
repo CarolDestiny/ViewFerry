@@ -30,6 +30,9 @@ namespace downloads {
         void on_close(const view_ferry::DialogResult&) noexcept override;
 
     private:
+        friend bool smoke_popup_close();
+        bool focus_mirror_for_smoke() noexcept;
+
         struct Impl;
         std::unique_ptr<Impl> impl_;
     };
