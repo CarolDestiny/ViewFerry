@@ -15,6 +15,8 @@
 | 类型 | [`Control`](#control) | 自定义子窗口的基类 |
 | 几何 | [`set_position()`](#几何) / [`position()`](#几何) | 设置或查询子窗口位置 |
 | 几何 | [`set_size()`](#几何) / [`size()`](#几何) | 设置或查询子窗口大小 |
+| 布局 | [`measure()`](#测量与主题) | 查询可用宽度下的首选尺寸 |
+| 外观 | [`theme()`、`set_error()`、`has_error()`](#测量与主题) | 读取窗口主题，管理校验状态 |
 | 可见性 | [`show()`](#可见性和启用状态) / [`hide()`](#可见性和启用状态) / [`is_visible()`](#可见性和启用状态) | 设置或查询控件可见性 |
 | 启用状态 | [`enable()`](#可见性和启用状态) / [`disable()`](#可见性和启用状态) / [`is_enabled()`](#可见性和启用状态) | 设置或查询是否分发输入回调 |
 | 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
@@ -31,7 +33,7 @@
 - 应用拥有派生控件。`MainWindows::attach()` 和 `MainWindows::detach()` 只借用控件，不转移所有权。
 - 控件不可复制或移动，使对象在原生资源或排队请求引用期间保持地址稳定。
 - 未挂载时，属性保存在控件对象中。挂载后，包括查询在内的属性操作都会同步排入所属 UI 线程。
-- UI 线程调用也会入队。等待时消息循环继续处理消息，因此回调可能重入。不要在可能重入的调用期间持有应用锁。
+- 普通 UI 线程调用会在等待时继续处理消息，回调可能重入。避免在调用期间持有应用锁。测量和排列期间，同一窗口的控件请求直接在所属线程执行，修改控件树会返回 `INVALID_STATE`。
 - 查询只在成功时写入输出参数；失败时保持原值。更新成功表示原生操作已经完成，不保证像素已经显示。`on_draw()` 通过 `event.context` 绘制。各后端遵循 [drawing 模块](../../../drawing/docs/zh/README.md) 的视觉一致性要求，不保证逐字节相同。
 - 控件析构前，先停止所有调用和回调。不要在控件自己的回调中销毁控件。栈对象应先声明控件、再声明窗口，使窗口先析构。
 
@@ -67,6 +69,14 @@ ErrorCode position(ControlPosition& result) const noexcept;
 ErrorCode set_size(const ControlSize& size) noexcept;
 ErrorCode size(ControlSize& result) const noexcept;
 ```
+
+### 测量与主题
+
+`measure(int available_width, ControlSize& result) const noexcept` 返回给定正数宽度下的首选尺寸。基类使用当前尺寸，宽度不超过可用空间。文本控件通过 DirectWrite 度量，标签换行会增加所需高度。[Panel](../../../panel/docs/zh/README.md) 递归测量子控件。
+
+自定义尺寸时重写 `on_measure(int, ControlSize&) const noexcept`，成功时返回正数宽高。未挂载时测量会持有控件互斥锁。直接读取本地数据和 `theme()`，仅对后代控件调用测量。在回调中调用自身其他公开方法可能导致死锁。自定义容器通过 `on_layout()` 在窗口线程排列子控件。自定义内容变化后可调用 `MainWindows::relayout()`。滚轮回调返回 true 表示已处理事件。获得焦点时，祖先按由近到远的顺序收到 `on_descendant_focus`。
+
+`theme(Theme&)` 读出所属窗口的[主题](theme.md)，未挂载时使用浅色默认值。`set_error(bool)` 和 `has_error(bool&)` 管理独立的校验状态。原生控件会在内容上绘制错误边框，自定义绘制可自行选择提示方式。
 
 ### 可见性和启用状态
 

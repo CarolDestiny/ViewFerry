@@ -48,6 +48,9 @@ public:
     ErrorCode clear_layout(Control& control) noexcept;
     ErrorCode relayout() noexcept;
 
+    ErrorCode set_theme(const Theme& theme) noexcept;
+    ErrorCode theme(Theme& result) const noexcept;
+
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;

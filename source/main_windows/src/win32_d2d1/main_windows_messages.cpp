@@ -33,6 +33,14 @@ namespace view_ferry {
             case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
             case CommandType::QUERY_OBSERVATION_CHANGES:
                 return handle_observation(command);
+            case CommandType::SET_THEME:
+                return change_theme(*command.input_theme);
+            case CommandType::QUERY_THEME:
+                if (!window || state != MainWindowsState::READY) {
+                    return ErrorCode::WINDOW_CLOSING;
+                }
+                *command.output_theme = theme;
+                return ErrorCode::SUCCESS;
             case CommandType::RELAYOUT:
                 layout_error = ErrorCode::SUCCESS;
                 return reflow_all();
@@ -99,6 +107,15 @@ namespace view_ferry {
                 }
                 break;
             }
+            case main_windows_detail::REFLOW:
+                if (impl && impl->layout_pending) {
+                    impl->layout_pending = false;
+                    if (impl->state == MainWindowsState::READY) {
+                        impl->layout_error = ErrorCode::SUCCESS;
+                        impl->reflow_all();
+                    }
+                }
+                return 0;
             case WM_SHOWWINDOW:
             case WM_ENABLE:
                 if (!w_param) {
@@ -118,8 +135,10 @@ namespace view_ferry {
                 PAINTSTRUCT paint = {};
                 const HDC dc = BeginPaint(hwnd, &paint);
                 if (dc) {
+                    const auto bg = impl ? impl->theme.background : 0xFFFFFF;
+                    SetDCBrushColor(dc, RGB(bg >> 16, bg >> 8, bg));
                     FillRect(dc, &paint.rcPaint,
-                             static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+                             static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
                     EndPaint(hwnd, &paint);
                 }
                 return 0;
@@ -161,7 +180,7 @@ namespace view_ferry {
                     // coordinate space.
                     impl->reset_render_targets();
                     impl->layout_error = ErrorCode::SUCCESS;
-                    impl->reflow_children(nullptr);
+                    impl->reflow_all();
                 }
                 break;
             case WM_CLOSE:
@@ -242,10 +261,12 @@ namespace view_ferry {
             // window may be inside its modal move/size loop. Window-targeted
             // messages are dispatched by that loop, while lifecycle and
             // geometry commands retain the ordinary thread-message route.
-            const auto target = command.type == CommandType::CONTROL_REQUEST
-                                    ? dispatch_window.load(
-                                          std::memory_order_acquire)
-                                    : nullptr;
+            const auto target =
+                (command.type == CommandType::CONTROL_REQUEST ||
+                 command.type == CommandType::SET_THEME ||
+                 command.type == CommandType::QUERY_THEME)
+                    ? dispatch_window.load(std::memory_order_acquire)
+                    : nullptr;
             const auto posted = target
                                     ? PostMessageW(
                                           target,

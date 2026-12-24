@@ -17,10 +17,7 @@ namespace view_ferry {
             cls.lpfnWndProc = window_proc;
             cls.lpszClassName = CLASS_NAME;
             cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-            // Clear the native child surface before D2D draws rounded shapes.
-            // Without a class background, pixels outside a shape retain the
-            // default black render-target contents.
-            cls.hbrBackground = static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
+            // The target is cleared with the inherited theme before painting.
             cls.style = CS_HREDRAW | CS_VREDRAW;
             if (!RegisterClassExW(&cls) &&
                 (GetLastError() != ERROR_CLASS_ALREADY_EXISTS ||
@@ -36,6 +33,7 @@ namespace view_ferry {
                 ++generation;
                 owner = &host;
                 parent = logical_parent;
+                apply_theme(host.theme);
             }
             const DWORD style = WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
                                 (control.on_tab_stop() ? WS_TABSTOP : 0) |
@@ -79,6 +77,9 @@ namespace view_ferry {
             ready = false;
             destroying = false;
             tracking_mouse = false;
+            animating = false;
+            hover_progress = 0.0f;
+            apply_theme(light_theme());
             shift_down = false;
             control_down = false;
             pending_high_surrogate = 0;

@@ -37,6 +37,7 @@ namespace view_ferry {
                 return;
             }
             tracking_mouse = inside;
+            animate_hover();
             if (inside) {
                 control.on_mouse_enter();
             } else {

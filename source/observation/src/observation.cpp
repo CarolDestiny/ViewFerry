@@ -489,8 +489,11 @@ namespace view_ferry {
                 return ErrorCode::INVALID_STATE;
             }
             try {
-                impl_->state.controls.push_back(
-                    {change.identity, change.parent, change.type, {}});
+                ObservationControl control;
+                control.identity = change.identity;
+                control.parent = change.parent;
+                control.type = change.type;
+                impl_->state.controls.push_back(std::move(control));
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }

@@ -27,6 +27,7 @@
 | Title | [`title(std::string&)`](#title) | Read the UTF-8 window title |
 | Geometry | [`set_position(int, int)`](#set_position) | Set the outer top-left position |
 | Geometry | [`position(int&, int&)`](#position) | Read the outer top-left position |
+| Appearance | [`set_theme()`, `theme()`](#window-theme) | Change or query this window’s resources |
 | Geometry | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | Resolve and apply a control rectangle on the UI thread |
 | Geometry | [`clear_layout(Control&)`](#clear_layout) | Remove the stored layout policy for an attached control |
 | Geometry | [`relayout()`](#relayout) | Reapply all stored policies and return the first error |
@@ -92,6 +93,8 @@ public:
                         const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_layout(Control& control) noexcept;
     ErrorCode relayout() noexcept;
+    ErrorCode set_theme(const Theme& theme) noexcept;
+    ErrorCode theme(Theme& result) const noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -195,6 +198,18 @@ Sets the outer window's top-left corner in the active Win32 screen coordinate sp
 
 Reads the outer window's top-left corner in the active Win32 screen coordinate space. Output references remain unchanged when the operation fails.
 
+
+### Window theme
+
+`set_theme(const Theme&)` replaces the current window's theme and arranges
+its descendants. `theme(Theme&)` copies the current value. Both run on the
+window thread and return `NOT_CONSTRUCTED` before construction. Windows
+start with the light palette. See the [theme reference](../../control/docs/theme.md)
+for colors, fonts, spacing, radius and hover timing.
+
+A dimension set to `layout_content()` uses the child's `measure()` result.
+Changes to measured labels request a coalesced layout pass. Call `relayout()`
+when you need the new geometry synchronously.
 
 ### `set_layout()`
 

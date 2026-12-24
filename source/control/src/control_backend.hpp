@@ -33,18 +33,28 @@ namespace view_ferry {
             virtual ErrorCode submit(
                 Backend& backend, Request& request,
                 std::unique_lock<std::mutex>& lock) noexcept = 0;
-        virtual ErrorCode publish_property(
-            Backend& backend, const char* name,
-            const std::string& value) noexcept = 0;
-        virtual ErrorCode publish_action(Backend& backend,
-                                         const char* action) noexcept = 0;
+            virtual ErrorCode publish_property(
+                Backend& backend, const char* name,
+                const std::string& value) noexcept = 0;
+            virtual ErrorCode publish_action(Backend& backend,
+                                             const char* action) noexcept = 0;
+            Theme theme;
+            unsigned layout_depth = 0;
+            struct LayoutScope {
+                explicit LayoutScope(Host& host) noexcept : host(host) {
+                    ++host.layout_depth;
+                }
+                ~LayoutScope() noexcept { --host.layout_depth; }
+                Host& host;
+            };
+            virtual void request_layout() noexcept {}
             virtual void on_control_resized(Backend& backend) noexcept = 0;
             virtual ErrorCode attach_child(Backend& parent,
                                            Backend& child) noexcept = 0;
             virtual ErrorCode detach_child(Backend& parent,
                                            Backend& child) noexcept = 0;
-            virtual ErrorCode child_count(Backend& parent,
-                                          std::size_t& result) const noexcept = 0;
+            virtual ErrorCode child_count(
+                Backend& parent, std::size_t& result) const noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
             // UI thread only. Hwnd render targets use immediate presentation
@@ -68,6 +78,18 @@ namespace view_ferry {
             static ErrorCode run(Backend* backend, Request& request) noexcept;
             ErrorCode run_extension(Request& request) noexcept;
             ErrorCode set_position(Request& request) noexcept;
+            ErrorCode measure(Request& request) noexcept;
+            ErrorCode query_theme(Request& request) noexcept;
+            ErrorCode query_error(Request& request) noexcept;
+            ErrorCode set_error(Request& request) noexcept;
+            ErrorCode layout() noexcept;
+            void request_layout() noexcept;
+            ErrorCode measure_text(const std::string& text, int available_width,
+                                   int horizontal_padding, int vertical_padding,
+                                   ControlSize& result,
+                                   float font_size = 0) const noexcept;
+            std::uint32_t hover_color(std::uint32_t from,
+                                      std::uint32_t to) const noexcept;
             ErrorCode query_position(Request& request) noexcept;
             ErrorCode set_size(Request& request) noexcept;
             ErrorCode query_size(Request& request) noexcept;
@@ -94,6 +116,12 @@ namespace view_ferry {
             ControlSize size = {1, 1};
             bool visible = true;
             bool enabled = true;
+            bool background_only = false;
+            bool animate_on_hover = false;
+            bool has_error = false;
+            Theme theme;
+            std::uint64_t theme_revision = 1;
+            float hover_progress = 0.0f;
 #ifdef _WIN32
             Host* owner = nullptr;
             Backend* parent = nullptr;
@@ -103,6 +131,19 @@ namespace view_ferry {
             bool destroying = false;
             bool painting = false;
             bool tracking_mouse = false;
+            DWORD hover_tick = 0;
+            bool animating = false;
+            bool laying_out = false;
+            void apply_theme(const Theme& value) noexcept;
+            void animate_hover() noexcept;
+            void advance_hover() noexcept;
+            static constexpr UINT_PTR HOVER_TIMER = 0x5646;
+            mutable Microsoft::WRL::ComPtr<IDWriteFactory> measure_factory;
+            mutable Microsoft::WRL::ComPtr<IDWriteTextFormat> measure_format;
+            mutable std::string measured_text;
+            mutable int measured_width = 0;
+            mutable float measured_font = 0;
+            mutable ControlSize measured_size = {};
             bool shift_down = false;
             bool control_down = false;
             wchar_t pending_high_surrogate = 0;
@@ -117,9 +158,9 @@ namespace view_ferry {
             bool d2d_initialized = false;
             bool d2d_reset_pending = false;
             std::uint64_t d2d_generation = 0;
-            std::unordered_map<
-                std::uint32_t,
-                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>> d2d_brushes;
+            std::unordered_map<std::uint32_t,
+                               Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>>
+                d2d_brushes;
             using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
                                               const RECT&);
             NativePaint native_paint = nullptr;

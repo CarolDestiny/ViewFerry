@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include "control_layout.hpp"
 #include "main_windows_impl.hpp"
 
 namespace view_ferry {
@@ -66,7 +67,9 @@ namespace view_ferry {
         const LayoutRect parent_rect = {0, 0, client.right - client.left,
                                         client.bottom - client.top};
         LayoutRect child_rect;
-        const auto resolved = layout_resolve(parent_rect, constraints, child_rect);
+        LayoutScope scope(*this);
+        const auto resolved = control_detail::resolve_child(
+            binding.control->control, parent_rect, constraints, child_rect);
         if (resolved != ErrorCode::SUCCESS || child_rect.width <= 0 ||
             child_rect.height <= 0) {
             return resolved == ErrorCode::SUCCESS ? ErrorCode::INVALID_ARGUMENT
@@ -87,6 +90,7 @@ namespace view_ferry {
 
     ErrorCode MainWindows::Impl::reflow_children(
         control_detail::Backend* parent) noexcept {
+        Activity guard(*this);
         ObservationIdentity parent_identity = OBSERVATION_ROOT;
         if (parent) {
             auto* parent_binding = find_observation_binding(parent);
@@ -110,13 +114,23 @@ namespace view_ferry {
     }
 
     ErrorCode MainWindows::Impl::reflow_all() noexcept {
+        if (reflowing_all) {
+            return ErrorCode::INVALID_STATE;
+        }
+        Activity guard(*this);
+        LayoutScope scope(*this);
         reflowing_all = true;
         ErrorCode first_error = ErrorCode::SUCCESS;
+        // Registration is parent first. A child may need new text metrics
+        // even when the parent's bounds have not changed.
         for (auto& binding : observation_bindings) {
-            if (!binding.has_layout) {
-                continue;
+            auto result =
+                binding.has_layout
+                    ? apply_layout(binding, binding.layout_constraints)
+                    : ErrorCode::SUCCESS;
+            if (result == ErrorCode::SUCCESS) {
+                result = binding.control->layout();
             }
-            const auto result = apply_layout(binding, binding.layout_constraints);
             if (first_error == ErrorCode::SUCCESS &&
                 result != ErrorCode::SUCCESS) {
                 first_error = result;
@@ -124,6 +138,50 @@ namespace view_ferry {
         }
         reflowing_all = false;
         return first_error == ErrorCode::SUCCESS ? layout_error : first_error;
+    }
+
+    void MainWindows::Impl::request_layout() noexcept {
+        if (!layout_pending && window && state == MainWindowsState::READY) {
+            layout_pending = PostMessageW(window, main_windows_detail::REFLOW,
+                                          0, 0) != FALSE;
+        }
+    }
+
+    ErrorCode MainWindows::set_theme(const Theme& value) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        if (!valid_theme(value)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        Impl::Command command(Impl::CommandType::SET_THEME);
+        command.input_theme = &value;
+        return impl_->post_and_wait(command);
+    }
+
+    ErrorCode MainWindows::theme(Theme& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        Impl::Command command(Impl::CommandType::QUERY_THEME);
+        command.output_theme = &result;
+        return impl_->post_and_wait(command);
+    }
+
+    ErrorCode MainWindows::Impl::change_theme(const Theme& value) noexcept {
+        if (!window || state != MainWindowsState::READY) {
+            return ErrorCode::WINDOW_CLOSING;
+        }
+        if (layout_depth || reflowing_all) {
+            return ErrorCode::INVALID_STATE;
+        }
+        theme = value;
+        for (auto& binding : observation_bindings) {
+            binding.control->apply_theme(theme);
+        }
+        InvalidateRect(window, nullptr, FALSE);
+        layout_error = ErrorCode::SUCCESS;
+        return reflow_all();
     }
 
     void MainWindows::Impl::reset_render_targets() noexcept {
@@ -164,8 +222,13 @@ namespace view_ferry {
             if (result != ErrorCode::SUCCESS) {
                 return result;
             }
-            return publish_property(backend, "enabled",
-                                    backend.enabled ? "true" : "false");
+            result = publish_property(backend, "enabled",
+                                      backend.enabled ? "true" : "false");
+            // Preserve the default six-property snapshot for older clients.
+            if (result == ErrorCode::SUCCESS && backend.has_error) {
+                result = publish_property(backend, "error", "true");
+            }
+            return result;
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -248,7 +311,10 @@ namespace view_ferry {
         if (reflowing_all) {
             return;
         }
-        const auto result = reflow_children(&backend);
+        auto result = backend.layout();
+        if (result == ErrorCode::SUCCESS) {
+            result = reflow_children(&backend);
+        }
         if (layout_error == ErrorCode::SUCCESS && result != ErrorCode::SUCCESS) {
             layout_error = result;
         }
@@ -257,6 +323,12 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::submit(
         control_detail::Backend& backend, control_detail::Request& request,
         std::unique_lock<std::mutex>& lock) noexcept {
+        // A layout pass is one UI operation. A nested pump between measuring
+        // and arranging could let another command mutate the child vector.
+        if (GetCurrentThreadId() == thread_id && layout_depth) {
+            lock.unlock();
+            return backend.dispatch(*this, request);
+        }
         Command command(CommandType::CONTROL_REQUEST);
         command.control = &backend;
         command.request = &request;
@@ -266,6 +338,9 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::attach_child(
         control_detail::Backend& parent,
         control_detail::Backend& child) noexcept {
+        if (layout_depth) {
+            return ErrorCode::INVALID_STATE;
+        }
         if (&parent == &child) {
             return ErrorCode::INVALID_ARGUMENT;
         }
@@ -279,6 +354,9 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::detach_child(
         control_detail::Backend& parent,
         control_detail::Backend& child) noexcept {
+        if (layout_depth) {
+            return ErrorCode::INVALID_STATE;
+        }
         Command command(CommandType::DETACH_CONTROL);
         command.control = &child;
         command.internal_tree_operation = true;
@@ -316,7 +394,9 @@ namespace view_ferry {
         if (command.type == CommandType::CONTROL_REQUEST) {
             return command.control->dispatch(*this, *command.request);
         }
-        if (active && !command.internal_tree_operation) {
+        // Scope guards also cover protected container hooks. A callback
+        // cannot invalidate an iterator in the current layout traversal.
+        if (layout_depth || (active && !command.internal_tree_operation)) {
             return ErrorCode::INVALID_STATE;
         }
         Activity guard(*this);
@@ -349,8 +429,11 @@ namespace view_ferry {
                 return observed;
             }
             try {
-                observation_bindings.push_back(
-                    {command.control, identity, observation_parent});
+                ObservationBinding binding;
+                binding.control = command.control;
+                binding.identity = identity;
+                binding.parent = observation_parent;
+                observation_bindings.push_back(binding);
             } catch (...) {
                 ObservationChange rollback;
                 observation.detach(identity, rollback);

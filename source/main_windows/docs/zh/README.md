@@ -27,6 +27,7 @@
 | 标题 | [`title(std::string&)`](#title) | 读取 UTF-8 窗口标题 |
 | 几何 | [`set_position(int, int)`](#set_position) | 设置外框左上角位置 |
 | 几何 | [`position(int&, int&)`](#position) | 读取外框左上角位置 |
+| 外观 | [`set_theme()`、`theme()`](#窗口主题) | 切换和读取窗口主题 |
 | 几何 | [`set_layout(Control&, const LayoutConstraints&)`](#set_layout) | 在 UI 线程解析并应用控件布局 |
 | 几何 | [`clear_layout(Control&)`](#clear_layout) | 清除已挂载控件保存的布局策略 |
 | 几何 | [`relayout()`](#relayout) | 重新应用全部保存策略并返回首个错误 |
@@ -90,6 +91,8 @@ public:
                         const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_layout(Control& control) noexcept;
     ErrorCode relayout() noexcept;
+    ErrorCode set_theme(const Theme& theme) noexcept;
+    ErrorCode theme(Theme& result) const noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
     ErrorCode size(unsigned int& width, unsigned int& height) const noexcept;
     ErrorCode close() noexcept;
@@ -193,6 +196,12 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 读取当前 Win32 屏幕坐标空间中的窗口外框左上角。操作失败时保留输出引用原值。
 
+
+### 窗口主题
+
+`set_theme(const Theme&)` 替换当前窗口的主题并对后代执行重排。`theme(Theme&)` 复制当前值。两者使用窗口线程，窗口构造前返回 `NOT_CONSTRUCTED`。默认使用浅色。颜色、字体、间距、圆角和悬停过渡的范围见[主题说明](../../../control/docs/zh/theme.md)。
+
+当约束宽度或高度为 `layout_content()` 时，窗口用控件的 `measure()` 结果解析尺寸。文字变化会合并重排请求。需要同步读取新几何时，可以显式调用 `relayout()`。
 
 ### `set_layout()`
 

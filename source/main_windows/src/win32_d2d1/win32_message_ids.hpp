@@ -9,7 +9,10 @@ namespace view_ferry {
     namespace main_windows_detail {
         constexpr UINT DISPATCH_COMMAND = WM_APP + 1;
 
+        constexpr UINT REFLOW = WM_APP + 2;
         enum class CommandType {
+            SET_THEME,
+            QUERY_THEME,
             NEED_CREATE_WINDOW,
             NEED_DESTROY_RUNTIME,
             NEED_CLOSE_WINDOW,

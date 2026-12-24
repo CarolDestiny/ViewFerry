@@ -4,36 +4,53 @@
 #define VIEW_FERRY_PANEL_IMPL_HPP_
 
 #include <vector>
-
 #include <view_ferry/panel.hpp>
 
 #include "control_backend.hpp"
 
 struct view_ferry::Panel::Impl {
     struct ChildRequest;
+    struct LayoutPass;
 
     struct Child {
-        Control* control = nullptr;
+        Control* control;
         LayoutConstraints constraints;
         bool has_layout = true;
+
+        Child(Control& value, const LayoutConstraints& layout) noexcept
+            : control(&value), constraints(layout) {}
     };
 
-    explicit Impl(Panel& owner, control_detail::Backend& host) noexcept
-        : owner(owner), host(host) {}
+    struct Placement {
+        const Child* child;
+        LayoutRect rect;
+        int measure_width = -1;
+        ControlSize measured = {};
+    };
+
+    explicit Impl(Panel& owner, control_detail::Backend& host) noexcept;
+    ~Impl() noexcept;
 
     Panel& owner;
     control_detail::Backend& host;
     std::vector<Child> children;
+    PanelFlowLayout flow;
+    bool busy = false;
 
+    ErrorCode set_flow_layout(const PanelFlowLayout& layout) noexcept;
     ErrorCode add_child(Control& child,
                         const LayoutConstraints& constraints) noexcept;
     ErrorCode remove_child(Control& child) noexcept;
-    ErrorCode set_child_layout(
-        Control& child, const LayoutConstraints& constraints) noexcept;
+    ErrorCode set_child_layout(Control& child,
+                               const LayoutConstraints& constraints) noexcept;
     ErrorCode clear_child_layout(Control& child) noexcept;
-    ErrorCode child_count(std::size_t& result) const noexcept;
+    void clear_children() noexcept;
     ErrorCode relayout() noexcept;
+    ErrorCode measure(int available_width, ControlSize& result) noexcept;
     ErrorCode attach_pending() noexcept;
+
+private:
+    Child* find_child(Control& child) noexcept;
     bool attached() const noexcept {
 #ifdef _WIN32
         return host.owner != nullptr;
@@ -41,12 +58,8 @@ struct view_ferry::Panel::Impl {
         return false;
 #endif
     }
-
-private:
-    Child* find_child(Control& child) noexcept;
-    const Child* find_child(Control& child) const noexcept;
-    ErrorCode apply_layout(Child& child) noexcept;
-    ErrorCode detach_attached_children() noexcept;
+    ErrorCode layout(ControlSize extent, bool arranging,
+                     ControlSize& needed) noexcept;
 };
 
 #endif  // VIEW_FERRY_PANEL_IMPL_HPP_

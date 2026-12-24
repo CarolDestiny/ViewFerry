@@ -51,10 +51,13 @@ namespace view_ferry {
                 d2d_brushes.clear();
                 d2d_initialized = false;
             }
+            // Coordinates already come from the HWND client space. One D2D
+            // unit must map to one input unit, including in DPI-aware hosts.
             const auto properties = D2D1::RenderTargetProperties(
                 D2D1_RENDER_TARGET_TYPE_DEFAULT,
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                                  D2D1_ALPHA_MODE_PREMULTIPLIED));
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED),
+                96.0f, 96.0f);
             const bool immediate = owner && owner->interactive_move;
             const auto hwnd_properties = D2D1::HwndRenderTargetProperties(
                 hwnd,
@@ -212,9 +215,13 @@ namespace view_ferry {
             }
 
             Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
-            if (!native_paint) {
+            if (!native_paint && !background_only) {
                 DrawingSurface frame;
-                result = frame.reset({width, height}, {255, 255, 255, 255});
+                result = frame.reset(
+                    {width, height},
+                    {static_cast<std::uint8_t>(theme.background >> 16),
+                     static_cast<std::uint8_t>(theme.background >> 8),
+                     static_cast<std::uint8_t>(theme.background), 255});
                 if (result != ErrorCode::SUCCESS) {
                     return result;
                 }
@@ -244,11 +251,23 @@ namespace view_ferry {
                             static_cast<float>(clip.right),
                             static_cast<float>(clip.bottom)),
                 D2D1_ANTIALIAS_MODE_ALIASED);
-            d2d_target->Clear(D2D1::ColorF(D2D1::ColorF::White));
+            d2d_target->Clear(D2D1::ColorF(theme.background));
             if (native_paint) {
                 result = native_paint(control, *d2d_target.Get(), client);
-            } else {
+            } else if (bitmap) {
                 d2d_target->DrawBitmap(bitmap.Get());
+            }
+            if (has_error && native_paint && result == ErrorCode::SUCCESS &&
+                width > 2 && height > 2) {
+                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+                result = solid_brush(D2D1::ColorF(theme.error), brush);
+                if (result == ErrorCode::SUCCESS) {
+                    const auto bounds =
+                        D2D1::RectF(1, 1, width - 1.0f, height - 1.0f);
+                    d2d_target->DrawRoundedRectangle(
+                        D2D1::RoundedRect(bounds, theme.radius, theme.radius),
+                        brush.Get(), 2);
+                }
             }
             d2d_target->PopAxisAlignedClip();
             return finish_draw(d2d_target->EndDraw(), result);

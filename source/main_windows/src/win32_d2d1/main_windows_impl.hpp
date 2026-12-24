@@ -26,6 +26,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         int y = 0;
         unsigned int width = 0;
         unsigned int height = 0;
+        const Theme* input_theme = nullptr;
+        Theme* output_theme = nullptr;
         const std::string* input_text = nullptr;
         std::string* output_text = nullptr;
         control_detail::Backend* control = nullptr;
@@ -105,6 +107,9 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     void reset_render_targets() noexcept;
     ErrorCode layout_error = ErrorCode::SUCCESS;
     bool reflowing_all = false;
+    bool layout_pending = false;
+    void request_layout() noexcept override;
+    ErrorCode change_theme(const Theme& value) noexcept;
 
     std::condition_variable startup_condition;
     std::condition_variable closed_condition;

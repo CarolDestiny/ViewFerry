@@ -15,6 +15,8 @@
 | Type | [`Control`](#control) | Base class for custom child windows |
 | Geometry | [`set_position()`](#geometry) / [`position()`](#geometry) | Set or query the child position |
 | Geometry | [`set_size()`](#geometry) / [`size()`](#geometry) | Set or query the child size |
+| Layout | [`measure()`](#measurement-and-theme) | Read the preferred size at an available width |
+| Appearance | [`theme()`, `set_error()`, `has_error()`](#measurement-and-theme) | Read inherited resources and manage validation state |
 | Visibility | [`show()`](#visibility-and-enabled-state) / [`hide()`](#visibility-and-enabled-state) / [`is_visible()`](#visibility-and-enabled-state) | Set or query the child's visibility |
 | Enabled state | [`enable()`](#visibility-and-enabled-state) / [`disable()`](#visibility-and-enabled-state) / [`is_enabled()`](#visibility-and-enabled-state) | Set or query whether input callbacks are enabled |
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
@@ -31,7 +33,7 @@
 - The application owns the derived control. `MainWindows::attach()` and `MainWindows::detach()` borrow it and never transfer ownership.
 - Controls are non-copyable and non-movable so their address remains stable while native resources or queued requests refer to them.
 - Detached properties are stored by the control. Attached property operations, including queries, are synchronously queued to the owner UI thread.
-- UI-thread calls still enter the queue. The thread pumps its message loop while waiting, so callbacks can reenter. Do not hold application locks across calls that may reenter.
+- Ordinary UI-thread calls pump the queue and may reenter callbacks. Avoid holding application locks across these calls. During measurement and arrangement, same-window control requests run directly on the owner thread to keep one pass together. Tree changes during that pass return `INVALID_STATE`.
 - Queries only update output arguments on success. A successful update means the native operation completed, not that pixels have appeared. Draw through `event.context` in `on_draw()`. Backends follow the [drawing module](../../drawing/docs/README.md) visual contract, not a byte identity guarantee.
 - Stop all callers and callbacks before destroying the derived object. Do not destroy a control from its own callback. For stack objects, declare controls before windows so windows are destroyed first.
 
@@ -67,6 +69,28 @@ ErrorCode position(ControlPosition& result) const noexcept;
 ErrorCode set_size(const ControlSize& size) noexcept;
 ErrorCode size(ControlSize& result) const noexcept;
 ```
+
+### Measurement and theme
+
+`measure(int available_width, ControlSize& result) const noexcept` returns the
+preferred size at a positive client width. The base implementation uses the
+current size with width capped to the available space. Text controls use
+DirectWrite metrics. A label can grow vertically as its text wraps.
+[Panel](../../panel/docs/README.md) measures its children recursively.
+
+Override `on_measure(int, ControlSize&) const noexcept` for custom sizing.
+Return positive dimensions on success. A detached measurement holds the
+control's mutex. Read local data and `theme()` directly, and measure only
+children. Calling other public methods on the same detached control can
+deadlock. Override `on_layout()` for a container's UI-thread arrangement.
+Call `MainWindows::relayout()` after changing custom content. The wheel hook
+returns true to consume an event. Ancestors receive `on_descendant_focus`
+from the nearest parent outward.
+
+`theme(Theme&)` copies the window's [theme](theme.md). Detached controls use
+the light defaults. `set_error(bool)` and `has_error(bool&)` manage an
+independent validation flag. Native controls draw the error outline after
+their content. A custom painter decides how to indicate errors.
 
 ### Visibility and enabled state
 

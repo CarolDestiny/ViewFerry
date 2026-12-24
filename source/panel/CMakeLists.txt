@@ -5,6 +5,7 @@ add_library(view_ferry_panel
     docs/README.md
     docs/zh/README.md
     src/panel.cpp
+    src/panel_layout.cpp
     src/panel_impl.hpp)
 add_library(ViewFerry::panel ALIAS view_ferry_panel)
 target_include_directories(view_ferry_panel PUBLIC
@@ -20,6 +21,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_panel_behavior_test PRIVATE ViewFerry::panel)
     add_test(NAME panel.behavior COMMAND vf_panel_behavior_test)
     if(WIN32)
+        add_executable(vf_panel_responsive_test test/responsive.cpp)
+        target_link_libraries(vf_panel_responsive_test PRIVATE
+            ViewFerry::panel ViewFerry::main_windows)
+        add_test(NAME panel.responsive COMMAND vf_panel_responsive_test)
+        set_tests_properties(panel.responsive PROPERTIES TIMEOUT 10)
         add_executable(vf_panel_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_panel_lifecycle_test PRIVATE
             ViewFerry::panel ViewFerry::main_windows ViewFerry::label)

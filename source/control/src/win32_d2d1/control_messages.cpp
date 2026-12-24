@@ -118,10 +118,33 @@ namespace view_ferry {
                     // D2D paints the complete invalidated child surface.
                     // Avoid a second GDI erase before BeginPaint.
                     return 1;
-                case WM_SETFOCUS:
+                case WM_TIMER:
+                    if (w == HOVER_TIMER) {
+                        advance_hover();
+                        return 0;
+                    }
+                    break;
+                case WM_MOUSEWHEEL: {
+                    Host::LayoutScope scope(*owner);
+                    if (accepts_input() &&
+                        control.on_mouse_wheel(GET_WHEEL_DELTA_WPARAM(w))) {
+                        return 0;
+                    }
+                    // DefWindowProc forwards unconsumed wheel input to the
+                    // parent.
+                    break;
+                }
+                case WM_SETFOCUS: {
+                    {
+                        Host::LayoutScope scope(*owner);
+                        for (auto* p = parent; p; p = p->parent) {
+                            p->control.on_descendant_focus(control);
+                        }
+                    }
                     InvalidateRect(hwnd, nullptr, FALSE);
                     control.on_focus_gained();
                     return 0;
+                }
                 case WM_KILLFOCUS:
                     cancel_interaction();
                     InvalidateRect(hwnd, nullptr, FALSE);
@@ -159,6 +182,7 @@ namespace view_ferry {
                 case WM_MOUSELEAVE:
                     if (tracking_mouse) {
                         tracking_mouse = false;
+                        animate_hover();
                         control.on_mouse_leave();
                     }
                     return 0;

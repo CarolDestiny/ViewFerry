@@ -8,6 +8,7 @@
 #include <string>
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>
+#include <view_ferry/theme.hpp>
 
 namespace view_ferry {
     class Control;
@@ -82,6 +83,11 @@ public:
     ErrorCode set_size(const ControlSize& size) noexcept;
     ErrorCode size(ControlSize& result) const noexcept;
 
+    ErrorCode measure(int available_width, ControlSize& result) const noexcept;
+    ErrorCode theme(Theme& result) const noexcept;
+    ErrorCode set_error(bool value) noexcept;
+    ErrorCode has_error(bool& result) const noexcept;
+
     ErrorCode show() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
@@ -105,6 +111,13 @@ protected:
         return ErrorCode::SUCCESS;
     }
     virtual ErrorCode on_create() noexcept { return ErrorCode::SUCCESS; }
+    // Measurement may also run detached, under the control lock.
+    // Read local state and theme() directly. Only measure child controls here.
+    virtual ErrorCode on_measure(int available_width,
+                                 ControlSize& result) const noexcept;
+    virtual ErrorCode on_layout() noexcept { return ErrorCode::SUCCESS; }
+    virtual bool on_mouse_wheel(int) noexcept { return false; }
+    virtual void on_descendant_focus(Control&) noexcept {}
     virtual bool on_tab_stop() const noexcept { return true; }
     virtual void on_destroy() noexcept {}
     virtual void on_draw(const ControlDrawEvent&) noexcept {}

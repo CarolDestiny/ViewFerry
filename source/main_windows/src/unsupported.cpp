@@ -28,6 +28,12 @@ namespace view_ferry {
     ErrorCode MainWindows::relayout() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::set_theme(const Theme&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
+    ErrorCode MainWindows::theme(Theme&) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::show() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

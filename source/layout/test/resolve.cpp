@@ -70,5 +70,32 @@ int main() {
     constraints.width = layout_pixels(1.0f);
     VF_CHECK(layout_resolve(LayoutRect{1, 0, 10, 10}, constraints, result) ==
              ErrorCode::INVALID_ARGUMENT);
+    constraints = LayoutConstraints();
+    constraints.width = layout_content();
+    constraints.height = layout_content();
+    constraints.margin = {5, 3, 7, 11};
+    constraints.min_width = 60;
+    constraints.max_height = 30;
+    constraints.horizontal_alignment = LayoutAlignment::CENTER;
+    constraints.vertical_alignment = LayoutAlignment::END;
+    VF_CHECK(layout_resolve(parent, constraints, LayoutSize{42, 55}, result) ==
+                 ErrorCode::SUCCESS &&
+             result.x == 79 && result.y == 79 && result.width == 60 &&
+             result.height == 30);
+    constraints.left = layout_pixels(12);
+    constraints.right = layout_pixels(4);
+    VF_CHECK(layout_resolve(parent, constraints, LayoutSize{42, 55}, result) ==
+                 ErrorCode::SUCCESS &&
+             result.x == 83);
+    constraints.max_width = 59;
+    VF_CHECK(layout_validate(constraints) == ErrorCode::INVALID_ARGUMENT);
+    constraints = LayoutConstraints();
+    constraints.left = layout_pixels(160);
+    constraints.right = layout_pixels(60);
+    VF_CHECK(layout_resolve(parent, constraints, LayoutSize{}, result) ==
+                 ErrorCode::SUCCESS &&
+             result.width == 0);
+    constraints.width = layout_pixels(1e30f);
+    VF_CHECK(layout_validate(constraints) == ErrorCode::INVALID_ARGUMENT);
     return 0;
 }

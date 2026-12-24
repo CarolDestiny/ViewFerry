@@ -6,6 +6,8 @@ add_library(view_ferry_control
     src/control.cpp
     src/control_drawing.cpp
     src/control_input.cpp
+    include/view_ferry/theme.hpp
+    src/control_theme.cpp
     src/control_geometry.cpp
     src/control_visibility.cpp
     src/control_enabled.cpp)
@@ -20,7 +22,7 @@ if(WIN32)
         src/win32_d2d1/control_lifetime.cpp
         src/win32_d2d1/control_messages.cpp
         src/win32_d2d1/control_paint.cpp)
-    target_link_libraries(view_ferry_control PRIVATE user32 gdi32 d2d1 imm32)
+    target_link_libraries(view_ferry_control PRIVATE user32 gdi32 d2d1 dwrite imm32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

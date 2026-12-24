@@ -33,6 +33,10 @@ namespace view_ferry {
 
     ErrorCode Backend::set_position(Request& request) noexcept {
 #ifdef _WIN32
+        if (position.x == request.position.x &&
+            position.y == request.position.y) {
+            return ErrorCode::SUCCESS;
+        }
         if (window &&
             !SetWindowPos(window, nullptr, request.position.x,
                           request.position.y, 0, 0,
@@ -72,10 +76,19 @@ namespace view_ferry {
             return ErrorCode::INVALID_ARGUMENT;
         }
 #ifdef _WIN32
+        if (size.width == request.size.width &&
+            size.height == request.size.height) {
+            return ErrorCode::SUCCESS;
+        }
+        // SetWindowPos sends WM_SIZE synchronously. Descendants must see
+        // the new bounds when measuring against their parent.
+        const auto previous = size;
+        size = request.size;
         if (window &&
             !SetWindowPos(window, nullptr, 0, 0, request.size.width,
                           request.size.height,
                           SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER)) {
+            size = previous;
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
 #endif
