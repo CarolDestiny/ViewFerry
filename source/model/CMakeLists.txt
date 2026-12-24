@@ -14,11 +14,9 @@ add_library(ViewFerry::model ALIAS view_ferry_model)
 target_include_directories(view_ferry_model PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_model PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_model PUBLIC ViewFerry::error)
+target_link_libraries(view_ferry_model PUBLIC ViewFerry::error Threads::Threads)
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
-    find_package(Threads REQUIRED)
-
     add_library(vf_model_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_model_header_test PRIVATE ViewFerry::model)
 

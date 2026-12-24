@@ -15,7 +15,8 @@ add_library(ViewFerry::control ALIAS view_ferry_control)
 target_include_directories(view_ferry_control PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_control PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_control PUBLIC ViewFerry::error ViewFerry::drawing)
+target_link_libraries(view_ferry_control PUBLIC ViewFerry::error ViewFerry::drawing
+    PRIVATE Threads::Threads)
 if(WIN32)
     target_sources(view_ferry_control PRIVATE
         src/win32_d2d1/control_input.cpp

@@ -1,0 +1,100 @@
+# Install ViewFerry and build your first window
+
+**English** · [简体中文](zh/quick_start.md)
+
+Use Windows, CMake 3.21 or newer, Ninja and a compiler with Win32, Direct2D
+and DirectWrite development files. Use one compiler, architecture, runtime
+and build configuration per install directory. For MSVC, open an x64
+developer PowerShell. For MinGW, keep that toolchain's `bin` directory first
+on `PATH` so its runtime DLLs are available.
+
+## Install from source
+
+Run these commands from the ViewFerry checkout. If you have an installed
+package, set `$sdk` to its absolute root directory and skip this step.
+
+```powershell
+$sdk = Join-Path $PWD 'build\ViewFerry SDK'
+cmake -S . -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build/sdk
+cmake --install build/sdk --prefix "$sdk"
+```
+
+This builds static libraries and the Windows examples. Add
+`-DVIEW_FERRY_BUILD_EXAMPLES=OFF` at configure time for a library-only install.
+`BUILD_TESTING=OFF` leaves the internal C++20 toolchain probe out of the build.
+The public targets require C++11. MSVC's oldest selectable mode is C++14.
+
+To try the installed apps, run `& "$sdk\bin\view_ferry_control_gallery_demo.exe"`
+or `& "$sdk\bin\view_ferry_settings_download_demo.exe"`. Choose **Try 3 samples**
+in the manager to see queueing and retries. These transfers stay in memory.
+
+## Link an independent application
+
+Create a folder named `hello` under your current working directory. Keep the
+following two files in that folder. No ViewFerry source paths are needed.
+
+**hello/CMakeLists.txt**
+
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(HelloViewFerry LANGUAGES CXX)
+find_package(ViewFerry CONFIG REQUIRED)
+add_executable(hello main.cpp)
+target_link_libraries(hello PRIVATE ViewFerry::main_windows ViewFerry::button)
+```
+
+**hello/main.cpp**
+
+```cpp
+#include <view_ferry/button.hpp>
+#include <view_ferry/main_windows.hpp>
+
+class HelloButton final : public view_ferry::Button {
+protected:
+    void on_click(const view_ferry::ButtonClickEvent&) noexcept override {
+        (void)set_text("Hello from ViewFerry");
+    }
+};
+
+int main() {
+    constexpr auto OK = view_ferry::ErrorCode::SUCCESS;
+    HelloButton button;
+    view_ferry::MainWindows window;
+    if (window.construct() != OK || window.set_size(320, 120) != OK ||
+        button.set_text("Click me") != OK ||
+        button.set_position({24, 24}) != OK ||
+        button.set_size({240, 44}) != OK || window.attach(button) != OK ||
+        window.show() != OK || window.wait_closed() != OK) {
+        return 1;
+    }
+    return window.destruct() == OK ? 0 : 1;
+}
+```
+
+Run these commands from the directory containing `hello`.
+
+```powershell
+cmake -S hello -B build/hello -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk"
+cmake --build build/hello
+.\build\hello\hello.exe
+```
+
+Click the button to change its caption. Close the window to exit.
+`wait_closed()` waits on the calling thread while the window processes input
+on its own UI thread. The button is declared first so it outlives the window.
+
+## Rebuild the installed examples
+
+```powershell
+cmake -S "$sdk\share\ViewFerry\examples" -B build/apps -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk"
+cmake --build build/apps
+ctest --test-dir build/apps --no-tests=error --output-on-failure
+```
+
+The two tests exercise the Gallery and manager with hidden windows.
+The default install places headers in `include/view_ferry`, package files in
+`lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
+You can move the entire directory. Update `$sdk` and configure in a new build
+directory to avoid reusing a cached `ViewFerry_DIR`. For a custom library
+directory, set `ViewFerry_DIR` to the folder containing `ViewFerryConfig.cmake`.

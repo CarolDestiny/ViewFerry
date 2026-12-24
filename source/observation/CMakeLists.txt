@@ -16,11 +16,9 @@ add_library(ViewFerry::observation ALIAS view_ferry_observation)
 target_include_directories(view_ferry_observation PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_observation PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_observation PUBLIC ViewFerry::error)
+target_link_libraries(view_ferry_observation PUBLIC ViewFerry::error Threads::Threads)
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
-    find_package(Threads REQUIRED)
-
     add_library(vf_observation_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_observation_header_test PRIVATE ViewFerry::observation)
 
@@ -78,6 +76,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::observation)
     add_test(NAME observation.session_access
         COMMAND vf_observation_session_access_test)
+
+    # These fixtures use aggregate initialization with default member values.
+    target_compile_features(vf_observation_bandwidth_fixture_test PRIVATE cxx_std_14)
+    target_compile_features(vf_observation_session_test PRIVATE cxx_std_14)
+    target_compile_features(vf_observation_session_access_test PRIVATE cxx_std_14)
 
     add_executable(vf_observation_thread_safety_test test/thread_safety.cpp)
     target_link_libraries(vf_observation_thread_safety_test

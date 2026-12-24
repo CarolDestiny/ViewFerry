@@ -1,29 +1,51 @@
 # SPDX-License-Identifier: Apache-2.0
 
-add_subdirectory(error)
-add_subdirectory(drawing)
-add_subdirectory(layout)
-add_subdirectory(control)
-add_subdirectory(main_windows)
-add_subdirectory(model)
-add_subdirectory(button)
-add_subdirectory(text_edit)
-add_subdirectory(progress_bar)
-add_subdirectory(label)
-add_subdirectory(separator)
-add_subdirectory(image)
-add_subdirectory(check_box)
-add_subdirectory(toggle_switch)
-add_subdirectory(radio_button)
-add_subdirectory(combo_box)
-add_subdirectory(slider)
-add_subdirectory(binding)
-add_subdirectory(panel)
-add_subdirectory(scroll_view)
-add_subdirectory(tab_view)
-add_subdirectory(toolbar)
-add_subdirectory(status_bar)
-add_subdirectory(list_view)
-add_subdirectory(menu)
-add_subdirectory(dialog)
-add_subdirectory(observation)
+find_package(Threads REQUIRED)
+
+if(MSVC)
+    # Keep Windows min/max macros and the host code page out of module builds.
+    add_compile_definitions(NOMINMAX)
+    add_compile_options(/utf-8)
+endif()
+
+# Each module owns its build rules. Only public modules enter the export set.
+set(view_ferry_modules
+    error
+    drawing
+    layout
+    control
+    main_windows
+    model
+    button
+    text_edit
+    progress_bar
+    label
+    separator
+    image
+    check_box
+    toggle_switch
+    radio_button
+    combo_box
+    slider
+    binding
+    panel
+    scroll_view
+    tab_view
+    toolbar
+    status_bar
+    list_view
+    menu
+    dialog
+    observation)
+
+foreach(module IN LISTS view_ferry_modules)
+    add_subdirectory("${module}")
+    if(VIEW_FERRY_INSTALL)
+        set_target_properties(view_ferry_${module} PROPERTIES EXPORT_NAME "${module}")
+        install(TARGETS view_ferry_${module} EXPORT ViewFerryTargets
+            INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+        install(DIRECTORY "${module}/include/view_ferry"
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+            FILES_MATCHING PATTERN "*.hpp")
+    endif()
+endforeach()

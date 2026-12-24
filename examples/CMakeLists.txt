@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: Apache-2.0
+
+cmake_minimum_required(VERSION 3.21)
+
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(ViewFerryExamples LANGUAGES CXX)
+    if(NOT WIN32)
+        message(FATAL_ERROR "The ViewFerry examples require the Windows backend.")
+    endif()
+    find_package(ViewFerry CONFIG REQUIRED)
+    include(CTest)
+elseif(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+    # Preserve the executable paths used by the repository presets.
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+endif()
+
+add_executable(view_ferry_main_windows_demo main_windows_demo.cpp)
+target_link_libraries(view_ferry_main_windows_demo PRIVATE ViewFerry::main_windows)
+
+add_executable(view_ferry_two_windows_demo two_windows_demo.cpp)
+target_link_libraries(view_ferry_two_windows_demo PRIVATE ViewFerry::main_windows)
+
+add_executable(view_ferry_button_demo button_demo.cpp)
+target_link_libraries(view_ferry_button_demo PRIVATE
+    ViewFerry::button ViewFerry::main_windows)
+
+add_executable(view_ferry_text_edit_button_demo
+    text_edit_button_demo.cpp)
+target_link_libraries(view_ferry_text_edit_button_demo PRIVATE
+    ViewFerry::button ViewFerry::main_windows ViewFerry::text_edit)
+
+add_executable(view_ferry_download_demo download_demo.cpp)
+target_link_libraries(view_ferry_download_demo PRIVATE
+    ViewFerry::button ViewFerry::main_windows ViewFerry::progress_bar)
+
+add_executable(view_ferry_settings_download_demo
+    settings_download_demo.cpp
+    download_manager/queue.cpp
+    download_manager/add_dialog.cpp
+    download_manager/manager.cpp
+    download_manager/smoke.cpp)
+target_link_libraries(view_ferry_settings_download_demo PRIVATE
+    ViewFerry::binding ViewFerry::button ViewFerry::check_box
+    ViewFerry::combo_box ViewFerry::dialog ViewFerry::image ViewFerry::label
+    ViewFerry::list_view ViewFerry::main_windows ViewFerry::menu
+    ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
+    ViewFerry::radio_button ViewFerry::scroll_view ViewFerry::separator
+    ViewFerry::slider ViewFerry::status_bar ViewFerry::tab_view
+    ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar)
+
+add_executable(view_ferry_control_gallery_demo
+    control_gallery_demo.cpp)
+target_link_libraries(view_ferry_control_gallery_demo PRIVATE
+    ViewFerry::button ViewFerry::check_box ViewFerry::combo_box
+    ViewFerry::image ViewFerry::label ViewFerry::list_view
+    ViewFerry::main_windows ViewFerry::menu ViewFerry::panel
+    ViewFerry::progress_bar ViewFerry::radio_button ViewFerry::scroll_view
+    ViewFerry::separator ViewFerry::slider ViewFerry::status_bar
+    ViewFerry::tab_view ViewFerry::text_edit ViewFerry::toggle_switch
+    ViewFerry::toolbar ViewFerry::model)
+
+if(BUILD_TESTING)
+    add_test(NAME examples.settings_download
+        COMMAND view_ferry_settings_download_demo --smoke)
+    add_test(NAME examples.responsive_gallery
+        COMMAND view_ferry_control_gallery_demo --smoke)
+    set_tests_properties(examples.settings_download
+        examples.responsive_gallery
+        PROPERTIES TIMEOUT 30)
+endif()
+
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL)
+    install(TARGETS
+        view_ferry_main_windows_demo view_ferry_two_windows_demo
+        view_ferry_button_demo view_ferry_text_edit_button_demo
+        view_ferry_download_demo view_ferry_settings_download_demo
+        view_ferry_control_gallery_demo
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(FILES CMakeLists.txt main_windows_demo.cpp two_windows_demo.cpp
+        button_demo.cpp text_edit_button_demo.cpp download_demo.cpp
+        settings_download_demo.cpp control_gallery_demo.cpp responsive.hpp
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
+    install(DIRECTORY download_manager
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
+        FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "*_test.cpp" EXCLUDE)
+endif()
