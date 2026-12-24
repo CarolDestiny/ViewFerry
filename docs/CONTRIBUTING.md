@@ -147,6 +147,9 @@ An embedded build excludes examples, module tests and toolchain checks. It
 contributes no install rules by default. Set `VIEW_FERRY_INSTALL=ON` before
 adding the subdirectory if the host project also distributes ViewFerry.
 
+On Windows, ViewFerry builds static libraries under either host setting for
+`BUILD_SHARED_LIBS`. The host's own targets continue to use its setting.
+
 ### Switching toolchains
 
 Presets leave the compiler and local paths configurable. Use one toolchain per build directory. To try Clang, run the following in a shell where LLVM-MinGW is available.

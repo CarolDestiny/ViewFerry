@@ -132,6 +132,8 @@ target_link_libraries(app PRIVATE ViewFerry::control ViewFerry::main_windows)
 
 嵌入构建不引入示例、模块测试或工具链检查，默认也不会添加安装规则。如果宿主需要一起分发 ViewFerry，在引入子目录前设置 `VIEW_FERRY_INSTALL=ON`。
 
+在 Windows 上，宿主的 `BUILD_SHARED_LIBS` 开启或关闭时，ViewFerry 都构建为静态库。宿主自己的目标继续按其设置构建。
+
 ### 切换工具链
 
 预设不写死编译器或本机路径。同一个构建目录只用一套工具链。要额外测试 Clang，在能找到 LLVM-MinGW 的终端执行以下命令。

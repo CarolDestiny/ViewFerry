@@ -2,6 +2,12 @@
 
 find_package(Threads REQUIRED)
 
+if(WIN32)
+    # The Windows SDK uses static libraries. Keep this default local to the
+    # module tree so a parent project's library types follow its own setting.
+    set(BUILD_SHARED_LIBS OFF)
+endif()
+
 if(VIEW_FERRY_X11)
     # Keep the private backend layout consistent across the control modules.
     add_compile_definitions(VIEW_FERRY_X11)
