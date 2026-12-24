@@ -34,7 +34,7 @@ A second genuine click should run the callback again even if the result text sta
 
 [control](../source/control/docs/README.md) defines common child-window behavior. [button](../source/button/docs/README.md) builds a semantic click on top of it while keeping its native appearance private to the platform backend.
 
-[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses direct Direct2D rendering for built-in controls, while the CPU renderer remains a deterministic reference and fallback path for custom drawing. Native platform drawing remains an explicit control-level extension. Its layout integration stores platform-independent constraints per attachment, reapplies them after parent client-size changes, and exposes an explicit `relayout()` check for callers that need an error result.
+[main_windows](../source/main_windows/docs/README.md) manages top-level windows. A caller waiting for a window to close needs to know which window the wait covers and when it returns. Win32 can use its own messages and synchronization primitives. Other platforms can choose their own mechanisms. The window system and pixel presenter are separate choices. The Windows backend uses direct Direct2D rendering for built-in controls, while the CPU renderer remains a deterministic reference and fallback path for custom drawing. A public native drawing extension is planned. Its layout integration stores platform-independent constraints per attachment, reapplies them after parent client-size changes, and exposes an explicit `relayout()` check for callers that need an error result.
 
 [observation](../source/observation/docs/README.md) provides the platform-independent in-process state model. `MainWindows` assigns a process-wide window identity and an identity to each successful control attachment, then exposes a snapshot plus retained ordered changes. The first integration publishes logical control types, attachment lifecycle, and basic geometry, visibility and enabled properties. Built-in Button and TextEdit controls now also publish their committed UTF-8 `text` values, and Button activation records the `click` action before the callback's resulting state changes. The [local read-only protocol](protocol/observation_read_only.md) now carries filtered state to a second process. Network delivery and interaction remain follow-up work.
 
@@ -123,10 +123,11 @@ The Windows backend has two deliberate rendering paths.
 - The default style is implemented by the Win32 + Direct2D backend. Built-in
   controls draw directly into their native Direct2D target and keep the
   default-style implementation out of the public semantic layer.
-- Custom drawing is a backend extension. It receives the platform drawing
-  context and replaces the default control renderer for that attachment. It
-  does not call the default-style renderer or rebuild the default appearance
-  through the CPU reference API.
+- The planned native drawing extension will supply the platform drawing
+  context and replace the default renderer for one attachment. It must keep
+  the default style independent of custom rendering. The public SDK currently
+  supports [custom Control drawing](../source/control/docs/README.md#callbacks)
+  through the CPU surface and bitmap upload path.
 - `DrawingContext` and `DrawingSurface` remain useful for deterministic tests
   and a portable fallback. They are not the default-style fast path on
   Windows.

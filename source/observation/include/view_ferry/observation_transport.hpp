@@ -8,7 +8,6 @@
 #include <deque>
 #include <mutex>
 #include <vector>
-
 #include <view_ferry/error.hpp>
 #include <view_ferry/observation.hpp>
 #include <view_ferry/observation_session.hpp>
@@ -19,29 +18,53 @@ namespace view_ferry {
     constexpr std::size_t OBSERVATION_TRANSPORT_MAX_BATCH_BYTES =
         64u * 1024u * 1024u;
 
-    enum class ObservationTransportConnectionState : std::uint8_t {
-        NEW,
-        SYNCHRONIZING,
-        LIVE,
-        CLOSED,
-    };
+    enum class ObservationTransportConnectionState : std::uint8_t;
+    struct ObservationTransportBatch;
+    struct ObservationTransportBatchSummary;
+    enum class ObservationTransportBatchValidationReason : std::uint8_t;
+    struct ObservationTransportBatchValidationResult;
+    class ObservationTransportSink;
+    enum class ObservationTransportQueuePopStatus : std::uint8_t;
+    struct ObservationTransportQueuePopResult;
+    class ObservationTransportQueueSink;
+    enum class ObservationTransportSendStatus : std::uint8_t;
+    struct ObservationTransportSendResult;
+    struct ObservationTransportMetrics;
+    struct ObservationTransportAcknowledgeResult;
+    class ObservationTransportPublisher;
+    class ObservationTransportConnection;
 
-    struct ObservationTransportBatch {
-        ObservationSessionDecision decision =
-            ObservationSessionDecision::REJECTED;
-        ObservationSessionRejection rejection =
-            ObservationSessionRejection::NONE;
-        ObservationIdentity window = OBSERVATION_ROOT;
-        std::vector<std::vector<std::uint8_t>> frames;
-    };
+    ErrorCode observation_transport_summarize_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchSummary& result) noexcept;
 
-    struct ObservationTransportBatchSummary {
-        std::size_t frame_count = 0;
-        std::size_t complete_frame_bytes = 0;
-        bool within_limits = false;
-    };
+    ErrorCode observation_transport_validate_batch(
+        const ObservationTransportBatch& batch,
+        ObservationTransportBatchValidationResult& result) noexcept;
+}  // namespace view_ferry
 
-    enum class ObservationTransportBatchValidationReason : std::uint8_t {
+enum class view_ferry::ObservationTransportConnectionState : std::uint8_t {
+    NEW,
+    SYNCHRONIZING,
+    LIVE,
+    CLOSED,
+};
+
+struct view_ferry::ObservationTransportBatch {
+    ObservationSessionDecision decision = ObservationSessionDecision::REJECTED;
+    ObservationSessionRejection rejection = ObservationSessionRejection::NONE;
+    ObservationIdentity window = OBSERVATION_ROOT;
+    std::vector<std::vector<std::uint8_t>> frames;
+};
+
+struct view_ferry::ObservationTransportBatchSummary {
+    std::size_t frame_count = 0;
+    std::size_t complete_frame_bytes = 0;
+    bool within_limits = false;
+};
+
+enum class view_ferry::ObservationTransportBatchValidationReason : std::
+    uint8_t {
         NONE,
         SESSION_REJECTED,
         INVALID_DECISION,
@@ -51,186 +74,168 @@ namespace view_ferry {
         SNAPSHOT_FRAME_COUNT,
     };
 
-    struct ObservationTransportBatchValidationResult {
-        ErrorCode error = ErrorCode::SUCCESS;
-        ObservationTransportBatchValidationReason reason =
-            ObservationTransportBatchValidationReason::NONE;
-        bool accepted = false;
-    };
+struct view_ferry::ObservationTransportBatchValidationResult {
+    ErrorCode error = ErrorCode::SUCCESS;
+    ObservationTransportBatchValidationReason reason =
+        ObservationTransportBatchValidationReason::NONE;
+    bool accepted = false;
+};
 
-    ErrorCode observation_transport_summarize_batch(
-        const ObservationTransportBatch& batch,
-        ObservationTransportBatchSummary& result) noexcept;
+class view_ferry::ObservationTransportSink {
+public:
+    virtual ~ObservationTransportSink() noexcept {}
 
-    ErrorCode observation_transport_validate_batch(
-        const ObservationTransportBatch& batch,
-        ObservationTransportBatchValidationResult& result) noexcept;
+    virtual ErrorCode send_frame(const std::uint8_t* bytes,
+                                 std::size_t size) noexcept = 0;
+};
 
-    class ObservationTransportSink {
-    public:
-        virtual ~ObservationTransportSink() noexcept {}
+enum class view_ferry::ObservationTransportQueuePopStatus : std::uint8_t {
+    FRAME,
+    EMPTY,
+    CLOSED,
+};
 
-        virtual ErrorCode send_frame(const std::uint8_t* bytes,
-                                     std::size_t size) noexcept = 0;
-    };
+struct view_ferry::ObservationTransportQueuePopResult {
+    ErrorCode error = ErrorCode::SUCCESS;
+    ObservationTransportQueuePopStatus status =
+        ObservationTransportQueuePopStatus::EMPTY;
+    std::size_t pending_frames = 0;
+};
 
-    enum class ObservationTransportQueuePopStatus : std::uint8_t {
-        FRAME,
-        EMPTY,
-        CLOSED,
-    };
+class view_ferry::ObservationTransportQueueSink final
+    : public ObservationTransportSink {
+public:
+    explicit ObservationTransportQueueSink(
+        std::size_t max_frames = OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES,
+        std::size_t max_bytes = OBSERVATION_TRANSPORT_MAX_BATCH_BYTES) noexcept
+        : max_frames_(max_frames), max_bytes_(max_bytes) {}
+    ~ObservationTransportQueueSink() noexcept override = default;
 
-    struct ObservationTransportQueuePopResult {
-        ErrorCode error = ErrorCode::SUCCESS;
-        ObservationTransportQueuePopStatus status =
-            ObservationTransportQueuePopStatus::EMPTY;
-        std::size_t pending_frames = 0;
-    };
+    ObservationTransportQueueSink(const ObservationTransportQueueSink&) =
+        delete;
+    ObservationTransportQueueSink& operator=(
+        const ObservationTransportQueueSink&) = delete;
+    ObservationTransportQueueSink(ObservationTransportQueueSink&&) = delete;
+    ObservationTransportQueueSink& operator=(ObservationTransportQueueSink&&) =
+        delete;
 
-    class ObservationTransportQueueSink final : public ObservationTransportSink {
-    public:
-        explicit ObservationTransportQueueSink(
-            std::size_t max_frames = OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES,
-            std::size_t max_bytes = OBSERVATION_TRANSPORT_MAX_BATCH_BYTES)
-            noexcept
-            : max_frames_(max_frames), max_bytes_(max_bytes) {}
-        ~ObservationTransportQueueSink() noexcept override = default;
+    ErrorCode send_frame(const std::uint8_t* bytes,
+                         std::size_t size) noexcept override;
+    ErrorCode pop_frame(std::vector<std::uint8_t>& result) noexcept;
+    ErrorCode pop_frame(std::vector<std::uint8_t>& result,
+                        ObservationTransportQueuePopResult& status) noexcept;
+    ErrorCode close() noexcept;
 
-        ObservationTransportQueueSink(
-            const ObservationTransportQueueSink&) = delete;
-        ObservationTransportQueueSink& operator=(
-            const ObservationTransportQueueSink&) = delete;
-        ObservationTransportQueueSink(ObservationTransportQueueSink&&) = delete;
-        ObservationTransportQueueSink& operator=(
-            ObservationTransportQueueSink&&) = delete;
+    bool is_closed() const noexcept;
+    std::size_t pending_frames() const noexcept;
+    std::size_t pending_bytes() const noexcept;
 
-        ErrorCode send_frame(const std::uint8_t* bytes,
-                             std::size_t size) noexcept override;
-        ErrorCode pop_frame(std::vector<std::uint8_t>& result) noexcept;
-        ErrorCode pop_frame(
-            std::vector<std::uint8_t>& result,
-            ObservationTransportQueuePopResult& status) noexcept;
-        ErrorCode close() noexcept;
+private:
+    mutable std::mutex mutex_;
+    std::deque<std::vector<std::uint8_t>> frames_;
+    std::size_t max_frames_;
+    std::size_t max_bytes_;
+    std::size_t pending_bytes_ = 0;
+    bool closed_ = false;
+};
 
-        bool is_closed() const noexcept;
-        std::size_t pending_frames() const noexcept;
-        std::size_t pending_bytes() const noexcept;
+enum class view_ferry::ObservationTransportSendStatus : std::uint8_t {
+    NONE,
+    DELIVERED,
+    COMPLETE,
+    RETRY_SAME_FRAME,
+    RECONNECT_REQUIRED,
+};
 
-    private:
-        mutable std::mutex mutex_;
-        std::deque<std::vector<std::uint8_t>> frames_;
-        std::size_t max_frames_;
-        std::size_t max_bytes_;
-        std::size_t pending_bytes_ = 0;
-        bool closed_ = false;
-    };
+struct view_ferry::ObservationTransportSendResult {
+    ErrorCode error = ErrorCode::SUCCESS;
+    ObservationTransportSendStatus status =
+        ObservationTransportSendStatus::NONE;
+    bool complete = false;
+    std::size_t pending_frames = 0;
+};
 
-    enum class ObservationTransportSendStatus : std::uint8_t {
-        NONE,
-        DELIVERED,
-        COMPLETE,
-        RETRY_SAME_FRAME,
-        RECONNECT_REQUIRED,
-    };
+struct view_ferry::ObservationTransportMetrics {
+    std::size_t delivered_frames = 0;
+    std::size_t delivered_bytes = 0;
+    std::size_t retried_frames = 0;
+    std::size_t rejected_batches = 0;
+};
 
-    struct ObservationTransportSendResult {
-        ErrorCode error = ErrorCode::SUCCESS;
-        ObservationTransportSendStatus status =
-            ObservationTransportSendStatus::NONE;
-        bool complete = false;
-        std::size_t pending_frames = 0;
-    };
+struct view_ferry::ObservationTransportAcknowledgeResult {
+    ErrorCode error = ErrorCode::SUCCESS;
+    bool advanced = false;
+    ObservationRevision acknowledged_revision = 0;
+};
 
-    struct ObservationTransportMetrics {
-        std::size_t delivered_frames = 0;
-        std::size_t delivered_bytes = 0;
-        std::size_t retried_frames = 0;
-        std::size_t rejected_batches = 0;
-    };
+class view_ferry::ObservationTransportPublisher {
+public:
+    explicit ObservationTransportPublisher(const ObservationHost& host) noexcept
+        : host_(&host) {}
 
-    struct ObservationTransportAcknowledgeResult {
-        ErrorCode error = ErrorCode::SUCCESS;
-        bool advanced = false;
-        ObservationRevision acknowledged_revision = 0;
-    };
+    ErrorCode prepare(
+        const ObservationSessionHello& hello, ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode prepare(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportBatch& batch,
+        ObservationSessionDecisionResult& decision) const noexcept;
 
-    class ObservationTransportPublisher {
-    public:
-        explicit ObservationTransportPublisher(
-            const ObservationHost& host) noexcept
-            : host_(&host) {}
+private:
+    const ObservationHost* host_;
+};
 
-        ErrorCode prepare(const ObservationSessionHello& hello,
-                          ObservationTransportBatch& batch,
-                          ObservationSessionDecisionResult& decision) const
-            noexcept;
-        ErrorCode prepare(
-            const ObservationSessionHello& hello,
-            const ObservationSessionAccessPolicy& policy,
-            ObservationTransportBatch& batch,
-            ObservationSessionDecisionResult& decision) const noexcept;
+class view_ferry::ObservationTransportConnection {
+public:
+    ObservationTransportConnection() noexcept = default;
+    ~ObservationTransportConnection() noexcept = default;
 
-    private:
-        const ObservationHost* host_;
-    };
+    ObservationTransportConnection(const ObservationTransportConnection&) =
+        delete;
+    ObservationTransportConnection& operator=(
+        const ObservationTransportConnection&) = delete;
+    ObservationTransportConnection(ObservationTransportConnection&&) = delete;
+    ObservationTransportConnection& operator=(
+        ObservationTransportConnection&&) = delete;
 
-    class ObservationTransportConnection {
-    public:
-        ObservationTransportConnection() noexcept = default;
-        ~ObservationTransportConnection() noexcept = default;
+    ErrorCode begin(const ObservationTransportBatch& batch) noexcept;
+    ErrorCode send_next(ObservationTransportSink& sink,
+                        ObservationTransportSendResult& result) noexcept;
+    ErrorCode send_next(ObservationTransportSink& sink,
+                        bool& complete) noexcept;
+    ErrorCode acknowledge(ObservationRevision revision) noexcept;
+    ErrorCode acknowledge(
+        ObservationRevision revision,
+        ObservationTransportAcknowledgeResult& result) noexcept;
+    ErrorCode make_resume_hello(ObservationSessionHello& result) const noexcept;
+    ErrorCode close() noexcept;
 
-        ObservationTransportConnection(
-            const ObservationTransportConnection&) = delete;
-        ObservationTransportConnection& operator=(
-            const ObservationTransportConnection&) = delete;
-        ObservationTransportConnection(
-            ObservationTransportConnection&&) = delete;
-        ObservationTransportConnection& operator=(
-            ObservationTransportConnection&&) = delete;
+    ObservationTransportConnectionState state() const noexcept {
+        return state_;
+    }
 
-        ErrorCode begin(const ObservationTransportBatch& batch) noexcept;
-        ErrorCode send_next(
-            ObservationTransportSink& sink,
-            ObservationTransportSendResult& result) noexcept;
-        ErrorCode send_next(ObservationTransportSink& sink,
-                            bool& complete) noexcept;
-        ErrorCode acknowledge(ObservationRevision revision) noexcept;
-        ErrorCode acknowledge(
-            ObservationRevision revision,
-            ObservationTransportAcknowledgeResult& result) noexcept;
-        ErrorCode make_resume_hello(ObservationSessionHello& result) const
-            noexcept;
-        ErrorCode close() noexcept;
+    std::size_t pending_frames() const noexcept;
+    ObservationRevision last_sent_revision() const noexcept {
+        return last_sent_revision_;
+    }
+    ObservationRevision last_acknowledged_revision() const noexcept {
+        return last_acknowledged_revision_;
+    }
+    ObservationTransportMetrics metrics() const noexcept { return metrics_; }
 
-        ObservationTransportConnectionState state() const noexcept {
-            return state_;
-        }
+private:
+    bool is_revision_delivered(ObservationRevision revision) const noexcept;
 
-        std::size_t pending_frames() const noexcept;
-        ObservationRevision last_sent_revision() const noexcept {
-            return last_sent_revision_;
-        }
-        ObservationRevision last_acknowledged_revision() const noexcept {
-            return last_acknowledged_revision_;
-        }
-        ObservationTransportMetrics metrics() const noexcept {
-            return metrics_;
-        }
-
-    private:
-        bool is_revision_delivered(ObservationRevision revision) const
-            noexcept;
-
-        ObservationTransportConnectionState state_ =
-            ObservationTransportConnectionState::NEW;
-        std::vector<std::vector<std::uint8_t>> frames_;
-        std::vector<ObservationRevision> revisions_;
-        ObservationIdentity window_ = OBSERVATION_ROOT;
-        std::size_t next_frame_ = 0;
-        ObservationRevision last_sent_revision_ = 0;
-        ObservationRevision last_acknowledged_revision_ = 0;
-        ObservationTransportMetrics metrics_;
-    };
-}  // namespace view_ferry
+    ObservationTransportConnectionState state_ =
+        ObservationTransportConnectionState::NEW;
+    std::vector<std::vector<std::uint8_t>> frames_;
+    std::vector<ObservationRevision> revisions_;
+    ObservationIdentity window_ = OBSERVATION_ROOT;
+    std::size_t next_frame_ = 0;
+    ObservationRevision last_sent_revision_ = 0;
+    ObservationRevision last_acknowledged_revision_ = 0;
+    ObservationTransportMetrics metrics_;
+};
 
 #endif  // VIEW_FERRY_OBSERVATION_TRANSPORT_HPP_

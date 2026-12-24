@@ -102,4 +102,3 @@ int main() {
     close_and_destruct(second);
     return 0;
 }
-

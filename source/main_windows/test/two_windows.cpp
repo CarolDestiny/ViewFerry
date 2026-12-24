@@ -114,4 +114,3 @@ int main() {
     VF_CHECK(current_windows().empty());
     return 0;
 }
-

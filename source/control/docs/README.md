@@ -20,6 +20,7 @@
 | Visibility | [`show()`](#visibility-and-enabled-state) / [`hide()`](#visibility-and-enabled-state) / [`is_visible()`](#visibility-and-enabled-state) | Set or query the child's visibility |
 | Enabled state | [`enable()`](#visibility-and-enabled-state) / [`disable()`](#visibility-and-enabled-state) / [`is_enabled()`](#visibility-and-enabled-state) | Set or query whether input callbacks are enabled |
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
+| Control tree | [`parent()`](#control-tree) / [`child_count()`](#control-tree) | Find the parent control or count its immediate children |
 | Observation | [`observation_type()`](#observation-type) | Report the logical control type |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
@@ -124,6 +125,22 @@ Duplicate attachment, detachment from the wrong parent, stale requests and synch
 
 The derived object's lifetime must enclose every attachment. Finish detachment or close the parent, then wait for all callers and callbacks to finish before destroying the control. The base destructor cannot detach after derived members have started to expire.
 
+### Control tree
+
+```cpp
+ErrorCode parent(Control*& result) const noexcept;
+ErrorCode child_count(std::size_t& result) const noexcept;
+```
+
+`parent()` returns a borrowed pointer to the immediate parent control. It
+writes `nullptr` for a detached control or a direct child of `MainWindows`.
+Keep the parent alive while using the pointer. A later detach may change the
+relationship.
+
+`child_count()` counts immediate children. A detached control reports zero.
+Both queries follow the normal dispatch rules and preserve their output on
+failure.
+
 ### Keyboard focus
 
 `ErrorCode focus() noexcept` requests keyboard focus. The control must be attached, visible and enabled, otherwise it returns `INVALID_STATE`. A failed native focus change returns `WINDOW_OPERATION_FAILED`. `ErrorCode is_focused(bool& focused) const noexcept` queries actual focus and reports `false` when detached. Both follow the queue and shutdown rules above.
@@ -134,6 +151,12 @@ Tab moves focus forward in each window's attachment order. Shift+Tab moves backw
 
 Callbacks run on the owning UI thread. Event references are valid only for the callback duration.
 
+For a custom Windows control, derive from `Control` and implement `on_draw()`.
+This path draws to a CPU surface and uploads the bitmap for presentation.
+Built-ins such as `Button` draw directly with their platform renderer. Overriding
+`Button::on_draw()` does not replace that renderer. The current SDK exposes
+no public native drawing context.
+
 | Callback | Behavior |
 | --- | --- |
 | `ErrorCode on_create() noexcept` | Called after native creation and before first display. Defaults to `SUCCESS`. On failure, clean up partial initialization; the framework destroys the child and returns the error. |
@@ -143,6 +166,7 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 | `invalidate()` | Synchronously queues a repaint request to the owner UI thread; drawing itself happens later. |
 | `void on_mouse_down(const MouseEvent&) noexcept` | Receives a mouse-button press and the signed client-area position. |
 | `void on_mouse_up(const MouseEvent&) noexcept` | Receives a mouse-button release and the signed client-area position. |
+| `bool on_mouse_wheel(int delta) noexcept` | On Windows, return `true` to consume the vertical wheel input or `false` to let an ancestor handle it. |
 | `void on_mouse_move(const MouseEvent&) noexcept` | Receives pointer motion; `button` is `MouseButton::NONE`. |
 | `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | Track pointer entry and exit in the client area. |
 | `void on_mouse_capture_lost() noexcept` | Capture ended, including explicit release. |

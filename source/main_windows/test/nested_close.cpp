@@ -46,4 +46,3 @@ int main() {
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     return 0;
 }
-

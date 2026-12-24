@@ -20,6 +20,7 @@
 | 可见性 | [`show()`](#可见性和启用状态) / [`hide()`](#可见性和启用状态) / [`is_visible()`](#可见性和启用状态) | 设置或查询控件可见性 |
 | 启用状态 | [`enable()`](#可见性和启用状态) / [`disable()`](#可见性和启用状态) / [`is_enabled()`](#可见性和启用状态) | 设置或查询是否分发输入回调 |
 | 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
+| 控件树 | [`parent()`](#控件树) / [`child_count()`](#控件树) | 查询父控件或直属子控件数量 |
 | 观察 | [`observation_type()`](#观察类型) | 报告逻辑控件类型 |
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
@@ -110,6 +111,20 @@ ErrorCode is_attached(bool& attached) const noexcept;
 
 派生对象的寿命必须覆盖所有挂载。析构控件前先完成卸载或关闭父窗口，并等待所有调用和回调结束。派生成员开始失效后，基类析构函数无法代替卸载。
 
+### 控件树
+
+```cpp
+ErrorCode parent(Control*& result) const noexcept;
+ErrorCode child_count(std::size_t& result) const noexcept;
+```
+
+`parent()` 返回指向直属父控件的借用指针。控件未挂载或直接挂载在
+`MainWindows` 下时，输出为 `nullptr`。使用指针时要保证父控件存活。
+之后解除挂载可能改变父子关系。
+
+`child_count()` 统计直属子控件。未挂载的控件返回零。两项查询都遵循上述
+消息调度约定，失败时保留输出参数的原值。
+
 ### 键盘焦点
 
 `ErrorCode focus() noexcept` 请求键盘焦点。控件必须完成挂载、可见且启用，否则返回 `INVALID_STATE`。系统未能设置焦点时返回 `WINDOW_OPERATION_FAILED`。`ErrorCode is_focused(bool& focused) const noexcept` 查询实际焦点，未挂载时结果为 `false`。两者遵循上面的队列和关闭约定。
@@ -120,6 +135,8 @@ Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历
 
 回调都在所属 UI 线程执行。事件引用只在本次回调期间有效。
 
+在 Windows 上自绘控件时，直接继承 `Control` 并实现 `on_draw()`。这条路径先画到 CPU 表面，再上传位图呈现。`Button` 等内置控件直接使用平台绘制器，在其派生类中重写 `on_draw()` 不会替换默认绘制器。当前 SDK 尚未公开原生绘制上下文。
+
 | 回调 | 行为 |
 | --- | --- |
 | `ErrorCode on_create() noexcept` | 原生子窗口创建后、首次显示前调用，默认返回 `SUCCESS`。失败时应清理部分初始化资源；框架销毁子窗口并返回错误码。 |
@@ -129,6 +146,7 @@ Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历
 | `invalidate()` | 同步向所属 UI 线程排入重绘请求；实际绘制随后发生。 |
 | `void on_mouse_down(const MouseEvent&) noexcept` | 接收鼠标按下和相对客户区的有符号坐标。 |
 | `void on_mouse_up(const MouseEvent&) noexcept` | 接收鼠标释放和相对客户区的有符号坐标。 |
+| `bool on_mouse_wheel(int delta) noexcept` | 在 Windows 上返回 `true` 表示已处理垂直滚轮输入，返回 `false` 让祖先控件接手。 |
 | `void on_mouse_move(const MouseEvent&) noexcept` | 接收指针移动；此时 `button` 为 `MouseButton::NONE`。 |
 | `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | 跟踪鼠标进入和移出客户区。 |
 | `void on_mouse_capture_lost() noexcept` | 鼠标捕获结束，包括主动释放。 |

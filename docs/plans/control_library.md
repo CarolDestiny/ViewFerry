@@ -226,4 +226,3 @@ needed for remote synchronization or audit logs.
 - Cross-platform backends beyond Win32 and Direct2D.
 - Remote window synchronization and multi-machine control arbitration.
 - Declarative markup or automatic generation from XAML-like descriptions.
-
