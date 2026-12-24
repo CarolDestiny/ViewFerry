@@ -7,6 +7,9 @@ add_library(view_ferry_observation
     include/view_ferry/observation_transport.hpp
     docs/README.md
     docs/zh/README.md
+    include/view_ferry/observation_read_only.hpp
+    src/observation_read_only.cpp
+    src/observation_tree.hpp
     src/observation.cpp
     src/observation_wire.cpp
     src/observation_session.cpp
@@ -18,7 +21,22 @@ target_include_directories(view_ferry_observation PUBLIC
 target_compile_features(view_ferry_observation PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_observation PUBLIC ViewFerry::error Threads::Threads)
 
+if(WIN32)
+    target_sources(view_ferry_observation PRIVATE
+        include/view_ferry/observation_pipe.hpp src/observation_pipe.cpp)
+endif()
+
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    add_executable(vf_observation_read_only_test test/read_only.cpp)
+    target_link_libraries(vf_observation_read_only_test PRIVATE ViewFerry::observation)
+    add_test(NAME observation.read_only COMMAND vf_observation_read_only_test)
+    if(WIN32)
+        add_executable(vf_observation_pipe_test test/pipe.cpp)
+        target_link_libraries(vf_observation_pipe_test PRIVATE ViewFerry::observation)
+        add_test(NAME observation.pipe COMMAND vf_observation_pipe_test)
+        set_tests_properties(observation.pipe PROPERTIES TIMEOUT 15)
+    endif()
+
     add_library(vf_observation_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_observation_header_test PRIVATE ViewFerry::observation)
 
