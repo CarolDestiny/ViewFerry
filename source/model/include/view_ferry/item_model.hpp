@@ -24,6 +24,8 @@ namespace view_ferry {
         MutableItemModel& operator=(MutableItemModel&&) = delete;
 
         ErrorCode item_count(std::size_t& result) const noexcept override;
+        ErrorCode snapshot(std::vector<ModelItem>& items,
+                           ModelRevision& revision) const noexcept override;
         ErrorCode item(std::size_t index,
                        ModelItem& result) const noexcept override;
         ErrorCode insert(std::size_t index, const ModelItem& item,

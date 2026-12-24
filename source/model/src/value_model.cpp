@@ -63,13 +63,39 @@ namespace view_ferry {
 
     MutableValueModel::~MutableValueModel() noexcept { delete impl_; }
 
+    ErrorCode ValueModel::snapshot(ModelValue& value,
+                                   ModelRevision& version) const noexcept {
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            const auto before = revision();
+            ModelValue copy;
+            const auto result = read(copy);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            if (before == revision()) {
+                value = std::move(copy);
+                version = before;
+                return ErrorCode::SUCCESS;
+            }
+        }
+        return ErrorCode::INVALID_STATE;
+    }
+
     ErrorCode MutableValueModel::read(ModelValue& result) const noexcept {
+        ModelRevision ignored = 0;
+        return snapshot(result, ignored);
+    }
+
+    ErrorCode MutableValueModel::snapshot(
+        ModelValue& result, ModelRevision& version) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
         try {
-            result = impl_->value;
+            ModelValue copy = impl_->value;
+            result = std::move(copy);
+            version = impl_->revision;
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -103,11 +129,12 @@ namespace view_ferry {
             next.kind = ModelChangeKind::VALUE;
             next.count = 1;
             try {
+                listeners = impl_->listeners;
                 impl_->history.push_back(next);
-                impl_->value = value;
+                ModelValue copy = value;
+                impl_->value = std::move(copy);
                 impl_->revision = next_revision;
                 change = next;
-                listeners = impl_->listeners;
             } catch (...) {
                 if (!impl_->history.empty() &&
                     impl_->history.back().revision == next_revision) {
@@ -131,11 +158,13 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        // A callback being drained can read this model.
+        subscription.reset();
         std::lock_guard<std::mutex> lock(impl_->mutex);
         try {
-            subscription.reset();
+            model_prune(impl_->listeners);
             impl_->listeners.push_back(state);
-            subscription.state_ = state;
+            subscription.install(std::move(state));
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }

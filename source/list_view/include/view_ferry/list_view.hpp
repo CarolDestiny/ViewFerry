@@ -22,6 +22,8 @@ public:
     ErrorCode has_model(bool& result) const noexcept;
     ErrorCode refresh() noexcept;
     ErrorCode item_count(std::size_t& result) const noexcept;
+    // The revision of the displayed snapshot, or zero without a model.
+    ErrorCode model_revision(ModelRevision& result) const noexcept;
     ErrorCode set_current_index(std::size_t index) noexcept;
     ErrorCode current_index(std::size_t& result) const noexcept;
     ErrorCode selected_item(ModelItem& result) const noexcept;
@@ -39,6 +41,7 @@ private:
 
     ErrorCode on_create() noexcept override;
     void on_key_down(const KeyEvent& event) noexcept override;
+    void on_mouse_down(const MouseEvent& event) noexcept override;
 };
 
 #endif  // VIEW_FERRY_LIST_VIEW_HPP_

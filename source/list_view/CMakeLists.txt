@@ -13,8 +13,10 @@ target_include_directories(view_ferry_list_view PRIVATE ../control/src)
 target_compile_features(view_ferry_list_view PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_list_view PUBLIC ViewFerry::control ViewFerry::model)
 if(WIN32)
-    target_sources(view_ferry_list_view PRIVATE src/win32/list_view_paint.cpp)
-    target_link_libraries(view_ferry_list_view PRIVATE d2d1 dwrite)
+    target_sources(view_ferry_list_view PRIVATE
+        src/win32/list_view_notifications.cpp
+        src/win32/list_view_paint.cpp)
+    target_link_libraries(view_ferry_list_view PRIVATE comctl32 d2d1 dwrite)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

@@ -3,146 +3,133 @@
 #include <algorithm>
 #include <new>
 #include <string>
+#include <utility>
 
 #include "list_view_impl.hpp"
 
 namespace view_ferry {
+    constexpr std::size_t ListView::NO_SELECTION;
+
     namespace {
+        template <class Integer>
         ErrorCode publish_number(control_detail::Backend& host,
-                                 const char* name, std::size_t value) noexcept {
+                                 const char* name, Integer value) noexcept {
             try {
                 return host.publish_property(name, std::to_string(value));
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-    }
 
-    ListView::Impl::~Impl() noexcept {
-        ModelSubscription old;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            stopping = true;
-            model = nullptr;
-            old = std::move(subscription);
-        }
-        (void)old.reset();
-        std::unique_lock<std::mutex> lock(mutex);
-        callbacks_done.wait(lock, [this] { return callbacks == 0; });
-    }
-
-    ErrorCode ListView::Impl::reload() noexcept {
-        ItemModel* current_model = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            current_model = model;
-        }
-        if (!current_model) {
-            std::lock_guard<std::mutex> lock(mutex);
-            items.clear();
-            current = ListView::NO_SELECTION;
-            revision = 0;
-            return ErrorCode::SUCCESS;
-        }
-        std::size_t count = 0;
-        auto status = current_model->item_count(count);
-        if (status != ErrorCode::SUCCESS) return status;
-        std::vector<ModelItem> next;
-        try {
-            next.reserve(count);
-            for (std::size_t index = 0; index < count; ++index) {
-                ModelItem item;
-                status = current_model->item(index, item);
-                if (status != ErrorCode::SUCCESS) return status;
-                next.push_back(item);
+        std::size_t retained_selection(const std::vector<ModelItem>& items,
+                                       const ModelItem& selected,
+                                       std::size_t previous_index) noexcept {
+            if (selected.key.empty()) {
+                return previous_index < items.size() &&
+                               items[previous_index].key.empty() &&
+                               items[previous_index].enabled
+                           ? previous_index
+                           : ListView::NO_SELECTION;
             }
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+            if (previous_index < items.size() &&
+                items[previous_index].key == selected.key) {
+                return items[previous_index].enabled ? previous_index
+                                                     : ListView::NO_SELECTION;
+            }
+            const auto match = std::find_if(items.begin(), items.end(),
+                                            [&](const ModelItem& item) {
+                                                return item.key == selected.key;
+                                            });
+            if (match == items.end() || !match->enabled) {
+                return ListView::NO_SELECTION;
+            }
+            return static_cast<std::size_t>(match - items.begin());
         }
-        const auto next_revision = current_model->revision();
+    }  // namespace
+
+    ErrorCode ListView::Impl::reload(bool force, bool publish) noexcept {
+        bool dirty = false;
         {
-            std::lock_guard<std::mutex> lock(mutex);
+            std::lock_guard<std::mutex> lock(notification_mutex_);
+            dirty = needs_reload_;
+            // Notifications received during the read can request another pass.
+            needs_reload_ = false;
+        }
+        if (model && (force || dirty || revision != model->revision())) {
+            std::vector<ModelItem> next;
+            ModelRevision next_revision = 0;
+            const auto status = model->snapshot(next, next_revision);
+            if (status != ErrorCode::SUCCESS) {
+                std::lock_guard<std::mutex> lock(notification_mutex_);
+                needs_reload_ = true;
+                return status;
+            }
+            if (current != ListView::NO_SELECTION) {
+                current = retained_selection(next, items[current], current);
+            }
             items.swap(next);
             revision = next_revision;
-            if (current >= items.size()) {
-                current = items.empty() ? ListView::NO_SELECTION : 0;
-            }
+            keep_selection_visible(host.size.height);
+            refresh_native();
+            publish = true;
         }
-        return ErrorCode::SUCCESS;
+        return publish ? publish_state() : ErrorCode::SUCCESS;
     }
 
+#ifndef _WIN32
     void ListView::Impl::on_model_change(const ModelChange&) noexcept {
-        ItemModel* current_model = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (stopping || !model) return;
-            ++callbacks;
-            current_model = model;
-        }
-        (void)current_model;
-        (void)reload();
-        (void)owner.invalidate();
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            --callbacks;
-        }
-        callbacks_done.notify_all();
+        std::lock_guard<std::mutex> lock(notification_mutex_);
+        needs_reload_ = true;
     }
+#endif
 
     ErrorCode ListView::Impl::set_model(ItemModel* value) noexcept {
-        ModelSubscription old;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            stopping = true;
-            model = nullptr;
-            old = std::move(subscription);
+        if (value == model) {
+            return reload(true);
         }
-        (void)old.reset();
-        {
-            std::unique_lock<std::mutex> lock(mutex);
-            callbacks_done.wait(lock, [this] { return callbacks == 0; });
-            stopping = false;
-            model = value;
-            items.clear();
-            current = ListView::NO_SELECTION;
-            revision = 0;
-        }
-        if (!value) return publish_state();
-        auto status = value->subscribe(*this, subscription);
-        if (status != ErrorCode::SUCCESS) {
-            std::lock_guard<std::mutex> lock(mutex);
-            model = nullptr;
-            return status;
-        }
-        status = reload();
-        if (status != ErrorCode::SUCCESS) {
-            ModelSubscription failed;
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                model = nullptr;
-                stopping = true;
-                failed = std::move(subscription);
+        (void)subscription.reset();
+        model = nullptr;
+        items.clear();
+        current = ListView::NO_SELECTION;
+        first_visible = 0;
+        revision = 0;
+        if (value) {
+            auto status = value->subscribe(*this, subscription);
+            if (status == ErrorCode::SUCCESS) {
+                model = value;
+                status = reload(true);
             }
-            (void)failed.reset();
-            std::lock_guard<std::mutex> lock(mutex);
-            stopping = false;
-            return status;
+            if (status != ErrorCode::SUCCESS) {
+                (void)subscription.reset();
+                model = nullptr;
+                items.clear();
+                revision = 0;
+                refresh_native();
+                (void)publish_state();
+                return status;
+            }
+            return ErrorCode::SUCCESS;
         }
+        refresh_native();
         return publish_state();
     }
 
     ErrorCode ListView::Impl::set_index(std::size_t index) noexcept {
-        std::lock_guard<std::mutex> lock(mutex);
-        if (index != ListView::NO_SELECTION && index >= items.size()) {
+        if (index != ListView::NO_SELECTION &&
+            (index >= items.size() || !items[index].enabled)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
+        if (current == index) {
+            return ErrorCode::SUCCESS;
+        }
         current = index;
-        return ErrorCode::SUCCESS;
+        keep_selection_visible(host.size.height);
+        refresh_native();
+        return publish_state();
     }
 
     ErrorCode ListView::Impl::selected(ModelItem& result) const noexcept {
-        std::lock_guard<std::mutex> lock(mutex);
-        if (current == ListView::NO_SELECTION || current >= items.size()) {
+        if (current == ListView::NO_SELECTION) {
             return ErrorCode::INVALID_STATE;
         }
         try {
@@ -154,17 +141,14 @@ namespace view_ferry {
     }
 
     ErrorCode ListView::Impl::publish_state() noexcept {
-        std::size_t count = 0;
-        std::size_t index = ListView::NO_SELECTION;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            count = items.size();
-            index = current;
+        auto status = publish_number(host, "item_count", items.size());
+        if (status == ErrorCode::SUCCESS) {
+            status = publish_number(host, "current_index", current);
         }
-        const auto first = publish_number(host, "item_count", count);
-        return first == ErrorCode::SUCCESS
-                   ? publish_number(host, "current_index", index)
-                   : first;
+        if (status == ErrorCode::SUCCESS) {
+            status = publish_number(host, "model_revision", revision);
+        }
+        return status;
     }
 
     void ListView::Impl::refresh_native() noexcept {
@@ -175,123 +159,246 @@ namespace view_ferry {
 #endif
     }
 
+    void ListView::Impl::keep_selection_visible(int height) noexcept {
+        if (first_visible >= items.size()) {
+            first_visible = 0;
+        }
+        if (current == ListView::NO_SELECTION) {
+            return;
+        }
+        const auto visible =
+            static_cast<std::size_t>(std::max(1, height / ROW_HEIGHT));
+        if (current < first_visible) {
+            first_visible = current;
+        } else if (current - first_visible >= visible) {
+            first_visible = current - visible + 1;
+        }
+    }
+
     struct ListView::Impl::ModelRequest final
         : control_detail::ExtensionRequest {
-        enum class Kind { SET_MODEL, REFRESH, HAS_MODEL, COUNT };
-        ModelRequest(Impl& state, Kind kind) noexcept : state(state), kind(kind) {}
+        enum class Kind {
+            SET_MODEL,
+            REFRESH,
+            HAS_MODEL,
+            COUNT,
+            INDEX,
+            SELECT,
+            ITEM,
+            REVISION
+        };
+        ModelRequest(Impl& state, Kind kind) noexcept
+            : state(state), kind(kind) {}
         Impl& state;
         Kind kind;
         ItemModel* model = nullptr;
+        ModelItem* item = nullptr;
         bool flag = false;
-        std::size_t count = 0;
+        std::size_t index = 0;
+        ModelRevision revision = 0;
+
         ErrorCode apply() noexcept override {
             switch (kind) {
-                case Kind::SET_MODEL: return state.set_model(model);
-                case Kind::REFRESH: {
-                    const auto status = state.reload();
-                    if (status != ErrorCode::SUCCESS) return status;
-                    state.refresh_native();
-                    return state.publish_state();
-                }
-                case Kind::HAS_MODEL: {
-                    std::lock_guard<std::mutex> lock(state.mutex);
+                case Kind::SET_MODEL:
+                    return state.set_model(model);
+                case Kind::REFRESH:
+                    return state.reload(true);
+                case Kind::HAS_MODEL:
                     flag = state.model != nullptr;
                     return ErrorCode::SUCCESS;
-                }
-                case Kind::COUNT: {
-                    std::lock_guard<std::mutex> lock(state.mutex);
-                    count = state.items.size();
-                    return ErrorCode::SUCCESS;
-                }
+                default:
+                    break;
             }
-            return ErrorCode::INVALID_STATE;
-        }
-    };
-
-    struct ListView::Impl::IndexRequest final
-        : control_detail::ExtensionRequest {
-        explicit IndexRequest(Impl& state) noexcept : state(state) {}
-        Impl& state;
-        std::size_t index = ListView::NO_SELECTION;
-        ErrorCode apply() noexcept override {
-            const auto status = state.set_index(index);
-            if (status != ErrorCode::SUCCESS) return status;
-            state.refresh_native();
-            return state.publish_state();
+            const auto status = state.reload(false);
+            if (status != ErrorCode::SUCCESS) {
+                return status;
+            }
+            switch (kind) {
+                case Kind::COUNT:
+                    index = state.items.size();
+                    break;
+                case Kind::INDEX:
+                    index = state.current;
+                    break;
+                case Kind::SELECT:
+                    return state.set_index(index);
+                case Kind::ITEM:
+                    return state.selected(*item);
+                case Kind::REVISION:
+                    revision = state.revision;
+                    break;
+                default:
+                    return ErrorCode::INVALID_STATE;
+            }
+            return ErrorCode::SUCCESS;
         }
     };
 
     ListView::ListView() noexcept : impl_(nullptr) {
         auto* host = control_detail::Backend::get(*this);
         if (host) {
-            impl_ = new (std::nothrow) Impl(*this, *host);
+            impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
-            if (impl_) host->native_paint = &Impl::paint;
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+            }
 #endif
         }
     }
 
-    ListView::~ListView() noexcept { delete impl_; }
+    ListView::~ListView() noexcept {
+        if (impl_) {
+            // Close the observer before its virtual destructor starts.
+            (void)impl_->subscription.reset();
+            delete impl_;
+        }
+    }
+
     ErrorCode ListView::on_create() noexcept {
-        return impl_ ? ErrorCode::SUCCESS : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+#ifdef _WIN32
+        return impl_->attach_notifications();
+#else
+        return ErrorCode::SUCCESS;
+#endif
     }
     ErrorCode ListView::on_observation_attached() noexcept {
-        return impl_ ? impl_->publish_state() : ErrorCode::OUT_OF_MEMORY;
+        return impl_ ? impl_->reload(false, true) : ErrorCode::OUT_OF_MEMORY;
     }
-    void ListView::on_destroy() noexcept { (void)impl_; }
+    void ListView::on_destroy() noexcept {
+#ifdef _WIN32
+        if (impl_) {
+            impl_->detach_notifications();
+        }
+#endif
+    }
 
     ErrorCode ListView::set_model(ItemModel* model) noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::SET_MODEL);
         request.model = model;
         return control_detail::Backend::run(&impl_->host, request);
     }
     ErrorCode ListView::has_model(bool& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::HAS_MODEL);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.flag;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.flag;
+        }
         return status;
     }
     ErrorCode ListView::refresh() noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::REFRESH);
         return control_detail::Backend::run(&impl_->host, request);
     }
     ErrorCode ListView::item_count(std::size_t& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::COUNT);
         const auto status = control_detail::Backend::run(&impl_->host, request);
-        if (status == ErrorCode::SUCCESS) result = request.count;
+        if (status == ErrorCode::SUCCESS) {
+            result = request.index;
+        }
+        return status;
+    }
+    ErrorCode ListView::model_revision(ModelRevision& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::REVISION);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.revision;
+        }
         return status;
     }
     ErrorCode ListView::set_current_index(std::size_t index) noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
-        Impl::IndexRequest request(*impl_);
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::SELECT);
         request.index = index;
         return control_detail::Backend::run(&impl_->host, request);
     }
     ErrorCode ListView::current_index(std::size_t& result) const noexcept {
-        if (!impl_) return ErrorCode::OUT_OF_MEMORY;
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        result = impl_->current;
-        return ErrorCode::SUCCESS;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::INDEX);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result = request.index;
+        }
+        return status;
     }
     ErrorCode ListView::selected_item(ModelItem& result) const noexcept {
-        return impl_ ? impl_->selected(result) : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::ITEM);
+        request.item = &result;
+        return control_detail::Backend::run(&impl_->host, request);
     }
+
     void ListView::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.repeat) return;
-        std::size_t current = ListView::NO_SELECTION;
-        std::size_t count = 0;
-        if (current_index(current) != ErrorCode::SUCCESS ||
-            item_count(count) != ErrorCode::SUCCESS || count == 0) return;
-        if (event.key == VK_DOWN) {
-            const auto next = current == NO_SELECTION ? 0 : std::min(current + 1, count - 1);
-            (void)set_current_index(next);
-        } else if (event.key == VK_UP && current != NO_SELECTION) {
-            (void)set_current_index(current == 0 ? 0 : current - 1);
+        if (!impl_ || !impl_->host.accepts_input() ||
+            impl_->reload(false) != ErrorCode::SUCCESS) {
+            return;
+        }
+        const auto count = impl_->items.size();
+        const auto current = impl_->current;
+        if (event.key == VK_DOWN || event.key == VK_HOME) {
+            const auto start = event.key == VK_HOME || current == NO_SELECTION
+                                   ? 0
+                                   : current + 1;
+            for (auto index = start; index < count; ++index) {
+                if (impl_->items[index].enabled) {
+                    (void)impl_->set_index(index);
+                    break;
+                }
+            }
+        } else if (event.key == VK_UP || event.key == VK_END) {
+            auto index = event.key == VK_END || current == NO_SELECTION
+                             ? count
+                             : current;
+            while (index != 0) {
+                if (impl_->items[--index].enabled) {
+                    (void)impl_->set_index(index);
+                    break;
+                }
+            }
+        }
+#else
+        (void)event;
+#endif
+    }
+
+    void ListView::on_mouse_down(const MouseEvent& event) noexcept {
+#ifdef _WIN32
+        if (!impl_ || event.button != MouseButton::LEFT ||
+            !impl_->host.accepts_input() ||
+            !impl_->host.contains(event.position) ||
+            impl_->reload(false) != ErrorCode::SUCCESS) {
+            return;
+        }
+        SetFocus(impl_->host.window);
+        const auto index =
+            impl_->first_visible +
+            static_cast<std::size_t>(event.position.y / Impl::ROW_HEIGHT);
+        if (index < impl_->items.size()) {
+            (void)impl_->set_index(index);
         }
 #else
         (void)event;

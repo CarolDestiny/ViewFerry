@@ -4,8 +4,8 @@
 #include <new>
 #include <utility>
 #include <vector>
-
 #include <view_ferry/item_model.hpp>
+
 #include "model_impl.hpp"
 
 namespace view_ferry {
@@ -21,6 +21,66 @@ namespace view_ferry {
         : impl_(new (std::nothrow) Impl) {}
 
     MutableItemModel::~MutableItemModel() noexcept { delete impl_; }
+
+    ErrorCode ItemModel::snapshot(std::vector<ModelItem>& items,
+                                  ModelRevision& version) const noexcept {
+        // Compatibility path for custom models with per-row reads.
+        std::vector<ModelItem> result;
+        constexpr int MAX_ATTEMPTS = 4;
+        try {
+            for (int attempt = 0; attempt < MAX_ATTEMPTS; ++attempt) {
+                const auto before = this->revision();
+                std::size_t count = 0;
+                auto status = this->item_count(count);
+                if (status != ErrorCode::SUCCESS) {
+                    return status;
+                }
+                result.clear();
+                result.reserve(count);
+                for (std::size_t index = 0; index < count; ++index) {
+                    ModelItem item;
+                    status = this->item(index, item);
+                    if (status != ErrorCode::SUCCESS) {
+                        break;
+                    }
+                    result.push_back(std::move(item));
+                }
+                const auto after = this->revision();
+                if (status != ErrorCode::SUCCESS &&
+                    status != ErrorCode::MODEL_INDEX_OUT_OF_RANGE) {
+                    return status;
+                }
+                if (before == after) {
+                    if (status == ErrorCode::SUCCESS) {
+                        items.swap(result);
+                        version = after;
+                    }
+                    return status;
+                }
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        // Keep the prior snapshot when writers prevent a consistent read.
+        return ErrorCode::INVALID_STATE;
+    }
+
+    ErrorCode MutableItemModel::snapshot(
+        std::vector<ModelItem>& items, ModelRevision& version) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        std::vector<ModelItem> result;
+        try {
+            std::lock_guard<std::mutex> lock(impl_->mutex);
+            result = impl_->items;
+            version = impl_->revision;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        items.swap(result);
+        return ErrorCode::SUCCESS;
+    }
 
     ErrorCode MutableItemModel::item_count(std::size_t& result) const noexcept {
         if (!impl_) {
@@ -70,11 +130,11 @@ namespace view_ferry {
             next.index = index;
             next.count = 1;
             try {
+                listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.insert(impl_->items.begin() + index, item_value);
                 impl_->revision = next_revision;
                 change = next;
-                listeners = impl_->listeners;
             } catch (...) {
                 if (!impl_->history.empty() &&
                     impl_->history.back().revision == next_revision) {
@@ -118,11 +178,12 @@ namespace view_ferry {
             next.index = index;
             next.count = 1;
             try {
+                listeners = impl_->listeners;
                 impl_->history.push_back(next);
-                impl_->items[index] = item_value;
+                ModelItem copy = item_value;
+                impl_->items[index] = std::move(copy);
                 impl_->revision = next_revision;
                 change = next;
-                listeners = impl_->listeners;
             } catch (...) {
                 if (!impl_->history.empty() &&
                     impl_->history.back().revision == next_revision) {
@@ -156,11 +217,11 @@ namespace view_ferry {
             next.index = index;
             next.count = 1;
             try {
+                listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.erase(impl_->items.begin() + index);
                 impl_->revision = next_revision;
                 change = next;
-                listeners = impl_->listeners;
             } catch (...) {
                 if (!impl_->history.empty() &&
                     impl_->history.back().revision == next_revision) {
@@ -196,11 +257,11 @@ namespace view_ferry {
             next.kind = ModelChangeKind::RESET;
             next.count = impl_->items.size();
             try {
+                listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.clear();
                 impl_->revision = next_revision;
                 change = next;
-                listeners = impl_->listeners;
             } catch (...) {
                 if (!impl_->history.empty() &&
                     impl_->history.back().revision == next_revision) {
@@ -224,11 +285,13 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        // A callback being drained can read this model.
+        subscription.reset();
         std::lock_guard<std::mutex> lock(impl_->mutex);
         try {
-            subscription.reset();
+            model_prune(impl_->listeners);
             impl_->listeners.push_back(state);
-            subscription.state_ = state;
+            subscription.install(std::move(state));
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }

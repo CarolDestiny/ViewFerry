@@ -80,6 +80,11 @@ int main() {
     VF_CHECK(items.update(0, item, change) == ErrorCode::SUCCESS &&
              change.kind == ModelChangeKind::UPDATE && change.revision == 2 &&
              item_interface.revision() == 2);
+    std::vector<ModelItem> rows;
+    ModelRevision version = 0;
+    VF_CHECK(item_interface.snapshot(rows, version) == ErrorCode::SUCCESS &&
+             version == 2 && rows.size() == 1 &&
+             rows.front().text == "Updated");
     ModelItem read_item;
     VF_CHECK(items.item(0, read_item) == ErrorCode::SUCCESS &&
              read_item.text == "Updated");

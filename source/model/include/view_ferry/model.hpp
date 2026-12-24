@@ -7,9 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
-
 #include <view_ferry/error.hpp>
 
 namespace view_ferry {
@@ -74,6 +74,8 @@ namespace view_ferry {
         friend class ItemModel;
         friend class MutableValueModel;
         friend class MutableItemModel;
+        void install(std::shared_ptr<ModelSubscriptionState> state) noexcept;
+        mutable std::mutex mutex_;
         std::shared_ptr<ModelSubscriptionState> state_;
     };
 
@@ -90,6 +92,10 @@ namespace view_ferry {
         // Returns the revision associated with the current value snapshot.
         // Legacy implementations that do not override this method report zero.
         virtual ModelRevision revision() const noexcept { return 0; }
+        // Override to read the pair under one lock. The default checks for
+        // concurrent writes and also supports legacy revision-zero models.
+        virtual ErrorCode snapshot(ModelValue& value,
+                                   ModelRevision& revision) const noexcept;
         virtual ErrorCode write(const ModelValue& value,
                                 ModelChange& change) noexcept = 0;
         virtual ErrorCode subscribe(ModelObserver& observer,
@@ -114,6 +120,8 @@ namespace view_ferry {
         // Returns the revision associated with the current item snapshot.
         // Legacy implementations that do not override this method report zero.
         virtual ModelRevision revision() const noexcept { return 0; }
+        virtual ErrorCode snapshot(std::vector<ModelItem>& items,
+                                   ModelRevision& revision) const noexcept;
         virtual ErrorCode item(std::size_t index,
                                struct ModelItem& result) const noexcept = 0;
         virtual ErrorCode insert(std::size_t index, const struct ModelItem& item,

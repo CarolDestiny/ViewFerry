@@ -17,6 +17,8 @@ namespace view_ferry {
         MutableValueModel& operator=(MutableValueModel&&) = delete;
 
         ErrorCode read(ModelValue& result) const noexcept override;
+        ErrorCode snapshot(ModelValue& value,
+                           ModelRevision& revision) const noexcept override;
         ErrorCode write(const ModelValue& value,
                         ModelChange& change) noexcept override;
         ErrorCode subscribe(ModelObserver& observer,

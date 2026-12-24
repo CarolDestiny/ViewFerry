@@ -3,10 +3,8 @@
 #ifndef VIEW_FERRY_LIST_VIEW_IMPL_HPP_
 #define VIEW_FERRY_LIST_VIEW_IMPL_HPP_
 
-#include <condition_variable>
 #include <mutex>
 #include <vector>
-
 #include <view_ferry/list_view.hpp>
 
 #include "control_backend.hpp"
@@ -19,38 +17,45 @@
 
 struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
     struct ModelRequest;
-    struct IndexRequest;
-    struct QueryRequest;
 
-    explicit Impl(ListView& owner, control_detail::Backend& host) noexcept
-        : owner(owner), host(host) {}
-    ~Impl() noexcept override;
+    explicit Impl(control_detail::Backend& host) noexcept : host(host) {}
 
-    ListView& owner;
     control_detail::Backend& host;
-    mutable std::mutex mutex;
-    std::condition_variable callbacks_done;
     ItemModel* model = nullptr;
     ModelSubscription subscription;
     std::vector<ModelItem> items;
     std::size_t current = ListView::NO_SELECTION;
     ModelRevision revision = 0;
-    std::size_t callbacks = 0;
-    bool stopping = false;
+    static constexpr int ROW_HEIGHT = 28;
+    std::size_t first_visible = 0;
 
     ErrorCode set_model(ItemModel* value) noexcept;
-    ErrorCode reload() noexcept;
+    ErrorCode reload(bool force, bool publish = false) noexcept;
     ErrorCode set_index(std::size_t index) noexcept;
     ErrorCode selected(ModelItem& result) const noexcept;
     ErrorCode publish_state() noexcept;
-    void on_model_change(const ModelChange&) noexcept override;
     void refresh_native() noexcept;
+    void keep_selection_visible(int height) noexcept;
 
 #ifdef _WIN32
+    ErrorCode attach_notifications() noexcept;
+    void detach_notifications() noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
+#endif
+
+private:
+    void on_model_change(const ModelChange&) noexcept override;
+    std::mutex notification_mutex_;
+    bool needs_reload_ = false;
+#ifdef _WIN32
+    static LRESULT CALLBACK refresh_window(HWND window, UINT message, WPARAM w,
+                                           LPARAM l, UINT_PTR id,
+                                           DWORD_PTR reference) noexcept;
+    HWND notification_window_ = nullptr;
+    bool refresh_posted_ = false;
 #endif
 };
 

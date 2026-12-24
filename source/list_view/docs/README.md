@@ -1,9 +1,40 @@
 # ListView
 
-`ViewFerry::ListView` presents the current snapshot of an `ItemModel`.
-The model is borrowed and must outlive the ListView binding. Model callbacks
-reload the snapshot and invalidate the control on the owning UI thread.
+**English** · [简体中文](zh/README.md)
 
-The public contract supports model assignment, explicit refresh, selection, and
-readback of the selected item. `NO_SELECTION` represents an empty or unselected
-list.
+`view_ferry::ListView` presents an [ItemModel](../../model/docs/README.md).
+Bind a borrowed model with `set_model(&model)` and keep it alive until
+`set_model(nullptr)` returns or the list is destroyed. Attaching and detaching
+the list preserves the binding. Detach the list from its window before
+destroying it.
+
+## Updates and threading
+
+- Model writers can run on background threads. Their notifications schedule a
+  refresh on the owning UI thread and return without waiting for it. Several
+  revisions can share a refresh. The model keeps the full change history
+  available through `ItemModel::changes_since()`.
+- `item_count()`, `current_index()`, `selected_item()`, and `model_revision()`
+  synchronize pending changes before reading the snapshot. `refresh()` forces
+  a reread. These calls use the window thread when attached and serialize
+  operations when detached. Built-in models copy the rows and revision under one
+  lock. A custom model using the fallback snapshot under heavy writes can return `INVALID_STATE`. The previous snapshot is retained and the
+  next refresh can retry.
+- `model_revision()` reports the displayed snapshot revision, or zero without
+  a model. Attached lists publish `item_count`, `current_index` and
+  `model_revision` as observation properties, including while hidden.
+
+## Selection
+
+`set_current_index()` selects an enabled item or clears the selection with
+`NO_SELECTION`. A disabled or out-of-range index returns `INVALID_ARGUMENT`.
+`selected_item()` returns `INVALID_STATE` without a selection.
+
+Use stable, unique, nonempty item keys to preserve selection when rows move.
+Removing or disabling the selected item clears its selection. An empty key
+uses the current index as long as that index still contains an enabled item
+with an empty key. Replacing the model clears selection.
+
+Click an enabled row to select it. Up and Down move through enabled rows and
+Home and End select the first or last enabled row. Keyboard navigation keeps
+the selection visible.

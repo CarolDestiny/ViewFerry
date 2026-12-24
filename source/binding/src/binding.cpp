@@ -4,139 +4,106 @@
 #include <mutex>
 #include <new>
 #include <thread>
-
+#include <utility>
 #include <view_ferry/binding.hpp>
 
 namespace view_ferry {
     struct ValueBinding::Impl final : ModelObserver {
-        explicit Impl(ValueBinding& owner) noexcept : owner(owner) {}
-
-        ValueBinding& owner;
         mutable std::mutex mutex;
-        std::mutex dispatch_mutex;
-        std::condition_variable callbacks_done;
+        std::condition_variable idle;
         ValueModel* model = nullptr;
         ValueBindingTarget* target = nullptr;
         ModelSubscription subscription;
-        ModelRevision generation = 0;
-        ModelRevision last_queued_revision = 0;
-        ModelRevision last_applied_revision = 0;
-        std::size_t callbacks = 0;
+        ModelRevision applied = 0;
+        std::thread::id dispatcher;
+        bool pending = false;
+        bool stopping = false;
         bool active = false;
         ErrorCode error = ErrorCode::SUCCESS;
 
-        void on_model_change(const ModelChange& change) noexcept override;
-        ErrorCode apply_snapshot(const ModelValue& value,
-                                 ModelRevision revision,
-                                 ModelRevision expected_generation) noexcept;
+        void on_model_change(const ModelChange&) noexcept override;
+        ErrorCode deliver(std::unique_lock<std::mutex>& lock) noexcept;
         ErrorCode stop() noexcept;
-        void fail(ErrorCode value, ModelRevision expected_generation) noexcept;
     };
 
-    namespace {
-        thread_local void* callback_binding = nullptr;
+    // Exactly one thread applies snapshots. Concurrent or reentrant writes
+    // ask it to read again instead of blocking behind a target's UI request.
+    ErrorCode ValueBinding::Impl::deliver(
+        std::unique_lock<std::mutex>& lock) noexcept {
+        while (active && pending) {
+            pending = false;
+            ModelValue value;
+            ModelRevision revision = 0;
+            auto* source = model;
+            lock.unlock();
+            const auto status = source->snapshot(value, revision);
+            lock.lock();
+            if (!active) {
+                break;
+            }
+            if (status != ErrorCode::SUCCESS) {
+                error = status;
+                continue;
+            }
+            if (revision != 0 && revision <= applied) {
+                continue;
+            }
+            auto* destination = target;
+            lock.unlock();
+            const auto result = destination->apply_value(value, revision);
+            lock.lock();
+            if (active) {
+                error = result;
+                if (result == ErrorCode::SUCCESS) {
+                    applied = revision;
+                }
+            }
+        }
+        dispatcher = {};
+        idle.notify_all();
+        return error;
     }
 
-    void ValueBinding::Impl::fail(
-        ErrorCode value, ModelRevision expected_generation) noexcept {
-        std::lock_guard<std::mutex> lock(mutex);
-        if (active && generation == expected_generation) {
-            error = value;
+    void ValueBinding::Impl::on_model_change(const ModelChange&) noexcept {
+        std::unique_lock<std::mutex> lock(mutex);
+        if (!active) {
+            return;
         }
-    }
-
-    ErrorCode ValueBinding::Impl::apply_snapshot(
-        const ModelValue& value, ModelRevision revision,
-        ModelRevision expected_generation) noexcept {
-        std::unique_lock<std::mutex> dispatch_lock(dispatch_mutex);
-        ValueBindingTarget* current_target = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (!active || generation != expected_generation) {
-                return ErrorCode::SUCCESS;
-            }
-            if (revision != 0 && revision <= last_queued_revision) {
-                return ErrorCode::SUCCESS;
-            }
-            if (revision != 0) {
-                last_queued_revision = revision;
-            }
-            current_target = target;
+        pending = true;
+        if (dispatcher == std::thread::id{}) {
+            dispatcher = std::this_thread::get_id();
+            deliver(lock);
         }
-        if (!current_target) {
-            return ErrorCode::INVALID_STATE;
-        }
-        const auto result = current_target->apply_value(value, revision);
-        std::lock_guard<std::mutex> lock(mutex);
-        if (!active || generation != expected_generation) {
-            return ErrorCode::SUCCESS;
-        }
-        if (result == ErrorCode::SUCCESS) {
-            if (revision != 0) {
-                last_applied_revision = revision;
-            }
-            error = ErrorCode::SUCCESS;
-        } else {
-            error = result;
-        }
-        return result;
-    }
-
-    void ValueBinding::Impl::on_model_change(const ModelChange& change) noexcept {
-        ValueModel* current_model = nullptr;
-        ModelRevision current_generation = 0;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (!active || !model) {
-                return;
-            }
-            ++callbacks;
-            current_model = model;
-            current_generation = generation;
-        }
-
-        auto* previous_binding = callback_binding;
-        callback_binding = this;
-        ModelValue value;
-        const auto read_result = current_model->read(value);
-        if (read_result == ErrorCode::SUCCESS) {
-            const auto current_revision = current_model->revision();
-            if (change.revision == 0 || current_revision == 0 ||
-                change.revision <= current_revision) {
-                apply_snapshot(value, current_revision, current_generation);
-            }
-        } else {
-            fail(read_result, current_generation);
-        }
-        callback_binding = previous_binding;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            --callbacks;
-        }
-        callbacks_done.notify_all();
     }
 
     ErrorCode ValueBinding::Impl::stop() noexcept {
-        ModelSubscription old_subscription;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (!active) {
-                return ErrorCode::SUCCESS;
-            }
-            active = false;
-            ++generation;
-            old_subscription = std::move(subscription);
-            model = nullptr;
-            target = nullptr;
-        }
-        const auto reset_result = old_subscription.reset();
         std::unique_lock<std::mutex> lock(mutex);
-        const std::size_t remaining = callback_binding == this ? 1 : 0;
-        callbacks_done.wait(lock, [this, remaining] { return callbacks <= remaining; });
-        return reset_result;
+        const bool self = dispatcher == std::this_thread::get_id();
+        if (!active) {
+            if (!self) {
+                idle.wait(lock, [this] {
+                    return !stopping && dispatcher == std::thread::id{};
+                });
+            }
+            return ErrorCode::SUCCESS;
+        }
+        active = false;
+        stopping = true;
+        auto previous = std::move(subscription);
+        model = nullptr;
+        target = nullptr;
+        lock.unlock();
+        const auto result = previous.reset();
+        lock.lock();
+        if (!self) {
+            idle.wait(lock, [this] { return dispatcher == std::thread::id{}; });
+        }
+        stopping = false;
+        idle.notify_all();
+        return result;
     }
 
-    ValueBinding::ValueBinding() noexcept : impl_(new (std::nothrow) Impl(*this)) {}
+    ValueBinding::ValueBinding() noexcept : impl_(new (std::nothrow) Impl) {}
 
     ValueBinding::~ValueBinding() noexcept {
         if (impl_) {
@@ -150,46 +117,52 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (impl_->active) {
-                return ErrorCode::INVALID_STATE;
-            }
-            ++impl_->generation;
-            impl_->model = &model;
-            impl_->target = &target;
-            impl_->active = true;
-            impl_->error = ErrorCode::SUCCESS;
-            impl_->last_queued_revision = 0;
-            impl_->last_applied_revision = 0;
+        std::unique_lock<std::mutex> lock(impl_->mutex);
+        if (impl_->active || impl_->stopping ||
+            impl_->dispatcher != std::thread::id{}) {
+            return ErrorCode::INVALID_STATE;
         }
+        impl_->model = &model;
+        impl_->target = &target;
+        impl_->active = true;
+        impl_->error = ErrorCode::SUCCESS;
+        impl_->applied = 0;
+        impl_->pending = true;
+        impl_->dispatcher = std::this_thread::get_id();
 
-        ModelValue first;
-        auto result = model.read(first);
-        if (result != ErrorCode::SUCCESS) {
-            impl_->stop();
-            return result;
+        // Reserve dispatch before subscribing. Even a synchronous observer
+        // notification during subscribe can only set pending.
+        ModelSubscription next;
+        lock.unlock();
+        const auto result = model.subscribe(*impl_, next);
+        lock.lock();
+        if (!impl_->active || result != ErrorCode::SUCCESS) {
+            impl_->active = false;
+            impl_->target = nullptr;
+            impl_->model = nullptr;
+            impl_->error = result == ErrorCode::SUCCESS
+                               ? ErrorCode::INVALID_STATE
+                               : result;
+            lock.unlock();
+            next.reset();
+            lock.lock();
+        } else {
+            impl_->subscription = std::move(next);
         }
-        const auto first_revision = model.revision();
-        result = model.subscribe(*impl_, impl_->subscription);
-        if (result != ErrorCode::SUCCESS) {
-            impl_->stop();
-            return result;
+        const auto initial = impl_->deliver(lock);
+        if (initial != ErrorCode::SUCCESS && impl_->active) {
+            impl_->active = false;
+            impl_->stopping = true;
+            impl_->model = nullptr;
+            impl_->target = nullptr;
+            auto failed = std::move(impl_->subscription);
+            lock.unlock();
+            failed.reset();
+            lock.lock();
+            impl_->stopping = false;
+            impl_->idle.notify_all();
         }
-        ModelValue second;
-        result = model.read(second);
-        if (result != ErrorCode::SUCCESS) {
-            impl_->stop();
-            return result;
-        }
-        const auto second_revision = model.revision();
-        const auto generation = [&] {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            return impl_->generation;
-        }();
-        (void)first;
-        (void)first_revision;
-        return impl_->apply_snapshot(second, second_revision, generation);
+        return initial;
     }
 
     ErrorCode ValueBinding::unbind() noexcept {

@@ -33,8 +33,37 @@ namespace {
         ErrorCode result = ErrorCode::SUCCESS;
     };
 
+    struct ReentrantTarget final : ValueBindingTarget {
+        MutableValueModel model;
+        ValueBinding binding;
+        ModelRevision latest = 0;
+        int depth = 0;
+        bool valid = true;
+
+        ErrorCode apply_value(const ModelValue&,
+                              ModelRevision revision) noexcept override {
+            valid = valid && ++depth == 1;
+            latest = revision;
+            if (revision == 0) {
+                ModelValue next;
+                next.kind = ModelValueKind::INTEGER;
+                ModelChange change;
+                for (int i = 1; i <= 8; ++i) {
+                    next.integer_value = i;
+                    valid = valid &&
+                            model.write(next, change) == ErrorCode::SUCCESS;
+                }
+            } else if (revision == 9) {
+                valid = valid && binding.unbind() == ErrorCode::SUCCESS;
+            }
+            --depth;
+            return ErrorCode::SUCCESS;
+        }
+    };
+
     struct BlockingTarget final : ValueBindingTarget {
-        ErrorCode apply_value(const ModelValue&, ModelRevision) noexcept override {
+        ErrorCode apply_value(const ModelValue&,
+                              ModelRevision) noexcept override {
             entered.store(true, std::memory_order_release);
             while (!release.load(std::memory_order_acquire)) {
                 std::this_thread::yield();
@@ -45,7 +74,7 @@ namespace {
         std::atomic<bool> entered{false};
         std::atomic<bool> release{false};
     };
-}
+}  // namespace
 
 int main() {
     using namespace view_ferry;
@@ -77,6 +106,21 @@ int main() {
     VF_CHECK(model.write(next, change) == ErrorCode::SUCCESS &&
              target.calls == calls);
 
+    VF_CHECK(binding.bind(model, target) == ErrorCode::INVALID_STATE);
+    VF_CHECK(!binding.active());
+    target.result = ErrorCode::SUCCESS;
+    VF_CHECK(binding.bind(model, target) == ErrorCode::SUCCESS);
+    VF_CHECK(binding.unbind() == ErrorCode::SUCCESS);
+
+    ReentrantTarget nested;
+    VF_CHECK(nested.binding.bind(nested.model, nested) == ErrorCode::SUCCESS);
+    VF_CHECK(nested.valid && nested.latest == 8);
+    VF_CHECK(nested.model.write(next, change) == ErrorCode::SUCCESS);
+    VF_CHECK(nested.valid && nested.latest == 9 && !nested.binding.active());
+    std::vector<ModelChange> history;
+    VF_CHECK(nested.model.changes_since(0, history) == ErrorCode::SUCCESS &&
+             history.size() == 9 && history.back().revision == 9);
+
     MutableValueModel blocking_model(initial);
     BlockingTarget blocking_target;
     blocking_target.release.store(true, std::memory_order_release);
@@ -87,8 +131,8 @@ int main() {
     blocking_target.release.store(false, std::memory_order_release);
     next.text_value = "blocked";
     std::thread writer([&] { blocking_model.write(next, change); });
-    for (int attempt = 0; attempt != 100 &&
-                              !blocking_target.entered.load(std::memory_order_acquire);
+    for (int attempt = 0; attempt != 100 && !blocking_target.entered.load(
+                                                std::memory_order_acquire);
          ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
@@ -103,6 +147,7 @@ int main() {
     blocking_target.release.store(true, std::memory_order_release);
     unbinder.join();
     writer.join();
-    VF_CHECK(unbound.load(std::memory_order_acquire) && !blocking_binding.active());
+    VF_CHECK(unbound.load(std::memory_order_acquire) &&
+             !blocking_binding.active());
     return 0;
 }

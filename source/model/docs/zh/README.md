@@ -1,14 +1,25 @@
-# ViewFerry 模型模块
+# ViewFerry 模型
 
-模型模块为控件提供线程安全、带 revision 的数据合同。
-`ValueModel` 表示一个可编辑或只读的值。`ItemModel` 表示选择控件、列表控件和菜单控件使用的有序项目。
+**简体中文** · [English](../README.md)
 
-`MutableValueModel` 和 `MutableItemModel` 提供内置的可编辑实现。成功的修改会推进单调递增的 revision，并在释放模型锁后通知订阅者。调用订阅的 `reset()` 后不会开始新的回调。已经开始执行的回调要求调用方保证观察者一直存活到回调返回。
+[公共接口](../../include/view_ferry/model.hpp) · [模型绑定](model_binding.md) · `ViewFerry::model`
 
-`ValueModel::revision()` 和 `ItemModel::revision()` 返回当前模型状态的 revision。内置可编辑模型会在与快照操作相同的互斥量下读取该值。已有自定义模型仍然保持源码兼容，基类方法在被覆写前返回零。
+`MutableValueModel` 保存单个带类型的值。`MutableItemModel` 保存有序的条目，每个条目有键、文本和启用标记。两者都允许工作线程读写，在调用观察者前释放模型锁，并在内存中保留变更记录。
 
-该模块只依赖 `ViewFerry::error`，不依赖后端或 UI 线程。控件负责把模型变化投递到所属 UI 线程，也可以合并等待重绘的请求。
+## 读取一致的版本
 
-计划中的值绑定合同见 [模型绑定合同](model_binding.md)。
+```cpp
+ErrorCode ValueModel::snapshot(ModelValue& value, ModelRevision& revision) const noexcept;
+ErrorCode ItemModel::snapshot(std::vector<ModelItem>& items, ModelRevision& revision) const noexcept;
+```
 
-详细阶段计划见 [控件库计划](../../../../docs/plans/zh/control_library.md)。
+使用完整条目类型时包含 [item_model.hpp](../../include/view_ferry/item_model.hpp)。成功时一次返回数据和对应修订号。内置模型在同一把锁下复制两者。读取失败时两个输出参数都保持原值，分配失败返回 `OUT_OF_MEMORY`。
+
+自定义模型可以覆写 `snapshot()`。默认实现比较读取前后的 `revision()`，最多尝试四次。持续写入导致无法获取一致结果时返回 `INVALID_STATE`。总是返回零的自定义模型需要自行保证一致性。虚接口变更后需要重新构建使用方。
+
+## 变更与取消
+
+- 一次逻辑修改产生一次修订。重复写入相同值不增加修订号。`changes_since()` 按序返回变更元数据，不保留各版本的完整值。当前历史记录没有容量上限。
+- 写入线程在解锁后同步通知观察者。多个线程可能并发或乱序进入回调。用快照读取现值，用变更历史获取有序记录。
+- `ModelSubscription::reset()` 阻止新回调并等待其他线程上已经开始的回调结束。允许回调自行取消订阅，此时必须等当前调用栈退出后再销毁观察者。取消时不持有模型锁。避免在回调依赖的线程上等待回调完成。
+- 每个订阅令牌由一个所有者管理，串行执行替换、移动、重置和销毁。观察者须存活到取消完成。销毁模型前先停止写入线程。
