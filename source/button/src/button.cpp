@@ -11,6 +11,12 @@ namespace view_ferry {
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32
+            using Origin = control_detail::Backend::ClickOrigin;
+            host->invoke_click = [](Control& control, Origin origin) noexcept {
+                static_cast<Button&>(control).on_click(
+                    {origin == Origin::AGENT ? ButtonClickSource::AGENT
+                                             : ButtonClickSource::CONTROLLER});
+            };
             host->native_paint = &Impl::paint;
             host->animate_on_hover = true;
 #endif

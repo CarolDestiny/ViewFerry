@@ -12,7 +12,7 @@ namespace view_ferry {
     enum class ButtonClickSource;
 }  // namespace view_ferry
 
-enum class view_ferry::ButtonClickSource { MOUSE, KEYBOARD };
+enum class view_ferry::ButtonClickSource { MOUSE, KEYBOARD, CONTROLLER, AGENT };
 
 struct view_ferry::ButtonClickEvent {
     ButtonClickSource source;
@@ -29,7 +29,7 @@ public:
 protected:
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
-    // Called on the owner UI thread after the press has ended.
+    // Called on the owner UI thread after local release or an authorized click.
     virtual void on_click(const ButtonClickEvent& event) noexcept;
     const char* on_observation_type() const noexcept override {
         return "button";

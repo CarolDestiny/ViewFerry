@@ -34,6 +34,9 @@ namespace view_ferry {
             case CommandType::QUERY_OBSERVATION_CHANGES:
             case CommandType::QUERY_OBSERVATION_PREPARE:
                 return handle_observation(command);
+            case CommandType::INTERACT:
+                return handle_interaction(*command.access, *command.interaction,
+                                          *command.interaction_result);
             case CommandType::SET_THEME:
                 return change_theme(*command.input_theme);
             case CommandType::QUERY_THEME:
@@ -271,6 +274,7 @@ namespace view_ferry {
                  command.type == CommandType::QUERY_THEME ||
                  command.type == CommandType::QUERY_STATE ||
                  command.type == CommandType::QUERY_SIZE ||
+                 command.type == CommandType::INTERACT ||
                  command.type == CommandType::QUERY_OBSERVATION_PREPARE)
                     ? dispatch_window.load(std::memory_order_acquire)
                     : nullptr;

@@ -161,6 +161,10 @@ namespace view_ferry {
             std::unordered_map<std::uint32_t,
                                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>>
                 d2d_brushes;
+            // Only an actual button registers the semantic click hook.
+            // The host records its action before entering this callback.
+            enum class ClickOrigin { CONTROLLER, AGENT };
+            void (*invoke_click)(Control&, ClickOrigin) = nullptr;
             using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
                                               const RECT&);
             NativePaint native_paint = nullptr;

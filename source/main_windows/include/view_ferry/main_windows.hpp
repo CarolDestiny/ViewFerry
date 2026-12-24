@@ -9,16 +9,14 @@
 #include <view_ferry/error.hpp>
 #include <view_ferry/layout.hpp>
 #include <view_ferry/observation.hpp>
+#include <view_ferry/observation_interaction.hpp>
 
 namespace view_ferry {
     enum class MainWindowsState : unsigned int;
 
     class MainWindows;
     class Dialog;
-    struct ObservationSessionHello;
-    struct ObservationSessionAccessPolicy;
     struct ObservationTransportBatch;
-    struct ObservationSessionDecisionResult;
 }  // namespace view_ferry
 
 enum class view_ferry::MainWindowsState : unsigned int {
@@ -82,6 +80,11 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+
+    // Access is supplied by the host, independently of the peer request.
+    ErrorCode interact(const InteractionAccess& access,
+                       const InteractionRequest& request,
+                       InteractionResult& result) noexcept;
 
     MainWindowsState state() const noexcept;
 

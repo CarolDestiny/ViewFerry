@@ -29,6 +29,7 @@ namespace view_ferry {
             QUERY_OBSERVATION_SUBSCRIBE,
             QUERY_OBSERVATION_CHANGES,
             QUERY_OBSERVATION_PREPARE,
+            INTERACT,
             ATTACH_CONTROL,
             DETACH_CONTROL,
             SET_CONTROL_LAYOUT,

@@ -92,6 +92,11 @@ namespace view_ferry {
         ObservationSessionDecisionResult&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::interact(const InteractionAccess&,
+                                    const InteractionRequest&,
+                                    InteractionResult&) noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     MainWindowsState MainWindows::state() const noexcept {
         return MainWindowsState::EMPTY;
     }

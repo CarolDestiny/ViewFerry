@@ -13,6 +13,7 @@ if(WIN32)
         src/win32_d2d1/main_windows_geometry.cpp
         src/win32_d2d1/main_windows_close.cpp
         src/win32_d2d1/main_windows_observation.cpp
+        src/win32_d2d1/main_windows_interaction.cpp
         src/win32_d2d1/main_windows_state.cpp
         src/win32_d2d1/main_windows_thread.cpp)
 else()
@@ -96,6 +97,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             PRIVATE ViewFerry::main_windows ViewFerry::button)
         add_test(NAME main_windows.observation_replacement
             COMMAND vf_main_windows_observation_replacement_test)
+        add_executable(vf_main_windows_interaction_test test/interaction.cpp)
+        target_link_libraries(vf_main_windows_interaction_test PRIVATE
+            ViewFerry::main_windows ViewFerry::button ViewFerry::label
+            ViewFerry::panel Threads::Threads)
+        add_test(NAME main_windows.interaction
+            COMMAND vf_main_windows_interaction_test)
+        set_tests_properties(main_windows.interaction PROPERTIES TIMEOUT 20)
         add_executable(vf_main_windows_nested_controls_test
             test/nested_controls.cpp)
         target_link_libraries(vf_main_windows_nested_controls_test

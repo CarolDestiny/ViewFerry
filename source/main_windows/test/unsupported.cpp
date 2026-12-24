@@ -79,6 +79,10 @@ int main() {
     VF_CHECK(window.observation_prepare({}, {}, batch, decision) ==
                  ErrorCode::NOT_CONSTRUCTED &&
              decision.revision == cursor);
+    view_ferry::InteractionResult response;
+    response.sequence = 19;
+    VF_CHECK(window.interact({}, {}, response) == ErrorCode::NOT_CONSTRUCTED &&
+             response.sequence == 19);
     VF_CHECK(control.is_attached(attached) == ErrorCode::SUCCESS && !attached);
     return 0;
 }

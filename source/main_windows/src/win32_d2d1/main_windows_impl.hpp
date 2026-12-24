@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <map>
 #include <mutex>
 #include <vector>
 #include <view_ferry/main_windows.hpp>
@@ -43,6 +44,9 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         const ObservationSessionAccessPolicy* observation_policy = nullptr;
         ObservationTransportBatch* observation_batch = nullptr;
         ObservationSessionDecisionResult* observation_decision = nullptr;
+        const InteractionAccess* access = nullptr;
+        const InteractionRequest* interaction = nullptr;
+        InteractionResult* interaction_result = nullptr;
         std::condition_variable condition;
         std::mutex mutex;
         bool complete = false;
@@ -96,6 +100,20 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
     ErrorCode handle_observation(Command& command) const noexcept;
     ErrorCode prepare_observation(const Command& command) const noexcept;
+    ErrorCode handle_interaction(const InteractionAccess& access,
+                                 const InteractionRequest& request,
+                                 InteractionResult& result) noexcept;
+    ErrorCode query_interaction(const InteractionAccess& access,
+                                InteractionResult& result) const noexcept;
+    bool resolve_receipt(const InteractionAccess& access,
+                         const InteractionRequest& request,
+                         InteractionResult& result) const noexcept;
+    ErrorCode invoke_click(control_detail::Backend& target,
+                           const InteractionAccess& access,
+                           const InteractionRequest& request,
+                           InteractionResult& result) noexcept;
+    control_detail::Backend* click_target(
+        ObservationIdentity identity) const noexcept;
     struct ObservationBinding {
         control_detail::Backend* control = nullptr;
         ObservationIdentity identity = OBSERVATION_ROOT;
@@ -131,6 +149,16 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     // actual window state remains owned by the UI thread.
     std::atomic<HWND> dispatch_window{nullptr};
     MainWindowsState state = MainWindowsState::CONSTRUCTING;
+    // One high-water mark and fixed-size receipt per acting principal.
+    struct ClickReceipt {
+        std::uint64_t sequence = 0;
+        InteractionRole role = InteractionRole::VIEWER;
+        ObservationIdentity identity = OBSERVATION_ROOT;
+        ObservationRevision expected_revision = 0;
+        ObservationRevision action_revision = 0;
+        ObservationRevision result_revision = 0;
+    };
+    std::map<std::uint64_t, ClickReceipt> receipts;
     ObservationHost observation;
     std::vector<ObservationBinding> observation_bindings;
 };
