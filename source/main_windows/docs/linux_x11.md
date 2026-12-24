@@ -37,7 +37,7 @@ checks the observed label, layout and shutdown. It still needs a display.
 | Contract | Windows | Linux X11 |
 | --- | --- | --- |
 | Ownership | One thread and Win32 message loop per window | One thread polling XCB and an `eventfd` command queue per window |
-| Synchronous calls | Window or thread messages | Worker waits for its command. A local callback executes directly. |
+| Synchronous calls | One message-only window per UI thread | Worker waits for its command. A local callback executes directly. |
 | Controls | A child HWND per control | One drawable. Logical controls share ancestor clipping for painting and hit testing. |
 | Presentation | Direct2D and DirectWrite | Native Cairo and Pango painters for Button, Label, CheckBox and ProgressBar. A frame repaints the background and visible controls together. |
 | Custom drawing | Public `on_draw` or Windows drawing extension | `Control::on_draw` uses the portable drawing surface composited with Cairo. Default controls bypass that surface. |

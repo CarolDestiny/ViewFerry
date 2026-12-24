@@ -5,7 +5,17 @@
 namespace view_ferry {
     namespace {
         thread_local bool on_ui_thread = false;
-    }
+
+        bool bind_runtime(HWND hwnd, LPARAM parameter) noexcept {
+            const auto* create =
+                reinterpret_cast<const CREATESTRUCTW*>(parameter);
+            SetLastError(ERROR_SUCCESS);
+            return SetWindowLongPtrW(
+                       hwnd, GWLP_USERDATA,
+                       reinterpret_cast<LONG_PTR>(create->lpCreateParams)) ||
+                   GetLastError() == ERROR_SUCCESS;
+        }
+    }  // namespace
 
     LRESULT CALLBACK MainWindows::Impl::window_proc(HWND hwnd, UINT message,
                                                     WPARAM w_param,
@@ -14,18 +24,8 @@ namespace view_ferry {
             reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         switch (message) {
             case WM_NCCREATE: {
-                const auto* create =
-                    reinterpret_cast<const CREATESTRUCTW*>(l_param);
-                SetWindowLongPtrW(
-                    hwnd, GWLP_USERDATA,
-                    reinterpret_cast<LONG_PTR>(create->lpCreateParams));
-                break;
-            }
-            case main_windows_detail::DISPATCH_COMMAND: {
-                if (impl && l_param) {
-                    impl->dispatch_command(
-                        *reinterpret_cast<Command*>(l_param));
-                    return 0;
+                if (!bind_runtime(hwnd, l_param)) {
+                    return FALSE;
                 }
                 break;
             }
@@ -116,20 +116,24 @@ namespace view_ferry {
                     impl->on_window_destroyed();
                 }
                 return 0;
+            case WM_NCDESTROY: {
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                const auto result =
+                    DefWindowProcW(hwnd, message, w_param, l_param);
+                if (impl) {
+                    // WM_DESTROY runs parent first. Only now have all child
+                    // callbacks returned and the native bindings gone away.
+                    std::lock_guard<std::mutex> lock(impl->mutex);
+                    impl->window_closed = true;
+                    impl->closed_condition.notify_all();
+                }
+                return result;
+            }
         }
         return DefWindowProcW(hwnd, message, w_param, l_param);
     }
 
     void MainWindows::Impl::dispatch(MSG& message) noexcept {
-        if (!message.hwnd &&
-            message.message == main_windows_detail::DISPATCH_COMMAND) {
-            auto* command = reinterpret_cast<Command*>(message.lParam);
-            if (!command) {
-                return;
-            }
-            dispatch_command(*command);
-            return;
-        }
         if (window &&
             (message.hwnd == window || IsChild(window, message.hwnd)) &&
             (message.message == WM_KEYDOWN || message.message == WM_KEYUP) &&
@@ -167,6 +171,69 @@ namespace view_ferry {
         }
     }
 
+    LRESULT CALLBACK MainWindows::Impl::dispatch_proc(HWND hwnd, UINT message,
+                                                      WPARAM w_param,
+                                                      LPARAM l_param) noexcept {
+        if (message == WM_NCCREATE) {
+            if (!bind_runtime(hwnd, l_param)) {
+                return FALSE;
+            }
+        } else if (message == main_windows_detail::DISPATCH_COMMAND) {
+            auto* impl =
+                reinterpret_cast<Impl*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+            if (impl) {
+                impl->dispatch_next();
+            }
+            return 0;
+        } else if (message == WM_CLOSE) {
+            // The dispatch window belongs to the loop, not to the user.
+            return 0;
+        }
+        return DefWindowProcW(hwnd, message, w_param, l_param);
+    }
+
+    void MainWindows::Impl::dispatch_next() noexcept {
+        Command* command = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (!head) {
+                return;
+            }
+            command = head;
+            head = command->next;
+            if (!head) {
+                tail = nullptr;
+            }
+        }
+        // A callback may reenter the pump. Remove exactly one command per
+        // wake and release the queue lock before invoking application code.
+        dispatch_command(*command);
+    }
+
+    void MainWindows::Impl::stop_dispatch() noexcept {
+        Command* pending = nullptr;
+        HWND target = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            target = dispatch_window;
+            dispatch_window = nullptr;
+            pending = head;
+            head = tail = nullptr;
+        }
+        // An unexpected WM_QUIT can precede accepted requests. The messages
+        // carry no borrowed addresses, so stale wakes are harmless.
+        while (pending) {
+            auto* command = pending;
+            pending = command->next;
+            command->finish(command->type == CommandType::NEED_DESTROY_RUNTIME
+                                ? ErrorCode::SUCCESS
+                                : ErrorCode::WINDOW_CLOSING);
+        }
+        if (target) {
+            DestroyWindow(target);
+        }
+    }
+
     ErrorCode MainWindows::Impl::post_and_wait(
         Command& command, std::unique_lock<std::mutex>* route) noexcept {
         const bool local = GetCurrentThreadId() == thread_id;
@@ -176,33 +243,27 @@ namespace view_ferry {
         {
             // Do not accept work behind the command that ends the loop.
             std::lock_guard<std::mutex> lock(mutex);
+            if (!dispatch_window) {
+                // The loop is already exiting. The owner can still join it.
+                return command.type == CommandType::NEED_DESTROY_RUNTIME
+                           ? ErrorCode::SUCCESS
+                           : ErrorCode::WINDOW_CLOSING;
+            }
             if (stopping) {
                 return ErrorCode::WINDOW_CLOSING;
             }
-            // Control updates originate from worker threads while the native
-            // window may be inside its modal move/size loop. Window-targeted
-            // messages also keep observation batches flowing in that loop.
-            // A viewer also polls lifecycle and size during native drags.
-            const auto target =
-                (command.type == CommandType::CONTROL_REQUEST ||
-                 command.type == CommandType::SET_THEME ||
-                 command.type == CommandType::QUERY_THEME ||
-                 command.type == CommandType::QUERY_STATE ||
-                 command.type == CommandType::QUERY_SIZE ||
-                 command.type == CommandType::INTERACT ||
-                 command.type == CommandType::QUERY_OBSERVATION_PREPARE)
-                    ? dispatch_window.load(std::memory_order_acquire)
-                    : nullptr;
-            const auto posted =
-                target ? PostMessageW(target,
-                                      main_windows_detail::DISPATCH_COMMAND, 0,
-                                      reinterpret_cast<LPARAM>(&command))
-                       : PostThreadMessageW(
-                             thread_id, main_windows_detail::DISPATCH_COMMAND,
-                             0, reinterpret_cast<LPARAM>(&command));
-            if (!posted) {
+            // A Win32 modal loop dispatches HWND messages but can discard
+            // thread messages. Keep the target alive across visible closure.
+            if (!PostMessageW(dispatch_window,
+                              main_windows_detail::DISPATCH_COMMAND, 0, 0)) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
+            if (tail) {
+                tail->next = &command;
+            } else {
+                head = &command;
+            }
+            tail = &command;
             if (command.type == CommandType::NEED_DESTROY_RUNTIME) {
                 stopping = true;
             }
@@ -216,10 +277,9 @@ namespace view_ferry {
                 MSG message = {};
                 const auto status = GetMessageW(&message, nullptr, 0, 0);
                 if (status <= 0) {
-                    if (status == 0) {
-                        PostQuitMessage(static_cast<int>(message.wParam));
-                    }
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                    stop_dispatch();
+                    PostQuitMessage(static_cast<int>(message.wParam));
+                    break;
                 }
                 dispatch(message);
             }
@@ -234,16 +294,24 @@ namespace view_ferry {
     DWORD WINAPI MainWindows::Impl::thread_main(void* parameter) noexcept {
         on_ui_thread = true;
         auto& impl = *static_cast<Impl*>(parameter);
-        MSG message = {};
-        PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+        impl.thread_id = GetCurrentThreadId();
+        const auto created = impl.handle_create_window();
         {
             std::lock_guard<std::mutex> lock(impl.mutex);
-            impl.thread_id = GetCurrentThreadId();
-            impl.loop_ready = true;
-            impl.startup_condition.notify_one();
+            impl.startup = created;
+            impl.started = true;
         }
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            impl.dispatch(message);
+        impl.startup_condition.notify_one();
+        if (created == ErrorCode::SUCCESS) {
+            MSG message = {};
+            while (impl.state != MainWindowsState::DESTRUCTING &&
+                   GetMessageW(&message, nullptr, 0, 0) > 0) {
+                impl.dispatch(message);
+            }
+        }
+        impl.stop_dispatch();
+        if (impl.window) {
+            DestroyWindow(impl.window);
         }
         {
             std::lock_guard<std::mutex> lock(impl.mutex);

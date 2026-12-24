@@ -31,9 +31,7 @@ namespace {
     bool command_pending() noexcept {
         MSG message = {};
         constexpr auto MESSAGE_ID = main_windows_detail::DISPATCH_COMMAND;
-        // Requests may target the top-level window so they continue through
-        // the native move/size modal loop. Inspect both thread and window
-        // messages instead of limiting the probe to HWND == nullptr.
+        // Include the runtime's message-only dispatch window.
         return PeekMessageW(&message, nullptr, MESSAGE_ID, MESSAGE_ID,
                             PM_NOREMOVE) != FALSE;
     }

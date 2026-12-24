@@ -12,6 +12,7 @@ namespace view_ferry {
             return ErrorCode::INVALID_STATE;
         }
         if (active) {
+            EndMenu();
             return ErrorCode::INVALID_STATE;
         }
         state = MainWindowsState::CLOSING;
@@ -23,27 +24,6 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::on_window_destroyed() noexcept {
-        HWND destroyed_window = nullptr;
-        {
-            // Stop new worker requests from targeting a window that is being
-            // destroyed. Requests already posted to this HWND are drained
-            // below and complete with the closing state.
-            std::lock_guard<std::mutex> lock(mutex);
-            destroyed_window = window;
-            dispatch_window.store(nullptr, std::memory_order_release);
-        }
-        if (destroyed_window) {
-            MSG pending = {};
-            while (PeekMessageW(&pending, destroyed_window,
-                                main_windows_detail::DISPATCH_COMMAND,
-                                main_windows_detail::DISPATCH_COMMAND,
-                                PM_REMOVE)) {
-                if (pending.lParam) {
-                    dispatch_command(
-                        *reinterpret_cast<Command*>(pending.lParam));
-                }
-            }
-        }
         window = nullptr;
         for (const auto& binding : observation_bindings) {
             ObservationChange change;
@@ -53,10 +33,5 @@ namespace view_ferry {
         if (state == MainWindowsState::READY) {
             state = MainWindowsState::CLOSING;
         }
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            window_closed = true;
-        }
-        closed_condition.notify_all();
     }
 }  // namespace view_ferry

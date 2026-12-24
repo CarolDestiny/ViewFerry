@@ -3,7 +3,6 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_IMPL_HPP_
 
-#include <atomic>
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -25,7 +24,6 @@ namespace view_ferry {
         enum class CommandType {
             SET_THEME,
             QUERY_THEME,
-            NEED_CREATE_WINDOW,
             NEED_DESTROY_RUNTIME,
             NEED_CLOSE_WINDOW,
             SET_VISIBILITY,
@@ -90,9 +88,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         std::mutex mutex;
         bool complete = false;
         bool internal_tree_operation = false;
-#ifdef VIEW_FERRY_X11
         Command* next = nullptr;
-#endif
+        void finish(ErrorCode status) noexcept;
     };
 
     ~Impl() noexcept;
@@ -107,6 +104,11 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     void invalidate_window() noexcept;
 #ifdef _WIN32
     void dispatch(MSG& message) noexcept;
+    void dispatch_next() noexcept;
+    void stop_dispatch() noexcept;
+    static LRESULT CALLBACK dispatch_proc(HWND hwnd, UINT message,
+                                          WPARAM w_param,
+                                          LPARAM l_param) noexcept;
     void move_tab_focus(HWND focus, bool reverse) noexcept;
     void reset_render_targets() noexcept;
     static DWORD WINAPI thread_main(void* parameter) noexcept;
@@ -155,6 +157,10 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode attach_control(Command& command) noexcept;
     ErrorCode detach_control(Command& command) noexcept;
     bool stopping = false;
+#ifdef _WIN32
+    // Set by the sole owner before posting the final teardown command.
+    bool finalizing = false;
+#endif
     void dispatch_command(Command& command) noexcept;
     ErrorCode handle_command(Command& command) noexcept;
 
@@ -208,24 +214,22 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     std::mutex mutex;
     bool window_closed = false;
     bool thread_exited = false;
+    ErrorCode startup = ErrorCode::THREAD_START_FAILED;
+    bool started = false;
+    // The queue links caller-owned commands until dispatch acknowledges them.
+    Command* head = nullptr;
+    Command* tail = nullptr;
 #ifdef _WIN32
     HANDLE thread = nullptr;
     DWORD thread_id = 0;
-    bool loop_ready = false;
 
-    // Only the UI thread reads or changes the native window and its state.
+    // The message-only dispatcher outlives the visible window. Only the
+    // UI thread reads native state. Other threads post under mutex.
+    HWND dispatch_window = nullptr;
     HWND window = nullptr;
-    // Worker threads use this snapshot only as a PostMessage target. The
-    // actual window state remains owned by the UI thread.
-    std::atomic<HWND> dispatch_window{nullptr};
 #else
-    // The queue links caller-owned commands until dispatch acknowledges them.
     std::thread thread;
     int wake = -1;
-    Command* head = nullptr;
-    Command* tail = nullptr;
-    ErrorCode startup = ErrorCode::THREAD_START_FAILED;
-    bool started = false;
 
     // XCB, Cairo and input state are confined to this window's thread.
     xcb_connection_t* connection = nullptr;

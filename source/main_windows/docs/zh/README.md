@@ -14,7 +14,8 @@
 | --- | --- | --- |
 | 类型 | [`MainWindows`](#mainwindows) | 持有一个顶级窗口运行时 |
 | 错误 | [`ErrorCode`](#errorcode) | 报告生命周期操作失败 |
-| 状态 | [`MainWindowsState`](#mainwindowsstate) | 读取生命周期状态 |
+| 状态 | [`MainWindowsState`](#mainwindowsstate) | 生命周期取值 |
+| 状态 | [`state()`](#state) | 查询当前生命周期状态 |
 | 生命周期 | [`construct()`](#construct) | 创建 UI 线程和顶级窗口 |
 | 生命周期 | [`destruct()`](#destruct) | 关闭窗口并释放运行时 |
 | 控件 | [`attach(Control&)`](#attach) | 创建自定义子窗口 |
@@ -48,9 +49,9 @@
 - 构造失败并回到 `EMPTY` 后可以再次调用 `construct()`。运行时已经存在或已经停止时调用会返回 `ALREADY_CONSTRUCTED`。
 - `destruct()` 幂等。它销毁原生窗口、停止消息循环、等待 UI 线程并释放内部状态。C++ 析构函数执行相同清理，但不返回错误码。
 - `close()` 成功返回时，原生窗口已销毁，子控件已卸载。消息循环继续处理状态查询和清理请求。调用 `destruct()` 才会停止消息循环并释放运行时。
-- `wait_closed()` 阻塞到原生窗口进入 `CLOSING`。用户关闭或程序请求关闭后都可以使用它，不会停止消息循环。
-- `join()` 在销毁请求之后等待 UI 线程退出，不能从 UI 线程调用。
-- 跨线程控件请求仍然是同步的。Win32 进入原生移动或调整大小循环时，控件请求会走顶级窗口消息路径，因此后台控件更新仍然可以被派发。
+- `wait_closed()` 等待子控件完成销毁回调并解除挂载。运行时继续工作，直到调用 `destruct()`。
+- 应用负责串行执行 `construct()`、`destruct()` 和对象析构。释放运行时前先停止提交新请求，并等其他调用方结束，包括正在等待关窗的线程。
+- 在 Windows 上，专用的仅消息窗口负责在原生菜单、移动和拉伸期间处理同步请求。每条唤醒消息取出一个排队请求。顶级窗口关闭后调度窗口仍然存在，已接受的请求会收到执行结果或消息循环退出时的取消通知。
 - 可以用 `-DVIEW_FERRY_X11=ON` 启用 [Linux X11 后端](linux_x11.md)。可移植构建没有原生后端，或启用 X11 却连不上显示服务时，`construct()` 返回 `WINDOW_CREATION_FAILED`，对象保持 `EMPTY`，需要已构造窗口的操作返回 `NOT_CONSTRUCTED`。
 - 标题读写使用 UTF-8 字符串，并在 UI 线程完成操作后返回。派发前会复制输入字符串。
 - Windows 下的位置使用当前 Win32 屏幕坐标空间中的窗口外框位置。尺寸使用当前后端的客户区单位，零值或大于 `INT_MAX` 的值会被拒绝。窗口跨显示器移动时，后端不会悄悄重缩放已有放置位置。
@@ -149,15 +150,21 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和排队的窗口创建请求。`READY` 表示窗口线程和原生窗口已经准备好。`CLOSING` 表示原生窗口已经销毁，但消息循环仍可处理清理请求和状态查询。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
+`EMPTY` 是初始状态。`CONSTRUCTING` 覆盖线程启动和原生窗口创建。`READY` 表示窗口线程和原生窗口已经准备好。窗口开始关闭时即进入 `CLOSING`，原生窗口销毁后仍保持该状态。消息循环继续处理清理请求和状态查询。`STOPPED` 表示 UI 线程已经退出。构造失败时先释放已取得的资源，再回到 `EMPTY`。
+
+### `state()`
+
+没有运行时时返回 `EMPTY`。其余情况下同步读取 UI 线程看到的状态。派发失败统一返回 `FAILED`，包括从另一窗口的 UI 线程调用而被拒绝。这个便捷查询不保留原始错误码。诊断时请检查具体操作的返回值，确认子控件清理完成请使用 `wait_closed()`。
 
 ### `construct()`
 
-创建 UI 线程并等待它建立消息队列，然后排队窗口创建请求。返回 `SUCCESS` 时，UI 线程已经处理了该请求，`state()` 返回 `READY`。所有启动路径都要通知等待者，包括失败路径。
+启动 UI 线程并等待它创建原生窗口和调度机制。无论成功或失败都会通知调用方。成功后窗口处于 `READY`，初始隐藏。
 
 ### `destruct()`
 
-请求关闭、等待 UI 线程并释放运行时。可以重复调用。对象已经处于 `EMPTY` 时返回 `SUCCESS`。
+请求关闭、等待 UI 线程退出并释放运行时。对象已经处于 `EMPTY` 时重复调用返回 `SUCCESS`。请在应用线程上、窗口回调外调用。所属 UI 线程调用返回 `SELF_JOIN`，其他窗口的 UI 线程调用返回 `INVALID_STATE`。
+
+控件回调重入期间，显式销毁可能返回 `INVALID_STATE`。Windows 此时还会收起打开的菜单。保持控件存活，等回调退出后重试。若 C++ 窗口对象在原生菜单展开时离开作用域，Windows 后端会等回调退出再清理原生窗口，等线程结束后再释放存储。请先声明借用的控件、后声明窗口，或提前显式完成销毁。
 
 ### `attach()`
 
@@ -193,11 +200,11 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `close()`
 
-为原生窗口排队关闭请求。原生窗口销毁后，UI 消息循环仍然存在。使用 `destruct()` 排队销毁运行时并停止消息循环。
+向所属线程请求关窗。控件回调期间重入会返回 `INVALID_STATE`，Windows 还会收起打开的菜单。回调结束后可以重试。关窗成功后子控件已卸载，消息循环仍可处理查询和 `destruct()`。
 
 ### `wait_closed()`
 
-等待原生窗口发出 `WM_DESTROY` 通知。无论关闭由用户、`close()` 还是 `destruct()` 发起，窗口进入 `CLOSING` 后返回 `SUCCESS`。`construct()` 之前调用返回 `NOT_CONSTRUCTED`。从所属 UI 线程调用会返回 `SELF_JOIN`，因为该线程必须继续派发消息。调用完成后仍可通过 `state()` 查询并调用 `destruct()`。
+多个工作线程可以同时等待用户关窗或程序调用 `close()`。返回 `SUCCESS` 时，全部子控件的 `on_destroy()` 已返回，挂载关系已解除。Windows 在父窗口的 `WM_NCDESTROY` 阶段发出通知。如果还有其他线程正在使用控件，仍需等这些调用完成再释放控件对象。没有运行时时返回 `NOT_CONSTRUCTED`，所属 UI 线程调用返回 `SELF_JOIN`。等所有等待者返回后再调用 `destruct()`。
 
 ### `set_position()`
 
@@ -236,7 +243,7 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### `join()`
 
-等待运行时销毁请求之后的窗口 UI 线程退出。从同一个 UI 线程调用时返回 `SELF_JOIN`。成功返回表示线程绑定资源和消息循环已经释放。
+等待 UI 线程退出。所属 UI 线程调用返回 `SELF_JOIN`。单独调用 `close()` 后消息循环仍在运行，直接调用 `join()` 可能一直等待。等待关窗请用 `wait_closed()`。正常清理调用 `destruct()`，它会在内部等待线程退出。
 
 ### 观察
 

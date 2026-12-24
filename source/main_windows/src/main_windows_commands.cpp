@@ -7,12 +7,17 @@
 namespace view_ferry {
     MainWindows::MainWindows() noexcept : impl_(nullptr) {}
 
-    MainWindows::~MainWindows() noexcept { destruct(); }
+    MainWindows::~MainWindows() noexcept {
+#ifdef _WIN32
+        if (impl_) {
+            impl_->finalizing = true;
+        }
+#endif
+        destruct();
+    }
 
     ErrorCode MainWindows::Impl::handle_command(Command& command) noexcept {
         switch (command.type) {
-            case CommandType::NEED_CREATE_WINDOW:
-                return handle_create_window();
             case CommandType::NEED_DESTROY_RUNTIME:
                 return handle_destroy_runtime();
             case CommandType::NEED_CLOSE_WINDOW:
@@ -48,6 +53,9 @@ namespace view_ferry {
                 *command.output_theme = theme;
                 return ErrorCode::SUCCESS;
             case CommandType::RELAYOUT:
+                if (!window || state != MainWindowsState::READY) {
+                    return ErrorCode::WINDOW_CLOSING;
+                }
                 layout_error = ErrorCode::SUCCESS;
                 return reflow_all();
             case CommandType::ATTACH_CONTROL:
@@ -87,11 +95,14 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::dispatch_command(Command& command) noexcept {
-        const auto result = handle_command(command);
-        std::lock_guard<std::mutex> lock(command.mutex);
-        command.result = result;
-        command.complete = true;
-        command.condition.notify_one();
+        command.finish(handle_command(command));
+    }
+
+    void MainWindows::Impl::Command::finish(ErrorCode status) noexcept {
+        std::lock_guard<std::mutex> lock(mutex);
+        result = status;
+        complete = true;
+        condition.notify_one();
     }
 
     ErrorCode MainWindows::set_title(const std::string& title) noexcept {

@@ -32,7 +32,7 @@ xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
 | 行为 | Windows | Linux X11 |
 | --- | --- | --- |
 | 线程归属 | 每个窗口有独立线程和 Win32 消息循环 | 每个窗口有独立线程，同时等待 XCB 事件和 `eventfd` 唤醒的命令队列 |
-| 同步调用 | 通过窗口或线程消息派发 | 工作线程等待命令返回，同一 UI 线程的回调直接执行 |
+| 同步调用 | 每个 UI 线程通过专用的仅消息窗口派发 | 工作线程等待命令返回，同一 UI 线程的回调直接执行 |
 | 控件树 | 每个控件一个子 HWND | 顶级窗口共用一个绘制目标，绘制和命中测试使用相同的祖先裁剪范围 |
 | 默认绘制 | Direct2D 和 DirectWrite | Button、Label、CheckBox 和 ProgressBar 直接使用 Cairo 与 Pango。背景与可见控件合成一帧后一起呈现 |
 | 自定义绘制 | 公共 `on_draw` 或 Windows 绘制扩展 | `Control::on_draw` 使用可移植绘图表面，再由 Cairo 合成。默认控件直接使用后端绘制 |

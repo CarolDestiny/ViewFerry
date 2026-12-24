@@ -14,7 +14,8 @@
 | --- | --- | --- |
 | Type | [`MainWindows`](#mainwindows) | Own one top-level window runtime |
 | Error | [`ErrorCode`](#errorcode) | Report a failed lifecycle operation |
-| State | [`MainWindowsState`](#mainwindowsstate) | Observe the lifecycle state |
+| State | [`MainWindowsState`](#mainwindowsstate) | Lifecycle values |
+| State | [`state()`](#state) | Query the current lifecycle state |
 | Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
 | Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
 | Controls | [`attach(Control&)`](#attach) | Create a custom child window |
@@ -48,11 +49,9 @@
 - `construct()` may be retried after a failed construction has returned to `EMPTY`. It returns `ALREADY_CONSTRUCTED` when called for an active or stopped runtime.
 - `destruct()` is idempotent. It destroys the native window, stops the message loop, joins the UI thread, and releases its internal state. The C++ destructor performs the same cleanup without returning an error.
 - `close()` returns success after destroying the native window and detaching its children. The loop continues handling state queries and cleanup requests. Call `destruct()` to stop the loop and release the runtime.
-- `wait_closed()` blocks until the native window has reached `CLOSING`. It can be used after a user close notification or a programmatic close request without stopping the message loop.
-- `join()` waits for the UI thread after a destruction request and must not be called from the UI thread.
-- Cross-thread control requests remain synchronous. While Win32 is in its
-  native move or size loop, control requests use the top-level window message
-  path so background control updates can still be dispatched.
+- Use `wait_closed()` to wait for child destruction callbacks and detachment. The runtime continues running until `destruct()`.
+- Serialize `construct()`, `destruct()` and object destruction on the application side. Stop producers and let all other callers, including waiters, finish before releasing the runtime.
+- On Windows a private message-only window services synchronous requests during native menus, moves and resizing. Each wake takes one queued request. The dispatcher stays alive after the visible window closes. Pending requests receive a result or a cancellation if the pump exits.
 - Enable the [Linux X11 backend](linux_x11.md) with `-DVIEW_FERRY_X11=ON`.
   A portable build without a native backend or an X11 build with no display
   returns `WINDOW_CREATION_FAILED` from `construct()`. The object remains
@@ -154,15 +153,21 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
                     \-> FAILED -> EMPTY
 ```
 
-`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and the queued window creation request. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` means that the native window is gone while the message loop can still process cleanup requests and state queries. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
+`EMPTY` is the initial state. `CONSTRUCTING` covers thread startup and native window creation. `READY` means that the window thread and native window are ready for lifecycle operations. `CLOSING` starts when closure begins and persists after native teardown. The loop can still process state queries and cleanup requests. `STOPPED` means that the UI thread has exited. A failed construction releases partial resources before returning to `EMPTY`.
+
+### `state()`
+
+Returns `EMPTY` without a runtime. Otherwise this synchronous query returns the state observed by the UI thread. A dispatch error maps to `FAILED`, including a rejected call from another window's UI thread. This convenience query loses the underlying error code. Check the result of the operation itself for diagnostics. Use `wait_closed()` to establish that child cleanup is complete.
 
 ### `construct()`
 
-Creates the UI thread and waits until its message queue is ready. It then queues the window creation request. On `SUCCESS`, the UI thread has handled that request and `state()` returns `READY`. Every startup path signals the waiting caller, including failure paths.
+Starts the UI thread and waits for it to create the native window and its dispatcher. The startup result is delivered on success and failure. A successful window starts hidden in `READY`.
 
 ### `destruct()`
 
-Requests closure, waits for the UI thread, and releases the runtime. It can be called repeatedly. It returns `SUCCESS` when the object is already `EMPTY`.
+Requests closure, joins the UI thread and releases the runtime. Repeating it on an `EMPTY` object returns `SUCCESS`. Call from an application thread outside window callbacks. The owning UI thread gets `SELF_JOIN` and another window's UI thread gets `INVALID_STATE`.
+
+During a reentrant control callback, explicit teardown can return `INVALID_STATE`. On Windows this also dismisses an active menu. Keep the controls alive and retry after the callback unwinds. If the C++ owner leaves scope with a native popup open, Windows defers native teardown until the callback returns and joins the thread before releasing storage. Declare borrowed controls before the window or explicitly complete teardown first.
 
 ### `attach()`
 
@@ -198,11 +203,11 @@ Reads the current native title on the window's UI thread and writes it to `resul
 
 ### `close()`
 
-Queues a close request for the native window. The UI message loop remains alive after the native window is destroyed. Use `destruct()` to queue runtime destruction and stop the message loop.
+Requests closure on the owner thread. A reentrant request during a control callback returns `INVALID_STATE` and dismisses an active Windows menu. Retry after the callback returns. A successful close detaches children. The loop remains available for queries and `destruct()`.
 
 ### `wait_closed()`
 
-Waits for the native window's `WM_DESTROY` notification. The call returns `SUCCESS` after the window has entered `CLOSING`, whether the close was initiated by the user, by `close()`, or by `destruct()`. It returns `NOT_CONSTRUCTED` before `construct()`. Calling it from the owning UI thread returns `SELF_JOIN` because that thread must continue dispatching messages. The runtime remains available for `state()` and `destruct()` after this call.
+Multiple workers can wait while a user or `close()` closes the window. `SUCCESS` means all child `on_destroy()` callbacks have returned and their controls have detached. Windows signals at the parent's `WM_NCDESTROY`. Keep control objects alive until any independent callers have also finished. The call returns `NOT_CONSTRUCTED` without a runtime and `SELF_JOIN` on the owning UI thread. Let all waiters return before calling `destruct()`.
 
 ### `set_position()`
 
@@ -247,7 +252,7 @@ Reads the client area size in pixels. Output references remain unchanged when th
 
 ### `join()`
 
-Waits for the window's UI thread to exit after a runtime destruction request. Calling it from that same UI thread returns `SELF_JOIN`. A successful return means that thread-affine resources and the message loop have been released.
+Waits for UI thread exit and returns `SELF_JOIN` on that thread. Ordinary `close()` leaves the loop running, so `join()` after `close()` alone can block indefinitely. Use `wait_closed()` for window closure. The normal shutdown path calls `destruct()`, which joins internally.
 
 ### Observation
 

@@ -13,6 +13,22 @@ namespace {
     using view_ferry::MainWindows;
     using view_ferry::MainWindowsState;
 
+    struct Interrupted final : view_ferry::Control {
+        explicit Interrupted(MainWindows& owner) : owner(owner) {}
+        MainWindows& owner;
+        ErrorCode status = ErrorCode::INVALID_STATE;
+
+        ErrorCode on_create() noexcept override {
+            // Interrupt a local nested pump before its wake is consumed.
+            // Its stack command must be removed before this callback returns.
+            if (!PostThreadMessageW(GetCurrentThreadId(), WM_QUIT, 0, 0)) {
+                return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            status = owner.set_title("cancelled");
+            return ErrorCode::SUCCESS;
+        }
+    };
+
     constexpr wchar_t WINDOW_CLASS_NAME[] = L"ViewFerry.MainWindows";
 
     BOOL CALLBACK collect_windows(HWND hwnd, LPARAM parameter) {
@@ -61,10 +77,19 @@ int main() {
     VF_CHECK(window.wait_closed() == ErrorCode::SUCCESS);
     VF_CHECK(current_windows().empty());
     VF_CHECK(window.state() == MainWindowsState::CLOSING);
+    VF_CHECK(window.relayout() == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.set_title("after user close") == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     VF_CHECK(window.state() == MainWindowsState::EMPTY);
     VF_CHECK(window.join() == ErrorCode::NOT_CONSTRUCTED);
+
+    Interrupted probe(window);
+    VF_CHECK(window.construct() == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(probe) == ErrorCode::SUCCESS);
+    VF_CHECK(probe.status == ErrorCode::WINDOW_CLOSING);
+    VF_CHECK(window.wait_closed() == ErrorCode::SUCCESS);
+    VF_CHECK(window.set_title("after quit") == ErrorCode::WINDOW_CLOSING);
+    VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
 
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.close() == ErrorCode::SUCCESS);

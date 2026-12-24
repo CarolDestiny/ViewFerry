@@ -15,8 +15,12 @@ namespace view_ferry {
             return ErrorCode::THREAD_START_FAILED;
         }
         std::unique_lock<std::mutex> lock(mutex);
-        startup_condition.wait(lock, [this] { return loop_ready; });
-        return ErrorCode::SUCCESS;
+        startup_condition.wait(lock, [this] { return started; });
+        lock.unlock();
+        if (startup != ErrorCode::SUCCESS) {
+            WaitForSingleObject(thread, INFINITE);
+        }
+        return startup;
     }
 
     ErrorCode MainWindows::join() noexcept {

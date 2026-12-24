@@ -37,7 +37,7 @@ namespace view_ferry {
     }
 
     bool MainWindows::Impl::dispatch_ready() const noexcept {
-        return dispatch_window.load(std::memory_order_acquire) != nullptr;
+        return dispatch_window != nullptr;
     }
 
     bool MainWindows::Impl::native_enabled(

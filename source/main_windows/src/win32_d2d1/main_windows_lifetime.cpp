@@ -8,7 +8,22 @@
 namespace view_ferry {
     namespace {
         constexpr wchar_t WINDOW_CLASS_NAME[] = L"ViewFerry.MainWindows";
-    }
+        constexpr wchar_t DISPATCH_CLASS_NAME[] = L"ViewFerry.Dispatch";
+
+        bool register_class(HINSTANCE instance, const wchar_t* name,
+                            WNDPROC procedure) noexcept {
+            WNDCLASSEXW cls = {};
+            cls.cbSize = sizeof(cls);
+            cls.hInstance = instance;
+            cls.lpfnWndProc = procedure;
+            cls.lpszClassName = name;
+            cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+            return RegisterClassExW(&cls) ||
+                   (GetLastError() == ERROR_CLASS_ALREADY_EXISTS &&
+                    GetClassInfoExW(instance, name, &cls) &&
+                    cls.lpfnWndProc == procedure);
+        }
+    }  // namespace
 
     ErrorCode MainWindows::construct() noexcept {
         if (impl_) {
@@ -23,15 +38,6 @@ namespace view_ferry {
             return started;
         }
 
-        Impl::Command create(Impl::CommandType::NEED_CREATE_WINDOW);
-        const auto result = impl->post_and_wait(create);
-        if (result != ErrorCode::SUCCESS) {
-            // A failed creation leaves no HWND. Stop the queue before releasing
-            // it.
-            PostThreadMessageW(impl->thread_id, WM_QUIT, 0, 0);
-            WaitForSingleObject(impl->thread, INFINITE);
-            return result;
-        }
         impl_ = impl.release();
         return ErrorCode::SUCCESS;
     }
@@ -41,19 +47,15 @@ namespace view_ferry {
             return ErrorCode::INVALID_STATE;
         }
         const auto instance = GetModuleHandleW(nullptr);
-        WNDCLASSEXW cls = {};
-        cls.cbSize = sizeof(cls);
-        cls.hInstance = instance;
-        cls.lpfnWndProc = window_proc;
-        cls.lpszClassName = WINDOW_CLASS_NAME;
-        cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-        // WM_PAINT fills the uncovered region using the window's theme.
-        if (!RegisterClassExW(&cls)) {
-            if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS ||
-                !GetClassInfoExW(instance, WINDOW_CLASS_NAME, &cls) ||
-                cls.lpfnWndProc != window_proc) {
-                return ErrorCode::WINDOW_CLASS_REGISTRATION_FAILED;
-            }
+        if (!register_class(instance, WINDOW_CLASS_NAME, window_proc) ||
+            !register_class(instance, DISPATCH_CLASS_NAME, dispatch_proc)) {
+            return ErrorCode::WINDOW_CLASS_REGISTRATION_FAILED;
+        }
+        dispatch_window =
+            CreateWindowExW(0, DISPATCH_CLASS_NAME, nullptr, 0, 0, 0, 0, 0,
+                            HWND_MESSAGE, nullptr, instance, this);
+        if (!dispatch_window) {
+            return ErrorCode::WINDOW_CREATION_FAILED;
         }
         window = CreateWindowExW(0, WINDOW_CLASS_NAME, L"ViewFerry",
                                  WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -62,13 +64,24 @@ namespace view_ferry {
         if (!window) {
             return ErrorCode::WINDOW_CREATION_FAILED;
         }
-        dispatch_window.store(window, std::memory_order_release);
         state = MainWindowsState::READY;
         return ErrorCode::SUCCESS;
     }
 
     ErrorCode MainWindows::Impl::handle_destroy_runtime() noexcept {
-        if (active || state == MainWindowsState::DESTRUCTING) {
+        if (active) {
+            EndMenu();
+            if (!finalizing) {
+                return ErrorCode::INVALID_STATE;
+            }
+            // The C++ destructor cannot report a rejected teardown. Leave
+            // native destruction to the outer pump after the callback returns.
+            // The owner joins the thread before releasing any storage.
+            state = MainWindowsState::DESTRUCTING;
+            PostQuitMessage(0);
+            return ErrorCode::SUCCESS;
+        }
+        if (state == MainWindowsState::DESTRUCTING) {
             return ErrorCode::INVALID_STATE;
         }
         const auto previous = state;
