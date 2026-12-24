@@ -63,6 +63,8 @@ namespace view_ferry {
             // UI thread only. Hwnd render targets use immediate presentation
             // during the native move/size loop to avoid serial present waits.
             bool interactive_move = false;
+            // DefWindowProc forwards unconsumed wheel input to each parent.
+            bool routing_wheel = false;
 #else
             virtual void repaint() noexcept = 0;
             virtual ErrorCode focus(Backend* backend) noexcept = 0;
@@ -211,6 +213,8 @@ namespace view_ferry {
                              Backend* logical_parent = nullptr) noexcept;
             static LRESULT CALLBACK window_proc(HWND hwnd, UINT message,
                                                 WPARAM w, LPARAM l) noexcept;
+            static LRESULT route_wheel(Host& host, HWND hwnd, WPARAM w,
+                                       LPARAM l, Backend* receiver) noexcept;
             LRESULT handle_message(HWND hwnd, UINT message, WPARAM w,
                                    LPARAM l) noexcept;
 #elif defined(VIEW_FERRY_X11)

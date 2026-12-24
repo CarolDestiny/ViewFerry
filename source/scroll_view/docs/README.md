@@ -26,8 +26,11 @@ current viewport width. The content fills the viewport and grows when its
 measurement is larger. Use a responsive container as content to reflow a
 long form when the window narrows.
 
-Win32 sends vertical wheel input from descendants up through their parents.
-A ScrollView passes scrolling onward when it reaches its limit. Keyboard
+On Windows a vertical wheel message first goes to the control under its
+screen coordinates within the receiving window. This also works when a
+sibling has focus. If no child is hit, delivery starts at the original
+recipient. Unconsumed input travels up the parent chain once. A ScrollView
+passes scrolling onward when it reaches its limit. Keyboard
 focus entering a descendant adjusts the offset to show it. Ordinary scrolling
 leaves focus on its current control.
 

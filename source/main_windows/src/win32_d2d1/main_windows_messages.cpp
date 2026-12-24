@@ -38,6 +38,13 @@ namespace view_ferry {
                     }
                 }
                 return 0;
+            case WM_MOUSEWHEEL:
+                if (impl && impl->state == MainWindowsState::READY) {
+                    control_detail::Host::Activity guard(*impl);
+                    return control_detail::Backend::route_wheel(
+                        *impl, hwnd, w_param, l_param, nullptr);
+                }
+                break;
             case WM_SHOWWINDOW:
             case WM_ENABLE:
                 if (!w_param) {

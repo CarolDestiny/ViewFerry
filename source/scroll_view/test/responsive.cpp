@@ -38,7 +38,7 @@ int main() {
     ResponsiveContent outer_content;
     ScrollView inner;
     ResponsiveContent inner_content;
-    FocusTarget target;
+    FocusTarget target, sibling;
     MainWindows window;
 
     VF_CHECK(outer.set_size({280, 150}) == ok);
@@ -87,6 +87,35 @@ int main() {
         VF_CHECK(inner.scroll_offset(offset) == ok && offset.y == 250);
         VF_CHECK(outer.scroll_offset(offset) == ok && offset.y > 230);
         VF_CHECK(target.is_focused(focused) == ok && focused);
+
+        // Win32 may deliver the wheel to a focused sibling even though the
+        // message coordinates point inside the nested viewport.
+        VF_CHECK(outer.set_scroll_offset({0, 230}) == ok);
+        VF_CHECK(inner.set_scroll_offset({0, 0}) == ok);
+        VF_CHECK(sibling.set_size({55, 22}) == ok);
+        VF_CHECK(sibling.set_position({170, 250}) == ok);
+        VF_CHECK(window.attach(sibling, outer_content) == ok);
+        VF_CHECK(sibling.focus() == ok && sibling.native);
+        const auto root = GetAncestor(sibling.native, GA_ROOT);
+        const auto viewport = GetParent(GetParent(target.native));
+        POINT point = {10, 10};
+        VF_CHECK(ClientToScreen(viewport, &point));
+        const auto over_preview = [&](HWND receiver, short delta) {
+            SendMessageW(receiver, WM_MOUSEWHEEL,
+                         MAKEWPARAM(0, static_cast<WORD>(delta)),
+                         MAKELPARAM(point.x, point.y));
+        };
+        over_preview(sibling.native, -WHEEL_DELTA / 2);
+        VF_CHECK(inner.scroll_offset(offset) == ok && offset.y == 0);
+        over_preview(root, -WHEEL_DELTA / 2);
+        VF_CHECK(inner.scroll_offset(offset) == ok && offset.y > 0);
+        VF_CHECK(outer.scroll_offset(offset) == ok && offset.y == 230);
+        VF_CHECK(inner.set_scroll_offset({0, 250}) == ok);
+        over_preview(sibling.native, -WHEEL_DELTA);
+        VF_CHECK(inner.scroll_offset(offset) == ok && offset.y == 250);
+        VF_CHECK(outer.scroll_offset(offset) == ok && offset.y > 230);
+        VF_CHECK(sibling.is_focused(focused) == ok && focused);
+        VF_CHECK(window.detach(sibling) == ok);
     }
 
     VF_CHECK(inner.set_scroll_offset({0, 999}) == ok);

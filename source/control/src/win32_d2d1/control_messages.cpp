@@ -13,6 +13,32 @@
 namespace view_ferry {
     namespace control_detail {
         namespace {
+            HWND wheel_target(HWND receiver, LPARAM coordinates) noexcept {
+                // Stay within this top-level window. Recompute client
+                // coordinates at each viewport so clipped content cannot win.
+                const auto root = GetAncestor(receiver, GA_ROOT);
+                HWND target = root;
+                while (target) {
+                    POINT pt = {GET_X_LPARAM(coordinates),
+                                GET_Y_LPARAM(coordinates)};
+                    if (!ScreenToClient(target, &pt)) {
+                        break;
+                    }
+                    const auto child = ChildWindowFromPointEx(
+                        target, pt,
+                        CWP_SKIPINVISIBLE | CWP_SKIPDISABLED |
+                            CWP_SKIPTRANSPARENT);
+                    if (!child || child == target ||
+                        GetWindowThreadProcessId(child, nullptr) !=
+                            GetCurrentThreadId()) {
+                        break;
+                    }
+                    target = child;
+                }
+                // Outside the tree, preserve delivery to the original control.
+                return target == root ? receiver : target;
+            }
+
             bool read_ime_string(HIMC context, DWORD index,
                                  std::string& result) noexcept {
                 const LONG bytes =
@@ -107,6 +133,32 @@ namespace view_ferry {
             return self->handle_message(hwnd, message, w, l);
         }
 
+        LRESULT Backend::route_wheel(Host& host, HWND hwnd, WPARAM w, LPARAM l,
+                                     Backend* receiver) noexcept {
+            const auto deliver = [&]() -> LRESULT {
+                if (receiver && receiver->accepts_input()) {
+                    Host::LayoutScope scope(host);
+                    if (receiver->control.on_mouse_wheel(
+                            GET_WHEEL_DELTA_WPARAM(w))) {
+                        return 0;
+                    }
+                }
+                return DefWindowProcW(hwnd, WM_MOUSEWHEEL, w, l);
+            };
+            // Hit-test once. Ancestors must continue bubbling an unconsumed
+            // notch without redirecting it back into the same child.
+            if (host.routing_wheel) {
+                return deliver();
+            }
+            host.routing_wheel = true;
+            const auto target = wheel_target(hwnd, l);
+            const auto result = target == hwnd
+                                    ? deliver()
+                                    : SendMessageW(target, WM_MOUSEWHEEL, w, l);
+            host.routing_wheel = false;
+            return result;
+        }
+
         LRESULT Backend::handle_message(HWND hwnd, UINT message, WPARAM w,
                                         LPARAM l) noexcept {
             const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -124,16 +176,8 @@ namespace view_ferry {
                         return 0;
                     }
                     break;
-                case WM_MOUSEWHEEL: {
-                    Host::LayoutScope scope(*owner);
-                    if (accepts_input() &&
-                        control.on_mouse_wheel(GET_WHEEL_DELTA_WPARAM(w))) {
-                        return 0;
-                    }
-                    // DefWindowProc forwards unconsumed wheel input to the
-                    // parent.
-                    break;
-                }
+                case WM_MOUSEWHEEL:
+                    return route_wheel(*owner, hwnd, w, l, this);
                 case WM_SETFOCUS: {
                     {
                         Host::LayoutScope scope(*owner);
