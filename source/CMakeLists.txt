@@ -36,7 +36,8 @@ set(view_ferry_modules
     list_view
     menu
     dialog
-    observation)
+    observation
+    observation_view)
 
 foreach(module IN LISTS view_ferry_modules)
     add_subdirectory("${module}")

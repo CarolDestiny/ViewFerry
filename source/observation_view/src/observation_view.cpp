@@ -1,0 +1,524 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <algorithm>
+#include <limits>
+#include <map>
+#include <memory>
+#include <new>
+#include <utility>
+#include <view_ferry/button.hpp>
+#include <view_ferry/check_box.hpp>
+#include <view_ferry/label.hpp>
+#include <view_ferry/main_windows.hpp>
+#include <view_ferry/observation_view.hpp>
+#include <view_ferry/progress_bar.hpp>
+
+namespace view_ferry {
+    namespace {
+        enum class Kind { LABEL, PROGRESS_BAR, BUTTON, CHECK_BOX, PLACEHOLDER };
+
+        struct SupportedControl {
+            const char* type;
+            Kind kind;
+        };
+
+        constexpr SupportedControl SUPPORTED_CONTROLS[] = {
+            {"label", Kind::LABEL},
+            {"progress_bar", Kind::PROGRESS_BAR},
+            {"button", Kind::BUTTON},
+            {"check_box", Kind::CHECK_BOX},
+        };
+
+        struct Visual {
+            ControlPosition position = {0, 0};
+            ControlSize size = {1, 1};
+            std::string text;
+            unsigned int minimum = 0;
+            unsigned int maximum = 100;
+            unsigned int value = 0;
+            bool visible = true;
+            bool checked = false;
+            bool has_error = false;
+        };
+
+        struct Entry {
+            ObservationIdentity parent = OBSERVATION_ROOT;
+            std::string type;
+            Kind kind = Kind::PLACEHOLDER;
+            Visual visual;
+            bool applied = false;
+            std::unique_ptr<Control> control;
+        };
+
+        struct PlannedControl {
+            const ObservationControl* source = nullptr;
+            std::vector<std::size_t> children;
+            Visual visual;
+            bool reuse = false;
+        };
+
+        using TreeIndex = std::map<ObservationIdentity, std::size_t>;
+        using Entries = std::map<ObservationIdentity, Entry>;
+
+        Kind control_kind(const std::string& type) noexcept {
+            for (const auto& supported : SUPPORTED_CONTROLS) {
+                if (type == supported.type) {
+                    return supported.kind;
+                }
+            }
+            return Kind::PLACEHOLDER;
+        }
+
+        std::unique_ptr<Control> new_control(Kind kind) noexcept {
+            switch (kind) {
+                case Kind::LABEL:
+                case Kind::PLACEHOLDER:
+                    return std::unique_ptr<Control>(new (std::nothrow) Label);
+                case Kind::BUTTON:
+                    return std::unique_ptr<Control>(new (std::nothrow) Button);
+                case Kind::CHECK_BOX:
+                    return std::unique_ptr<Control>(new (std::nothrow)
+                                                        CheckBox);
+                case Kind::PROGRESS_BAR:
+                    return std::unique_ptr<Control>(new (std::nothrow)
+                                                        ProgressBar);
+            }
+            return nullptr;
+        }
+
+        bool read_decimal(const std::string& text, std::size_t offset,
+                          unsigned int limit, unsigned int& result) noexcept {
+            if (offset == text.size()) {
+                return false;
+            }
+            unsigned int value = 0;
+            for (; offset < text.size(); ++offset) {
+                const auto ch = text[offset];
+                if (ch < '0' || ch > '9') {
+                    return false;
+                }
+                const auto digit = static_cast<unsigned int>(ch - '0');
+                if (value > limit / 10u ||
+                    (value == limit / 10u && digit > limit % 10u)) {
+                    return false;
+                }
+                value = value * 10u + digit;
+            }
+            result = value;
+            return true;
+        }
+
+        int read_coordinate(const std::string& text, int fallback) noexcept {
+            const bool negative = !text.empty() && text.front() == '-';
+            const auto limit =
+                static_cast<unsigned int>((std::numeric_limits<int>::max)()) +
+                (negative ? 1u : 0u);
+            unsigned int value = 0;
+            if (!read_decimal(text, negative ? 1u : 0u, limit, value)) {
+                return fallback;
+            }
+            if (negative && value == limit) {
+                return (std::numeric_limits<int>::min)();
+            }
+            return negative ? -static_cast<int>(value)
+                            : static_cast<int>(value);
+        }
+
+        unsigned int read_unsigned(const std::string& text,
+                                   unsigned int fallback) noexcept {
+            unsigned int value = 0;
+            return read_decimal(text, 0,
+                                (std::numeric_limits<unsigned int>::max)(),
+                                value)
+                       ? value
+                       : fallback;
+        }
+
+        Visual parse_visual(const ObservationControl& source, Kind kind) {
+            Visual visual;
+            if (kind == Kind::PLACEHOLDER) {
+                visual.text = "Unsupported control (" + source.type + ")";
+                visual.size = {220, 24};
+            }
+            for (const auto& property : source.properties) {
+                const auto& name = property.name;
+                const auto& value = property.value;
+                if (name == "x") {
+                    visual.position.x = read_coordinate(value, 0);
+                } else if (name == "y") {
+                    visual.position.y = read_coordinate(value, 0);
+                } else if (name == "width") {
+                    visual.size.width =
+                        (std::max)(1,
+                                   read_coordinate(value, visual.size.width));
+                } else if (name == "height") {
+                    visual.size.height =
+                        (std::max)(1,
+                                   read_coordinate(value, visual.size.height));
+                } else if (name == "visible") {
+                    visual.visible = value != "false";
+                } else if (name == "error") {
+                    visual.has_error = value == "true";
+                } else if (name == "text" && kind != Kind::PLACEHOLDER) {
+                    visual.text = value;
+                } else if (name == "checked" && kind == Kind::CHECK_BOX) {
+                    visual.checked = value == "true";
+                } else if (kind == Kind::PROGRESS_BAR) {
+                    if (name == "minimum") {
+                        visual.minimum = read_unsigned(value, 0);
+                    } else if (name == "maximum") {
+                        visual.maximum = read_unsigned(value, 100);
+                    } else if (name == "value") {
+                        visual.value = read_unsigned(value, 0);
+                    }
+                }
+            }
+            // The range endpoints can arrive in different revisions.
+            if (visual.minimum >= visual.maximum) {
+                visual.minimum = 0;
+                visual.maximum = 100;
+            }
+            visual.value = (std::min)(visual.maximum,
+                                      (std::max)(visual.minimum, visual.value));
+            return visual;
+        }
+
+        ErrorCode apply_specialized(Entry& entry, const Visual& next,
+                                    const Visual* previous) noexcept {
+            if (entry.kind == Kind::PROGRESS_BAR) {
+                auto& progress = static_cast<ProgressBar&>(*entry.control);
+                const bool range_changed = !previous ||
+                                           previous->minimum != next.minimum ||
+                                           previous->maximum != next.maximum;
+                if (range_changed) {
+                    const auto result =
+                        progress.set_range(next.minimum, next.maximum);
+                    if (result != ErrorCode::SUCCESS) {
+                        return result;
+                    }
+                }
+                return range_changed || previous->value != next.value
+                           ? progress.set_value(next.value)
+                           : ErrorCode::SUCCESS;
+            }
+            const bool text_changed = !previous || previous->text != next.text;
+            if (entry.kind == Kind::BUTTON) {
+                return text_changed ? static_cast<Button&>(*entry.control)
+                                          .set_text(next.text)
+                                    : ErrorCode::SUCCESS;
+            }
+            if (entry.kind == Kind::CHECK_BOX) {
+                auto& box = static_cast<CheckBox&>(*entry.control);
+                if (text_changed) {
+                    const auto result = box.set_text(next.text);
+                    if (result != ErrorCode::SUCCESS) {
+                        return result;
+                    }
+                }
+                return !previous || previous->checked != next.checked
+                           ? box.set_checked(next.checked)
+                           : ErrorCode::SUCCESS;
+            }
+            return text_changed
+                       ? static_cast<Label&>(*entry.control).set_text(next.text)
+                       : ErrorCode::SUCCESS;
+        }
+
+        ErrorCode apply_visual(Entry& entry, Visual&& next) {
+            auto& control = *entry.control;
+            const auto* previous = entry.applied ? &entry.visual : nullptr;
+            entry.applied = false;
+            auto result = ErrorCode::SUCCESS;
+            const bool visibility_changed =
+                !previous || previous->visible != next.visible;
+            if (visibility_changed && !next.visible) {
+                result = control.hide();
+            }
+            if (result == ErrorCode::SUCCESS &&
+                (!previous || previous->position.x != next.position.x ||
+                 previous->position.y != next.position.y)) {
+                result = control.set_position(next.position);
+            }
+            if (result == ErrorCode::SUCCESS &&
+                (!previous || previous->size.width != next.size.width ||
+                 previous->size.height != next.size.height)) {
+                result = control.set_size(next.size);
+            }
+            if (result == ErrorCode::SUCCESS &&
+                (!previous || previous->has_error != next.has_error)) {
+                result = control.set_error(next.has_error);
+            }
+            if (result == ErrorCode::SUCCESS) {
+                result = apply_specialized(entry, next, previous);
+            }
+            if (result == ErrorCode::SUCCESS && visibility_changed &&
+                next.visible) {
+                result = control.show();
+            }
+            if (result == ErrorCode::SUCCESS) {
+                entry.visual = std::move(next);
+                entry.applied = true;
+            }
+            return result;
+        }
+
+        ErrorCode prepare_tree(const ObservationSnapshot& snapshot,
+                               std::vector<PlannedControl>& plan,
+                               TreeIndex& lookup,
+                               std::vector<std::size_t>& order) {
+            plan.resize(snapshot.controls.size());
+            order.reserve(plan.size());
+            for (std::size_t i = 0; i < plan.size(); ++i) {
+                const auto& node = snapshot.controls[i];
+                if (node.identity == OBSERVATION_ROOT || node.type.empty() ||
+                    !lookup.emplace(node.identity, i).second) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                plan[i].source = &node;
+            }
+            for (std::size_t i = 0; i < plan.size(); ++i) {
+                const auto parent = plan[i].source->parent;
+                if (parent == OBSERVATION_ROOT) {
+                    order.push_back(i);
+                } else {
+                    const auto it = lookup.find(parent);
+                    if (it == lookup.end()) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
+                    plan[it->second].children.push_back(i);
+                }
+            }
+            for (std::size_t i = 0; i < order.size(); ++i) {
+                const auto& children = plan[order[i]].children;
+                order.insert(order.end(), children.begin(), children.end());
+            }
+            return order.size() == plan.size() ? ErrorCode::SUCCESS
+                                               : ErrorCode::INVALID_ARGUMENT;
+        }
+    }  // namespace
+
+    struct ObservationView::Impl {
+        ErrorCode apply(const ObservationSnapshot& snapshot);
+        ErrorCode remove_replaced(const std::vector<PlannedControl>& plan,
+                                  const TreeIndex& lookup) noexcept;
+
+        ObservationIdentity source_window = OBSERVATION_ROOT;
+        Entries entries;
+        std::vector<ObservationIdentity> attached;
+        // Destroy the HWND tree before releasing its C++ controls.
+        MainWindows window;
+    };
+
+    ErrorCode ObservationView::Impl::remove_replaced(
+        const std::vector<PlannedControl>& plan,
+        const TreeIndex& lookup) noexcept {
+        auto result = ErrorCode::SUCCESS;
+        for (auto it = attached.rbegin(); it != attached.rend(); ++it) {
+            const auto wanted = lookup.find(*it);
+            if (wanted != lookup.end() && plan[wanted->second].reuse) {
+                continue;
+            }
+            const auto entry = entries.find(*it);
+            result = window.detach(*entry->second.control);
+            if (result != ErrorCode::SUCCESS) {
+                break;
+            }
+            entries.erase(entry);
+            *it = OBSERVATION_ROOT;
+        }
+        attached.erase(
+            std::remove(attached.begin(), attached.end(), OBSERVATION_ROOT),
+            attached.end());
+        return result;
+    }
+
+    ErrorCode ObservationView::Impl::apply(
+        const ObservationSnapshot& snapshot) {
+        std::vector<PlannedControl> plan;
+        TreeIndex lookup;
+        std::vector<std::size_t> order;
+        auto result = prepare_tree(snapshot, plan, lookup, order);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+
+        Entries replacements;
+        for (const auto index : order) {
+            auto& node = plan[index];
+            const auto& source = *node.source;
+            const auto kind = control_kind(source.type);
+            node.visual = parse_visual(source, kind);
+            const auto old = entries.find(source.identity);
+            const bool reuse_parent =
+                source.parent == OBSERVATION_ROOT ||
+                plan[lookup.find(source.parent)->second].reuse;
+            if (snapshot.window == source_window && old != entries.end() &&
+                old->second.parent == source.parent &&
+                old->second.type == source.type && reuse_parent) {
+                node.reuse = true;
+                continue;
+            }
+
+            Entry replacement;
+            replacement.parent = source.parent;
+            replacement.type = source.type;
+            replacement.kind = kind;
+            replacement.control = new_control(kind);
+            if (!replacement.control) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            if (kind == Kind::BUTTON || kind == Kind::CHECK_BOX) {
+                result = replacement.control->disable();
+                if (result != ErrorCode::SUCCESS) {
+                    return result;
+                }
+            }
+            result = apply_visual(replacement, std::move(node.visual));
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            replacements.emplace(source.identity, std::move(replacement));
+        }
+
+        attached.reserve(plan.size());
+        result = remove_replaced(plan, lookup);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
+        source_window = snapshot.window;
+
+        for (const auto index : order) {
+            auto& node = plan[index];
+            const auto id = node.source->identity;
+            if (node.reuse) {
+                result = apply_visual(entries.find(id)->second,
+                                      std::move(node.visual));
+            } else {
+                auto& entry =
+                    entries
+                        .emplace(id, std::move(replacements.find(id)->second))
+                        .first->second;
+                attached.push_back(id);
+                result = entry.parent == OBSERVATION_ROOT
+                             ? window.attach(*entry.control)
+                             : window.attach(
+                                   *entry.control,
+                                   *entries.find(entry.parent)->second.control);
+                if (result != ErrorCode::SUCCESS) {
+                    bool bound = true;
+                    if (entry.control->is_attached(bound) ==
+                            ErrorCode::SUCCESS &&
+                        !bound) {
+                        entries.erase(id);
+                        attached.pop_back();
+                    }
+                }
+            }
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+        }
+        return ErrorCode::SUCCESS;
+    }
+
+    ObservationView::ObservationView() noexcept : impl_(nullptr) {}
+
+    ObservationView::~ObservationView() noexcept { delete impl_; }
+
+    ErrorCode ObservationView::construct() noexcept {
+        if (impl_) {
+            return ErrorCode::ALREADY_CONSTRUCTED;
+        }
+        try {
+            std::unique_ptr<Impl> candidate(new (std::nothrow) Impl);
+            if (!candidate) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            auto result = candidate->window.construct();
+            if (result == ErrorCode::SUCCESS) {
+                result =
+                    candidate->window.set_title("ViewFerry | Read-only viewer");
+            }
+            if (result == ErrorCode::SUCCESS) {
+                impl_ = candidate.release();
+            }
+            return result;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
+    ErrorCode ObservationView::show() noexcept {
+        return impl_ ? impl_->window.show() : ErrorCode::NOT_CONSTRUCTED;
+    }
+
+    ErrorCode ObservationView::set_position(int x, int y) noexcept {
+        return impl_ ? impl_->window.set_position(x, y)
+                     : ErrorCode::NOT_CONSTRUCTED;
+    }
+
+    ErrorCode ObservationView::set_size(unsigned int width,
+                                        unsigned int height) noexcept {
+        return impl_ ? impl_->window.set_size(width, height)
+                     : ErrorCode::NOT_CONSTRUCTED;
+    }
+
+    ErrorCode ObservationView::size(unsigned int& width,
+                                    unsigned int& height) const noexcept {
+        return impl_ ? impl_->window.size(width, height)
+                     : ErrorCode::NOT_CONSTRUCTED;
+    }
+
+    bool ObservationView::is_open() const noexcept {
+        return impl_ && impl_->window.state() == MainWindowsState::READY;
+    }
+
+    ErrorCode ObservationView::apply(
+        const ObservationSnapshot& snapshot) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        if (snapshot.window == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        if (!is_open()) {
+            return ErrorCode::WINDOW_CLOSING;
+        }
+        try {
+            return impl_->apply(snapshot);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
+    ErrorCode ObservationView::capabilities(
+        std::vector<std::string>& types) noexcept {
+        try {
+            std::vector<std::string> result;
+            for (const auto& supported : SUPPORTED_CONTROLS) {
+                result.emplace_back(supported.type);
+            }
+            types.swap(result);
+            return ErrorCode::SUCCESS;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
+    std::size_t ObservationView::placeholder_count() const noexcept {
+        if (!impl_) {
+            return 0;
+        }
+        return static_cast<std::size_t>(
+            std::count_if(impl_->entries.begin(), impl_->entries.end(),
+                          [](const Entries::value_type& entry) {
+                              return entry.second.kind == Kind::PLACEHOLDER;
+                          }));
+    }
+
+    ErrorCode ObservationView::rendered_snapshot(
+        ObservationSnapshot& result) const noexcept {
+        return impl_ ? impl_->window.observation_snapshot(result)
+                     : ErrorCode::NOT_CONSTRUCTED;
+    }
+}  // namespace view_ferry

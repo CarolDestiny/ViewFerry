@@ -1,0 +1,39 @@
+# Read-only observation viewer
+
+**English** · [简体中文](zh/README.md)
+
+Include `<view_ferry/observation_view.hpp>` and link
+`ViewFerry::observation_view` to render a filtered observation tree in a
+dedicated viewer window. The Windows backend creates native ViewFerry
+controls with its default theme. Call `construct()` once, `apply()` with
+the current replica snapshot, and `show()` when the window is ready.
+A single caller owns and uses the viewer. `set_position(x, y)` chooses a
+local position. `set_size(width, height)` and `size(width, height)` set and
+read the client dimensions. The host can include these dimensions in a
+snapshot offer. See the [viewer program](../../../examples/read_only/viewer.cpp)
+and [public header](../include/view_ferry/observation_view.hpp).
+
+`capabilities()` reports support for `label`, `progress_bar`, `button`,
+and `check_box`. Buttons and checkboxes have input disabled. An unknown
+type appears as a label with its type name and preserves the attachment
+tree. The viewer uses the observed control position, size, visibility,
+and supported value properties. The top-level window has its own title
+and initial size. Custom painting, source-window themes, and application
+callbacks are outside the rendering contract.
+
+`apply()` updates existing controls when their remote identity, type, and
+parent remain stable. A change of source window or parent type replaces
+the affected subtree. Missing fields use viewer defaults. During a
+progress range transition that temporarily inverts the endpoints, the
+viewer uses the default range until both endpoints are valid.
+
+Use an [ObservationReplica](../../observation/docs/README.md) to manage
+revision continuity and pass it the transport's filtered snapshots and
+changes. The viewer accepts finished snapshots and does not use revision
+numbers to order them. Invalid control trees are rejected before changing
+the visible controls. A native apply error can leave a partial update.
+The caller can retry with a fresh snapshot. `rendered_snapshot()`
+inspects the viewer's own state and returns viewer-local identities.
+
+On platforms without a native backend, `construct()` reports
+`WINDOW_CREATION_FAILED`.
