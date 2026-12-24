@@ -29,6 +29,11 @@ To try the installed apps, run `& "$sdk\bin\view_ferry_control_gallery_demo.exe"
 or `& "$sdk\bin\view_ferry_settings_download_demo.exe"`. Choose **Try 3 samples**
 in the manager to see queueing and retries. These transfers stay in memory.
 
+Run `& "$sdk\bin\view_ferry_read_only_demo.exe"` to open a host and a second,
+read-only process. Keep `view_ferry_read_only_viewer.exe` beside the host.
+Pause the transfer or resize the host. Only shared controls appear on the
+right. Add `--smoke` for a hidden run with gap recovery and byte counts.
+
 ## Link an independent application
 
 Create a folder named `hello` under your current working directory. Keep the
@@ -92,7 +97,7 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-The two tests exercise the Gallery and manager with hidden windows.
+The three tests use hidden windows for the Gallery, manager and read-only pair.
 The default install places headers in `include/view_ferry`, package files in
 `lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
 You can move the entire directory. Update `$sdk` and configure in a new build

@@ -59,7 +59,20 @@ target_link_libraries(view_ferry_control_gallery_demo PRIVATE
     ViewFerry::tab_view ViewFerry::text_edit ViewFerry::toggle_switch
     ViewFerry::toolbar ViewFerry::model)
 
+add_executable(view_ferry_read_only_viewer read_only/viewer.cpp)
+target_link_libraries(view_ferry_read_only_viewer PRIVATE
+    ViewFerry::observation_view ViewFerry::observation)
+
+add_executable(view_ferry_read_only_demo
+    read_only/host.cpp read_only/process_win32.cpp read_only/smoke.cpp)
+target_link_libraries(view_ferry_read_only_demo PRIVATE
+    ViewFerry::main_windows ViewFerry::observation ViewFerry::label
+    ViewFerry::button ViewFerry::check_box ViewFerry::progress_bar user32)
+add_dependencies(view_ferry_read_only_demo view_ferry_read_only_viewer)
+
 if(BUILD_TESTING)
+    add_test(NAME examples.read_only COMMAND view_ferry_read_only_demo --smoke)
+    set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
     add_test(NAME examples.responsive_gallery
@@ -75,12 +88,13 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
         view_ferry_button_demo view_ferry_text_edit_button_demo
         view_ferry_download_demo view_ferry_settings_download_demo
         view_ferry_control_gallery_demo
+        view_ferry_read_only_demo view_ferry_read_only_viewer
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES CMakeLists.txt main_windows_demo.cpp two_windows_demo.cpp
         button_demo.cpp text_edit_button_demo.cpp download_demo.cpp
         settings_download_demo.cpp control_gallery_demo.cpp responsive.hpp
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
-    install(DIRECTORY download_manager
+    install(DIRECTORY download_manager read_only
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
         FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "*_test.cpp" EXCLUDE)
 endif()
