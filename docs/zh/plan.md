@@ -148,6 +148,11 @@ C++11、C++17 公共头文件检查全部通过。
 - [x] R8。[主机授权点击与 Agent 查询](../protocol/zh/observation_interaction.md)已接入本地业务回调。[示例](../../examples/docs/zh/README.md)验证丢失回执、重复请求去重与只读查看。
 - [x] R9。Windows 和 [Linux X11](../../source/main_windows/docs/zh/linux_x11.md) 运行同一份[任务计数器](../../examples/button_demo.cpp)，共享窗口、点击、观察和关闭语义。
 
+## Windows 发布前审查
+
+- [x] [首轮审查与控件能力矩阵](../measurements/zh/windows_release_review.md)已完成，建议暂缓交付。
+- [ ] 修复原生菜单打开时同步窗口请求丢失的问题，复验安装版管理器退出流程。
+
 ## 后续可独立推进的方向
 
 | 方向 | 适合开始的时机 | 用什么决定去留 |

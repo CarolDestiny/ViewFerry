@@ -170,6 +170,13 @@ Release suites pass with the C++11 and C++17 public-header checks.
   [Linux X11](../source/main_windows/docs/linux_x11.md) with shared window,
   click, observation and shutdown semantics.
 
+## Windows release review
+
+- [x] Complete the [first review and capability matrix](measurements/windows_release_review.md).
+  The release remains on hold.
+- [ ] Fix lost synchronous window requests in native menu loops and retest
+  shutdown of the installed manager.
+
 ## Independent follow-up work
 
 | Direction | When to start | How to evaluate it |

@@ -327,8 +327,8 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R1 through R9 have passed their acceptance checks. The next proposed review
-is the Windows release candidate. Verify the installed Gallery and download
-manager against the public API and list remaining gaps before assigning a
-version. Linux support currently covers the shared example and the four
+R1 through R9 have passed their individual checks. The [Windows review](../measurements/windows_release_review.md)
+reproduced lost window commands during native menus. Fix S1 and repeat the
+installed manager shutdown test next. Versioning and release timing remain
+open. Linux support currently covers the shared example and the four
 read-only view controls. Keep new platform work separate from release tagging.

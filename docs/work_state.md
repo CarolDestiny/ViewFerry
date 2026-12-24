@@ -8,11 +8,26 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R9 Linux X11 backend and shared Task Tally example
+- **Work unit** — First Windows release candidate review
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `324d2a5 Document R8 permissions and receipt recovery, record acceptance and queue R9`
-- **Status** — Accepted. Both configurations passed Windows 99/99, Linux X11 51/51 and portable Linux 44/44.
+- **Base commit** — `827cb13` compared with stable `e040491`
+- **Status** — Review complete. Hold the release. No version, tag or runtime change.
 - **Owner** — ViewFerry maintainers
+
+## Windows review results
+
+- The [review and capability matrix](measurements/windows_release_review.md)
+  record reproduction steps, package integration, shutdown ordering, drawing
+  paths and gaps. The installed Gallery and simulated manager ran on isolated
+  desktops.
+- MSVC 19.51 Debug and Release passed both consumers, five installed smoke
+  runs and five rebuilt example tests each. Isolated CTest passed 91/99
+  Release and 90/99 Debug, then 91/99 Debug on rerun. R9 Windows CI passed
+  99/99 in each configuration on the same implementation.
+- Separate audit probes passed 7/12 per configuration. Three SDK requests
+  and manager shutdown timed out with a popup open. A fifth probe showed
+  `wait_closed()` can return during a child's destruction callback. The
+  audit probes are outside the registered repository suite.
 
 ## R9 acceptance
 
@@ -1094,10 +1109,10 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-R1–R9 are complete. The proposed next unit is to review Windows release readiness
-using the installed Gallery and simulated download manager. Record outstanding
-API, packaging and user-facing issues before choosing a version or tagging a
-release.
+Fix [S1 lost synchronous requests during native menus](measurements/windows_release_review.md).
+Add bounded regression tests for title updates, close, destruction and
+installed manager exit. Cover menu cancellation, callback reentrancy and
+teardown races. Ensure each accepted request receives exactly one outcome.
 
 ## Work unit protocol
 
