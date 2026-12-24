@@ -32,11 +32,13 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::set_position(Request& request) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (position.x == request.position.x &&
             position.y == request.position.y) {
             return ErrorCode::SUCCESS;
         }
+#endif
+#ifdef _WIN32
         // A moved container can include independently presented child HWNDs.
         // Copying its old client pixels can duplicate a clipped descendant
         // when a ScrollView crosses the viewport edge.
@@ -49,6 +51,9 @@ namespace view_ferry {
         }
 #endif
         position = request.position;
+#ifdef VIEW_FERRY_X11
+        repaint();
+#endif
         const auto x = publish_integer(*this, "x", position.x);
         return x == ErrorCode::SUCCESS ? publish_integer(*this, "y", position.y)
                                        : x;
@@ -78,11 +83,13 @@ namespace view_ferry {
         if (request.size.width <= 0 || request.size.height <= 0) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (size.width == request.size.width &&
             size.height == request.size.height) {
             return ErrorCode::SUCCESS;
         }
+#endif
+#ifdef _WIN32
         // SetWindowPos sends WM_SIZE synchronously. Descendants must see
         // the new bounds when measuring against their parent.
         const auto previous = size;
@@ -96,6 +103,12 @@ namespace view_ferry {
         }
 #endif
         size = request.size;
+#ifdef VIEW_FERRY_X11
+        if (owner && ready && !destroying) {
+            owner->on_control_resized(*this);
+            repaint();
+        }
+#endif
         const auto width = publish_integer(*this, "width", size.width);
         return width == ErrorCode::SUCCESS
                    ? publish_integer(*this, "height", size.height)

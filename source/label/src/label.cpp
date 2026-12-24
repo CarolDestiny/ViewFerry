@@ -91,10 +91,10 @@ namespace view_ferry {
     }
 
     Label::Label() noexcept : impl_(nullptr) {
-        auto* host = control_detail::Backend::get(*this);
+        auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             host->native_paint = &Impl::paint;
 #endif
         }
@@ -178,6 +178,8 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 

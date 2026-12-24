@@ -26,6 +26,10 @@ namespace view_ferry {
             return GetFocus() == window ? ErrorCode::SUCCESS
                                         : ErrorCode::WINDOW_OPERATION_FAILED;
         }
+#elif defined(VIEW_FERRY_X11)
+        if (accepts_input()) {
+            return owner->focus(this);
+        }
 #endif
         return ErrorCode::INVALID_STATE;
     }
@@ -33,6 +37,8 @@ namespace view_ferry {
     ErrorCode Backend::query_focus(Request& request) noexcept {
 #ifdef _WIN32
         request.flag = window && GetFocus() == window;
+#elif defined(VIEW_FERRY_X11)
+        request.flag = accepts_input() && owner->focused(*this);
 #else
         request.flag = false;
 #endif

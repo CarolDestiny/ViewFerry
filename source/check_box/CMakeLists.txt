@@ -15,6 +15,10 @@ target_link_libraries(view_ferry_check_box PUBLIC ViewFerry::control)
 if(WIN32)
     target_sources(view_ferry_check_box PRIVATE src/win32/check_box_paint.cpp)
     target_link_libraries(view_ferry_check_box PRIVATE d2d1 dwrite)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_check_box PRIVATE
+        src/x11_cairo/check_box_paint.cpp)
+    target_link_libraries(view_ferry_check_box PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

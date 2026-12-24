@@ -116,7 +116,7 @@ namespace view_ferry {
     };
 
     Image::Image() noexcept : impl_(nullptr) {
-        auto* host = control_detail::Backend::get(*this);
+        auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
 #ifdef _WIN32

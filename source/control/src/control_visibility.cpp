@@ -26,13 +26,23 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::set_visibility(Request& request) noexcept {
+#ifdef VIEW_FERRY_X11
+        if (visible == request.flag) {
+            return ErrorCode::SUCCESS;
+        }
+#endif
         visible = request.flag;
 #ifdef _WIN32
         if (window && ready) {
             ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
         }
+#elif defined(VIEW_FERRY_X11)
+        if (owner && ready && !destroying && !visible) {
+            owner->cancel_subtree_input(*this);
+        }
+        repaint();
 #endif
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (owner) {
             return owner->publish_property(*this, "visible",
                                            visible ? "true" : "false");

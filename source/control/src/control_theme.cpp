@@ -6,6 +6,9 @@
 #include <cwchar>
 
 #include "control_backend.hpp"
+#ifdef VIEW_FERRY_X11
+#include "x11_cairo/control_paint.hpp"
+#endif
 
 namespace view_ferry {
     using namespace control_detail;
@@ -81,7 +84,7 @@ namespace view_ferry {
         measuring = &frame;
         ControlSize desired = {};
         ErrorCode status;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (owner) {
             Host::LayoutScope scope(*owner);
             status = control.on_measure(request.size.width, desired);
@@ -177,6 +180,9 @@ namespace view_ferry {
         result = {(std::min)(width, measured_size.width + dx),
                   measured_size.height + dy};
         return ErrorCode::SUCCESS;
+#elif defined(VIEW_FERRY_X11)
+        return x11_detail::measure_text(text, theme, font_size, inner, dx, dy,
+                                        width, result);
 #else
         // Approximate metrics for non-native property tests.
         const int line = static_cast<int>(std::ceil(font_size * 1.4f));
@@ -233,12 +239,14 @@ namespace view_ferry {
         if (window) {
             InvalidateRect(window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        repaint();
 #endif
         return publish_property("error", has_error ? "true" : "false");
     }
 
     void Backend::request_layout() noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (owner && ready && !destroying) {
             owner->request_layout();
         }
@@ -246,7 +254,7 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::layout() noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!ready || destroying || laying_out) {
             return ErrorCode::SUCCESS;
         }

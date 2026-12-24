@@ -12,6 +12,8 @@
 #include <dwrite.h>
 #include <windows.h>
 #include <wrl/client.h>
+#elif defined(VIEW_FERRY_X11)
+typedef struct _cairo cairo_t;
 #endif
 
 namespace view_ferry {
@@ -28,7 +30,7 @@ namespace view_ferry {
             std::size_t count = 0;
         };
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         struct Host {
             virtual ErrorCode submit(
                 Backend& backend, Request& request,
@@ -57,9 +59,17 @@ namespace view_ferry {
                 Backend& parent, std::size_t& result) const noexcept = 0;
             // UI thread only. Nested pumping must not invalidate a callback.
             unsigned active = 0;
+#ifdef _WIN32
             // UI thread only. Hwnd render targets use immediate presentation
             // during the native move/size loop to avoid serial present waits.
             bool interactive_move = false;
+#else
+            virtual void repaint() noexcept = 0;
+            virtual ErrorCode focus(Backend* backend) noexcept = 0;
+            virtual bool focused(const Backend& backend) const noexcept = 0;
+            // A hidden or disabled ancestor also interrupts descendant input.
+            virtual void cancel_subtree_input(Backend& backend) noexcept = 0;
+#endif
             struct Activity {
                 explicit Activity(Host& host) noexcept : host(host) {
                     ++host.active;
@@ -74,6 +84,17 @@ namespace view_ferry {
             explicit Backend(Control& control) noexcept : control(control) {}
             static Backend* get(const Control& control) noexcept {
                 return control.backend_;
+            }
+            // A built-in needs a platform painter. Observation names are
+            // application data and must never select the rendering path.
+            static Backend* for_builtin(Control& control) noexcept {
+                auto* backend = get(control);
+#ifdef VIEW_FERRY_X11
+                if (backend) {
+                    backend->builtin = true;
+                }
+#endif
+                return backend;
             }
             static ErrorCode run(Backend* backend, Request& request) noexcept;
             ErrorCode run_extension(Request& request) noexcept;
@@ -122,19 +143,34 @@ namespace view_ferry {
             Theme theme;
             std::uint64_t theme_revision = 1;
             float hover_progress = 0.0f;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             Host* owner = nullptr;
             Backend* parent = nullptr;
             std::uint64_t generation = 0;
-            HWND window = nullptr;
             bool ready = false;
             bool destroying = false;
-            bool painting = false;
             bool tracking_mouse = false;
-            DWORD hover_tick = 0;
-            bool animating = false;
             bool laying_out = false;
             void apply_theme(const Theme& value) noexcept;
+            bool accepts_input() const noexcept;
+            bool contains(ControlPosition point) const noexcept;
+            void track_pointer(ControlPosition point) noexcept;
+            void cancel_interaction() noexcept;
+            bool begin_press() noexcept;
+            bool release_pointer() noexcept;
+            // Only an actual button registers the semantic click hook.
+            // The host records its action before entering this callback.
+            enum class ClickOrigin { CONTROLLER, AGENT };
+            void (*invoke_click)(Control&, ClickOrigin) = nullptr;
+            ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
+            ErrorCode dispatch(Host& host, Request& request) noexcept;
+            void unbind() noexcept;
+#endif
+#ifdef _WIN32
+            HWND window = nullptr;
+            bool painting = false;
+            DWORD hover_tick = 0;
+            bool animating = false;
             void animate_hover() noexcept;
             void advance_hover() noexcept;
             static constexpr UINT_PTR HOVER_TIMER = 0x5646;
@@ -147,12 +183,6 @@ namespace view_ferry {
             bool shift_down = false;
             bool control_down = false;
             wchar_t pending_high_surrogate = 0;
-            bool accepts_input() const noexcept;
-            bool contains(ControlPosition point) const noexcept;
-            void track_pointer(ControlPosition point) noexcept;
-            void cancel_interaction() noexcept;
-            bool begin_press() noexcept;
-            bool release_pointer() noexcept;
             bool repaint = false;
             bool d2d_immediate = false;
             bool d2d_initialized = false;
@@ -161,10 +191,6 @@ namespace view_ferry {
             std::unordered_map<std::uint32_t,
                                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>>
                 d2d_brushes;
-            // Only an actual button registers the semantic click hook.
-            // The host records its action before entering this callback.
-            enum class ClickOrigin { CONTROLLER, AGENT };
-            void (*invoke_click)(Control&, ClickOrigin) = nullptr;
             using NativePaint = ErrorCode (*)(Control&, ID2D1HwndRenderTarget&,
                                               const RECT&);
             NativePaint native_paint = nullptr;
@@ -183,13 +209,25 @@ namespace view_ferry {
             void release_d2d() noexcept;
             ErrorCode attach(Host& host, HWND parent_window,
                              Backend* logical_parent = nullptr) noexcept;
-            ErrorCode detach(Host& host, std::uint64_t expected) noexcept;
-            ErrorCode dispatch(Host& host, Request& request) noexcept;
-            void unbind() noexcept;
             static LRESULT CALLBACK window_proc(HWND hwnd, UINT message,
                                                 WPARAM w, LPARAM l) noexcept;
             LRESULT handle_message(HWND hwnd, UINT message, WPARAM w,
                                    LPARAM l) noexcept;
+#elif defined(VIEW_FERRY_X11)
+            bool builtin = false;
+            using NativePaint = ErrorCode (*)(Control&, cairo_t*);
+            NativePaint native_paint = nullptr;
+            ErrorCode attach(Host& host, Backend* logical_parent) noexcept;
+            ErrorCode paint(cairo_t* target) noexcept;
+            void repaint() noexcept;
+            void mouse_down(ControlPosition point) noexcept;
+            void mouse_up(ControlPosition point) noexcept;
+            void mouse_move(ControlPosition point) noexcept;
+            void key_down(const KeyEvent& event) noexcept;
+            void key_up(const KeyEvent& event) noexcept;
+            void focus_changed(bool focused) noexcept;
+            bool tab_stop() const noexcept;
+            bool pointer_pressed = false;
 #endif
         };
 

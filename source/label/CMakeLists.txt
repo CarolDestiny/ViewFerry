@@ -15,6 +15,10 @@ target_link_libraries(view_ferry_label PUBLIC ViewFerry::control)
 if(WIN32)
     target_sources(view_ferry_label PRIVATE src/win32/label_paint.cpp)
     target_link_libraries(view_ferry_label PRIVATE d2d1 dwrite)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_label PRIVATE
+        src/x11_cairo/label_paint.cpp)
+    target_link_libraries(view_ferry_label PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

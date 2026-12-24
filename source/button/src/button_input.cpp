@@ -6,6 +6,8 @@ namespace view_ferry {
     bool Button::Impl::active() const noexcept {
 #ifdef _WIN32
         return host.accepts_input() && GetFocus() == host.window;
+#elif defined(VIEW_FERRY_X11)
+        return host.accepts_input() && host.owner->focused(host);
 #else
         return false;
 #endif
@@ -13,24 +15,29 @@ namespace view_ferry {
 
     Button::Impl::Press Button::Impl::key(unsigned int code) noexcept {
 #ifdef _WIN32
-        if (code == VK_SPACE) {
+        constexpr unsigned int SPACE = VK_SPACE;
+        constexpr unsigned int ENTER = VK_RETURN;
+#else
+        constexpr unsigned int SPACE = 32;
+        constexpr unsigned int ENTER = 13;
+#endif
+        if (code == SPACE) {
             return Press::SPACE;
         }
-        if (code == VK_RETURN) {
+        if (code == ENTER) {
             return Press::ENTER;
         }
-#endif
         return Press::NONE;
     }
 
     void Button::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
             return;
         }
-        // SetFocus and SetCapture can synchronously deliver cancellation.
+        // Changing focus or pointer capture can synchronously cancel a press.
         impl_->press = Impl::Press::MOUSE;
         if (!impl_->host.begin_press() || !impl_->active() ||
             impl_->press != Impl::Press::MOUSE) {
@@ -44,7 +51,7 @@ namespace view_ferry {
     }
 
     void Button::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::MOUSE) {
             return;

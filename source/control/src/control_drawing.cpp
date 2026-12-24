@@ -21,6 +21,11 @@ namespace view_ferry {
                        ? ErrorCode::SUCCESS
                        : ErrorCode::WINDOW_OPERATION_FAILED;
         }
+#elif defined(VIEW_FERRY_X11)
+        if (owner && ready && !destroying) {
+            repaint();
+            return ErrorCode::SUCCESS;
+        }
 #endif
         return ErrorCode::INVALID_STATE;
     }

@@ -78,11 +78,13 @@ namespace view_ferry {
     };
 
     CheckBox::CheckBox() noexcept : impl_(nullptr) {
-        auto* host = control_detail::Backend::get(*this);
+        auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             host->native_paint = &Impl::paint;
+#endif
+#ifdef _WIN32
             host->animate_on_hover = true;
 #endif
         }
@@ -168,6 +170,8 @@ namespace view_ferry {
     bool CheckBox::Impl::active() const noexcept {
 #ifdef _WIN32
         return host.accepts_input() && GetFocus() == host.window;
+#elif defined(VIEW_FERRY_X11)
+        return host.accepts_input() && host.owner->focused(host);
 #else
         return false;
 #endif
@@ -177,6 +181,10 @@ namespace view_ferry {
 #ifdef _WIN32
         return code == VK_SPACE ? Press::SPACE
                                 : code == VK_RETURN ? Press::ENTER : Press::NONE;
+#elif defined(VIEW_FERRY_X11)
+        return code == 32   ? Press::SPACE
+               : code == 13 ? Press::ENTER
+                            : Press::NONE;
 #else
         (void)code;
         return Press::NONE;
@@ -184,7 +192,7 @@ namespace view_ferry {
     }
 
     void CheckBox::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT || impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
             return;
@@ -204,7 +212,7 @@ namespace view_ferry {
     }
 
     void CheckBox::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::MOUSE) {
             return;
@@ -275,6 +283,8 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 

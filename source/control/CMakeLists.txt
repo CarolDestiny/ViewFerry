@@ -24,6 +24,13 @@ if(WIN32)
         src/win32_d2d1/control_messages.cpp
         src/win32_d2d1/control_paint.cpp)
     target_link_libraries(view_ferry_control PRIVATE user32 gdi32 d2d1 dwrite imm32)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_control PRIVATE
+        src/x11_cairo/control_input.cpp
+        src/x11_cairo/control_lifetime.cpp
+        src/x11_cairo/control_paint.cpp
+        src/x11_cairo/control_paint.hpp)
+    target_link_libraries(view_ferry_control PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)

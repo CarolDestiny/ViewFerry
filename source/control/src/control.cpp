@@ -10,7 +10,7 @@ namespace view_ferry {
 
     Control::Control() noexcept : backend_(new (std::nothrow) Backend(*this)) {}
     Control::~Control() noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         // The owner must finish detachment before derived destruction starts.
         assert(!backend_ || !backend_->owner);
 #endif
@@ -22,7 +22,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::unique_lock<std::mutex> lock(backend->mutex);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (backend->owner) {
             request.generation = backend->generation;
             return backend->owner->submit(*backend, request, lock);
@@ -37,7 +37,7 @@ namespace view_ferry {
 
     ErrorCode Backend::publish_property(const char* name,
                                         const std::string& value) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!owner) {
             return ErrorCode::SUCCESS;
         }
@@ -58,7 +58,7 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::publish_action(const char* action) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!owner) {
             return ErrorCode::SUCCESS;
         }
@@ -105,7 +105,7 @@ namespace view_ferry {
         if (!backend_ || !child_backend) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!backend_->owner) {
             return ErrorCode::INVALID_STATE;
         }
@@ -120,7 +120,7 @@ namespace view_ferry {
         if (!backend_ || !child_backend) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!backend_->owner) {
             return ErrorCode::INVALID_STATE;
         }
@@ -138,6 +138,8 @@ namespace view_ferry {
     ErrorCode Backend::query_attachment(Request& request) noexcept {
 #ifdef _WIN32
         request.flag = window != nullptr;
+#elif defined(VIEW_FERRY_X11)
+        request.flag = owner != nullptr;
 #else
         request.flag = false;
 #endif
@@ -145,7 +147,7 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::query_parent(Request& request) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         request.backend = parent;
 #else
         request.backend = nullptr;
@@ -154,7 +156,7 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::query_child_count(Request& request) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (owner) {
             return owner->child_count(*this, request.count);
         }

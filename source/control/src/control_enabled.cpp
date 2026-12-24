@@ -26,13 +26,23 @@ namespace view_ferry {
     }
 
     ErrorCode Backend::set_enabled(Request& request) noexcept {
+#ifdef VIEW_FERRY_X11
+        if (enabled == request.flag) {
+            return ErrorCode::SUCCESS;
+        }
+#endif
         enabled = request.flag;
 #ifdef _WIN32
         if (window) {
             EnableWindow(window, enabled);
         }
+#elif defined(VIEW_FERRY_X11)
+        if (owner && ready && !destroying && !enabled) {
+            owner->cancel_subtree_input(*this);
+        }
+        repaint();
 #endif
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (owner) {
             return owner->publish_property(*this, "enabled",
                                            enabled ? "true" : "false");
