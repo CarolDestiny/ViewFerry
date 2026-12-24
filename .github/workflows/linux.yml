@@ -1,0 +1,61 @@
+name: Linux X11 package
+on:
+  push:
+    paths-ignore: ['**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    env:
+      CONFIG: ${{ matrix.config }}
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XCB, Cairo, Pango and a virtual X server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
+            libxcb1-dev libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev \
+            fonts-dejavu-core xvfb xauth
+      - name: Build the Linux backend and tests in C++11
+        run: |
+          cmake -S . -B build -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE="$CONFIG" \
+            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+          cmake --build build
+          xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+            ctest --test-dir build --output-on-failure --no-tests=error --timeout 30
+      - name: Install, relocate and consume the SDK
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          sdk="$PWD/ViewFerry SDK"
+          mv stage "$sdk"
+          cmake -S toolchain/installed_consumer -B consumer \
+            -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_PREFIX_PATH="$sdk" \
+            -DVIEW_FERRY_CONSUMER_CHECK_HEADERS=ON
+          cmake --build consumer
+          cmake -S "$sdk/share/ViewFerry/examples" -B examples-build \
+            -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_PREFIX_PATH="$sdk" \
+            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+          cmake --build examples-build
+          xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
+          for dir in consumer examples-build; do
+            xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+              ctest --test-dir "$dir" --no-tests=error --output-on-failure
+          done
+      - name: Keep the portable configuration usable without a display
+        run: |
+          cmake -S . -B portable -DVIEW_FERRY_X11=OFF -DCMAKE_BUILD_TYPE="$CONFIG" \
+            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+          cmake --build portable
+          env -u DISPLAY ctest --test-dir portable --output-on-failure --no-tests=error

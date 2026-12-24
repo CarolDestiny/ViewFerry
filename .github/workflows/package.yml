@@ -40,6 +40,8 @@ jobs:
               throw "Missing or different header $relative"
             }
           }
+          & "$sdk/bin/view_ferry_button_demo.exe" --smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$sdk/bin/view_ferry_control_gallery_demo.exe" --smoke
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$sdk/bin/view_ferry_read_only_demo.exe" --smoke
