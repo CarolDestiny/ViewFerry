@@ -51,14 +51,22 @@ namespace {
             ++closed;
         }
     };
-}
+}  // namespace
 
 int main() {
     using namespace view_ferry;
     MainWindows owner;
     Probe dialog;
+#ifndef _WIN32
+    VF_CHECK(owner.construct() == ErrorCode::WINDOW_CREATION_FAILED);
+    VF_CHECK(dialog.construct(owner, DialogMode::MODELESS) ==
+             ErrorCode::INVALID_STATE);
+    VF_CHECK(dialog.open() == ErrorCode::INVALID_STATE &&
+             dialog.state() == DialogState::EMPTY && dialog.opened == 0);
+#else
     VF_CHECK(owner.construct() == ErrorCode::SUCCESS);
-    VF_CHECK(dialog.construct(owner, DialogMode::MODELESS) == ErrorCode::SUCCESS);
+    VF_CHECK(dialog.construct(owner, DialogMode::MODELESS) ==
+             ErrorCode::SUCCESS);
     DialogResult result;
     VF_CHECK(dialog.result(result) == ErrorCode::INVALID_STATE);
     VF_CHECK(dialog.open() == ErrorCode::SUCCESS &&
@@ -99,6 +107,7 @@ int main() {
     VF_CHECK(modal.join() == ErrorCode::SUCCESS &&
              modal.result(read) == ErrorCode::SUCCESS && read.code == 7 &&
              read.accepted);
+#endif
     VF_CHECK(owner.destruct() == ErrorCode::SUCCESS);
     return 0;
 }

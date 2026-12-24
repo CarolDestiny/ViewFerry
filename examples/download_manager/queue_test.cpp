@@ -154,7 +154,7 @@ namespace {
         Queue queue;
         unsigned first = 0, second = 0;
         Snapshot snapshot;
-        constexpr unsigned TICKS_PER_PERCENT = 8;
+        static constexpr unsigned TICKS_PER_PERCENT = 8;
         CHECK(queue.start(75, TICKS_PER_PERCENT) == OK);
         CHECK(queue.add(options(5), first) == OK);
         CHECK(queue.add(options(1), second) == OK);

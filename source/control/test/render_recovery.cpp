@@ -54,7 +54,7 @@ namespace {
         }
 
         ErrorCode apply() noexcept override {
-            const RECT small = {1, 1, 6, 6};
+            const RECT dirty = {1, 1, 6, 6};
             HWND child = host.window;
             for (int i = 0; i < 12; ++i) {
                 // Exercise the same completion path as a failed EndDraw.
@@ -68,7 +68,7 @@ namespace {
                 host.repaint = false;
                 host.owner->interactive_move = (i % 2) != 0;
                 ValidateRect(child, nullptr);
-                InvalidateRect(child, &small, FALSE);
+                InvalidateRect(child, &dirty, FALSE);
                 UpdateWindow(child);
                 if (!host.d2d_initialized || !pixel() ||
                     (canvas && !canvas->full)) {
@@ -76,7 +76,7 @@ namespace {
                     return ErrorCode::INVALID_STATE;
                 }
                 const auto generation = host.d2d_generation;
-                InvalidateRect(child, &small, FALSE);
+                InvalidateRect(child, &dirty, FALSE);
                 UpdateWindow(child);
                 if (!pixel() || host.d2d_generation != generation ||
                     (canvas && canvas->full)) {
