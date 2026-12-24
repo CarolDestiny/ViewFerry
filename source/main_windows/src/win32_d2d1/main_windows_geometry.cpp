@@ -1,63 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <limits>
-
 #include "main_windows_impl.hpp"
 
 namespace view_ferry {
-    ErrorCode MainWindows::set_position(int x, int y) noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        Impl::Command command(Impl::CommandType::SET_POSITION);
-        command.x = x;
-        command.y = y;
-        return impl_->post_and_wait(command);
-    }
-
-    ErrorCode MainWindows::position(int& x, int& y) const noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        Impl::Command command(Impl::CommandType::QUERY_POSITION);
-        const auto result = impl_->post_and_wait(command);
-        if (result == ErrorCode::SUCCESS) {
-            x = command.x;
-            y = command.y;
-        }
-        return result;
-    }
-
-    ErrorCode MainWindows::set_size(unsigned int width,
-                                    unsigned int height) noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        if (width == 0 || height == 0 ||
-            width > static_cast<unsigned int>((std::numeric_limits<int>::max)()) ||
-            height > static_cast<unsigned int>((std::numeric_limits<int>::max)())) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        Impl::Command command(Impl::CommandType::SET_SIZE);
-        command.width = width;
-        command.height = height;
-        return impl_->post_and_wait(command);
-    }
-
-    ErrorCode MainWindows::size(unsigned int& width,
-                                unsigned int& height) const noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        Impl::Command command(Impl::CommandType::QUERY_SIZE);
-        const auto result = impl_->post_and_wait(command);
-        if (result == ErrorCode::SUCCESS) {
-            width = command.width;
-            height = command.height;
-        }
-        return result;
-    }
-
     ErrorCode MainWindows::Impl::handle_geometry(Command& command) noexcept {
         const auto ready = state == MainWindowsState::CLOSING
                                ? ErrorCode::WINDOW_CLOSING
@@ -91,7 +36,8 @@ namespace view_ferry {
         if (command.type == CommandType::SET_SIZE) {
             RECT rect = {0, 0, static_cast<LONG>(command.width),
                          static_cast<LONG>(command.height)};
-            const auto style = static_cast<DWORD>(GetWindowLongW(window, GWL_STYLE));
+            const auto style =
+                static_cast<DWORD>(GetWindowLongW(window, GWL_STYLE));
             const auto ex_style =
                 static_cast<DWORD>(GetWindowLongW(window, GWL_EXSTYLE));
             if (!AdjustWindowRectEx(&rect, style, FALSE, ex_style)) {

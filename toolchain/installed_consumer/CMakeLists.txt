@@ -48,6 +48,10 @@ foreach(level IN ITEMS ${oldest} 17)
         target_compile_options(${client} PRIVATE -pedantic-errors)
     endif()
 
+    if(VIEW_FERRY_X11)
+        target_compile_definitions(${client} PRIVATE VF_CONSUMER_HAS_X11)
+    endif()
+
     if(BUILD_TESTING)
         add_test(NAME installed.cpp${level} COMMAND ${client})
         set_tests_properties(installed.cpp${level} PROPERTIES TIMEOUT 15)

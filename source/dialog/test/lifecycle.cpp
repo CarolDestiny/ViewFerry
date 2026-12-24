@@ -57,7 +57,7 @@ int main() {
     using namespace view_ferry;
     MainWindows owner;
     Probe dialog;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     VF_CHECK(owner.construct() == ErrorCode::WINDOW_CREATION_FAILED);
     VF_CHECK(dialog.construct(owner, DialogMode::MODELESS) ==
              ErrorCode::INVALID_STATE);

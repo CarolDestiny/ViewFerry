@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include <atomic>
 #include <cstdio>
@@ -12,7 +14,9 @@
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/observation_interaction.hpp>
 #include <view_ferry/observation_transport.hpp>
+#ifdef _WIN32
 #include <view_ferry/panel.hpp>
+#endif
 
 #define VF_CHECK(expression)                                              \
     do {                                                                  \
@@ -38,19 +42,34 @@ namespace {
             repeat_.store(true);
         }
 
+#ifdef _WIN32
         std::atomic<HWND> native{nullptr};
-        std::atomic<unsigned> count{0};
         std::atomic<DWORD> callback_thread{0};
+#else
+        std::thread::id focus_thread;
+        std::atomic<std::thread::id> callback_thread{std::thread::id()};
+#endif
+        std::atomic<unsigned> count{0};
         std::atomic<ButtonClickSource> source{ButtonClickSource::MOUSE};
         std::atomic<InteractionStatus> nested{InteractionStatus::UNKNOWN};
         std::atomic<ErrorCode> nested_error{ErrorCode::INVALID_STATE};
         std::atomic<ErrorCode> label_error{ErrorCode::INVALID_STATE};
 
     protected:
-        void on_focus_gained() noexcept override { native.store(GetFocus()); }
+        void on_focus_gained() noexcept override {
+#ifdef _WIN32
+            native.store(GetFocus());
+#else
+            focus_thread = std::this_thread::get_id();
+#endif
+        }
 
         void on_click(const ButtonClickEvent& event) noexcept override {
+#ifdef _WIN32
             callback_thread.store(GetCurrentThreadId());
+#else
+            callback_thread.store(std::this_thread::get_id());
+#endif
             source.store(event.source);
             if (repeat_.exchange(false)) {
                 InteractionResult result;
@@ -110,7 +129,12 @@ namespace {
         Label status;
         Label secret;
         Button private_button;
+#ifdef _WIN32
         Panel container;
+#else
+        struct Group final : Control {
+        } container;
+#endif
         ActionButton launch{status};
         InteractionAccess controller;
         InteractionAccess agent;
@@ -209,11 +233,13 @@ namespace {
         return true;
     }
 
-    bool three_sources_and_receipts() {
+    bool sources_and_receipts() {
         Fixture probe;
         VF_CHECK(probe.start());
         VF_CHECK(probe.window.show() == ErrorCode::SUCCESS);
         VF_CHECK(probe.launch.focus() == ErrorCode::SUCCESS);
+        InteractionResult query;
+#ifdef _WIN32
         const HWND child = probe.launch.native.load();
         DWORD owner_process = 0;
         const auto owner_thread =
@@ -222,7 +248,6 @@ namespace {
                  owner_thread != GetCurrentThreadId());
 
         // Send native keyboard messages to this process's focused child.
-        InteractionResult query;
         VF_CHECK(acquire(probe, probe.controller, query));
         const auto local_after = query.snapshot.revision;
         SendMessageW(child, WM_KEYDOWN, VK_SPACE, 0);
@@ -233,6 +258,13 @@ namespace {
                  probe.launch.label_error.load() == ErrorCode::SUCCESS);
         VF_CHECK(click_appears_in_log(probe, local_after, "Local callback",
                                       nullptr));
+#else
+        // Native XCB keyboard input is exercised by main_windows.x11_native.
+        const auto owner_thread = probe.launch.focus_thread;
+        VF_CHECK(owner_thread != std::thread::id() &&
+                 owner_thread != std::this_thread::get_id());
+#endif
+        const auto local_count = probe.launch.count.load();
 
         VF_CHECK(acquire(probe, probe.controller, query));
         const auto remote = click(query.snapshot, probe.target, 1);
@@ -243,7 +275,7 @@ namespace {
                      ErrorCode::SUCCESS &&
                  applied.status == InteractionStatus::APPLIED &&
                  applied.sequence == remote.sequence);
-        VF_CHECK(probe.launch.count.load() == 2 &&
+        VF_CHECK(probe.launch.count.load() == local_count + 1 &&
                  probe.launch.source.load() == ButtonClickSource::CONTROLLER &&
                  probe.launch.callback_thread.load() == owner_thread &&
                  probe.launch.label_error.load() == ErrorCode::SUCCESS &&
@@ -317,7 +349,7 @@ namespace {
                      ErrorCode::SUCCESS &&
                  reply.status == InteractionStatus::CONFLICT &&
                  reply.action_revision == 0 && reply.result_revision == 0 &&
-                 probe.launch.count.load() == 2);
+                 probe.launch.count.load() == local_count + 1);
 
         // Agents select a control using its role and filtered semantic name.
         VF_CHECK(acquire(probe, probe.agent, query));
@@ -330,7 +362,7 @@ namespace {
                      ErrorCode::SUCCESS &&
                  applied.status == InteractionStatus::APPLIED &&
                  applied.sequence == agent.sequence);
-        VF_CHECK(probe.launch.count.load() == 3 &&
+        VF_CHECK(probe.launch.count.load() == local_count + 2 &&
                  probe.launch.source.load() == ButtonClickSource::AGENT &&
                  probe.launch.callback_thread.load() == owner_thread &&
                  probe.launch.label_error.load() == ErrorCode::SUCCESS);
@@ -597,7 +629,5 @@ namespace {
 }  // namespace
 
 int main() {
-    return three_sources_and_receipts() && policy_and_lifecycle() && races()
-               ? 0
-               : 1;
+    return sources_and_receipts() && policy_and_lifecycle() && races() ? 0 : 1;
 }

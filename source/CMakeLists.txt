@@ -2,6 +2,11 @@
 
 find_package(Threads REQUIRED)
 
+if(VIEW_FERRY_X11)
+    # Keep the private backend layout consistent across the control modules.
+    add_compile_definitions(VIEW_FERRY_X11)
+endif()
+
 if(MSVC)
     # Keep Windows min/max macros and the host code page out of module builds.
     add_compile_definitions(NOMINMAX)

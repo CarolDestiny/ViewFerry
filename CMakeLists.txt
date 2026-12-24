@@ -13,10 +13,20 @@ if(VIEW_FERRY_INSTALL)
     include(CMakePackageConfigHelpers)
 endif()
 
+option(VIEW_FERRY_X11 "Build the Linux X11 / Cairo window backend" OFF)
+if(VIEW_FERRY_X11)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "VIEW_FERRY_X11 requires Linux")
+    endif()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(ViewFerryX11 REQUIRED IMPORTED_TARGET
+        xcb xcb-keysyms cairo-xcb pangocairo)
+endif()
+
 add_subdirectory(source)
 
-if(PROJECT_IS_TOP_LEVEL AND WIN32)
-    option(VIEW_FERRY_BUILD_EXAMPLES "Build and install the Windows examples" ON)
+if(PROJECT_IS_TOP_LEVEL AND (WIN32 OR VIEW_FERRY_X11))
+    option(VIEW_FERRY_BUILD_EXAMPLES "Build and install the native examples" ON)
     if(VIEW_FERRY_BUILD_EXAMPLES)
         add_subdirectory(examples)
     endif()

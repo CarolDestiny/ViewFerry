@@ -7,91 +7,6 @@ namespace view_ferry {
         thread_local bool on_ui_thread = false;
     }
 
-    ErrorCode MainWindows::Impl::handle_command(Command& command) noexcept {
-        switch (command.type) {
-            case CommandType::NEED_CREATE_WINDOW:
-                return handle_create_window();
-            case CommandType::NEED_DESTROY_RUNTIME:
-                return handle_destroy_runtime();
-            case CommandType::NEED_CLOSE_WINDOW:
-                return handle_close_window();
-            case CommandType::SET_VISIBILITY:
-                return handle_set_visibility(command.visible);
-            case CommandType::QUERY_VISIBILITY:
-                return handle_query_visibility(command.visible);
-            case CommandType::SET_TITLE:
-            case CommandType::QUERY_TITLE:
-                return handle_title(command);
-            case CommandType::SET_POSITION:
-            case CommandType::QUERY_POSITION:
-            case CommandType::SET_SIZE:
-            case CommandType::QUERY_SIZE:
-                return handle_geometry(command);
-            case CommandType::QUERY_STATE:
-                return handle_query_state(command.state_result);
-            case CommandType::QUERY_OBSERVATION_SNAPSHOT:
-            case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
-            case CommandType::QUERY_OBSERVATION_CHANGES:
-            case CommandType::QUERY_OBSERVATION_PREPARE:
-                return handle_observation(command);
-            case CommandType::INTERACT:
-                return handle_interaction(*command.access, *command.interaction,
-                                          *command.interaction_result);
-            case CommandType::SET_THEME:
-                return change_theme(*command.input_theme);
-            case CommandType::QUERY_THEME:
-                if (!window || state != MainWindowsState::READY) {
-                    return ErrorCode::WINDOW_CLOSING;
-                }
-                *command.output_theme = theme;
-                return ErrorCode::SUCCESS;
-            case CommandType::RELAYOUT:
-                layout_error = ErrorCode::SUCCESS;
-                return reflow_all();
-            case CommandType::ATTACH_CONTROL:
-            case CommandType::DETACH_CONTROL:
-            case CommandType::SET_CONTROL_LAYOUT:
-            case CommandType::CLEAR_CONTROL_LAYOUT:
-            case CommandType::CONTROL_REQUEST:
-                return handle_control(command);
-        }
-        return ErrorCode::INVALID_STATE;
-    }
-
-    ErrorCode MainWindows::Impl::handle_observation(
-        Command& command) const noexcept {
-        if (command.type == CommandType::QUERY_OBSERVATION_SNAPSHOT) {
-            if (!command.output_observation) {
-                return ErrorCode::INVALID_ARGUMENT;
-            }
-            return observation.snapshot(*command.output_observation);
-        }
-        if (command.type == CommandType::QUERY_OBSERVATION_SUBSCRIBE) {
-            if (!command.output_observation ||
-                !command.output_observation_cursor) {
-                return ErrorCode::INVALID_ARGUMENT;
-            }
-            return observation.subscribe(*command.output_observation,
-                                         *command.output_observation_cursor);
-        }
-        if (command.type == CommandType::QUERY_OBSERVATION_PREPARE) {
-            return prepare_observation(command);
-        }
-        if (!command.output_changes) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        return observation.changes_since(command.observation_after,
-                                         *command.output_changes);
-    }
-
-    void MainWindows::Impl::dispatch_command(Command& command) noexcept {
-        const auto result = handle_command(command);
-        std::lock_guard<std::mutex> lock(command.mutex);
-        command.result = result;
-        command.complete = true;
-        command.condition.notify_one();
-    }
-
     LRESULT CALLBACK MainWindows::Impl::window_proc(HWND hwnd, UINT message,
                                                     WPARAM w_param,
                                                     LPARAM l_param) noexcept {
@@ -278,17 +193,13 @@ namespace view_ferry {
                  command.type == CommandType::QUERY_OBSERVATION_PREPARE)
                     ? dispatch_window.load(std::memory_order_acquire)
                     : nullptr;
-            const auto posted = target
-                                    ? PostMessageW(
-                                          target,
-                                          main_windows_detail::DISPATCH_COMMAND,
-                                          0,
-                                          reinterpret_cast<LPARAM>(&command))
-                                    : PostThreadMessageW(
-                                          thread_id,
-                                          main_windows_detail::DISPATCH_COMMAND,
-                                          0,
-                                          reinterpret_cast<LPARAM>(&command));
+            const auto posted =
+                target ? PostMessageW(target,
+                                      main_windows_detail::DISPATCH_COMMAND, 0,
+                                      reinterpret_cast<LPARAM>(&command))
+                       : PostThreadMessageW(
+                             thread_id, main_windows_detail::DISPATCH_COMMAND,
+                             0, reinterpret_cast<LPARAM>(&command));
             if (!posted) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }

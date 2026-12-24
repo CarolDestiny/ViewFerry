@@ -1,9 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 
 add_library(view_ferry_main_windows include/view_ferry/main_windows.hpp)
+if(WIN32 OR VIEW_FERRY_X11)
+    target_sources(view_ferry_main_windows PRIVATE
+        src/main_windows_impl.hpp
+        src/main_windows_commands.cpp
+        src/main_windows_controls.cpp
+        src/main_windows_state.cpp
+        src/main_windows_interaction.cpp
+        src/main_windows_observation.cpp)
+    target_include_directories(view_ferry_main_windows PRIVATE src)
+endif()
 if(WIN32)
     target_sources(view_ferry_main_windows PRIVATE
-        src/win32_d2d1/main_windows_impl.hpp
         src/win32_d2d1/win32_message_ids.hpp
         src/win32_d2d1/main_windows_messages.cpp
         src/win32_d2d1/main_windows_controls.cpp
@@ -12,10 +21,14 @@ if(WIN32)
         src/win32_d2d1/main_windows_title.cpp
         src/win32_d2d1/main_windows_geometry.cpp
         src/win32_d2d1/main_windows_close.cpp
-        src/win32_d2d1/main_windows_observation.cpp
-        src/win32_d2d1/main_windows_interaction.cpp
-        src/win32_d2d1/main_windows_state.cpp
         src/win32_d2d1/main_windows_thread.cpp)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_main_windows PRIVATE
+        src/x11_cairo/main_windows_thread.cpp
+        src/x11_cairo/main_windows_window.cpp
+        src/x11_cairo/main_windows_events.cpp)
+    target_link_libraries(view_ferry_main_windows PRIVATE
+        PkgConfig::ViewFerryX11 Threads::Threads)
 else()
     target_sources(view_ferry_main_windows PRIVATE src/unsupported.cpp)
 endif()
@@ -127,6 +140,19 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             main_windows.nested_controls main_windows.focus
             main_windows.nested_close
             PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        foreach(probe IN ITEMS lifecycle nested_controls observation_attachment
+                observation_prepare interaction x11_lifecycle x11_native)
+            add_executable(vf_main_windows_${probe}_test test/${probe}.cpp)
+            target_link_libraries(vf_main_windows_${probe}_test PRIVATE
+                ViewFerry::main_windows ViewFerry::button ViewFerry::label
+                PkgConfig::ViewFerryX11 Threads::Threads)
+            add_test(NAME main_windows.${probe} COMMAND vf_main_windows_${probe}_test)
+            set_tests_properties(main_windows.${probe} PROPERTIES TIMEOUT 20)
+        endforeach()
+        target_link_libraries(vf_main_windows_x11_lifecycle_test PRIVATE ViewFerry::text_edit)
+        target_link_libraries(vf_main_windows_x11_native_test PRIVATE
+            ViewFerry::check_box ViewFerry::progress_bar)
     else()
         add_executable(vf_main_windows_unsupported_test test/unsupported.cpp)
         target_link_libraries(vf_main_windows_unsupported_test

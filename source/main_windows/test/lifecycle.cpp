@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include <cstdio>
 #include <cwchar>
@@ -8,6 +10,7 @@
 #include <view_ferry/main_windows.hpp>
 
 namespace {
+#ifdef _WIN32
     BOOL CALLBACK find_window(HWND hwnd, LPARAM parameter) {
         DWORD process_id = 0;
         GetWindowThreadProcessId(hwnd, &process_id);
@@ -21,6 +24,7 @@ namespace {
         return TRUE;
     }
 
+#endif
     struct TitleProbe final : view_ferry::Control {
         view_ferry::MainWindows* parent = nullptr;
         view_ferry::ErrorCode set_result = view_ferry::ErrorCode::INVALID_STATE;
@@ -96,6 +100,7 @@ int main() {
              probe.observed == "UI thread title");
     VF_CHECK(window.detach(probe) == ErrorCode::SUCCESS);
 
+#ifdef _WIN32
     HWND hwnd = nullptr;
     EnumWindows(find_window, reinterpret_cast<LPARAM>(&hwnd));
     VF_CHECK(hwnd != nullptr);
@@ -104,19 +109,28 @@ int main() {
              std::wcscmp(native_title, L"UI thread title") == 0);
     const auto thread_id = GetWindowThreadProcessId(hwnd, nullptr);
     VF_CHECK(thread_id && thread_id != GetCurrentThreadId());
+#endif
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
     VF_CHECK(window.is_visible(visible) == ErrorCode::SUCCESS && visible);
+#ifdef _WIN32
     VF_CHECK(IsWindowVisible(hwnd));
+#endif
     VF_CHECK(window.hide() == ErrorCode::SUCCESS);
     VF_CHECK(window.is_visible(visible) == ErrorCode::SUCCESS && !visible);
+#ifdef _WIN32
     VF_CHECK(IsWindow(hwnd) && !IsWindowVisible(hwnd));
+#endif
     VF_CHECK(window.state() == MainWindowsState::READY);
     VF_CHECK(window.show() == ErrorCode::SUCCESS);
     VF_CHECK(window.is_visible(visible) == ErrorCode::SUCCESS && visible);
+#ifdef _WIN32
     VF_CHECK(IsWindowVisible(hwnd));
+#endif
 
     VF_CHECK(window.close() == ErrorCode::SUCCESS);
+#ifdef _WIN32
     VF_CHECK(!IsWindow(hwnd));
+#endif
     VF_CHECK(window.state() == MainWindowsState::CLOSING);
     VF_CHECK(window.show() == ErrorCode::WINDOW_CLOSING);
     VF_CHECK(window.hide() == ErrorCode::WINDOW_CLOSING);

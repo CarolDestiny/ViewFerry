@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <X11/keysym.h>
+
+#include <algorithm>
+#include <cstdint>
+
+#include "main_windows_impl.hpp"
+#include "x11_cairo/control_paint.hpp"
+
+namespace view_ferry {
+    namespace {
+        using control_detail::Backend;
+
+        bool descendant(const Backend* node, const Backend& ancestor) noexcept {
+            for (; node; node = node->parent) {
+                if (node == &ancestor) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The same ancestor clip controls drawing and hit testing. Use wide
+        // coordinates until the result has been clipped to the client area.
+        struct Bounds {
+            std::int64_t x = 0;
+            std::int64_t y = 0;
+            std::int64_t left = 0;
+            std::int64_t top = 0;
+            std::int64_t right;
+            std::int64_t bottom;
+
+            Bounds(const Backend& control, int width, int height) noexcept
+                : right(width), bottom(height) {
+                for (auto* node = &control; node; node = node->parent) {
+                    if (!node->visible || !node->ready || node->destroying) {
+                        right = 0;
+                        return;
+                    }
+                    x += node->position.x;
+                    y += node->position.y;
+                }
+                auto px = x;
+                auto py = y;
+                for (auto* node = &control; node; node = node->parent) {
+                    left = std::max(left, px);
+                    top = std::max(top, py);
+                    right = std::min(right, px + node->size.width);
+                    bottom = std::min(bottom, py + node->size.height);
+                    px -= node->position.x;
+                    py -= node->position.y;
+                }
+            }
+
+            bool contains(int px, int py) const noexcept {
+                return px >= left && px < right && py >= top && py < bottom;
+            }
+
+            ControlPosition relative(int px, int py) const noexcept {
+                if (!contains(px, py)) {
+                    return {-1, -1};
+                }
+                return {static_cast<int>(px - x), static_cast<int>(py - y)};
+            }
+        };
+    }  // namespace
+
+    void MainWindows::Impl::paint() noexcept {
+        dirty = false;
+        Activity guard(*this);
+        // Protected composition hooks cannot mutate this traversal either.
+        LayoutScope scope(*this);
+        auto* canvas = cairo_create(surface);
+        // Compose one complete frame on an XCB-compatible group. Expose and
+        // resize never leave pixels from the previous control geometry.
+        cairo_push_group_with_content(canvas, CAIRO_CONTENT_COLOR);
+        control_detail::x11_detail::set_color(canvas, theme.background);
+        cairo_paint(canvas);
+        for (const auto& binding : observation_bindings) {
+            auto& control = *binding.control;
+            const Bounds bounds(control, width, height);
+            if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) {
+                continue;
+            }
+            cairo_save(canvas);
+            cairo_rectangle(canvas, bounds.left, bounds.top,
+                            bounds.right - bounds.left,
+                            bounds.bottom - bounds.top);
+            cairo_clip(canvas);
+            cairo_translate(canvas, bounds.x, bounds.y);
+            control.paint(canvas);
+            cairo_restore(canvas);
+        }
+        cairo_pop_group_to_source(canvas);
+        cairo_paint(canvas);
+        cairo_destroy(canvas);
+        cairo_surface_flush(surface);
+    }
+
+    bool MainWindows::Impl::focused(const Backend& target) const noexcept {
+        return focus_target == &target;
+    }
+
+    ErrorCode MainWindows::Impl::focus(Backend* target) noexcept {
+        if (target &&
+            (!visible || !target->accepts_input() || target->owner != this)) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (focus_target != target) {
+            auto* previous = focus_target;
+            focus_target = target;
+            if (previous) {
+                previous->focus_changed(false);
+            }
+            if (target && focus_target == target) {
+                target->focus_changed(true);
+            }
+        }
+        return focus_target == target ? ErrorCode::SUCCESS
+                                      : ErrorCode::INVALID_STATE;
+    }
+
+    void MainWindows::Impl::move_tab_focus(bool reverse) noexcept {
+        const auto count = observation_bindings.size();
+        std::size_t index = reverse ? 0 : count;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (observation_bindings[i].control == focus_target) {
+                index = i;
+                break;
+            }
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            index = reverse ? (index ? index - 1 : count - 1)
+                            : (index >= count - 1 ? 0 : index + 1);
+            auto* target = observation_bindings[index].control;
+            if (target->accepts_input() && target->tab_stop()) {
+                focus(target);
+                return;
+            }
+        }
+    }
+
+    void MainWindows::Impl::cancel_subtree_input(Backend& root) noexcept {
+        if (descendant(hovered, root)) {
+            auto* previous = hovered;
+            hovered = nullptr;
+            previous->track_pointer({-1, -1});
+        }
+        if (descendant(pressed, root)) {
+            auto* previous = pressed;
+            pressed = nullptr;
+            if (previous != focus_target) {
+                previous->cancel_interaction();
+            }
+        }
+        if (descendant(focus_target, root)) {
+            focus(nullptr);
+        }
+    }
+
+    void MainWindows::Impl::reset_input() noexcept {
+        if (hovered) {
+            cancel_subtree_input(*hovered);
+        }
+        if (pressed) {
+            cancel_subtree_input(*pressed);
+        }
+        focus(nullptr);
+    }
+
+    void MainWindows::Impl::pointer(int x, int y, int type) noexcept {
+        auto* target = pressed;
+        if (!target) {
+            for (auto it = observation_bindings.rbegin();
+                 it != observation_bindings.rend(); ++it) {
+                if (Bounds(*it->control, width, height).contains(x, y)) {
+                    if (it->control->accepts_input()) {
+                        target = it->control;
+                    }
+                    break;
+                }
+            }
+        }
+        if (hovered != target && hovered) {
+            auto* previous = hovered;
+            hovered = nullptr;
+            previous->track_pointer({-1, -1});
+        }
+        if (!target || !target->accepts_input()) {
+            return;
+        }
+        hovered = target;
+        const auto point = Bounds(*target, width, height).relative(x, y);
+        if (type == XCB_BUTTON_PRESS && !pressed) {
+            pressed = target;
+            target->mouse_down(point);
+        } else if (type == XCB_BUTTON_RELEASE && pressed) {
+            pressed = nullptr;
+            target->mouse_up(point);
+            if (point.x < 0) {
+                hovered = nullptr;
+            }
+        } else {
+            target->mouse_move(point);
+        }
+    }
+
+    void MainWindows::Impl::keyboard(const xcb_key_press_event_t& event,
+                                     bool down) noexcept {
+        const auto symbol = xcb_key_symbols_get_keysym(keys, event.detail, 0);
+        const bool shift = (event.state & XCB_MOD_MASK_SHIFT) != 0;
+        if (symbol == XK_Tab || symbol == XK_ISO_Left_Tab) {
+            if (down) {
+                move_tab_focus(shift);
+            }
+            return;
+        }
+        if (!focus_target || !focus_target->accepts_input()) {
+            return;
+        }
+        const unsigned int key =
+            symbol == XK_Return || symbol == XK_KP_Enter ? 13u : symbol;
+        const KeyEvent input = {key, false, shift,
+                                (event.state & XCB_MOD_MASK_CONTROL) != 0};
+        if (down) {
+            focus_target->key_down(input);
+        } else {
+            focus_target->key_up(input);
+        }
+    }
+
+    void MainWindows::Impl::handle_event(
+        const xcb_generic_event_t& event) noexcept {
+        const int type = event.response_type & 0x7f;
+        if (type == XCB_CLIENT_MESSAGE) {
+            const auto& message =
+                reinterpret_cast<const xcb_client_message_event_t&>(event);
+            if (message.window == window && message.format == 32 &&
+                message.type == protocols &&
+                message.data.data32[0] == delete_window) {
+                handle_close_window();
+            }
+            return;
+        }
+        if (type == XCB_DESTROY_NOTIFY) {
+            const auto& notice =
+                reinterpret_cast<const xcb_destroy_notify_event_t&>(event);
+            if (notice.window == window) {
+                window = XCB_NONE;
+                on_window_destroyed();
+            }
+            return;
+        }
+        Activity guard(*this);
+        if (type == XCB_CONFIGURE_NOTIFY) {
+            const auto& notice =
+                reinterpret_cast<const xcb_configure_notify_event_t&>(event);
+            if (notice.window == window && notice.width && notice.height) {
+                resize(notice.width, notice.height);
+            }
+        } else if (type == XCB_EXPOSE) {
+            repaint();
+        } else if (type == XCB_FOCUS_OUT) {
+            reset_input();
+        } else if (type == XCB_MAPPING_NOTIFY) {
+            auto mapping =
+                reinterpret_cast<const xcb_mapping_notify_event_t&>(event);
+            xcb_refresh_keyboard_mapping(keys, &mapping);
+        } else if (visible) {
+            if (type == XCB_BUTTON_PRESS || type == XCB_BUTTON_RELEASE) {
+                const auto& button =
+                    reinterpret_cast<const xcb_button_press_event_t&>(event);
+                if (button.detail == XCB_BUTTON_INDEX_1) {
+                    pointer(button.event_x, button.event_y, type);
+                }
+            } else if (type == XCB_MOTION_NOTIFY) {
+                const auto& motion =
+                    reinterpret_cast<const xcb_motion_notify_event_t&>(event);
+                pointer(motion.event_x, motion.event_y, type);
+            } else if (type == XCB_LEAVE_NOTIFY) {
+                pointer(-1, -1, type);
+            } else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
+                keyboard(reinterpret_cast<const xcb_key_press_event_t&>(event),
+                         type == XCB_KEY_PRESS);
+            }
+        }
+    }
+}  // namespace view_ferry

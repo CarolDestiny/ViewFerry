@@ -12,9 +12,9 @@ namespace view_ferry {
                 result.clear();
                 return ErrorCode::SUCCESS;
             }
-            const auto size = MultiByteToWideChar(
-                CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
-                static_cast<int>(value.size()), nullptr, 0);
+            const auto size =
+                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                    static_cast<int>(value.size()), nullptr, 0);
             if (size <= 0) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
@@ -23,9 +23,9 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            if (MultiByteToWideChar(
-                    CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
-                    static_cast<int>(value.size()), &result[0], size) != size) {
+            if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
+                                    static_cast<int>(value.size()), &result[0],
+                                    size) != size) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             return ErrorCode::SUCCESS;
@@ -48,39 +48,14 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-            if (WideCharToMultiByte(
-                    CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
-                    static_cast<int>(value.size()), &result[0], size, nullptr,
-                    nullptr) != size) {
+            if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
+                                    static_cast<int>(value.size()), &result[0],
+                                    size, nullptr, nullptr) != size) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
             return ErrorCode::SUCCESS;
         }
     }  // namespace
-
-    ErrorCode MainWindows::set_title(const std::string& title) noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        std::string value;
-        try {
-            value = title;
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        Impl::Command command(Impl::CommandType::SET_TITLE);
-        command.input_text = &value;
-        return impl_->post_and_wait(command);
-    }
-
-    ErrorCode MainWindows::title(std::string& result) const noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        Impl::Command command(Impl::CommandType::QUERY_TITLE);
-        command.output_text = &result;
-        return impl_->post_and_wait(command);
-    }
 
     ErrorCode MainWindows::Impl::handle_title(Command& command) noexcept {
         if (command.type == CommandType::SET_TITLE && !command.input_text) {
@@ -115,8 +90,8 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        const auto actual_length = GetWindowTextW(
-            window, &wide[0], static_cast<int>(wide.size()));
+        const auto actual_length =
+            GetWindowTextW(window, &wide[0], static_cast<int>(wide.size()));
         if (actual_length == 0 && length > 0) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
@@ -134,4 +109,3 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry
-

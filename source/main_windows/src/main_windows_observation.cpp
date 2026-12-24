@@ -16,7 +16,8 @@ namespace view_ferry {
     }
 
     ErrorCode MainWindows::observation_subscribe(
-        ObservationSnapshot& result, ObservationRevision& cursor) const noexcept {
+        ObservationSnapshot& result,
+        ObservationRevision& cursor) const noexcept {
         if (!impl_) {
             return ErrorCode::NOT_CONSTRUCTED;
         }

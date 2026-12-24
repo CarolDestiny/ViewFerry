@@ -39,7 +39,7 @@ int main() {
         return 1;
     }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VF_CONSUMER_HAS_X11)
     bool visible = true;
     if (window.construct() != OK || window.is_visible(visible) != OK ||
         visible || window.attach(button) != OK) {
@@ -64,7 +64,7 @@ int main() {
         std::fputs("Could not round-trip a query\n", stderr);
         return 1;
     }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VF_CONSUMER_HAS_X11)
     view_ferry::InteractionAccess viewer;
     viewer.client = 1;
     viewer.connection = view_ferry::ObservationSessionConnectionState::OPEN;

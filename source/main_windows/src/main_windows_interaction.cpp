@@ -58,17 +58,15 @@ namespace view_ferry {
                 continue;
             }
             auto* target = binding.control;
-            if (!target || !target->invoke_click || !IsWindowEnabled(window)) {
+            if (!target || !target->invoke_click) {
                 return nullptr;
             }
             // The host may publish without presenting the top-level window.
             // Respect the effective state of every child on the path.
             for (auto* node = target; node; node = node->parent) {
                 if (node->owner != this || !node->ready || node->destroying ||
-                    !node->visible || !node->enabled || !node->window ||
-                    !IsWindowEnabled(node->window) ||
-                    !(GetWindowLongPtrW(node->window, GWL_STYLE) &
-                      WS_VISIBLE)) {
+                    !node->visible || !node->enabled ||
+                    !native_enabled(*node)) {
                     return nullptr;
                 }
             }
@@ -80,8 +78,7 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::handle_interaction(
         const InteractionAccess& access, const InteractionRequest& request,
         InteractionResult& result) noexcept {
-        if (state != MainWindowsState::READY || !window ||
-            !dispatch_window.load(std::memory_order_acquire)) {
+        if (state != MainWindowsState::READY || !window || !dispatch_ready()) {
             return ErrorCode::WINDOW_CLOSING;
         }
         result.sequence = request.sequence;

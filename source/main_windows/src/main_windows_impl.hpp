@@ -11,7 +11,46 @@
 #include <view_ferry/main_windows.hpp>
 
 #include "control_backend.hpp"
-#include "win32_message_ids.hpp"
+#ifdef _WIN32
+#include "win32_d2d1/win32_message_ids.hpp"
+#else
+#include <cairo-xcb.h>
+#include <xcb/xcb_keysyms.h>
+
+#include <thread>
+#endif
+
+namespace view_ferry {
+    namespace main_windows_detail {
+        enum class CommandType {
+            SET_THEME,
+            QUERY_THEME,
+            NEED_CREATE_WINDOW,
+            NEED_DESTROY_RUNTIME,
+            NEED_CLOSE_WINDOW,
+            SET_VISIBILITY,
+            QUERY_VISIBILITY,
+            SET_TITLE,
+            QUERY_TITLE,
+            SET_POSITION,
+            QUERY_POSITION,
+            SET_SIZE,
+            QUERY_SIZE,
+            QUERY_STATE,
+            QUERY_OBSERVATION_SNAPSHOT,
+            QUERY_OBSERVATION_SUBSCRIBE,
+            QUERY_OBSERVATION_CHANGES,
+            QUERY_OBSERVATION_PREPARE,
+            INTERACT,
+            ATTACH_CONTROL,
+            DETACH_CONTROL,
+            SET_CONTROL_LAYOUT,
+            CLEAR_CONTROL_LAYOUT,
+            RELAYOUT,
+            CONTROL_REQUEST,
+        };
+    }  // namespace main_windows_detail
+}  // namespace view_ferry
 
 struct view_ferry::MainWindows::Impl : control_detail::Host {
     using CommandType = main_windows_detail::CommandType;
@@ -51,14 +90,47 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         std::mutex mutex;
         bool complete = false;
         bool internal_tree_operation = false;
+#ifdef VIEW_FERRY_X11
+        Command* next = nullptr;
+#endif
     };
 
     ~Impl() noexcept;
     ErrorCode start_thread() noexcept;
+    bool local_thread() const noexcept;
+    bool native_enabled(const control_detail::Backend& target) const noexcept;
+    bool dispatch_ready() const noexcept;
+    struct ObservationBinding;
+    ErrorCode parent_bounds(const ObservationBinding& binding,
+                            LayoutRect& bounds) const noexcept;
+    ErrorCode bind_control(Command& command) noexcept;
+    void invalidate_window() noexcept;
+#ifdef _WIN32
+    void dispatch(MSG& message) noexcept;
+    void move_tab_focus(HWND focus, bool reverse) noexcept;
+    void reset_render_targets() noexcept;
     static DWORD WINAPI thread_main(void* parameter) noexcept;
     static LRESULT CALLBACK window_proc(HWND window, UINT message,
                                         WPARAM w_param,
                                         LPARAM l_param) noexcept;
+#else
+    using Backend = control_detail::Backend;
+    void thread_main() noexcept;
+    void run_loop() noexcept;
+    void handle_event(const xcb_generic_event_t& event) noexcept;
+    void release_native() noexcept;
+    ErrorCode write_title(const std::string& title) noexcept;
+    void resize(int width, int height) noexcept;
+    void repaint() noexcept override;
+    void paint() noexcept;
+    void reset_input() noexcept;
+    void cancel_subtree_input(Backend& target) noexcept override;
+    ErrorCode focus(Backend* target) noexcept override;
+    bool focused(const Backend& target) const noexcept override;
+    void move_tab_focus(bool reverse) noexcept;
+    void pointer(int x, int y, int type) noexcept;
+    void keyboard(const xcb_key_press_event_t& event, bool down) noexcept;
+#endif
     ErrorCode post_and_wait(
         Command& command,
         std::unique_lock<std::mutex>* route = nullptr) noexcept;
@@ -83,8 +155,6 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode attach_control(Command& command) noexcept;
     ErrorCode detach_control(Command& command) noexcept;
     bool stopping = false;
-    void dispatch(MSG& message) noexcept;
-    void move_tab_focus(HWND focus, bool reverse) noexcept;
     void dispatch_command(Command& command) noexcept;
     ErrorCode handle_command(Command& command) noexcept;
 
@@ -127,7 +197,6 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
                            const LayoutConstraints& constraints) noexcept;
     ErrorCode reflow_children(control_detail::Backend* parent) noexcept;
     ErrorCode reflow_all() noexcept;
-    void reset_render_targets() noexcept;
     ErrorCode layout_error = ErrorCode::SUCCESS;
     bool reflowing_all = false;
     bool layout_pending = false;
@@ -137,17 +206,44 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     std::condition_variable startup_condition;
     std::condition_variable closed_condition;
     std::mutex mutex;
+    bool window_closed = false;
+    bool thread_exited = false;
+#ifdef _WIN32
     HANDLE thread = nullptr;
     DWORD thread_id = 0;
     bool loop_ready = false;
-    bool window_closed = false;
-    bool thread_exited = false;
 
     // Only the UI thread reads or changes the native window and its state.
     HWND window = nullptr;
     // Worker threads use this snapshot only as a PostMessage target. The
     // actual window state remains owned by the UI thread.
     std::atomic<HWND> dispatch_window{nullptr};
+#else
+    // The queue links caller-owned commands until dispatch acknowledges them.
+    std::thread thread;
+    int wake = -1;
+    Command* head = nullptr;
+    Command* tail = nullptr;
+    ErrorCode startup = ErrorCode::THREAD_START_FAILED;
+    bool started = false;
+
+    // XCB, Cairo and input state are confined to this window's thread.
+    xcb_connection_t* connection = nullptr;
+    xcb_window_t window = XCB_NONE;
+    xcb_key_symbols_t* keys = nullptr;
+    xcb_atom_t protocols = XCB_NONE;
+    xcb_atom_t delete_window = XCB_NONE;
+    xcb_atom_t net_name = XCB_NONE;
+    xcb_atom_t utf8 = XCB_NONE;
+    cairo_surface_t* surface = nullptr;
+    int width = 640;
+    int height = 480;
+    bool visible = false;
+    bool dirty = false;
+    Backend* focus_target = nullptr;
+    Backend* hovered = nullptr;
+    Backend* pressed = nullptr;
+#endif
     MainWindowsState state = MainWindowsState::CONSTRUCTING;
     // One high-water mark and fixed-size receipt per acting principal.
     struct ClickReceipt {

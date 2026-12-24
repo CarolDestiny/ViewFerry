@@ -12,7 +12,7 @@
         }                                                                 \
     } while (false)
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
 using view_ferry::ObservationControl;
 using view_ferry::ObservationIdentity;
 using view_ferry::ObservationProperty;
@@ -65,7 +65,7 @@ int main() {
     const std::vector<std::string> expected = {"label", "progress_bar",
                                                "button", "check_box"};
     VF_CHECK(capabilities == expected);
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     VF_CHECK(viewer.construct() == ErrorCode::WINDOW_CREATION_FAILED);
     return 0;
 #else

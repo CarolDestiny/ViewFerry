@@ -3,28 +3,6 @@
 #include "main_windows_impl.hpp"
 
 namespace view_ferry {
-    ErrorCode MainWindows::close() noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        Impl::Command command(Impl::CommandType::NEED_CLOSE_WINDOW);
-        return impl_->post_and_wait(command);
-    }
-
-    ErrorCode MainWindows::wait_closed() const noexcept {
-        if (!impl_) {
-            return ErrorCode::NOT_CONSTRUCTED;
-        }
-        if (GetCurrentThreadId() == impl_->thread_id) {
-            return ErrorCode::SELF_JOIN;
-        }
-        std::unique_lock<std::mutex> lock(impl_->mutex);
-        impl_->closed_condition.wait(lock, [this] {
-            return impl_->window_closed || impl_->thread_exited;
-        });
-        return ErrorCode::SUCCESS;
-    }
-
     ErrorCode MainWindows::Impl::handle_close_window() noexcept {
         if (state == MainWindowsState::CLOSING ||
             state == MainWindowsState::STOPPED) {
