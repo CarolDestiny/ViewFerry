@@ -70,7 +70,17 @@ target_link_libraries(view_ferry_read_only_demo PRIVATE
     ViewFerry::button ViewFerry::check_box ViewFerry::progress_bar user32)
 add_dependencies(view_ferry_read_only_demo view_ferry_read_only_viewer)
 
+add_executable(view_ferry_interaction_demo
+    interaction/host.cpp interaction/client.cpp interaction/observer.cpp
+    interaction/process_win32.cpp)
+target_link_libraries(view_ferry_interaction_demo PRIVATE
+    ViewFerry::main_windows ViewFerry::observation ViewFerry::observation_view
+    ViewFerry::label ViewFerry::button user32)
+
 if(BUILD_TESTING)
+    add_test(NAME examples.interaction
+        COMMAND view_ferry_interaction_demo --smoke)
+    set_tests_properties(examples.interaction PROPERTIES TIMEOUT 30)
     add_test(NAME examples.read_only COMMAND view_ferry_read_only_demo --smoke)
     set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
     add_test(NAME examples.settings_download
@@ -89,12 +99,13 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
         view_ferry_download_demo view_ferry_settings_download_demo
         view_ferry_control_gallery_demo
         view_ferry_read_only_demo view_ferry_read_only_viewer
+        view_ferry_interaction_demo
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES CMakeLists.txt main_windows_demo.cpp two_windows_demo.cpp
         button_demo.cpp text_edit_button_demo.cpp download_demo.cpp
         settings_download_demo.cpp control_gallery_demo.cpp responsive.hpp
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
-    install(DIRECTORY download_manager read_only
+    install(DIRECTORY download_manager read_only interaction
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
         FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "*_test.cpp" EXCLUDE)
 endif()

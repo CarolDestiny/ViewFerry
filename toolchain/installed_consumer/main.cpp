@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 #include <view_ferry/button.hpp>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/observation_interaction_wire.hpp>
 
 #ifdef _MSVC_LANG
 #define VF_CONSUMER_STD _MSVC_LANG
@@ -51,6 +54,29 @@ int main() {
         std::fputs("Could not round-trip button text\n", stderr);
         return 1;
     }
+
+    std::vector<std::uint8_t> query;
+    view_ferry::InteractionRequest request;
+    if (view_ferry::interaction_encode_request({}, query) != OK ||
+        view_ferry::interaction_decode_request(query.data(), query.size(),
+                                               request) != OK ||
+        request.kind != view_ferry::InteractionKind::QUERY) {
+        std::fputs("Could not round-trip a query\n", stderr);
+        return 1;
+    }
+#ifdef _WIN32
+    view_ferry::InteractionAccess viewer;
+    viewer.client = 1;
+    viewer.connection = view_ferry::ObservationSessionConnectionState::OPEN;
+    viewer.policy.sharing_enabled = true;
+    view_ferry::InteractionResult result;
+    if (window.interact(viewer, request, result) != OK ||
+        result.status != view_ferry::InteractionStatus::SNAPSHOT ||
+        !result.find_unique("button", text) || !result.click_targets.empty()) {
+        std::fputs("Could not inspect the button as a viewer\n", stderr);
+        return 1;
+    }
+#endif
 
     if (window.destruct() != OK || window.state() != MainWindowsState::EMPTY) {
         std::fputs("Could not clean up the window\n", stderr);

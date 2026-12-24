@@ -44,6 +44,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$sdk/bin/view_ferry_read_only_demo.exe" --smoke
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$sdk/bin/view_ferry_interaction_demo.exe" --smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$sdk/bin/view_ferry_settings_download_demo.exe" --smoke
 
       - name: Build independent consumers and every installed header
