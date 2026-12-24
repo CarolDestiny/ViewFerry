@@ -49,16 +49,15 @@ integration, acceptance, and the final branch update.
 - [x] VF-20 Menu implementation
 - [x] VF-21 Dialog implementation
 
-## Runtime rendering rounds
+## Runtime and controls
 
-- [x] R1 Win32 frame pacing, resize invalidation, and interactive presentation
-- [x] R2 dirty-region clipping, target resize avoidance, resource caching, and
-      DPI/device-resource recovery
+- [x] R1 Win32 frame pacing, resize invalidation and interactive presentation
+- [x] R2 dirty-region clipping, target resize avoidance, resource caching and DPI
+- [x] R3 control semantics, model snapshots, binding, target recovery and presentation comparison
+- [ ] R4 layout and themes, starting with measured content and size limits
 
-R2 is accepted for the current Win32 + Direct2D scope. The acceptance record
-is in [the R2 rendering audit](../measurements/r2_rendering.md). The next
-performance round may add ETW or PresentMon traces and evaluate a shared
-compositor after more than one native backend exists.
+See the [R2 audit](../measurements/r2_rendering.md), [R3 comparison](../measurements/r3_presentation.md)
+and [acceptance record](../work_state.md). The next stage keeps per-control HWNDs.
 
 ### VF-01 · Model contract and implementation
 
@@ -169,8 +168,8 @@ modules remain independent from Win32 in their public headers.
 **Owner** · Form controls track
 **Dependencies** · VF-08 input and lifecycle seams
 
-Deliver a RadioButton with explicit checked state and text. Group exclusivity
-remains an application or composite-control policy until a group owner exists.
+Deliver a RadioButton with explicit checked state and text. R3 groups sibling
+buttons by a nonempty group name. An empty name keeps them independent.
 Deliver a Slider with integer range, step, value clamping, horizontal or
 vertical orientation, keyboard stepping, and pointer mapping. Both controls
 publish state and have detached, lifecycle, rendering, and public-header tests.
@@ -191,7 +190,7 @@ loaded. Model-backed item synchronization remains a follow-up.
 **Dependencies** · VF-07 revision seam
 
 Deliver a backend-independent `ValueBinding` and `ValueBindingTarget`. Binding
-reads an initial snapshot, subscribes, applies newer revisions serially,
+subscribes before reading the initial snapshot, applies newer revisions serially,
 supports cancellation that waits for in-flight callbacks, and prevents stale
 generations from updating a target. Target failures remain queryable through
 `last_error()`.
@@ -324,6 +323,4 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-After this gate, implement `TabView` and `Toolbar`, then menus, dialogs, and
-model-backed list controls. The current Panel and ScrollView contracts keep
-ownership borrowed until a separate transfer decision is recorded.
+R4 uses the public settings page and gallery as layout fixtures. Panel and ScrollView continue to borrow their children.

@@ -22,16 +22,20 @@ The example demonstrates the intended application boundary. Application work
 can run on a worker thread, while control updates are submitted through the
 thread-safe public control methods.
 
+## Settings and download
+
+The [settings page](settings_download_demo.md) connects an editable mirror field,
+status and progress bindings, and a list of completed simulated transfers.
+
 ## Control gallery
 
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
-visual showcase for the current public controls. Its sections use a compact
-vertical layout so the entire gallery remains usable in a narrow window. The
-interactive section includes text editing, a popup ComboBox selection,
-checkboxes, radio buttons, a toggle switch, and continuous Slider dragging.
-The task section shows a background worker updating a `ProgressBar` and
-`StatusBar`. The composition and catalog sections show panels, scrolling, tabs,
-a toolbar, image rendering, menus, and a model-backed ListView.
+showcase for the public controls. Type into the ComboBox or press F4 to
+choose a mirror. Select Percent or Fraction, drag the slider and click
+**Read slider value**. Run a simulated background task, switch tabs, or use
+the toolbar to change both the tab and scroll position. Add, rename and remove
+items with the menu next to the list. Each action updates the model revision.
+The default client is 724 by 632. Responsive reflow is tracked in R4.
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

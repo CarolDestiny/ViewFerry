@@ -33,7 +33,7 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
         examples/settings_download_demo.cpp)
     target_link_libraries(view_ferry_settings_download_demo PRIVATE
         ViewFerry::binding ViewFerry::button ViewFerry::check_box
-        ViewFerry::combo_box ViewFerry::label ViewFerry::main_windows
+        ViewFerry::combo_box ViewFerry::label ViewFerry::list_view ViewFerry::main_windows
         ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
         ViewFerry::slider ViewFerry::text_edit)
 
@@ -50,5 +50,7 @@ if(PROJECT_IS_TOP_LEVEL AND WIN32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_test(NAME examples.settings_download
+        COMMAND view_ferry_settings_download_demo --smoke)
     add_subdirectory(toolchain)
 endif()

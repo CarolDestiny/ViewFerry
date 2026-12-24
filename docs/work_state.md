@@ -8,19 +8,41 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — R2 dirty-region rendering and Direct2D resource lifetime
+- **Work unit** — R3 control semantics, model binding and presentation baseline
 - **Branch** — `feature/continuous-development`
-- **Base commit** — `b278550 Smooth gallery progress animation`
-- **Status** — R1 frame pacing is complete. R2 now clips native and fallback
-  presentation to dirty rectangles, avoids same-size target resize calls, caches
-  target brushes, text formats, and image bitmaps, and rebuilds those resources
-  after target generation or DPI changes. Debug and Release both pass 79/79
-  tests, including the native dirty-region and DPI probe.
-- **Stage R2** — Complete for the current rendering scope. Hardware ETW or
-  PresentMon traces and a shared compositor remain later performance work.
+- **Base commit** — `9ee02b1 Optimize dirty-region Direct2D rendering`
+- **Status** — Accepted on Windows. Debug and Release each pass 82/82.
 - **Owner** — ViewFerry maintainers
 
-## Completed in this unit
+## R3 acceptance
+
+- `source/control`, `source/main_windows` and `toolchain` cover target recovery,
+  retained dirty pixels, reentrant DPI changes and a [presentation benchmark](measurements/r3_presentation.md).
+  Keep independent HWNDs. The batching experiment showed no consistent
+  improvement through desktop flush. DXGI ETW was denied. Physical device
+  removal, cross-monitor moves and actual scanout latency remain unverified.
+- `source/model`, `source/binding` and `source/list_view` now pair snapshot data
+  with revisions, drain observers on cancellation, coalesce reentrant delivery
+  and keep selection by stable key. History remains unbounded in memory.
+- Editable ComboBox, grouped RadioButton, Menu and TabView gained keyboard
+  and pointer coverage. Traversal skips passive, disabled and hidden controls.
+  Dialog waits for close callbacks and rejects self-waits. Native dialog
+  content, owner input blocking and submenu presentation remain application
+  responsibilities. IME composition was simulated. Live IME and clipboard
+  integration were not manually tested.
+- `examples/settings_download_demo.cpp` uses only public APIs. Two interactive
+  runs retained distinct mirror settings. The gallery showed live list edits,
+  a radio-controlled slider readout and clickable tab titles.
+- Ran `cmake --preset debug`, `cmake --build --preset debug`, `ctest --preset debug`
+  and their Release equivalents. Focused tests preceded the full suites.
+  The recovery test passed 10 consecutive runs and the lifecycle test passed
+  five. All 33 public headers passed standalone GCC syntax checks under
+  `-std=c++11` and `-std=c++17` with `-pedantic-errors`. The C++11/17 consumer
+  tests linked against the default toolchain build. A separate attempt to
+  force the entire implementation to C++11 encountered the existing
+  `LayoutValue` aggregate initialization limitation. Linux was not run.
+
+## Earlier work
 
 - Completed R2 rendering verification. Native controls initialize a target
   background once, clear only the dirty rectangle afterward, and draw under a
@@ -843,15 +865,9 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Expand the application gallery with a list-driven settings page and remote
-action examples. Keep nested focus, borrowed ownership, and shutdown rules
-explicit as applications compose Panel, ScrollView, TabView, Toolbar,
-StatusBar, Menu, and Dialog.
-
-The model history is currently an in-memory unbounded vector. Subscription reset
-prevents new callbacks from starting, while an already running callback requires
-its observer to remain alive until it returns. Revisit history retention and a
-stronger callback lifetime contract before remote synchronization uses models.
+R4 layout and themes. Start with minimum and maximum extents, margins and
+content measurement. Exercise narrow-window reflow on the settings page and
+gallery before replacing their fixed geometry. Keep default painting native.
 
 ## Work unit protocol
 

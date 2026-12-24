@@ -24,6 +24,7 @@ The [source tree](source/) groups code by feature. Its [module index](source/REA
 ```cpp
 #include <view_ferry/button.hpp>
 #include <view_ferry/binding.hpp>
+#include <view_ferry/control_binding.hpp>
 #include <view_ferry/control.hpp>
 #include <view_ferry/drawing.hpp>
 #include <view_ferry/error.hpp>

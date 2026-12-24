@@ -1,126 +1,162 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <windows.h>
-
 #include <atomic>
+#include <chrono>
+#include <cstring>
 #include <thread>
 #include <vector>
-
-#include <view_ferry/binding.hpp>
 #include <view_ferry/button.hpp>
 #include <view_ferry/check_box.hpp>
 #include <view_ferry/combo_box.hpp>
+#include <view_ferry/control_binding.hpp>
+#include <view_ferry/item_model.hpp>
 #include <view_ferry/label.hpp>
+#include <view_ferry/list_view.hpp>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/model.hpp>
-#include <view_ferry/value_model.hpp>
 #include <view_ferry/panel.hpp>
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/slider.hpp>
 #include <view_ferry/text_edit.hpp>
+#include <view_ferry/value_model.hpp>
 
 namespace {
     using namespace view_ferry;
 
-    class LabelValueTarget final : public ValueBindingTarget {
+    constexpr auto OK = ErrorCode::SUCCESS;
+
+    class StartButton final : public Button {
     public:
-        explicit LabelValueTarget(Label& label) noexcept : label_(label) {}
+        StartButton(TextEdit& destination, ComboBox& mirror, Slider& priority,
+                    CheckBox& retry, MutableValueModel& progress,
+                    MutableValueModel& status,
+                    MutableItemModel& history) noexcept
+            : destination_(destination),
+              mirror_(mirror),
+              priority_(priority),
+              retry_(retry),
+              progress_(progress),
+              status_(status),
+              history_(history) {}
 
-        ErrorCode apply_value(const ModelValue& value,
-                              ModelRevision) noexcept override {
-            if (value.kind != ModelValueKind::TEXT) {
-                return ErrorCode::INVALID_ARGUMENT;
+        ~StartButton() noexcept override { stop(); }
+
+        // Called by the UI or by the application during the hidden smoke test.
+        bool start() noexcept {
+            if (running_.exchange(true)) {
+                return false;
             }
-            return label_.set_text(value.text_value);
-        }
-
-    private:
-        Label& label_;
-    };
-
-    class DownloadJob final {
-    public:
-        DownloadJob(ProgressBar& progress, MutableValueModel& status) noexcept
-            : progress_(progress), status_(status) {}
-
-        ~DownloadJob() noexcept { join(); }
-
-        DownloadJob(const DownloadJob&) = delete;
-        DownloadJob& operator=(const DownloadJob&) = delete;
-
-        void start() noexcept {
-            bool expected = false;
-            if (!started_.compare_exchange_strong(expected, true)) {
-                return;
+            wait();
+            std::string path, mirror;
+            int priority = 0;
+            bool retry = false;
+            if (destination_.text(path) != OK || path.empty() ||
+                mirror_.text(mirror) != OK || mirror.empty() ||
+                priority_.value(priority) != OK ||
+                retry_.is_checked(retry) != OK) {
+                write_status("Enter a destination and a mirror");
+                running_ = false;
+                return false;
             }
-            write_status("Downloading simulated file...");
+            disable();
             try {
-                worker_ = std::thread(&DownloadJob::run, this);
+                // Capture settings once. The user can edit the next job while
+                // this one runs. No files or network connections are opened.
+                const auto description = mirror + " / " + path + " / P" +
+                                         std::to_string(priority) +
+                                         (retry ? " / retry" : "");
+                worker_ = std::thread(&StartButton::run, this, description);
+                return true;
             } catch (...) {
-                started_.store(false);
                 write_status("Unable to start download");
+                enable();
+                running_ = false;
+                return false;
             }
         }
 
-        void join() noexcept {
-            cancelled_.store(true);
+        void wait() noexcept {
             if (worker_.joinable()) {
                 worker_.join();
             }
         }
 
+        void stop() noexcept {
+            cancelled_ = true;
+            wait();
+        }
+
     private:
+        void on_click(const ButtonClickEvent&) noexcept override {
+            (void)start();
+        }
+
         void write_status(const char* text) noexcept {
             ModelValue value;
             value.kind = ModelValueKind::TEXT;
-            value.text_value = text;
+            try {
+                value.text_value = text;
+            } catch (...) {
+                return;
+            }
             ModelChange change;
             (void)status_.write(value, change);
         }
 
-        void run() noexcept {
-            // Keep the simulated transfer close to a display frame interval.
-            // The old 80 ms cadence made the progress animation visibly
-            // stutter even when the UI thread was healthy.
-            for (unsigned int value = 0; value <= 100u; ++value) {
-                if (cancelled_.load()) {
-                    return;
+        void run(const std::string& description) noexcept {
+            write_status("Downloading simulated file...");
+            ModelValue amount;
+            amount.kind = ModelValueKind::INTEGER;
+            ModelChange change;
+            bool success = true;
+            for (int value = 0; value <= 100 && !cancelled_.load(); ++value) {
+                amount.integer_value = value;
+                if (progress_.write(amount, change) != OK) {
+                    success = false;
+                    break;
                 }
-                progress_.set_value(value);
-                Sleep(16);
+                if (value != 100) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(16));
+                }
             }
             if (!cancelled_.load()) {
-                write_status("Download complete");
+                if (success) {
+                    try {
+                        ModelItem item;
+                        item.key = std::to_string(history_.revision() + 1);
+                        item.text = description;
+                        success = history_.insert(0, item, change) == OK;
+                    } catch (...) {
+                        success = false;
+                    }
+                }
+                write_status(success ? "Download complete"
+                                     : "Unable to save progress");
+                enable();
             }
+            // Once false, the UI can join without waiting for any UI request.
+            running_ = false;
         }
 
-        ProgressBar& progress_;
+        TextEdit& destination_;
+        ComboBox& mirror_;
+        Slider& priority_;
+        CheckBox& retry_;
+        MutableValueModel& progress_;
         MutableValueModel& status_;
-        std::atomic<bool> started_{false};
+        MutableItemModel& history_;
+        std::atomic<bool> running_{false};
         std::atomic<bool> cancelled_{false};
         std::thread worker_;
     };
-
-    class StartButton final : public Button {
-    public:
-        explicit StartButton(DownloadJob& job) noexcept : job_(job) {}
-
-    protected:
-        void on_click(const ButtonClickEvent&) noexcept override {
-            job_.start();
-            disable();
-        }
-
-    private:
-        DownloadJob& job_;
-    };
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     using namespace view_ferry;
-    constexpr auto OK = ErrorCode::SUCCESS;
-
-    MainWindows window;
+    const bool smoke = argc == 2 && std::strcmp(argv[1], "--smoke") == 0;
+    MutableItemModel history;
+    ListView completed;
+    Label history_title;
     Panel panel;
     Label title;
     Label destination_label;
@@ -137,10 +173,15 @@ int main() {
     initial_status.kind = ModelValueKind::TEXT;
     initial_status.text_value = "Ready to download";
     MutableValueModel status_model(initial_status);
-    LabelValueTarget status_target(status);
-    ValueBinding status_binding;
-    DownloadJob job(progress, status_model);
-    StartButton start(job);
+    ModelValue initial_amount;
+    initial_amount.kind = ModelValueKind::INTEGER;
+    MutableValueModel amount_model(initial_amount);
+    TextBindingTarget<Label> status_target(status);
+    IntegerBindingTarget<ProgressBar> amount_target(progress);
+    ValueBinding status_binding, amount_binding;
+    StartButton start(destination, mirror, priority, retry, amount_model,
+                      status_model, history);
+    MainWindows window;
 
     LayoutConstraints title_layout;
     title_layout.left = layout_pixels(24.0f);
@@ -180,32 +221,45 @@ int main() {
 
     LayoutConstraints status_layout;
     status_layout.left = layout_pixels(24.0f);
-    status_layout.top = layout_pixels(230.0f);
+    status_layout.top = layout_pixels(242.0f);
     status_layout.width = layout_pixels(476.0f);
     status_layout.height = layout_pixels(32.0f);
 
     LayoutConstraints progress_layout = status_layout;
-    progress_layout.top = layout_pixels(270.0f);
+    progress_layout.top = layout_pixels(280.0f);
     progress_layout.height = layout_pixels(24.0f);
 
     LayoutConstraints start_layout = status_layout;
-    start_layout.top = layout_pixels(312.0f);
+    start_layout.top = layout_pixels(320.0f);
     start_layout.width = layout_pixels(220.0f);
     start_layout.height = layout_pixels(40.0f);
 
-    if (window.construct() != OK || window.set_title("ViewFerry Settings and Download") != OK ||
-        window.set_size(540, 390) != OK || panel.set_size({516, 350}) != OK ||
+    LayoutConstraints history_heading = status_layout;
+    history_heading.top = layout_pixels(372.0f);
+    LayoutConstraints history_rows = status_layout;
+    history_rows.top = layout_pixels(410.0f);
+    history_rows.height = layout_pixels(84.0f);
+
+    if (window.construct() != OK ||
+        window.set_title("ViewFerry Settings and Download") != OK ||
+        window.set_size(524, 518) != OK || panel.set_size({524, 518}) != OK ||
         title.set_text("Download settings") != OK ||
         destination_label.set_text("Destination") != OK ||
         mirror_label.set_text("Mirror") != OK ||
         priority_label.set_text("Priority") != OK ||
-        retry_label.set_text("Retry on failure") != OK ||
+        retry_label.set_text("Recovery") != OK ||
         destination.set_text("downloads/viewferry.bin") != OK ||
-        mirror.set_items(std::vector<std::string>{"Primary", "Mirror A", "Mirror B"}) != OK ||
-        mirror.set_current_index(0) != OK || priority.set_range(1, 5) != OK ||
-        priority.set_value(3) != OK || priority.set_step(1) != OK ||
-        retry.set_text("Retry on failure") != OK || retry.set_checked(true) != OK ||
-        status.set_text("Ready to download") != OK || start.set_text("Start simulated download") != OK ||
+        mirror.set_items(std::vector<std::string>{"Primary", "Mirror A",
+                                                  "Mirror B"}) != OK ||
+        mirror.set_editable(true) != OK || mirror.set_current_index(0) != OK ||
+        priority.set_range(1, 5) != OK || priority.set_value(3) != OK ||
+        priority.set_step(1) != OK ||
+        retry.set_text("Retry on failure") != OK ||
+        retry.set_checked(true) != OK ||
+        history_title.set_text("Completed downloads") != OK ||
+        completed.set_model(&history) != OK ||
+        amount_binding.bind(amount_model, amount_target) != OK ||
+        start.set_text("Start simulated download") != OK ||
         status_binding.bind(status_model, status_target) != OK ||
         panel.add_child(title, title_layout) != OK ||
         panel.add_child(destination_label, destination_row) != OK ||
@@ -218,17 +272,36 @@ int main() {
         panel.add_child(retry, retry_value) != OK ||
         panel.add_child(status, status_layout) != OK ||
         panel.add_child(progress, progress_layout) != OK ||
-        panel.add_child(start, start_layout) != OK || window.attach(panel) != OK ||
-        window.show() != OK) {
-        status_binding.unbind();
-        job.join();
+        panel.add_child(start, start_layout) != OK ||
+        panel.add_child(history_title, history_heading) != OK ||
+        panel.add_child(completed, history_rows) != OK ||
+        window.attach(panel) != OK || (!smoke && window.show() != OK)) {
         return 1;
     }
 
-    while (window.state() == MainWindowsState::READY) {
-        Sleep(50);
+    if (smoke) {
+        if (mirror.set_text("Local mirror") != OK || !start.start()) {
+            return 1;
+        }
+        start.wait();
+        unsigned int amount = 0;
+        std::string message;
+        ModelItem item;
+        if (progress.value(amount) != OK || amount != 100 ||
+            status.text(message) != OK || message != "Download complete" ||
+            completed.set_current_index(0) != OK ||
+            completed.selected_item(item) != OK ||
+            item.text.find("Local mirror") != 0 ||
+            amount_binding.last_error() != OK ||
+            status_binding.last_error() != OK || window.close() != OK) {
+            return 1;
+        }
     }
-    job.join();
+    if (window.wait_closed() != OK) {
+        return 1;
+    }
+    start.stop();
     status_binding.unbind();
+    amount_binding.unbind();
     return window.destruct() == OK ? 0 : 1;
 }

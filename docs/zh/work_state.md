@@ -8,14 +8,21 @@
 
 ## 当前工作单元
 
-- **工作单元** — R2 脏区域绘制与 Direct2D 资源生命周期
+- **工作单元** — R3 控件语义、模型绑定和呈现基线
 - **分支** — `feature/continuous-development`
-- **基准提交** — `b278550 Smooth gallery progress animation`
-- **状态** — R1 帧节奏已经完成。R2 现在把原生绘制和回退呈现限制在脏矩形内，避免相同尺寸下反复调整 D2D 目标，缓存目标画刷、文字格式和 Image 位图，并在目标 generation 或 DPI 变化后重建资源。Debug 和 Release 都通过 79/79 个测试，其中包含原生脏区域和 DPI 探针。
-- **Stage R2** — 当前绘制范围已经完成。硬件 ETW 或 PresentMon 跟踪以及共享合成器留到后续性能工作。
+- **基准提交** — `9ee02b1 Optimize dirty-region Direct2D rendering`
+- **状态** — Windows 验收完成。Debug 和 Release 各通过 82/82。
 - **维护者** — ViewFerry 维护者
 
-## 本单元已完成
+## R3 验收
+
+- `source/control`、`source/main_windows` 和 `toolchain` 覆盖目标恢复、脏区外像素保留、绘制中的 DPI 变化和[呈现基准](../measurements/zh/r3_presentation.md)。合并呈现在计入桌面合成等待后没有稳定优势，保留独立子窗口。DXGI ETW 采集被拒绝。未实测物理设备移除、跨屏移动和显示器实际出帧延迟。
+- `source/model`、`source/binding` 和 `source/list_view` 现在一起读取快照及修订号，取消时等待观察者退出，合并回调内的写入，并按稳定键保留选择。内存中的历史记录仍无容量上限。
+- 可编辑 ComboBox、分组 RadioButton、Menu 和 TabView 补齐了键盘和指针交互。焦点遍历跳过展示控件、禁用和隐藏控件。Dialog 等待关闭回调，并拒绝自等待。原生对话框内容、父窗口输入屏蔽和子菜单显示由应用负责。输入法组合使用模拟消息，未手工验证真实输入法和剪贴板。
+- `examples/settings_download_demo.cpp` 只使用公共接口。手动运行的两次任务分别保留了不同的镜像设置。Gallery 实测了列表实时编辑、单选组控制滑块读数和点击标签切换页面。
+- 已执行 `cmake --preset debug`、`cmake --build --preset debug`、`ctest --preset debug` 以及对应的 Release 命令。先跑专项测试再跑全套。恢复测试连续通过 10 次，生命周期测试连续通过 5 次。全部 33 个公共头文件分别用 GCC 的 `-std=c++11` 和 `-std=c++17` 加 `-pedantic-errors` 独立检查通过。C++11/17 消费者链接默认工具链构建的库。另行尝试将整个库实现强制为 C++11 时遇到已有的 `LayoutValue` 聚合初始化限制。未运行 Linux 测试。
+
+## 历史工作
 
 - 完成 R2 绘制验收。原生控件只初始化一次目标背景，后续帧只清理脏矩形，
   并在匹配的 D2D 裁剪下绘制。CPU 表面回退路径使用相同的呈现裁剪。尺寸没有
@@ -612,12 +619,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-用列表驱动的设置页扩展示例，并增加远程动作示例。继续明确嵌套焦点、借用式所有权和
-关闭规则，让应用安全组合 Panel、ScrollView、TabView、Toolbar、StatusBar、Menu 和 Dialog。
-
-模型历史当前使用进程内无界 vector。订阅 reset 会阻止新的回调开始，已经运行的回调
-要求观察者一直存活到回调返回。远程同步使用模型前，需要重新讨论历史保留策略和更强
-的回调寿命合同。
+R4 布局与主题。先补齐最小和最大尺寸、边距和内容测量。用设置页和 Gallery 验证窄窗口重排，再替换现有固定几何布局。默认绘制继续走平台原生路径。
 
 ## 工作单元流程
 

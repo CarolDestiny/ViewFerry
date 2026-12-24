@@ -19,13 +19,17 @@ build\debug\view_ferry_download_demo.exe
 这个示例展示了应用层边界。任务可以运行在工作线程中，控件更新通过线程安全的
 公共控件接口提交。
 
+## 设置与下载
+
+[设置页](settings_download_demo.md) 把可编辑的镜像字段、状态和进度绑定以及模拟任务完成列表组合在一起。
+
 ## 控件展示厅
 
-`control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。它使用紧凑的纵向分区，
-在较窄的窗口中也能保持完整展示。交互区包含文本编辑、通过弹出菜单选择项目的 ComboBox、
-复选框、单选框、开关和可持续拖动的 Slider。任务区展示后台线程更新 `ProgressBar` 和
-`StatusBar`。
-组合与目录区展示 Panel、滚动视图、标签页、工具栏、图像、菜单和模型驱动的 ListView。
+`control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。可以在 ComboBox 输入镜像名或按 F4 选择镜像。
+选择 Percent 或 Fraction，拖动滑块并点击 **Read slider value** 查看读数。
+可以启动模拟后台任务、切换标签页，或用工具栏同时修改标签页和滚动位置。
+通过列表旁的菜单添加、重命名和移除条目，观察模型修订号的变化。
+默认客户区为 724 × 632，窄窗口重排安排在 R4。
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo
