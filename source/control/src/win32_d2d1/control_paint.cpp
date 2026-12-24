@@ -19,7 +19,7 @@ namespace {
                (static_cast<std::uint32_t>(color_component(color.b)) << 16) |
                (static_cast<std::uint32_t>(color_component(color.a)) << 24);
     }
-}
+}  // namespace
 
 namespace view_ferry {
     namespace control_detail {
@@ -57,10 +57,14 @@ namespace view_ferry {
                                   D2D1_ALPHA_MODE_PREMULTIPLIED));
             const bool immediate = owner && owner->interactive_move;
             const auto hwnd_properties = D2D1::HwndRenderTargetProperties(
-                hwnd, D2D1::SizeU(static_cast<UINT32>(width),
-                                  static_cast<UINT32>(height)),
-                immediate ? D2D1_PRESENT_OPTIONS_IMMEDIATELY
-                          : D2D1_PRESENT_OPTIONS_NONE);
+                hwnd,
+                D2D1::SizeU(static_cast<UINT32>(width),
+                            static_cast<UINT32>(height)),
+                // Dirty clips depend on the previous frame in both modes.
+                static_cast<D2D1_PRESENT_OPTIONS>(
+                    D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS |
+                    (immediate ? D2D1_PRESENT_OPTIONS_IMMEDIATELY
+                               : D2D1_PRESENT_OPTIONS_NONE)));
             const auto result = d2d_factory->CreateHwndRenderTarget(
                 properties, hwnd_properties, d2d_target.GetAddressOf());
             if (FAILED(result)) {
@@ -74,6 +78,13 @@ namespace view_ferry {
         }
 
         void Backend::release_d2d() noexcept {
+            // A DPI message can arrive while a draw callback pumps messages.
+            if (painting) {
+                d2d_reset_pending = true;
+                repaint = true;
+                return;
+            }
+            d2d_reset_pending = false;
             d2d_target.Reset();
             d2d_factory.Reset();
             d2d_immediate = false;
@@ -143,142 +154,104 @@ namespace view_ferry {
             if (dc) {
                 result = IsRectEmpty(&paint.rcPaint)
                              ? ErrorCode::SUCCESS
-                             : render(hwnd, dc, paint.rcPaint);
+                             : render(hwnd, paint.rcPaint);
                 EndPaint(hwnd, &paint);
             }
             if (result != ErrorCode::SUCCESS) {
                 control.on_draw_error(result);
             }
             painting = false;
+            if (d2d_reset_pending) {
+                release_d2d();
+            }
             if (repaint) {
                 repaint = false;
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
 
-        ErrorCode Backend::render(HWND hwnd, HDC dc,
-                                  const RECT& dirty) noexcept {
+        ErrorCode Backend::finish_draw(HRESULT status,
+                                       ErrorCode result) noexcept {
+            if (status == D2DERR_RECREATE_TARGET) {
+                release_d2d();
+                repaint = true;
+            }
+            d2d_initialized = SUCCEEDED(status) && result == ErrorCode::SUCCESS;
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            return SUCCEEDED(status) ? ErrorCode::SUCCESS
+                                     : ErrorCode::WINDOW_OPERATION_FAILED;
+        }
+
+        ErrorCode Backend::render(HWND hwnd, const RECT& dirty) noexcept {
             RECT client = {};
             if (!GetClientRect(hwnd, &client)) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
+            }
+            RECT clip = {};
+            if (!IntersectRect(&clip, &client, &dirty)) {
+                return ErrorCode::SUCCESS;
             }
             const int width = client.right;
             const int height = client.bottom;
             const bool immediate = owner && owner->interactive_move;
             if (d2d_target && d2d_immediate != immediate) {
                 d2d_target.Reset();
+                d2d_brushes.clear();
+                d2d_initialized = false;
             }
-            const auto target_result = create_d2d_target(hwnd, width, height);
-            if (target_result != ErrorCode::SUCCESS) {
-                return target_result;
-            }
-            if (native_paint) {
-                d2d_target->BeginDraw();
-                // Initialize a new target once. Later frames clear only the
-                // invalidated area and clip the control renderer to it.
-                if (!d2d_initialized) {
-                    d2d_target->Clear(D2D1::ColorF(D2D1::ColorF::White));
-                }
-                RECT clip = dirty;
-                if (clip.left < client.left) clip.left = client.left;
-                if (clip.top < client.top) clip.top = client.top;
-                if (clip.right > client.right) clip.right = client.right;
-                if (clip.bottom > client.bottom) clip.bottom = client.bottom;
-                const auto clip_rect = D2D1::RectF(
-                    static_cast<float>(clip.left), static_cast<float>(clip.top),
-                    static_cast<float>(clip.right),
-                    static_cast<float>(clip.bottom));
-                if (clip.left < clip.right && clip.top < clip.bottom) {
-                    if (d2d_initialized) {
-                        const auto background = fill_background(
-                            clip, D2D1::ColorF(D2D1::ColorF::White));
-                        if (background != ErrorCode::SUCCESS) {
-                            d2d_target->EndDraw();
-                            return background;
-                        }
-                    }
-                    d2d_target->PushAxisAlignedClip(
-                        clip_rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                }
-                const auto native_result =
-                    native_paint(control, *d2d_target.Get(), client);
-                if (clip.left < clip.right && clip.top < clip.bottom) {
-                    d2d_target->PopAxisAlignedClip();
-                }
-                const auto draw_result = d2d_target->EndDraw();
-                if (draw_result == D2DERR_RECREATE_TARGET) {
-                    release_d2d();
-                    // The next frame must recreate the target after a device
-                    // loss or an interactive resize recovery.
-                    repaint = true;
-                }
-                if (native_result != ErrorCode::SUCCESS) {
-                    return native_result;
-                }
-                if (SUCCEEDED(draw_result)) {
-                    d2d_initialized = true;
-                    return ErrorCode::SUCCESS;
-                }
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            DrawingSurface frame;
-            ErrorCode result = ErrorCode::WINDOW_OPERATION_FAILED;
-            try {
-                result = frame.reset({width, height}, {255, 255, 255, 255});
-            } catch (...) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+            auto result = create_d2d_target(hwnd, width, height);
             if (result != ErrorCode::SUCCESS) {
                 return result;
             }
-            control.on_draw(
-                {{static_cast<int>(dirty.left), static_cast<int>(dirty.top)},
-                 {static_cast<int>(dirty.right - dirty.left),
-                  static_cast<int>(dirty.bottom - dirty.top)},
-                 frame.context()});
-            Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
-            const auto bitmap_result = d2d_target->CreateBitmap(
-                D2D1::SizeU(static_cast<UINT32>(width),
-                            static_cast<UINT32>(height)),
-                frame.pixels(), static_cast<UINT32>(width * 4),
-                D2D1::BitmapProperties(D2D1::PixelFormat(
-                    DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
-                bitmap.GetAddressOf());
-            if (FAILED(bitmap_result)) {
-                return ErrorCode::WINDOW_OPERATION_FAILED;
-            }
-            d2d_target->BeginDraw();
+            // Recreated and resized targets have no valid pixels outside the
+            // damage rectangle. Restore the entire client on the first draw.
             if (!d2d_initialized) {
-                d2d_target->Clear(D2D1::ColorF(D2D1::ColorF::White));
+                clip = client;
             }
-            RECT clip = dirty;
-            if (clip.left < client.left) clip.left = client.left;
-            if (clip.top < client.top) clip.top = client.top;
-            if (clip.right > client.right) clip.right = client.right;
-            if (clip.bottom > client.bottom) clip.bottom = client.bottom;
-            const bool has_clip = clip.left < clip.right && clip.top < clip.bottom;
-            if (has_clip) {
-                d2d_target->PushAxisAlignedClip(
-                    D2D1::RectF(static_cast<float>(clip.left),
-                                static_cast<float>(clip.top),
-                                static_cast<float>(clip.right),
-                                static_cast<float>(clip.bottom)),
-                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+
+            Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
+            if (!native_paint) {
+                DrawingSurface frame;
+                result = frame.reset({width, height}, {255, 255, 255, 255});
+                if (result != ErrorCode::SUCCESS) {
+                    return result;
+                }
+                control.on_draw(
+                    {{static_cast<int>(clip.left), static_cast<int>(clip.top)},
+                     {static_cast<int>(clip.right - clip.left),
+                      static_cast<int>(clip.bottom - clip.top)},
+                     frame.context()});
+                const auto status = d2d_target->CreateBitmap(
+                    D2D1::SizeU(static_cast<UINT32>(width),
+                                static_cast<UINT32>(height)),
+                    frame.pixels(), static_cast<UINT32>(width * 4),
+                    D2D1::BitmapProperties(
+                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                          D2D1_ALPHA_MODE_PREMULTIPLIED)),
+                    bitmap.GetAddressOf());
+                if (FAILED(status)) {
+                    return finish_draw(status,
+                                       ErrorCode::WINDOW_OPERATION_FAILED);
+                }
             }
-            d2d_target->DrawBitmap(bitmap.Get());
-            if (has_clip) {
-                d2d_target->PopAxisAlignedClip();
+
+            d2d_target->BeginDraw();
+            d2d_target->PushAxisAlignedClip(
+                D2D1::RectF(static_cast<float>(clip.left),
+                            static_cast<float>(clip.top),
+                            static_cast<float>(clip.right),
+                            static_cast<float>(clip.bottom)),
+                D2D1_ANTIALIAS_MODE_ALIASED);
+            d2d_target->Clear(D2D1::ColorF(D2D1::ColorF::White));
+            if (native_paint) {
+                result = native_paint(control, *d2d_target.Get(), client);
+            } else {
+                d2d_target->DrawBitmap(bitmap.Get());
             }
-            const auto draw_result = d2d_target->EndDraw();
-            if (draw_result == D2DERR_RECREATE_TARGET) {
-                release_d2d();
-                repaint = true;
-            }
-            if (SUCCEEDED(draw_result)) {
-                d2d_initialized = true;
-                return ErrorCode::SUCCESS;
-            }
-            return ErrorCode::WINDOW_OPERATION_FAILED;
+            d2d_target->PopAxisAlignedClip();
+            return finish_draw(d2d_target->EndDraw(), result);
         }
     }  // namespace control_detail
 }  // namespace view_ferry

@@ -25,3 +25,8 @@ foreach(level IN ITEMS ${oldest} 17)
     add_test(NAME toolchain.cpp${level} COMMAND ${client})
     set_tests_properties(toolchain.cpp${level} PROPERTIES TIMEOUT 15)
 endforeach()
+
+# Manual experiment. Timing depends on the desktop and display driver.
+add_executable(vf_present_benchmark EXCLUDE_FROM_ALL present_benchmark.cpp)
+target_link_libraries(vf_present_benchmark PRIVATE
+    ViewFerry::main_windows ViewFerry::progress_bar dwmapi)

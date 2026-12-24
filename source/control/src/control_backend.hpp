@@ -115,6 +115,7 @@ namespace view_ferry {
             bool repaint = false;
             bool d2d_immediate = false;
             bool d2d_initialized = false;
+            bool d2d_reset_pending = false;
             std::uint64_t d2d_generation = 0;
             std::unordered_map<
                 std::uint32_t,
@@ -125,7 +126,8 @@ namespace view_ferry {
             Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory;
             Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> d2d_target;
             void paint(HWND hwnd) noexcept;
-            ErrorCode render(HWND hwnd, HDC dc, const RECT& dirty) noexcept;
+            ErrorCode render(HWND hwnd, const RECT& dirty) noexcept;
+            ErrorCode finish_draw(HRESULT status, ErrorCode result) noexcept;
             ErrorCode create_d2d_target(HWND hwnd, int width,
                                         int height) noexcept;
             ErrorCode solid_brush(

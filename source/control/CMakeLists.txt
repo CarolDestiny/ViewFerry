@@ -30,3 +30,10 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_control_properties_test PRIVATE ViewFerry::control)
     add_test(NAME control.properties COMMAND vf_control_properties_test)
 endif()
+
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_executable(vf_render_recovery_test test/render_recovery.cpp)
+    target_link_libraries(vf_render_recovery_test PRIVATE
+        ViewFerry::main_windows ViewFerry::image)
+    add_test(NAME control.render_recovery COMMAND vf_render_recovery_test)
+endif()
