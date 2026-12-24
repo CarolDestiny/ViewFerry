@@ -4,9 +4,6 @@ cmake_minimum_required(VERSION 3.21)
 
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     project(ViewFerryExamples LANGUAGES CXX)
-    if(NOT WIN32)
-        message(FATAL_ERROR "The ViewFerry examples require the Windows backend.")
-    endif()
     find_package(ViewFerry CONFIG REQUIRED)
     include(CTest)
 elseif(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
@@ -14,15 +11,35 @@ elseif(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 endif()
 
+if(NOT WIN32 AND NOT VIEW_FERRY_X11)
+    message(FATAL_ERROR "The ViewFerry examples require the Win32 or Linux X11 backend.")
+endif()
+
+add_executable(view_ferry_button_demo button_demo.cpp)
+target_link_libraries(view_ferry_button_demo PRIVATE
+    ViewFerry::button ViewFerry::label ViewFerry::main_windows)
+
+if(BUILD_TESTING)
+    add_test(NAME examples.button COMMAND view_ferry_button_demo --smoke)
+    set_tests_properties(examples.button PROPERTIES TIMEOUT 30)
+endif()
+
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL)
+    install(TARGETS view_ferry_button_demo
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(FILES CMakeLists.txt button_demo.cpp
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
+endif()
+
+if(NOT WIN32)
+    return()
+endif()
+
 add_executable(view_ferry_main_windows_demo main_windows_demo.cpp)
 target_link_libraries(view_ferry_main_windows_demo PRIVATE ViewFerry::main_windows)
 
 add_executable(view_ferry_two_windows_demo two_windows_demo.cpp)
 target_link_libraries(view_ferry_two_windows_demo PRIVATE ViewFerry::main_windows)
-
-add_executable(view_ferry_button_demo button_demo.cpp)
-target_link_libraries(view_ferry_button_demo PRIVATE
-    ViewFerry::button ViewFerry::main_windows)
 
 add_executable(view_ferry_text_edit_button_demo
     text_edit_button_demo.cpp)
@@ -95,14 +112,14 @@ endif()
 if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL)
     install(TARGETS
         view_ferry_main_windows_demo view_ferry_two_windows_demo
-        view_ferry_button_demo view_ferry_text_edit_button_demo
+        view_ferry_text_edit_button_demo
         view_ferry_download_demo view_ferry_settings_download_demo
         view_ferry_control_gallery_demo
         view_ferry_read_only_demo view_ferry_read_only_viewer
         view_ferry_interaction_demo
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-    install(FILES CMakeLists.txt main_windows_demo.cpp two_windows_demo.cpp
-        button_demo.cpp text_edit_button_demo.cpp download_demo.cpp
+    install(FILES main_windows_demo.cpp two_windows_demo.cpp
+        text_edit_button_demo.cpp download_demo.cpp
         settings_download_demo.cpp control_gallery_demo.cpp responsive.hpp
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
     install(DIRECTORY download_manager read_only interaction
