@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-History paging, block storage, resize exit and form integration are verified. See the [SDK measurements](../measurements/windows_sdk.md).
+The relocated SDK, menu commands, stale row edits and flat Panel background have passed integration checks.
 
-Stabilize native popup selection with a repeatable directed input check. Next, connect menu commands to an editable item model, including replacement while pressed and failed snapshot recovery.
+Bind keyed choices and editable text. Preserve the selected key across insertions, reject stale popup gestures and keep the caret stable on an unchanged model echo.

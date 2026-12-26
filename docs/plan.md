@@ -183,8 +183,10 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Measure [retained log storage](measurements/observation_storage.md) and [resize exit](measurements/resize_exit.md). Verify reentrant model notifications.
 - [x] Connect committed form edits to the [Gallery](../examples/gallery_inputs.hpp) and verify directed input.
 - [x] Complete full form integration checks and rebuild the [relocated development SDK](measurements/windows_sdk.md).
-- [ ] Verify native ComboBox menu selection under repeated input.
-- [ ] Bind editable item snapshots to menu commands and validate replacement during input.
+- [x] Verify native ComboBox menu selection under repeated input.
+- [x] Bind editable item snapshots to menu commands and validate replacement during input.
+- [x] Measure [flat Panel painting](../toolchain/panel_probe/README.md) and verify clipping.
+- [ ] Preserve ComboBox selection by key and keep the caret stable on model feedback.
 - [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work

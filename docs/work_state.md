@@ -8,11 +8,18 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Form integration and relocated SDK verification
+- **Work unit** — Versioned menu commands and Win32 background painting
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `90feb1c`
-- **Status** — Both CI configurations passed. A private desktop repeat exposed an intermittent native ComboBox test failure.
+- **Verified implementation** — `66f1989`
+- **Status** — The Gallery and SDK passed CI. The private desktop reproduces the earlier display and timeout limitations.
 - **Owner** — ViewFerry maintainers
+
+## Commands and background painting
+
+- `2db98e9` rejects menu IDs with embedded NULs. `5a4a5b7` adds [item bindings](../source/binding/docs/README.md), `36054b2` checks the revision during row updates, and `66f1989` enables Rename and Remove only for a selected Gallery row. The popup test at `928047f` passed 150 Debug and 100 Release repeats. The original native highlight interruption was intermittent.
+- `3dc15ac` fills plain Panel damage on the paint DC. [Eight panels](../toolchain/panel_probe/README.md) submitted a partial repaint in a median 0.171 ms, down from 0.566 ms. This does not measure frame pacing.
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51881136824) passed 129/129 per build. [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51881136764) passed 61/61 X11 and 52/52 portable. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51881136778) passed. WSL ASan and UBSan passed 52/52 after fixing the allocation fault test at `d1f3e6a`.
+- GCC and MSVC passed four relocated consumers per configuration. MSVC checked 43 headers, both sets of six demo checks and 12 independent cases. All 118 files in the extracted Release archive matched. GCC on the private desktop passed 121/129 per build, with the same seven readbacks and lifecycle timeout.
 
 ## Form integration
 
@@ -1146,7 +1153,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Stabilize native popup selection with a repeatable directed input check. Next, connect menu commands to an editable item model, including replacement while pressed and failed snapshot recovery.
+Bind keyed choices and editable text. Preserve the selected key across insertions, reject stale popup gestures and keep the caret stable on an unchanged model echo.
 
 ## Work unit protocol
 

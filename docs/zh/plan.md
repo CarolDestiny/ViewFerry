@@ -160,8 +160,10 @@ C++11、C++17 公共头文件检查全部通过。
 - [x] 测量[历史存储](../measurements/zh/observation_storage.md)与[拖拽结束](../measurements/zh/resize_exit.md)的开销，复验模型重入通知。
 - [x] 接入表单编辑通知，在[展示厅](../../examples/gallery_inputs.hpp)验证定向输入与控件联动。
 - [x] 完成表单集成全量验收，重建并验证[可迁移开发包](../measurements/zh/windows_sdk.md)。
-- [ ] 重复测试 ComboBox 原生菜单选中行为。
-- [ ] 将命令菜单接入可编辑项目模型，验证交互期间的数据替换。
+- [x] 重复测试 ComboBox 原生菜单选中行为。
+- [x] 将命令菜单接入可编辑项目模型，验证交互期间的数据替换。
+- [x] 测量[纯背景 Panel 的重绘](../../toolchain/panel_probe/zh/README.md)并验证裁剪。
+- [ ] 让 ComboBox 按稳定键保持选项，输入框接收模型回送时保留光标。
 - [ ] 实机验证鼠标捕获、帧间隔和跨屏 DPI。
 
 ## 后续可独立推进的方向
