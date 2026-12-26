@@ -114,43 +114,21 @@ namespace view_ferry {
         if (!valid_value_kind(value.kind)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-        ModelListeners listeners;
-        // Keep the notification stable if a reentrant write reuses change.
-        ModelChange next;
-        {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (equal_value(impl_->value, value)) {
-                change.revision = impl_->revision;
-                change.kind = ModelChangeKind::VALUE;
-                change.index = 0;
-                change.count = 0;
-                return ErrorCode::SUCCESS;
-            }
-            ModelRevision next_revision = 0;
-            if (!model_next_revision(impl_->revision, next_revision)) {
-                return ErrorCode::MODEL_REVISION_EXHAUSTED;
-            }
-            next.revision = next_revision;
-            next.kind = ModelChangeKind::VALUE;
-            next.count = 1;
-            try {
-                model_prune(impl_->listeners);
-                listeners = impl_->listeners;
-                impl_->history.push_back(next);
-                ModelValue copy = value;
-                impl_->value = std::move(copy);
-                impl_->revision = next_revision;
-                change = next;
-            } catch (...) {
-                if (!impl_->history.empty() &&
-                    impl_->history.back().revision == next_revision) {
-                    impl_->history.pop_back();
-                }
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+        std::unique_lock<std::mutex> lock(impl_->mutex);
+        if (equal_value(impl_->value, value)) {
+            change.revision = impl_->revision;
+            change.kind = ModelChangeKind::VALUE;
+            change.index = 0;
+            change.count = 0;
+            return ErrorCode::SUCCESS;
         }
-        model_notify(listeners, next);
-        return ErrorCode::SUCCESS;
+        ModelChange next;
+        next.kind = ModelChangeKind::VALUE;
+        next.count = 1;
+        return model_commit(lock, *impl_, next, change, [&] {
+            ModelValue copy = value;
+            impl_->value = std::move(copy);
+        });
     }
 
     ErrorCode MutableValueModel::subscribe(

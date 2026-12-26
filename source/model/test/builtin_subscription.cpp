@@ -270,9 +270,14 @@ namespace {
             return status;
         };
 
-        // The first two allocations copy the listeners and grow the history.
-        for (std::size_t allocation = 1; allocation <= 2; ++allocation) {
-            VF_CHECK(attempt(allocation) == ErrorCode::OUT_OF_MEMORY);
+        // Exercise every allocation up to the first successful commit. Debug
+        // iterators can add a proxy allocation to the listener snapshot.
+        std::size_t allocation = 1;
+        for (;; ++allocation) {
+            VF_CHECK(allocation <= 16);
+            const auto result = attempt(allocation);
+            if (result == OK) break;
+            VF_CHECK(result == ErrorCode::OUT_OF_MEMORY);
             VF_CHECK(failed_allocations == 1 && same_change(output, previous) &&
                      observer.count == 0);
             std::vector<ModelItem> rows;
@@ -288,7 +293,8 @@ namespace {
                      history[0].kind == ModelChangeKind::INSERT &&
                      same_change(history[1], previous));
         }
-        VF_CHECK(attempt(3) == OK && failed_allocations == 0 &&
+        // Both the listener buffer and history growth were exercised.
+        VF_CHECK(allocation >= 3 && failed_allocations == 0 &&
                  observer.count == 1 && output.revision == 3 &&
                  output.kind == ModelChangeKind::REMOVE);
         ModelItem remaining;

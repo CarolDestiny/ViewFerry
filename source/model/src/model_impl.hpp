@@ -62,6 +62,37 @@ namespace view_ferry {
             listener->notify(change);
         }
     }
+
+    // Enter with the model locked. A mutation must preserve the old data on
+    // failure. Only a successful commit releases the lock and calls listeners.
+    template <typename Model, typename Mutation>
+    ErrorCode model_commit(std::unique_lock<std::mutex>& lock, Model& state,
+                           ModelChange next, ModelChange& change,
+                           const Mutation& mutate) noexcept {
+        if (!model_next_revision(state.revision, next.revision)) {
+            return ErrorCode::MODEL_REVISION_EXHAUSTED;
+        }
+        const auto before = state.history.size();
+        try {
+            model_prune(state.listeners);
+            // A default-constructed vector can allocate its iterator proxy
+            // inside a noexcept constructor on debug builds of the MSVC STL.
+            const ModelListeners observers(state.listeners);
+            state.history.push_back(next);
+            mutate();
+            state.revision = next.revision;
+            change = next;
+            lock.unlock();
+            // A callback can write again using the caller's change object.
+            model_notify(observers, next);
+        } catch (...) {
+            if (state.history.size() != before) {
+                state.history.pop_back();
+            }
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
 }  // namespace view_ferry
 
 #endif  // VIEW_FERRY_MODEL_IMPL_HPP_

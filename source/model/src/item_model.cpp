@@ -125,38 +125,17 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        ModelListeners listeners;
-        ModelChange next;
-        {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (index > impl_->items.size()) {
-                return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
-            }
-            ModelRevision next_revision = 0;
-            if (!model_next_revision(impl_->revision, next_revision)) {
-                return ErrorCode::MODEL_REVISION_EXHAUSTED;
-            }
-            next.revision = next_revision;
-            next.kind = ModelChangeKind::INSERT;
-            next.index = index;
-            next.count = 1;
-            try {
-                model_prune(impl_->listeners);
-                listeners = impl_->listeners;
-                impl_->history.push_back(next);
-                impl_->items.insert(impl_->items.begin() + index, item_value);
-                impl_->revision = next_revision;
-                change = next;
-            } catch (...) {
-                if (!impl_->history.empty() &&
-                    impl_->history.back().revision == next_revision) {
-                    impl_->history.pop_back();
-                }
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+        std::unique_lock<std::mutex> lock(impl_->mutex);
+        if (index > impl_->items.size()) {
+            return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
         }
-        model_notify(listeners, next);
-        return ErrorCode::SUCCESS;
+        ModelChange next;
+        next.kind = ModelChangeKind::INSERT;
+        next.index = index;
+        next.count = 1;
+        return model_commit(lock, *impl_, next, change, [&] {
+            impl_->items.insert(impl_->items.begin() + index, item_value);
+        });
     }
 
     ErrorCode MutableItemModel::update(std::size_t index,
@@ -177,50 +156,32 @@ namespace view_ferry {
                                              const ModelItem& item_value,
                                              const ModelRevision* expected,
                                              ModelChange& change) noexcept {
-        ModelListeners observers;
-        ModelChange next;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (expected && *expected != revision) {
-                return ErrorCode::INVALID_STATE;
-            }
-            if (index >= items.size()) {
-                return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
-            }
-            if (items[index].key == item_value.key &&
-                items[index].text == item_value.text &&
-                items[index].enabled == item_value.enabled) {
-                change.revision = revision;
-                change.kind = ModelChangeKind::UPDATE;
-                change.index = index;
-                change.count = 0;
-                return ErrorCode::SUCCESS;
-            }
-            ModelRevision next_revision = 0;
-            if (!model_next_revision(revision, next_revision)) {
-                return ErrorCode::MODEL_REVISION_EXHAUSTED;
-            }
-            next.revision = next_revision;
-            next.kind = ModelChangeKind::UPDATE;
-            next.index = index;
-            next.count = 1;
-            try {
-                ModelItem copy = item_value;
-                model_prune(listeners);
-                observers = listeners;
-                history.push_back(next);
-                // All remaining operations commit without allocating.
-                items[index].key.swap(copy.key);
-                items[index].text.swap(copy.text);
-                items[index].enabled = copy.enabled;
-                revision = next_revision;
-                change = next;
-            } catch (...) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+        std::unique_lock<std::mutex> lock(mutex);
+        if (expected && *expected != revision) {
+            return ErrorCode::INVALID_STATE;
         }
-        model_notify(observers, next);
-        return ErrorCode::SUCCESS;
+        if (index >= items.size()) {
+            return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
+        }
+        if (items[index].key == item_value.key &&
+            items[index].text == item_value.text &&
+            items[index].enabled == item_value.enabled) {
+            change.revision = revision;
+            change.kind = ModelChangeKind::UPDATE;
+            change.index = index;
+            change.count = 0;
+            return ErrorCode::SUCCESS;
+        }
+        ModelChange next;
+        next.kind = ModelChangeKind::UPDATE;
+        next.index = index;
+        next.count = 1;
+        return model_commit(lock, *this, next, change, [&] {
+            ModelItem copy = item_value;
+            items[index].key.swap(copy.key);
+            items[index].text.swap(copy.text);
+            items[index].enabled = copy.enabled;
+        });
     }
 
     ErrorCode MutableItemModel::remove(std::size_t index,
@@ -239,31 +200,18 @@ namespace view_ferry {
     ErrorCode MutableItemModel::Impl::remove(std::size_t index,
                                              const ModelRevision* expected,
                                              ModelChange& change) noexcept {
-        ModelListeners observers;
+        std::unique_lock<std::mutex> lock(mutex);
+        if (expected && *expected != revision) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (index >= items.size()) {
+            return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
+        }
         ModelChange next;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (expected && *expected != revision) {
-                return ErrorCode::INVALID_STATE;
-            }
-            if (index >= items.size()) {
-                return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
-            }
-            ModelRevision next_revision = 0;
-            if (!model_next_revision(revision, next_revision)) {
-                return ErrorCode::MODEL_REVISION_EXHAUSTED;
-            }
-            next.revision = next_revision;
-            next.kind = ModelChangeKind::REMOVE;
-            next.index = index;
-            next.count = 1;
-            try {
-                model_prune(listeners);
-                observers = listeners;
-                history.push_back(next);
-            } catch (...) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+        next.kind = ModelChangeKind::REMOVE;
+        next.index = index;
+        next.count = 1;
+        return model_commit(lock, *this, next, change, [&] {
             // Move the removed row to the end with non-allocating swaps.
             for (std::size_t i = index; i < items.size() - 1; ++i) {
                 items[i].key.swap(items[i + 1].key);
@@ -271,52 +219,26 @@ namespace view_ferry {
                 std::swap(items[i].enabled, items[i + 1].enabled);
             }
             items.pop_back();
-            revision = next_revision;
-            change = next;
-        }
-        model_notify(observers, next);
-        return ErrorCode::SUCCESS;
+        });
     }
 
     ErrorCode MutableItemModel::clear(ModelChange& change) noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        ModelListeners listeners;
-        ModelChange next;
-        {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (impl_->items.empty()) {
-                change.revision = impl_->revision;
-                change.kind = ModelChangeKind::RESET;
-                change.index = 0;
-                change.count = 0;
-                return ErrorCode::SUCCESS;
-            }
-            ModelRevision next_revision = 0;
-            if (!model_next_revision(impl_->revision, next_revision)) {
-                return ErrorCode::MODEL_REVISION_EXHAUSTED;
-            }
-            next.revision = next_revision;
-            next.kind = ModelChangeKind::RESET;
-            next.count = impl_->items.size();
-            try {
-                model_prune(impl_->listeners);
-                listeners = impl_->listeners;
-                impl_->history.push_back(next);
-                impl_->items.clear();
-                impl_->revision = next_revision;
-                change = next;
-            } catch (...) {
-                if (!impl_->history.empty() &&
-                    impl_->history.back().revision == next_revision) {
-                    impl_->history.pop_back();
-                }
-                return ErrorCode::OUT_OF_MEMORY;
-            }
+        std::unique_lock<std::mutex> lock(impl_->mutex);
+        if (impl_->items.empty()) {
+            change.revision = impl_->revision;
+            change.kind = ModelChangeKind::RESET;
+            change.index = 0;
+            change.count = 0;
+            return ErrorCode::SUCCESS;
         }
-        model_notify(listeners, next);
-        return ErrorCode::SUCCESS;
+        ModelChange next;
+        next.kind = ModelChangeKind::RESET;
+        next.count = impl_->items.size();
+        return model_commit(lock, *impl_, next, change,
+                            [&] { impl_->items.clear(); });
     }
 
     ErrorCode MutableItemModel::subscribe(
