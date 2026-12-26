@@ -133,8 +133,10 @@ The Windows backend selects the rendering path per control.
   control or an overlay so the default control keeps its direct path.
 
 During the native Win32 move or size loop, Direct2D HWND targets switch to
-immediate presentation and switch back after the loop. This avoids serial
-presentation waits across many child windows. The parent handles its own
+immediate presentation while drawing. Each target switches back on its
+next paint after the loop. [Exiting a drag](measurements/resize_exit.md)
+leaves existing damage alone. This avoids serial presentation waits across
+many child windows. The parent handles its own
 uncovered background, while a child invalidates itself after a size change.
 The resize path avoids forcing an erase and a full descendant repaint for
 controls whose geometry did not change.

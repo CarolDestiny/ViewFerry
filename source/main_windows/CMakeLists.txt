@@ -101,6 +101,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
                 COMMAND vf_main_windows_modal_loop_test ${mode})
             set_tests_properties(main_windows.modal_${mode} PROPERTIES TIMEOUT 12)
         endforeach()
+        add_executable(vf_main_windows_resize_exit_test test/resize_exit.cpp)
+        target_link_libraries(vf_main_windows_resize_exit_test PRIVATE
+            ViewFerry::main_windows ViewFerry::progress_bar)
+        add_test(NAME main_windows.resize_exit
+            COMMAND vf_main_windows_resize_exit_test)
+        set_tests_properties(main_windows.resize_exit PROPERTIES TIMEOUT 15)
         add_executable(vf_main_windows_close_order_test test/close_order.cpp)
         target_link_libraries(vf_main_windows_close_order_test PRIVATE
             ViewFerry::main_windows Threads::Threads)

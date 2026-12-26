@@ -96,10 +96,8 @@ namespace view_ferry {
                 if (impl) {
                     impl->interactive_move = false;
                 }
-                // Repaint the descendants once so targets created for the
-                // interactive loop switch back to normal presentation.
-                RedrawWindow(hwnd, nullptr, nullptr,
-                             RDW_INVALIDATE | RDW_NOERASE | RDW_ALLCHILDREN);
+                // Preserve pending damage. Each target switches modes when
+                // its next paint runs.
                 break;
             case WM_DPICHANGED:
                 if (impl) {
