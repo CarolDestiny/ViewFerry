@@ -46,6 +46,8 @@ int main() {
     VF_CHECK(ContextMenu::show(anchor, {0, 0}, {command}, selected) == BAD);
 
     command.kind = MenuItemKind::COMMAND;
+    command.id = std::string("copy\0other", 10);
+    VF_CHECK(ContextMenu::show(anchor, {0, 0}, {command}, selected) == BAD);
     command.id.clear();
     VF_CHECK(ContextMenu::show(anchor, {0, 0}, {command}, selected) == BAD);
     VF_CHECK(selected == "unchanged");

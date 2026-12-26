@@ -42,8 +42,9 @@ namespace view_ferry {
     bool menu_detail::valid_items(const std::vector<MenuItem>& items) noexcept {
         for (std::size_t i = 0; i < items.size(); ++i) {
             const auto& item = items[i];
-            if (item.id.empty() || !valid_utf8(item.id) ||
-                !valid_utf8(item.text) || !valid_kind(item.kind)) {
+            if (item.id.empty() || item.id.find('\0') != std::string::npos ||
+                !valid_utf8(item.id) || !valid_utf8(item.text) ||
+                !valid_kind(item.kind)) {
                 return false;
             }
             for (std::size_t j = 0; j < i; ++j) {

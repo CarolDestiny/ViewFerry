@@ -22,7 +22,8 @@ authentication, or permission checks.
 
 The first implementation must preserve the following behavior.
 
-- Item IDs are unique within one menu.
+- Item IDs must be unique, nonempty UTF-8 strings without embedded NUL
+  bytes. This keeps each callback ID identical to its observed action name.
 - Replacing items preserves no stale checked or enabled state.
 - Failed updates preserve the previous item vector.
 - Disabled commands return `INVALID_STATE` and do not call `on_action()`.

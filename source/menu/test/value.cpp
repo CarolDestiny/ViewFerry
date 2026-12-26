@@ -34,5 +34,12 @@ int main() {
             ErrorCode::INVALID_ARGUMENT) {
         return 1;
     }
+    auto invalid = open;
+    invalid.id = std::string("open\0other", 10);
+    if (menu.set_items({invalid}) != ErrorCode::INVALID_ARGUMENT ||
+        menu.items(read) != ErrorCode::SUCCESS || read.size() != 3 ||
+        read[0].id != "open" || read[0].enabled || !read[0].checked) {
+        return 2;
+    }
     return 0;
 }

@@ -25,7 +25,7 @@ position near the relevant content. Keep the anchor and output string alive
 until `show()` returns.
 
 The menu uses a snapshot of the entries. Each item needs a unique, nonempty
-UTF-8 ID. Commands support UTF-8 labels without embedded NUL bytes. An
+UTF-8 ID. IDs and command labels must be free of embedded NUL bytes. An
 ampersand in a label is displayed literally. Set `enabled` to false on
 unavailable commands, and use `checked` to display a check mark.
 `MenuItemKind::SEPARATOR` requires both flags to be false. This API supports
