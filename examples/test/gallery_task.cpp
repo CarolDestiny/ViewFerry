@@ -57,7 +57,8 @@ int main() {
     TransferSpeed speed(caption);
     ProgressBar progress;
     StatusBar status;
-    ProgressDriver task(progress, status, speed);
+    MutableItemModel rows;
+    ProgressDriver task(progress, status, speed, rows);
     Start start(task);
     MainWindows window;
     VF_CHECK(window.construct() == OK && window.set_size(340, 170) == OK);
@@ -77,6 +78,14 @@ int main() {
     unsigned int amount = 0, reported = 0;
     press(start);
     wait_for([&] { return progress.value(amount) == OK && amount > 0; });
+    ModelItem item;
+    VF_CHECK(rows.item(0, item) == OK && item.key == "active-transfer" &&
+             !item.enabled && rows.revision() == 1);
+    item.key = "user";
+    item.enabled = true;
+    item.text = "My file";
+    ModelChange added;
+    VF_CHECK(rows.insert(0, item, added) == OK && added.revision == 2);
     for (int i = 0; i < 24; ++i) press(start);
     VF_CHECK(start.accepted == 1 && start.clicks == 25 && task.running());
     // A live change should complete much sooner than the ten-second run.
@@ -91,6 +100,10 @@ int main() {
     SendMessageW(info.hwndFocus, WM_KEYUP, VK_END, 0xc0000001u);
     VF_CHECK(speed.rate() == 100);
     wait_for([&] { return !task.running(); });
+    std::size_t count = 0;
+    VF_CHECK(rows.item_count(count) == OK && count == 1 &&
+             rows.item(0, item) == OK && item.key == "user" &&
+             item.text == "My file" && rows.revision() == 3);
     std::string state;
     VF_CHECK(progress.value(amount) == OK && amount == 100 &&
              status.progress(reported) == OK && reported == 100 &&
@@ -104,6 +117,9 @@ int main() {
     });
     VF_CHECK(window.close() == OK && window.wait_closed() == OK);
     task.join();
+    VF_CHECK(rows.item_count(count) == OK && count == 1 &&
+             rows.item(0, item) == OK && item.key == "user" &&
+             rows.revision() == 5);
     VF_CHECK(!task.running() && window.destruct() == OK);
     return 0;
 }

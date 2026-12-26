@@ -77,8 +77,15 @@ build\debug\view_ferry_download_demo.exe
 `control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。可以在 ComboBox 输入镜像名或按 F4 选择镜像。
 方向键会跳过离线镜像。在文件名中间连续输入时，[模型绑定](../../../source/binding/docs/zh/README.md)保留光标位置。编辑文件名或镜像时，标题下方会更新预览。**Allow custom mirrors** 在自由输入和列表选择之间切换。
 选择 Percent 或 Fraction，启动模拟任务并拖动滑块调整速度。关闭 **Limit speed** 后全速运行，**Reset speed** 恢复 64% 的限速。滑块获得焦点后按 Home 或 End 可跳到最小值或最大值。[后台任务](../../gallery_task.hpp)运行期间重复启动无效，完成后可以重新启动。工作线程读取[表单回调](../../gallery_inputs.hpp)更新的原子值。切换标签页或点击工具栏按钮也会移动预览区的滚动位置。
-选择一行后，旁边的 **Rename** 和 **Remove** 才可用。**Add** 自动选中新行，移除后清空选择并禁用这两条命令。菜单通过[项目绑定](../../../source/binding/docs/zh/README.md)接收启用状态，重命名前会检查快照版本。
-默认客户区为 844 × 672。拖动窗口右边缘，双列控件组和三列容器会按各自断点改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。
+
+### 在任务运行期间编辑列表
+
+1. 选中一行，点击 **Rename**，在 **Item name** 中输入名称。按 Enter 或点击 **Save** 保存，按 Esc 或点击 **Cancel** 放弃草稿。**Add** 按键选中新行，**Remove** 删除后清空选择。菜单通过[项目绑定](../../../source/binding/docs/zh/README.md)接收命令的启用状态。
+2. 在编辑过程中点击 **Run background task**。工作线程会在列表顶部插入一条不可选的临时记录，任务结束后移除。行号可能变化，输入框保留草稿。
+3. 尝试保存时，[编辑器](../../gallery_list.hpp)检查开始编辑时的[选择快照](../../../source/list_view/docs/zh/README.md)。如果列表有变化，选中项的键和原文仍一致，核对草稿后再次保存即可。如果原项已被其他写入者改名或删除，可以点击 **Save copy** 另存为新项，也可以取消。连续按 Enter 不会创建副本或覆盖他人的修改。
+
+[交互测试](../../test/gallery_list.cpp)还覆盖并发改名、删除以及编辑过程中关窗。
+默认客户区为 844 × 672。拖动窗口右边缘，双列控件组、容器和列表编辑区会改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。
 
 向下滚动到 **Sample throughput**，右击[图表](../../gallery_chart.hpp)，或聚焦后按 Shift+F10。选择 **Bar chart** 或 **Line chart** 切换柱状图和折线图，用 **Show grid** 控制网格，按 Esc 取消。图表使用固定样本，演示 [D2D1Control](../../../source/control/docs/zh/d2d1_control.md) 和原生 [ContextMenu](../../../source/menu/docs/zh/context_menu.md)。
 

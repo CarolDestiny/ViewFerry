@@ -66,7 +66,7 @@ target_link_libraries(view_ferry_settings_download_demo PRIVATE
     ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar user32)
 
 add_executable(view_ferry_control_gallery_demo
-    control_gallery_demo.cpp gallery_chart.hpp gallery_inputs.hpp gallery_task.hpp)
+    control_gallery_demo.cpp gallery_chart.hpp gallery_inputs.hpp gallery_list.hpp gallery_task.hpp)
 target_link_libraries(view_ferry_control_gallery_demo PRIVATE
     ViewFerry::binding ViewFerry::button ViewFerry::check_box ViewFerry::combo_box
     ViewFerry::image ViewFerry::label ViewFerry::list_view
@@ -111,8 +111,14 @@ if(BUILD_TESTING)
             ViewFerry::tab_view ViewFerry::button ViewFerry::slider
             ViewFerry::status_bar ViewFerry::progress_bar user32)
         add_test(NAME examples.gallery_task COMMAND vf_gallery_task_test)
+        add_executable(vf_gallery_list_test test/gallery_list.cpp)
+        target_link_libraries(vf_gallery_list_test PRIVATE
+            ViewFerry::binding ViewFerry::button ViewFerry::label ViewFerry::list_view
+            ViewFerry::main_windows ViewFerry::menu ViewFerry::model
+            ViewFerry::text_edit user32)
+        add_test(NAME examples.gallery_list COMMAND vf_gallery_list_test)
         set_tests_properties(examples.gallery_inputs examples.gallery_task
-            PROPERTIES TIMEOUT 20)
+            examples.gallery_list PROPERTIES TIMEOUT 20)
     endif()
     add_test(NAME examples.interaction
         COMMAND view_ferry_interaction_demo --smoke)
@@ -143,7 +149,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
     install(FILES main_windows_demo.cpp two_windows_demo.cpp
         text_edit_button_demo.cpp download_demo.cpp
         settings_download_demo.cpp control_gallery_demo.cpp gallery_chart.hpp
-        gallery_inputs.hpp gallery_task.hpp responsive.hpp
+        gallery_inputs.hpp gallery_list.hpp gallery_task.hpp responsive.hpp
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
     install(DIRECTORY download_manager read_only interaction
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"

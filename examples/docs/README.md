@@ -122,12 +122,29 @@ restores the 64% limit. Use Home and End for the minimum and maximum.
 The [task](../gallery_task.hpp) accepts one run at a time and can restart
 after completion. The worker reads an atomic value updated by the
 [form callbacks](../gallery_inputs.hpp). Switching tabs or pressing a toolbar
-button also scrolls the preview. Select a row to enable **Rename** and **Remove**
-in the menu beside the list. **Add** selects the new row. Removing it clears
-the selection and disables the two commands. An [item binding](../../source/binding/docs/README.md)
-delivers the enabled states. Rename checks the snapshot revision before writing.
-The default client is 844 by 672. Drag the right edge to collapse the two
-control groups and the three container columns into a single scrolling page.
+button also scrolls the preview.
+
+### Edit a list while a task is running
+
+1. Select a row and choose **Rename**. Type the new name in **Item name**
+   and press Enter or **Save**. Esc and **Cancel** discard the draft.
+   **Add** selects the new row by key. **Remove** clears the selection.
+   An [item binding](../../source/binding/docs/README.md) enables the menu
+   commands for the current selection.
+2. Start **Run background task** while an edit is open. The worker inserts
+   a temporary disabled row and removes it when the task ends. These changes
+   move the selected row without modifying the draft.
+3. Try to save. The [editor](../gallery_list.hpp) checks the captured
+   [selection](../../source/list_view/docs/README.md) revision. If the list
+   changed but the selected item still has the same key and text, review
+   the draft and save again. If another writer renamed or removed the
+   original, choose **Save copy** to create a new row or cancel. Pressing
+   Enter again cannot create a copy or overwrite that writer's change.
+
+The [interaction test](../test/gallery_list.cpp) also covers concurrent
+updates, deletion and closing with unsaved text.
+The default client is 844 by 672. Drag the right edge to collapse the
+control groups, containers and list editor into a single scrolling column.
 Choose **Dark theme** or **Light theme** to switch the window palette.
 Scroll over the nested preview or drag its vertical thumb. At the boundary,
 the wheel scrolls the page. Run `ctest --preset debug -R examples.responsive_gallery`

@@ -6,6 +6,8 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include <vector>
+#include <view_ferry/item_model.hpp>
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/status_bar.hpp>
 
@@ -15,8 +17,12 @@ namespace demo {
     class ProgressDriver final {
     public:
         ProgressDriver(ProgressBar& progress, StatusBar& status,
-                       const demo::TransferSpeed& speed) noexcept
-            : progress_(progress), status_(status), speed_(speed) {}
+                       const demo::TransferSpeed& speed,
+                       MutableItemModel& rows) noexcept
+            : progress_(progress),
+              status_(status),
+              speed_(speed),
+              rows_(rows) {}
 
         ~ProgressDriver() noexcept { join(); }
 
@@ -58,7 +64,56 @@ namespace demo {
         }
 
     private:
+        // The worker owns this reserved, disabled row. The user can add,
+        // rename or remove other rows before the task finishes.
+        class RunningRow final {
+        public:
+            explicit RunningRow(MutableItemModel& rows) noexcept : rows_(rows) {
+                try {
+                    ModelItem row;
+                    row.key = "active-transfer";
+                    row.text = "Task in progress";
+                    row.enabled = false;
+                    ModelChange change;
+                    inserted_ =
+                        rows_.insert(0, row, change) == ErrorCode::SUCCESS;
+                } catch (...) {
+                    // The transfer can still run without its list indicator.
+                }
+            }
+            RunningRow(const RunningRow&) = delete;
+            RunningRow& operator=(const RunningRow&) = delete;
+
+            ~RunningRow() noexcept {
+                if (!inserted_) return;
+                std::vector<ModelItem> rows;
+                ModelRevision revision = 0;
+                while (rows_.snapshot(rows, revision) == ErrorCode::SUCCESS) {
+                    std::size_t index = 0;
+                    while (index < rows.size() &&
+                           rows[index].key != "active-transfer") {
+                        ++index;
+                    }
+                    if (index == rows.size()) return;
+                    ModelChange change;
+                    if (rows_.remove_if_revision(index, revision, change) !=
+                        ErrorCode::INVALID_STATE)
+                        return;
+                }
+            }
+
+        private:
+            MutableItemModel& rows_;
+            bool inserted_ = false;
+        };
+
         void run() noexcept {
+            run_transfer();
+            running_.store(false);
+        }
+
+        void run_transfer() noexcept {
+            RunningRow indicator(rows_);
             using Clock = std::chrono::steady_clock;
             auto next = Clock::now();
             for (unsigned int value = 0; value <= 100; ++value) {
@@ -86,12 +141,12 @@ namespace demo {
             if (!cancelled_.load()) {
                 (void)status_.set_text("Background task complete");
             }
-            running_.store(false);
         }
 
         ProgressBar& progress_;
         StatusBar& status_;
         const demo::TransferSpeed& speed_;
+        MutableItemModel& rows_;
         std::atomic<bool> cancelled_{false};
         std::atomic<bool> running_{false};
         std::thread worker_;

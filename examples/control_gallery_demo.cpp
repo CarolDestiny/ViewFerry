@@ -2,9 +2,7 @@
 
 #include <cstdint>
 #include <cstring>
-#include <functional>
 #include <string>
-#include <utility>
 #include <vector>
 #include <view_ferry/button.hpp>
 #include <view_ferry/check_box.hpp>
@@ -31,6 +29,7 @@
 
 #include "gallery_chart.hpp"
 #include "gallery_inputs.hpp"
+#include "gallery_list.hpp"
 #include "gallery_task.hpp"
 #include "responsive.hpp"
 
@@ -39,113 +38,18 @@ namespace {
 
     constexpr ErrorCode OK = ErrorCode::SUCCESS;
 
-    class ActionButton final : public Button {
-    public:
-        explicit ActionButton(std::function<void()> action) noexcept
-            : action_(std::move(action)) {}
-
-    private:
-        void on_click(const ButtonClickEvent&) noexcept override { action_(); }
-        std::function<void()> action_;
-    };
-
-    class GalleryList final : public ListView {
-    public:
-        explicit GalleryList(MutableItemModel& commands) noexcept
-            : commands_(commands) {}
-
-        bool prepare_commands() {
-            const char* keys[] = {"add", "rename", "remove"};
-            const char* labels[] = {"Add", "Rename", "Remove"};
-            for (std::size_t i = 0; i < 3; ++i) {
-                ModelItem item;
-                item.key = keys[i];
-                item.text = labels[i];
-                item.enabled = i == 0;
-                ModelChange change;
-                if (commands_.insert(i, item, change) != OK) {
-                    return false;
-                }
-            }
-            return true;
+    bool ordered(const Control& first, const Control& second,
+                 bool stacked) noexcept {
+        ControlPosition a = {}, b = {};
+        ControlSize size = {}, other = {};
+        if (first.position(a) != OK || first.size(size) != OK ||
+            second.position(b) != OK || second.size(other) != OK ||
+            size.width <= 0 || size.height <= 0 || other.width <= 0 ||
+            other.height <= 0) {
+            return false;
         }
-
-    private:
-        void on_selection_changed(std::size_t selected) noexcept override {
-            // Only the window thread changes these commands after setup.
-            for (std::size_t i = 1; i < 3; ++i) {
-                ModelItem item;
-                ModelChange change;
-                if (commands_.item(i, item) != OK) {
-                    break;
-                }
-                item.enabled = selected != NO_SELECTION;
-                if (commands_.update(i, item, change) != OK) {
-                    break;
-                }
-            }
-        }
-
-        MutableItemModel& commands_;
-    };
-
-    class GalleryMenu final : public Menu {
-    public:
-        GalleryMenu(Label& status, MutableItemModel& model,
-                    ListView& list) noexcept
-            : status_(status), model_(model), list_(list) {}
-
-    private:
-        void on_action(const MenuAction& action) noexcept override {
-            try {
-                ModelChange change;
-                ModelItem item;
-                std::size_t index = ListView::NO_SELECTION;
-                if (action.id == "add") {
-                    item.key = std::to_string(model_.revision() + 1);
-                    item.text = "Item " + item.key;
-                    if (model_.insert(0, item, change) != OK ||
-                        list_.set_current_index(0) != OK) {
-                        (void)status_.set_text("Could not add item");
-                        return;
-                    }
-                } else if (list_.current_index(index) != OK ||
-                           index == ListView::NO_SELECTION) {
-                    (void)status_.set_text("Select a list item first");
-                    return;
-                } else if (action.id == "remove") {
-                    if (model_.remove(index, change) != OK ||
-                        list_.refresh() != OK) {
-                        (void)status_.set_text("Could not remove item");
-                        return;
-                    }
-                } else if (action.id == "rename") {
-                    ModelRevision version = 0;
-                    std::vector<ModelItem> rows;
-                    if (list_.selected_item(item) != OK ||
-                        model_.snapshot(rows, version) != OK ||
-                        index >= rows.size() || rows[index].key != item.key) {
-                        (void)status_.set_text("Select the item again");
-                        return;
-                    }
-                    rows[index].text = "Renamed " + std::to_string(version + 1);
-                    if (model_.update_if_revision(index, rows[index], version,
-                                                  change) != OK) {
-                        (void)status_.set_text("Select the item again");
-                        return;
-                    }
-                }
-                (void)status_.set_text("List revision " +
-                                       std::to_string(model_.revision()));
-            } catch (...) {
-                (void)status_.set_text("List update failed");
-            }
-        }
-
-        Label& status_;
-        MutableItemModel& model_;
-        ListView& list_;
-    };
+        return stacked ? b.y >= a.y + size.height : b.x >= a.x + size.width;
+    }
 
     std::vector<std::uint8_t> make_gallery_image() {
         constexpr int width = 96;
@@ -168,19 +72,6 @@ namespace {
         return pixels;
     }
 
-    bool add_model_items(MutableItemModel& model) noexcept {
-        const char* entries[] = {"Design", "Build", "Test", "Release"};
-        for (std::size_t index = 0; index < 4; ++index) {
-            ModelItem item;
-            item.key = entries[index];
-            item.text = entries[index];
-            ModelChange change;
-            if (model.insert(index, item, change) != OK) {
-                return false;
-            }
-        }
-        return true;
-    }
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -191,7 +82,8 @@ int main(int argc, char** argv) {
     ThemeButton theme_button;
     ScrollView viewport;
     Panel header, sections, inputs, feedback, demo_grid, tabs_column, scrolling,
-        list_column, choices, toggle_row, toolbar_row, list_actions;
+        list_column, choices, toggle_row, toolbar_row, list_actions,
+        list_section, editor_column, edit_buttons;
     Separator divider, section_rule;
     Panel canvas;
     Label heading;
@@ -215,7 +107,7 @@ int main(int argc, char** argv) {
     Label progress_caption;
     Label scroll_caption;
     Label tab_caption;
-    Label list_caption;
+    Label list_caption, editor_caption;
     Label interaction_hint;
     Label toggle_caption;
     Label slider_caption;
@@ -241,7 +133,8 @@ int main(int argc, char** argv) {
         }
     });
     ProgressBar progress_bar;
-    ProgressDriver progress_driver(progress_bar, status_bar, slider);
+    ProgressDriver progress_driver(progress_bar, status_bar, slider,
+                                   navigation_model);
     ActionButton start_button([&]() noexcept { progress_driver.start(); });
 
     ScrollView scroll_view;
@@ -290,7 +183,7 @@ int main(int argc, char** argv) {
                             "change its style and grid.") != OK ||
         interaction_hint.set_style(LabelStyle::MUTED) != OK ||
         status_text.set_style(LabelStyle::MUTED) != OK ||
-        status_text.set_text("Select an item to edit it.") != OK ||
+        status_text.set_text("Select a row and choose Rename.") != OK ||
         status_bar.set_text("Ready for a background task") != OK ||
         status_bar.set_progress_visible(false) != OK ||
         inputs_heading.set_text("Transfer settings") != OK ||
@@ -304,6 +197,7 @@ int main(int argc, char** argv) {
         progress_caption.set_text("Background progress") != OK ||
         scroll_caption.set_text("ScrollView and Image") != OK ||
         list_caption.set_text("Menu and ListView") != OK ||
+        editor_caption.set_text("Item name") != OK || !menu.prepare() ||
         tab_caption.set_text("TabView and Toolbar") != OK ||
         name_link.bind(file, name_target) != OK || !load_mirrors(mirrors) ||
         mirror_link.bind(mirrors, mirror_target) != OK ||
@@ -397,17 +291,27 @@ int main(int argc, char** argv) {
         list_actions.add_child(navigation, band(120)) != OK ||
         list_column.add_child(list_caption) != OK ||
         list_column.add_child(list_actions) != OK ||
-        list_column.add_child(status_text) != OK ||
-        demo_grid.set_flow_layout(grid(740, 3)) != OK ||
+        editor_column.set_flow_layout(column()) != OK ||
+        edit_buttons.set_flow_layout(grid(0)) != OK ||
+        edit_buttons.add_child(menu.save_button, field(34)) != OK ||
+        edit_buttons.add_child(menu.cancel_button, field(34)) != OK ||
+        editor_column.add_child(editor_caption) != OK ||
+        editor_column.add_child(menu.field, field(36)) != OK ||
+        editor_column.add_child(edit_buttons) != OK ||
+        editor_column.add_child(status_text, field(40)) != OK ||
+        list_section.set_flow_layout(grid(inputs_breakpoint)) != OK ||
+        list_section.add_child(list_column) != OK ||
+        list_section.add_child(editor_column) != OK ||
+        demo_grid.set_flow_layout(grid(inputs_breakpoint)) != OK ||
         demo_grid.add_child(tabs_column) != OK ||
         demo_grid.add_child(scrolling) != OK ||
-        demo_grid.add_child(list_column) != OK ||
         canvas.add_child(header) != OK || canvas.add_child(subtitle) != OK ||
         canvas.add_child(divider, band(1)) != OK ||
         canvas.add_child(sections) != OK ||
         canvas.add_child(section_rule, band(1)) != OK ||
         canvas.add_child(composition_heading) != OK ||
         canvas.add_child(demo_grid) != OK ||
+        canvas.add_child(list_section) != OK ||
         canvas.add_child(chart_heading) != OK ||
         canvas.add_child(chart_hint) != OK ||
         canvas.add_child(chart, band(136)) != OK ||
@@ -419,13 +323,11 @@ int main(int argc, char** argv) {
         for (unsigned width : {844u, 320u, 575u, 643u, 644u, 944u}) {
             auto style = width == 320 ? dark_theme() : light_theme();
             style.font_size = width == 320 ? 18.0f : 14.0f;
-            ControlPosition left = {}, right = {}, chart_origin = {},
-                            hint_origin = {};
+            ControlPosition chart_origin = {}, hint_origin = {};
             ControlSize chart_size = {}, hint_size = {};
-            ControlSize size = {}, extent = {}, available = {};
+            ControlSize extent = {}, available = {};
             if (window.set_size(width, 430) != OK ||
-                window.set_theme(style) != OK || inputs.position(left) != OK ||
-                inputs.size(size) != OK || feedback.position(right) != OK ||
+                window.set_theme(style) != OK ||
                 viewport.content_size(extent) != OK ||
                 viewport.viewport_size(available) != OK ||
                 available.width > static_cast<int>(width) ||
@@ -438,31 +340,48 @@ int main(int argc, char** argv) {
                 chart_origin.y < hint_origin.y + hint_size.height ||
                 chart_origin.y + chart_size.height > extent.height ||
                 chart_size.height != 136 ||
-                chart_size.width != available.width - 2 * page_padding ||
-                (available.width - 2 * page_padding < inputs_breakpoint
-                     ? right.y < left.y + size.height
-                     : right.x < left.x + size.width)) {
+                chart_size.width != available.width - 2 * page_padding) {
+                return 1;
+            }
+            const bool stacked =
+                available.width - 2 * page_padding < inputs_breakpoint;
+            if (!ordered(inputs, feedback, stacked) ||
+                !ordered(tabs_column, scrolling, stacked) ||
+                !ordered(demo_grid, list_section, true) ||
+                !ordered(list_section, chart_heading, true) ||
+                !ordered(list_column, editor_column, stacked) ||
+                !ordered(menu, navigation, false) ||
+                !ordered(editor_caption, menu.field, true) ||
+                !ordered(menu.field, edit_buttons, true) ||
+                !ordered(menu.save_button, menu.cancel_button, false) ||
+                !ordered(edit_buttons, status_text, true)) {
                 return 1;
             }
         }
-        ModelItem selected;
+        ListSelection selected;
         std::size_t count = 0;
+        bool enabled = false;
+        std::string draft;
         if (menu.activate("rename") != ErrorCode::INVALID_STATE ||
             menu.activate("remove") != ErrorCode::INVALID_STATE ||
             menu.activate("add") != OK ||
-            navigation.selected_item(selected) != OK ||
-            selected.text != "Item 5" || menu.activate("rename") != OK ||
-            navigation.selected_item(selected) != OK || selected.key != "5" ||
-            selected.text != "Renamed 6" || menu.activate("remove") != OK ||
+            navigation.selection(selected) != OK || selected.item.key != "5" ||
+            selected.item.text != "Item 5" || selected.revision != 5 ||
+            menu.activate("remove") != OK ||
             navigation.item_count(count) != OK || count != 4 ||
-            navigation_model.revision() != 7 ||
+            navigation_model.revision() != 6 ||
             menu.activate("rename") != ErrorCode::INVALID_STATE ||
             menu_link.applied_revision() != commands.revision() ||
-            navigation.set_current_index(1) != OK ||
+            navigation.set_current_key("Build") != OK ||
             menu.activate("rename") != OK ||
-            navigation.selected_item(selected) != OK ||
-            selected.key != "Build" || selected.text != "Renamed 8" ||
-            tabs.set_current_index(1) != OK || window.close() != OK) {
+            menu.field.is_enabled(enabled) != OK || !enabled ||
+            menu.field.text(draft) != OK || draft != "Build" ||
+            menu.field.set_text("In progress") != OK ||
+            menu.activate("remove") != ErrorCode::INVALID_STATE ||
+            navigation.selection(selected) != OK ||
+            selected.item.key != "Build" || selected.item.text != "Build" ||
+            selected.revision != 6 || tabs.set_current_index(1) != OK ||
+            window.close() != OK) {
             return 1;
         }
     } else if (window.show() != OK) {

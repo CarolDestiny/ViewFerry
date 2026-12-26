@@ -241,7 +241,10 @@ namespace {
             return false;
         }
         ModelItem row;
-        if (list.set_model(&model) != OK || list.set_current_index(0) != OK ||
+        ListSelection snapshot;
+        if (list.set_model(&model) != OK || list.set_current_key("job") != OK ||
+            list.selection(snapshot) != OK || snapshot.index != 0 ||
+            snapshot.item.key != "job" || snapshot.revision != 0 ||
             list.selected_item(row) != OK || row.text != "Pending") {
             return false;
         }
@@ -251,6 +254,8 @@ namespace {
         ModelItem selected;
         std::vector<ModelChange> history;
         return model.update(0, row, change) == OK &&
+               list.selection(snapshot) == OK && snapshot.revision == 1 &&
+               snapshot.item.text == "Done" && snapshot.item.key == "job" &&
                list.selected_item(selected) == OK && selected.text == "Done" &&
                option_link.applied_revision() == 1 &&
                choice.selected_item(selected) == OK && selected.key == "job" &&
