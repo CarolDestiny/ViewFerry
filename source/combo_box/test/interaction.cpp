@@ -84,16 +84,32 @@ namespace {
         }
         return TRUE;
     }
-    HWND wait_for_popup(DWORD thread) noexcept {
+    bool popup_owner(DWORD thread, HWND owner, GUITHREADINFO& info) noexcept {
+        info = {};
+        info.cbSize = sizeof(info);
+        return GetGUIThreadInfo(thread, &info) &&
+               (info.flags & GUI_POPUPMENUMODE) &&
+               info.hwndMenuOwner == owner && info.hwndFocus == owner;
+    }
+
+    HMENU popup_menu(HWND popup) noexcept {
+        MENUBARINFO bar = {};
+        bar.cbSize = sizeof(bar);
+        return GetMenuBarInfo(popup, OBJID_CLIENT, 0, &bar) ? bar.hMenu
+                                                            : nullptr;
+    }
+
+    HWND wait_for_popup(DWORD thread, HWND owner) noexcept {
         for (int attempt = 0; attempt < 100; ++attempt) {
             ChildHandle popup;
-            EnumThreadWindows(thread, find_popup_window,
-                              reinterpret_cast<LPARAM>(&popup));
             GUITHREADINFO info = {};
-            info.cbSize = sizeof(info);
-            if (popup.value && GetGUIThreadInfo(thread, &info) &&
-                (info.flags & GUI_INMENUMODE)) {
-                return popup.value;
+            if (popup_owner(thread, owner, info)) {
+                EnumThreadWindows(thread, find_popup_window,
+                                  reinterpret_cast<LPARAM>(&popup));
+                if (popup.value &&
+                    GetMenuItemCount(popup_menu(popup.value)) > 0) {
+                    return popup.value;
+                }
             }
             Sleep(10);
         }
@@ -101,18 +117,60 @@ namespace {
     }
 
     int highlighted(HWND popup) noexcept {
-        MENUBARINFO info = {};
-        info.cbSize = sizeof(info);
-        if (!GetMenuBarInfo(popup, OBJID_CLIENT, 0, &info)) {
+        const auto menu = popup_menu(popup);
+        const auto count = GetMenuItemCount(menu);
+        if (!menu || count < 0) {
             return -2;
         }
-        for (int i = 0; i < GetMenuItemCount(info.hMenu); ++i) {
-            const auto flags = GetMenuState(info.hMenu, i, MF_BYPOSITION);
+        for (int i = 0; i < count; ++i) {
+            const auto flags = GetMenuState(menu, i, MF_BYPOSITION);
             if (flags != static_cast<UINT>(-1) && (flags & MF_HILITE)) {
                 return i;
             }
         }
         return -1;
+    }
+
+    bool wait_for_row(HWND popup, DWORD thread, HWND owner, int expected,
+                      UINT key, DWORD navigation_start) noexcept {
+        int row = -2;
+        GUITHREADINFO info = {};
+        while (IsWindow(popup) && GetTickCount() - navigation_start < 1500) {
+            row = highlighted(popup);
+            if (row == expected && popup_owner(thread, owner, info)) {
+                return true;
+            }
+            Sleep(5);
+        }
+        (void)popup_owner(thread, owner, info);
+        std::fprintf(
+            stderr,
+            "Popup key %u: expected row %d, observed %d "
+            "(flags %#lx, focus %p, menu owner %p, expected owner %p)\n",
+            key, expected, row, info.flags, static_cast<void*>(info.hwndFocus),
+            static_cast<void*>(info.hwndMenuOwner), static_cast<void*>(owner));
+        return false;
+    }
+
+    bool post_menu_key(HWND owner, UINT key, bool released = false) noexcept {
+        const auto layout =
+            GetKeyboardLayout(GetWindowThreadProcessId(owner, nullptr));
+        const auto scan = MapVirtualKeyExW(key, MAPVK_VK_TO_VSC_EX, layout);
+        if (!scan) {
+            return false;
+        }
+
+        // Supply one physical-key transition's scan and extended-key fields
+        // without changing the desktop's keyboard state.
+        auto data = 1u | ((scan & 0xffu) << 16);
+        if (scan & 0xff00u) {
+            data |= 1u << 24;
+        }
+        if (released) {
+            data |= 0xc0000000u;
+        }
+        return PostMessageW(owner, released ? WM_KEYUP : WM_KEYDOWN, key,
+                            static_cast<LPARAM>(data)) != FALSE;
     }
 
     bool menu_is_closed(DWORD thread) noexcept {
@@ -173,28 +231,36 @@ int main() {
                            reinterpret_cast<LPARAM>(&child));
     VF_CHECK(child.value != nullptr);
 
-    PostMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(100, 18));
-    PostMessageW(child.value, WM_LBUTTONUP, 0, MAKELPARAM(100, 18));
+    DWORD process = 0;
+    const auto thread = GetWindowThreadProcessId(child.value, &process);
+    VF_CHECK(thread && process == GetCurrentProcessId());
+    VF_CHECK(PostMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON,
+                          MAKELPARAM(100, 18)));
+    VF_CHECK(PostMessageW(child.value, WM_LBUTTONUP, 0, MAKELPARAM(100, 18)));
 
-    const auto thread = GetWindowThreadProcessId(child.value, nullptr);
-    const auto popup = wait_for_popup(thread);
+    const auto popup = wait_for_popup(thread, child.value);
     VF_CHECK(popup != nullptr);
-    // During startup a native menu can clear its highlight again. Drive the
-    // selection from the actual row, including a transient unselected state.
-    const auto start = GetTickCount();
+    VF_CHECK(GetMenuItemCount(popup_menu(popup)) == 3);
+
+    // Send the menu keys to the focused owner. Establish a highlighted row
+    // before navigating to the middle entry.
+    const auto navigation_start = GetTickCount();
     int row = highlighted(popup);
-    while (row != 1 && IsWindow(popup) && GetTickCount() - start < 1500) {
-        const auto before = row;
-        VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
-        VF_CHECK(PostMessageW(child.value, WM_KEYUP, VK_DOWN, 0xc0000001u));
-        const auto sent = GetTickCount();
-        do {
-            Sleep(5);
-            row = highlighted(popup);
-        } while ((row < 0 || row == before) && GetTickCount() - sent < 100);
+    VF_CHECK(row >= -1 && row < 3);
+    if (row == -1) {
+        VF_CHECK(post_menu_key(child.value, VK_DOWN));
+        VF_CHECK(wait_for_row(popup, thread, child.value, 0, VK_DOWN,
+                              navigation_start));
+        row = 0;
     }
-    VF_CHECK(row == 1);
-    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_RETURN, 1));
+    if (row != 1) {
+        const UINT direction = row == 0 ? VK_DOWN : VK_UP;
+        VF_CHECK(post_menu_key(child.value, direction));
+        VF_CHECK(wait_for_row(popup, thread, child.value, 1, direction,
+                              navigation_start));
+    }
+    VF_CHECK(highlighted(popup) == 1);
+    VF_CHECK(post_menu_key(child.value, VK_RETURN));
 
     std::size_t index = ComboBox::NO_SELECTION;
     for (int attempt = 0; attempt < 100; ++attempt) {
@@ -204,6 +270,7 @@ int main() {
         }
     }
     VF_CHECK(index == 1);
+    VF_CHECK(post_menu_key(child.value, VK_RETURN, true));
     VF_CHECK(combo.selections == 1 && combo.last == 1 && combo.edits == 0 &&
              combo.thread == thread);
     key(child.value, VK_DOWN);
@@ -264,15 +331,16 @@ int main() {
     VF_CHECK(PostMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON,
                           MAKELPARAM(192, 18)));
     VF_CHECK(PostMessageW(child.value, WM_LBUTTONUP, 0, MAKELPARAM(192, 18)));
-    VF_CHECK(wait_for_popup(thread) != nullptr);
-    VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_ESCAPE, 0));
+    const auto editable_popup = wait_for_popup(thread, child.value);
+    VF_CHECK(editable_popup != nullptr);
+    VF_CHECK(post_menu_key(child.value, VK_ESCAPE));
     VF_CHECK(menu_is_closed(thread));
     VF_CHECK(combo.text(text) == OK && text.empty());
 
     // A background list replacement closes the old menu. Its commands
     // must never select a row in the replacement snapshot.
     VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_F4, 0));
-    VF_CHECK(wait_for_popup(thread) != nullptr);
+    VF_CHECK(wait_for_popup(thread, child.value) != nullptr);
     VF_CHECK(combo.set_items({"New", "Items"}) == OK);
     VF_CHECK(menu_is_closed(thread));
     VF_CHECK(combo.current_index(index) == OK &&
@@ -280,7 +348,7 @@ int main() {
 
     // Disabling during a popup cancels it and suppresses WM_CHAR too.
     VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_F4, 0));
-    VF_CHECK(wait_for_popup(thread) != nullptr);
+    VF_CHECK(wait_for_popup(thread, child.value) != nullptr);
     VF_CHECK(combo.disable() == OK);
     VF_CHECK(menu_is_closed(thread));
     SendMessageW(child.value, WM_CHAR, L'x', 0);
@@ -291,7 +359,7 @@ int main() {
     VF_CHECK(window.attach(other) == OK);
     VF_CHECK(combo.focus() == OK);
     VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_F4, 0));
-    VF_CHECK(wait_for_popup(thread) != nullptr);
+    VF_CHECK(wait_for_popup(thread, child.value) != nullptr);
     VF_CHECK(other.focus() == OK);
     VF_CHECK(menu_is_closed(thread));
     SendMessageW(child.value, WM_CHAR, L'y', 0);
