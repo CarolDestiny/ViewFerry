@@ -19,12 +19,13 @@ namespace {
         LISTENER_COUNT *
         sizeof(std::shared_ptr<view_ferry::ModelSubscriptionState>);
     thread_local std::size_t fail_size = 0;
+    thread_local std::size_t fail_nth = 0;
     thread_local std::size_t failed_allocations = 0;
 }  // namespace
 
-// Limit the allocation fault to a listener snapshot on the writer thread.
+// Inject allocation failures only on the writer thread.
 void* operator new(std::size_t size) {
-    if (fail_size && size == fail_size) {
+    if ((fail_size && size == fail_size) || (fail_nth && --fail_nth == 0)) {
         ++failed_allocations;
         throw std::bad_alloc();
     }
@@ -244,6 +245,57 @@ namespace {
         worker.join();
         VF_CHECK(observer.count == 0);
     }
+
+    void remove_allocation_failure() {
+        MutableItemModel model;
+        Recorder observer;
+        ModelSubscription token;
+        ModelItem first, second;
+        first.key.assign(32, 'a');
+        first.text.assign(64, 'b');
+        second.key.assign(32, 'c');
+        second.text.assign(64, 'd');
+        second.enabled = false;
+        ModelChange output;
+        VF_CHECK(model.insert(0, first, output) == OK &&
+                 model.insert(1, second, output) == OK &&
+                 model.subscribe(observer, token) == OK);
+
+        const auto previous = output;
+        const auto attempt = [&](std::size_t allocation) {
+            failed_allocations = 0;
+            fail_nth = allocation;
+            const auto status = model.remove_if_revision(0, 2, output);
+            fail_nth = 0;
+            return status;
+        };
+
+        // The first two allocations copy the listeners and grow the history.
+        for (std::size_t allocation = 1; allocation <= 2; ++allocation) {
+            VF_CHECK(attempt(allocation) == ErrorCode::OUT_OF_MEMORY);
+            VF_CHECK(failed_allocations == 1 && same_change(output, previous) &&
+                     observer.count == 0);
+            std::vector<ModelItem> rows;
+            ModelRevision revision = 0;
+            VF_CHECK(model.snapshot(rows, revision) == OK && revision == 2 &&
+                     rows.size() == 2 && rows[0].key == first.key &&
+                     rows[0].text == first.text && rows[0].enabled &&
+                     rows[1].key == second.key && rows[1].text == second.text &&
+                     !rows[1].enabled);
+            std::vector<ModelChange> history;
+            VF_CHECK(model.changes_since(0, history) == OK &&
+                     history.size() == 2 &&
+                     history[0].kind == ModelChangeKind::INSERT &&
+                     same_change(history[1], previous));
+        }
+        VF_CHECK(attempt(3) == OK && failed_allocations == 0 &&
+                 observer.count == 1 && output.revision == 3 &&
+                 output.kind == ModelChangeKind::REMOVE);
+        ModelItem remaining;
+        VF_CHECK(model.item(0, remaining) == OK &&
+                 remaining.key == second.key && remaining.text == second.text &&
+                 !remaining.enabled);
+    }
 }  // namespace
 
 int main() {
@@ -267,5 +319,6 @@ int main() {
     cancel_after_capture(items, [&](ModelChange& change) {
         return items.insert(0, {}, change);
     });
+    remove_allocation_failure();
     return EXIT_SUCCESS;
 }

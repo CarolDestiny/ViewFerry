@@ -19,6 +19,8 @@ namespace view_ferry {
         ErrorCode update(std::size_t index, const ModelItem& item_value,
                          const ModelRevision* expected,
                          ModelChange& change) noexcept;
+        ErrorCode remove(std::size_t index, const ModelRevision* expected,
+                         ModelChange& change) noexcept;
     };
 
     MutableItemModel::MutableItemModel() noexcept
@@ -223,18 +225,32 @@ namespace view_ferry {
 
     ErrorCode MutableItemModel::remove(std::size_t index,
                                        ModelChange& change) noexcept {
-        if (!impl_) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        ModelListeners listeners;
+        return impl_ ? impl_->remove(index, nullptr, change)
+                     : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode MutableItemModel::remove_if_revision(
+        std::size_t index, ModelRevision expected_revision,
+        ModelChange& change) noexcept {
+        return impl_ ? impl_->remove(index, &expected_revision, change)
+                     : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode MutableItemModel::Impl::remove(std::size_t index,
+                                             const ModelRevision* expected,
+                                             ModelChange& change) noexcept {
+        ModelListeners observers;
         ModelChange next;
         {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (index >= impl_->items.size()) {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (expected && *expected != revision) {
+                return ErrorCode::INVALID_STATE;
+            }
+            if (index >= items.size()) {
                 return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
             }
             ModelRevision next_revision = 0;
-            if (!model_next_revision(impl_->revision, next_revision)) {
+            if (!model_next_revision(revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
             next.revision = next_revision;
@@ -242,21 +258,23 @@ namespace view_ferry {
             next.index = index;
             next.count = 1;
             try {
-                model_prune(impl_->listeners);
-                listeners = impl_->listeners;
-                impl_->history.push_back(next);
-                impl_->items.erase(impl_->items.begin() + index);
-                impl_->revision = next_revision;
-                change = next;
+                model_prune(listeners);
+                observers = listeners;
+                history.push_back(next);
             } catch (...) {
-                if (!impl_->history.empty() &&
-                    impl_->history.back().revision == next_revision) {
-                    impl_->history.pop_back();
-                }
                 return ErrorCode::OUT_OF_MEMORY;
             }
+            // Move the removed row to the end with non-allocating swaps.
+            for (std::size_t i = index; i < items.size() - 1; ++i) {
+                items[i].key.swap(items[i + 1].key);
+                items[i].text.swap(items[i + 1].text);
+                std::swap(items[i].enabled, items[i + 1].enabled);
+            }
+            items.pop_back();
+            revision = next_revision;
+            change = next;
         }
-        model_notify(listeners, next);
+        model_notify(observers, next);
         return ErrorCode::SUCCESS;
     }
 

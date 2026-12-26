@@ -26,28 +26,32 @@ if writers prevent a stable read. A custom model that always reports zero
 must provide its own consistency guarantee. Rebuild consumers after changing
 virtual interfaces.
 
-## Updating a row from a snapshot
+## Editing or removing a row from a snapshot
 
 ```cpp
 ErrorCode MutableItemModel::update_if_revision(std::size_t index,
                                                const ModelItem& item,
                                                ModelRevision expected,
                                                ModelChange& change) noexcept;
+ErrorCode MutableItemModel::remove_if_revision(std::size_t index,
+                                               ModelRevision expected_revision,
+                                               ModelChange& change) noexcept;
 ```
 
-Use the row index and revision from the same `snapshot()` when submitting an
-edit. The concrete `MutableItemModel` checks `expected` and writes under one
-lock. A different model revision returns `INVALID_STATE`, even if the change
-affected a different row. Read a new snapshot and resolve the intended item by
-its stable key before retrying. Reading a new revision alone cannot validate
-an earlier index. A matching revision with an invalid index returns
-`MODEL_INDEX_OUT_OF_RANGE`.
+Use the row index and revision from the same `snapshot()` when applying an
+edit or removal. `MutableItemModel` checks the expected revision under the
+same lock that commits the change. A different model revision returns
+`INVALID_STATE`, even if the change affected a different row. Read a new
+snapshot and resolve the intended item by its stable key before retrying.
+Reading a new revision alone cannot validate an earlier index. A matching
+revision with an invalid index returns `MODEL_INDEX_OUT_OF_RANGE`.
 
-A successful edit commits one revision and notifies after releasing the lock.
-An identical row at a matching revision succeeds with `change.count == 0`
-and creates no history or notification. A failed call preserves `change`,
-the model data, and its history. The unguarded `update()` still applies to the
-current row at the given index.
+A changed row or a removal commits one revision and notifies after releasing
+the lock. `remove_if_revision()` records `REMOVE` with `change.count == 1`.
+Updating an identical row at a matching revision succeeds with
+`change.count == 0` and creates no history or notification. A failed call
+preserves `change`, the model data, and its history. The unguarded `update()`
+and `remove()` still use the current row at the given index.
 
 ## Changes and cancellation
 

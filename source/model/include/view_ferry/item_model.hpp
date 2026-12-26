@@ -41,6 +41,10 @@ public:
                                  ModelRevision expected,
                                  ModelChange& change) noexcept;
     ErrorCode remove(std::size_t index, ModelChange& change) noexcept override;
+    // Remove only if expected_revision matches the current model revision.
+    ErrorCode remove_if_revision(std::size_t index,
+                                 ModelRevision expected_revision,
+                                 ModelChange& change) noexcept;
     ErrorCode clear(ModelChange& change) noexcept override;
     ErrorCode subscribe(ModelObserver& observer,
                         ModelSubscription& subscription) noexcept override;
