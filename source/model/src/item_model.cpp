@@ -13,14 +13,19 @@ namespace view_ferry {
         std::vector<ModelItem> items;
         ModelRevision revision = 0;
         std::vector<ModelChange> history;
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
         mutable std::mutex mutex;
     };
 
     MutableItemModel::MutableItemModel() noexcept
         : impl_(new (std::nothrow) Impl) {}
 
-    MutableItemModel::~MutableItemModel() noexcept { delete impl_; }
+    MutableItemModel::~MutableItemModel() noexcept {
+        if (impl_) {
+            model_cancel_listeners(impl_->listeners);
+        }
+        delete impl_;
+    }
 
     ErrorCode ItemModel::snapshot(std::vector<ModelItem>& items,
                                   ModelRevision& version) const noexcept {
@@ -114,7 +119,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
+        ModelChange next;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             if (index > impl_->items.size()) {
@@ -124,12 +130,12 @@ namespace view_ferry {
             if (!model_next_revision(impl_->revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
-            ModelChange next;
             next.revision = next_revision;
             next.kind = ModelChangeKind::INSERT;
             next.index = index;
             next.count = 1;
             try {
+                model_prune(impl_->listeners);
                 listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.insert(impl_->items.begin() + index, item_value);
@@ -143,7 +149,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, change);
+        model_notify(listeners, next);
         return ErrorCode::SUCCESS;
     }
 
@@ -153,7 +159,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
+        ModelChange next;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             if (index >= impl_->items.size()) {
@@ -172,12 +179,12 @@ namespace view_ferry {
             if (!model_next_revision(impl_->revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
-            ModelChange next;
             next.revision = next_revision;
             next.kind = ModelChangeKind::UPDATE;
             next.index = index;
             next.count = 1;
             try {
+                model_prune(impl_->listeners);
                 listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 ModelItem copy = item_value;
@@ -192,7 +199,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, change);
+        model_notify(listeners, next);
         return ErrorCode::SUCCESS;
     }
 
@@ -201,7 +208,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
+        ModelChange next;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             if (index >= impl_->items.size()) {
@@ -211,12 +219,12 @@ namespace view_ferry {
             if (!model_next_revision(impl_->revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
-            ModelChange next;
             next.revision = next_revision;
             next.kind = ModelChangeKind::REMOVE;
             next.index = index;
             next.count = 1;
             try {
+                model_prune(impl_->listeners);
                 listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.erase(impl_->items.begin() + index);
@@ -230,7 +238,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, change);
+        model_notify(listeners, next);
         return ErrorCode::SUCCESS;
     }
 
@@ -238,7 +246,8 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
+        ModelChange next;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             if (impl_->items.empty()) {
@@ -252,11 +261,11 @@ namespace view_ferry {
             if (!model_next_revision(impl_->revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
-            ModelChange next;
             next.revision = next_revision;
             next.kind = ModelChangeKind::RESET;
             next.count = impl_->items.size();
             try {
+                model_prune(impl_->listeners);
                 listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 impl_->items.clear();
@@ -270,7 +279,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, change);
+        model_notify(listeners, next);
         return ErrorCode::SUCCESS;
     }
 

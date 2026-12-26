@@ -6,8 +6,8 @@
 #include <new>
 #include <utility>
 #include <vector>
-
 #include <view_ferry/value_model.hpp>
+
 #include "model_impl.hpp"
 
 namespace view_ferry {
@@ -16,8 +16,7 @@ namespace view_ferry {
             return kind == ModelValueKind::EMPTY ||
                    kind == ModelValueKind::BOOLEAN ||
                    kind == ModelValueKind::INTEGER ||
-                   kind == ModelValueKind::REAL ||
-                   kind == ModelValueKind::TEXT;
+                   kind == ModelValueKind::REAL || kind == ModelValueKind::TEXT;
         }
 
         bool equal_value(const ModelValue& left,
@@ -45,7 +44,7 @@ namespace view_ferry {
         ModelValue value;
         ModelRevision revision = 0;
         std::vector<ModelChange> history;
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
         mutable std::mutex mutex;
     };
 
@@ -61,7 +60,12 @@ namespace view_ferry {
         }
     }
 
-    MutableValueModel::~MutableValueModel() noexcept { delete impl_; }
+    MutableValueModel::~MutableValueModel() noexcept {
+        if (impl_) {
+            model_cancel_listeners(impl_->listeners);
+        }
+        delete impl_;
+    }
 
     ErrorCode ValueModel::snapshot(ModelValue& value,
                                    ModelRevision& version) const noexcept {
@@ -110,7 +114,9 @@ namespace view_ferry {
         if (!valid_value_kind(value.kind)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-        std::vector<std::shared_ptr<ModelSubscriptionState>> listeners;
+        ModelListeners listeners;
+        // Keep the notification stable if a reentrant write reuses change.
+        ModelChange next;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
             if (equal_value(impl_->value, value)) {
@@ -124,11 +130,11 @@ namespace view_ferry {
             if (!model_next_revision(impl_->revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
-            ModelChange next;
             next.revision = next_revision;
             next.kind = ModelChangeKind::VALUE;
             next.count = 1;
             try {
+                model_prune(impl_->listeners);
                 listeners = impl_->listeners;
                 impl_->history.push_back(next);
                 ModelValue copy = value;
@@ -143,7 +149,7 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, change);
+        model_notify(listeners, next);
         return ErrorCode::SUCCESS;
     }
 

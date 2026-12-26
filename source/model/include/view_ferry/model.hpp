@@ -62,6 +62,7 @@ struct view_ferry::ModelValue {
 class view_ferry::ModelObserver {
 public:
     virtual ~ModelObserver() noexcept {}
+    // Borrowed for the callback. Copy the change to keep it afterwards.
     virtual void on_model_change(const ModelChange& change) noexcept = 0;
 };
 

@@ -38,6 +38,14 @@ namespace view_ferry {
 
     using ModelListeners = std::vector<std::shared_ptr<ModelSubscriptionState>>;
 
+    // Cancellation can wait. Call only outside the model lock.
+    inline void model_cancel_listeners(
+        const ModelListeners& listeners) noexcept {
+        for (const auto& listener : listeners) {
+            listener->cancel();
+        }
+    }
+
     inline void model_prune(ModelListeners& listeners) noexcept {
         listeners.erase(
             std::remove_if(

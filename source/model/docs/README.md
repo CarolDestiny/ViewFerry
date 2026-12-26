@@ -32,15 +32,20 @@ virtual interfaces.
   unchanged. `changes_since()` returns ordered metadata, not historical values.
   The current history has no retention limit.
 - Built-in models deliver notifications synchronously after unlocking. Concurrent
-  writers may reach an observer concurrently or out of order. Read a snapshot
-  for current data and use the model history for ordered changes.
+  writers can call the same observer concurrently. Concurrent and reentrant
+  writes can deliver notifications out of order. Use a snapshot for current
+  data and the model history for ordered changes.
+- Each built-in callback borrows a stable copy of its committed change for
+  the duration of the call. Keep separate write outputs if a reentrant write
+  and its caller both need their result afterwards.
 - `ModelSubscription::reset()` blocks new entries and waits for callbacks
   already executing on other threads. A callback may reset itself. Its current
   stack must return before the observer is destroyed. Cancellation never holds
   the model lock. Do not wait on a thread that a callback needs to finish.
 - Give each token one owner. Serialize replacement, move, reset and destruction
-  of that token. Keep the observer alive until reset completes. Stop model
-  writers before destroying a model.
+  of that token. Keep the observer alive until reset completes. Stop calls to
+  a model and let its callbacks return before destroying it. Destroying a
+  built-in model deactivates outstanding tokens.
 
 ## Subscriptions for custom models
 

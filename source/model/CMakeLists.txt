@@ -36,4 +36,10 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         PRIVATE ViewFerry::model Threads::Threads)
     add_test(NAME model.subscription_concurrency
         COMMAND vf_model_subscription_concurrency_test)
+
+    add_executable(vf_model_builtin_subscription_test
+        test/builtin_subscription.cpp)
+    target_link_libraries(vf_model_builtin_subscription_test PRIVATE ViewFerry::model)
+    add_test(NAME model.builtin_subscription COMMAND vf_model_builtin_subscription_test)
+    set_tests_properties(model.builtin_subscription PROPERTIES TIMEOUT 15)
 endif()
