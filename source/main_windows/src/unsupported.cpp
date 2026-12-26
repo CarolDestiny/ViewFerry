@@ -86,6 +86,11 @@ namespace view_ferry {
         ObservationRevision, std::vector<ObservationChange>&) const noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::observation_page(
+        ObservationCursor, std::size_t, ObservationPage&,
+        ObservationRevision) const noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::observation_prepare(
         const ObservationSessionHello&, const ObservationSessionAccessPolicy&,
         ObservationTransportBatch&,

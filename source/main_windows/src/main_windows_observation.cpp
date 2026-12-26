@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <utility>
 #include <view_ferry/observation_transport.hpp>
 
 #include "main_windows_impl.hpp"
@@ -37,6 +38,27 @@ namespace view_ferry {
         command.observation_after = after;
         command.output_changes = &result;
         return impl_->post_and_wait(command);
+    }
+
+    ErrorCode MainWindows::observation_page(
+        ObservationCursor after, std::size_t limit, ObservationPage& result,
+        ObservationRevision through) const noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        // Keep replacement of the caller's previous page off the UI thread
+        // when a worker submits the request.
+        ObservationPage page;
+        Impl::Command command(Impl::CommandType::QUERY_OBSERVATION_PAGE);
+        command.observation_cursor = after;
+        command.observation_through = through;
+        command.observation_limit = limit;
+        command.output_page = &page;
+        const auto status = impl_->post_and_wait(command);
+        if (status == ErrorCode::SUCCESS) {
+            result = std::move(page);
+        }
+        return status;
     }
 
     ErrorCode MainWindows::observation_prepare(

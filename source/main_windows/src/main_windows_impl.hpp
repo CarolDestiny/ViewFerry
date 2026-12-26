@@ -38,6 +38,7 @@ namespace view_ferry {
             QUERY_OBSERVATION_SNAPSHOT,
             QUERY_OBSERVATION_SUBSCRIBE,
             QUERY_OBSERVATION_CHANGES,
+            QUERY_OBSERVATION_PAGE,
             QUERY_OBSERVATION_PREPARE,
             INTERACT,
             ATTACH_CONTROL,
@@ -77,6 +78,10 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         ObservationRevision* output_observation_cursor = nullptr;
         std::vector<ObservationChange>* output_changes = nullptr;
         ObservationRevision observation_after = 0;
+        ObservationCursor observation_cursor = {};
+        ObservationRevision observation_through = 0;
+        std::size_t observation_limit = 0;
+        ObservationPage* output_page = nullptr;
         const ObservationSessionHello* observation_hello = nullptr;
         const ObservationSessionAccessPolicy* observation_policy = nullptr;
         ObservationTransportBatch* observation_batch = nullptr;

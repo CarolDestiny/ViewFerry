@@ -39,6 +39,7 @@ namespace view_ferry {
             case CommandType::QUERY_OBSERVATION_SNAPSHOT:
             case CommandType::QUERY_OBSERVATION_SUBSCRIBE:
             case CommandType::QUERY_OBSERVATION_CHANGES:
+            case CommandType::QUERY_OBSERVATION_PAGE:
             case CommandType::QUERY_OBSERVATION_PREPARE:
                 return handle_observation(command);
             case CommandType::INTERACT:
@@ -86,6 +87,14 @@ namespace view_ferry {
         }
         if (command.type == CommandType::QUERY_OBSERVATION_PREPARE) {
             return prepare_observation(command);
+        }
+        if (command.type == CommandType::QUERY_OBSERVATION_PAGE) {
+            if (!command.output_page) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            return observation.read_page(
+                command.observation_cursor, command.observation_limit,
+                *command.output_page, command.observation_through);
         }
         if (!command.output_changes) {
             return ErrorCode::INVALID_ARGUMENT;

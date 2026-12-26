@@ -39,6 +39,7 @@
 | 线程 | [`join()`](#join) | 等待 UI 线程退出 |
 | 观察 | [`observation_subscribe()`](#观察) | 获取快照和版本游标 |
 | 观察 | [`observation_changes()`](#观察) | 读取某版本之后的变化 |
+| 观察 | [`observation_page()`](#observation_page) | 分页读取当前窗口的变化 |
 | 观察 | [`observation_prepare()`](#观察) | 准备可传输的过滤快照或增量 |
 | 交互 | [`interact()`](#interact) | 按主机授权查询控件、执行动作或核对回执 |
 
@@ -109,6 +110,9 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_page(ObservationCursor after, std::size_t limit,
+                               ObservationPage& result,
+                               ObservationRevision through = 0) const noexcept;
     ErrorCode observation_prepare(
         const ObservationSessionHello& hello,
         const ObservationSessionAccessPolicy& policy,
@@ -264,6 +268,24 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 第一次挂载产生版本一。显式卸载，以及关闭窗口导致的销毁，都会发布 `REMOVE` 变化。`observation_changes(after, result)` 按顺序返回所有版本大于 `after` 的保留变化。传入大于当前版本的版本号返回 `INVALID_ARGUMENT`，失败时保持结果不变。当前实现会把全部进程内变化保留到 `MainWindows` 运行时析构。
 
 观察数据包含逻辑身份、控件类型，以及基础的 `x`、`y`、`width`、`height`、`visible` 和 `enabled` 属性。这些属性会在挂载时初始化，并由对应的 Control 操作更新。内置 Button 和 TextEdit 还会把当前 UTF-8 值作为 `text` 属性发布，既覆盖挂载时的初始值，也覆盖公开请求或本地编辑路径产生的值变化。一次完成的 Button 激活会在应用回调执行前发布稳定的 `click` 动作，因此回调产生的属性变化会获得更晚的版本。它不包含指针、HWND、设备资源或应用回调。每个 ObservationHost 都会获得进程内非零窗口身份，因此不同 MainWindows 实例产生的快照可以区分。
+
+### `observation_page()`
+
+从 `ObservationCursor{snapshot.window, snapshot.revision}` 开始读取快照之后
+的变化。首次调用传入 `through == 0`，由窗口 UI 线程记录当前版本作为终点。
+每页按版本顺序返回区间 `(after.revision, through]` 内最多 `limit` 条变化。
+`page.next` 是本页结束时的游标，`page.through` 是固定终点。
+当 `page.has_more()` 为 true 时，将两者传给下一次调用。期间新增的变化可在
+下一轮传入 `through == 0` 读取。空页的 `next.revision == through`，该区间
+已读完。
+
+`limit` 为零、未提供窗口身份、版本超出当前值或终点早于游标时，返回
+`INVALID_ARGUMENT`。带有其他窗口运行时的非零身份时返回 `INVALID_STATE`，
+包括对同一个 `MainWindows` 对象重新构造后继续使用旧游标。失败时整个输出页
+保持不变。原生窗口关闭后，只要运行时仍接受观察请求，就能读取最终的
+`REMOVE` 记录。运行时未构造时返回 `NOT_CONSTRUCTED`。派发器关闭导致请求
+无法执行时返回 `WINDOW_CLOSING`。分页限制每次复制返回的记录数，历史仍保留
+至运行时析构。
 
 ### `interact()`
 

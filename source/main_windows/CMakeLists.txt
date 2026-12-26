@@ -47,6 +47,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_main_windows_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_main_windows_header_test PRIVATE ViewFerry::main_windows)
 
+    if(WIN32 OR VIEW_FERRY_X11)
+        add_executable(vf_main_windows_observation_page_test
+            test/observation_page.cpp)
+        target_link_libraries(vf_main_windows_observation_page_test PRIVATE
+            ViewFerry::main_windows Threads::Threads)
+        add_test(NAME main_windows.observation_page
+            COMMAND vf_main_windows_observation_page_test)
+        set_tests_properties(main_windows.observation_page PROPERTIES TIMEOUT 15)
+    endif()
+
     if(WIN32)
         add_executable(vf_responsive_test test/responsive.cpp)
         target_link_libraries(vf_responsive_test PRIVATE ViewFerry::main_windows

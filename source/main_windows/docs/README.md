@@ -39,6 +39,7 @@
 | Thread | [`join()`](#join) | Wait for the UI thread to finish |
 | Observation | [`observation_subscribe()`](#observation) | Capture a snapshot and revision cursor |
 | Observation | [`observation_changes()`](#observation) | Read changes after a revision |
+| Observation | [`observation_page()`](#observation_page) | Read a bounded page of changes for this window |
 | Observation | [`observation_prepare()`](#observation) | Prepare a filtered snapshot or changes for delivery |
 | Interaction | [`interact()`](#interact) | Query controls, request a click or look up its receipt |
 
@@ -112,6 +113,9 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_page(ObservationCursor after, std::size_t limit,
+                               ObservationPage& result,
+                               ObservationRevision through = 0) const noexcept;
     ErrorCode observation_prepare(
         const ObservationSessionHello& hello,
         const ObservationSessionAccessPolicy& policy,
@@ -278,6 +282,28 @@ batch and decision stay unchanged.
 The first attachment starts at revision one. Explicit detachment and destruction caused by closing the window publish a `REMOVE` change. `observation_changes(after, result)` returns every retained change with a revision greater than `after`, in order. Passing a revision greater than the current revision returns `INVALID_ARGUMENT`. The result remains unchanged when the call fails. The current implementation keeps the complete in-memory history until the `MainWindows` runtime is destructed.
 
 Observation data contains logical identities, control types, and the basic `x`, `y`, `width`, `height`, `visible`, and `enabled` properties. These properties are initialized on attachment and updated by the corresponding Control operations. Built-in Button and TextEdit controls also publish their current UTF-8 value as the `text` property, both when they are attached and when their value changes through a public request or local editing path. A completed Button activation publishes the stable `click` action before its application callback runs, so a callback-produced property change receives a later revision. It does not contain pointers, HWND values, device resources, or application callbacks. Each ObservationHost receives a process-wide non-zero window identity, and separate MainWindows instances therefore produce distinguishable snapshots.
+
+### `observation_page()`
+
+Start with `ObservationCursor{snapshot.window, snapshot.revision}` to read
+changes made after a snapshot. The first call with `through == 0` captures the
+current revision on the window's UI thread. The returned page contains at most
+`limit` revisions in increasing order from the interval `(after.revision, through]`.
+Read `page.next` as the last returned cursor and `page.through` as the fixed
+end of the interval. Pass both to the next call while `page.has_more()` is
+true. New writes remain available for a subsequent read with `through == 0`.
+An empty page has `next.revision == through` and no further page for that interval.
+
+A zero limit, missing window identity, future revision, or end earlier than
+the cursor returns `INVALID_ARGUMENT`. A nonzero identity from a different
+window lifetime returns `INVALID_STATE`, including an old cursor after
+reconstructing the same `MainWindows` object. A failed call leaves the entire
+output page unchanged. The native window may be closed while the runtime
+still accepts observation queries, so you can read its final `REMOVE` records.
+An unconstructed runtime returns `NOT_CONSTRUCTED`. When dispatcher shutdown
+prevents the query from completing, the call returns `WINDOW_CLOSING`.
+The page limit bounds the returned copy. History is retained for the runtime's
+lifetime.
 
 ### `interact()`
 

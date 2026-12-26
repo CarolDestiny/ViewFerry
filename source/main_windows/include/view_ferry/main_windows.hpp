@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_MAIN_WINDOWS_HPP_
 #define VIEW_FERRY_MAIN_WINDOWS_HPP_
 
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <view_ferry/control.hpp>
@@ -75,6 +76,9 @@ public:
     ErrorCode observation_changes(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    ErrorCode observation_page(ObservationCursor after, std::size_t limit,
+                               ObservationPage& result,
+                               ObservationRevision through = 0) const noexcept;
     ErrorCode observation_prepare(
         const ObservationSessionHello& hello,
         const ObservationSessionAccessPolicy& policy,

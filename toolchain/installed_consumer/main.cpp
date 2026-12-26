@@ -65,6 +65,19 @@ int main() {
         return 1;
     }
 #if defined(_WIN32) || defined(VF_CONSUMER_HAS_X11)
+    view_ferry::ObservationSnapshot snapshot;
+    view_ferry::ObservationPage page;
+    if (window.observation_snapshot(snapshot) != OK ||
+        window.observation_page({snapshot.window, 0}, 1, page) != OK ||
+        page.changes.size() != 1 || page.next.revision != 1 ||
+        page.through != snapshot.revision || !page.has_more() ||
+        window.observation_page(page.next, 100, page, page.through) != OK ||
+        page.has_more() || page.next.revision != snapshot.revision ||
+        page.changes.empty() || page.changes.front().revision != 2) {
+        std::fputs("Could not page through installed window history\n", stderr);
+        return 1;
+    }
+
     view_ferry::InteractionAccess viewer;
     viewer.client = 1;
     viewer.connection = view_ferry::ObservationSessionConnectionState::OPEN;
