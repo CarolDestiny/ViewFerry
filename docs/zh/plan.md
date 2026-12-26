@@ -155,7 +155,8 @@ C++11、C++17 公共头文件检查全部通过。
 - [x] 验证仅使用已安装公共 SDK 的自定义模型能够注册和取消订阅。
 - [x] [复验原生菜单、Direct2D 自绘、包版本识别和首帧绘制](../measurements/zh/windows_sdk.md)。
 - [x] [测量保留和读回 20 万条变化的成本](../measurements/zh/observation_retention.md)。
-- [ ] 支持限量分批读取历史，确保修订完整。
+- [x] 支持[限量分批读取历史](../measurements/zh/observation_pages.md)，确保修订完整。
+- [ ] 限制只读重连的历史读回开销，验证过滤后的恢复。
 - [ ] 实机验证鼠标捕获、帧间隔和跨屏 DPI。
 
 ## 后续可独立推进的方向

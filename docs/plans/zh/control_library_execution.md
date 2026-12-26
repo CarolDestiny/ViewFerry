@@ -274,4 +274,4 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 R1 至 R9、[Windows 集中修复](../../measurements/zh/windows_stabilization.md)与 [SDK 扩展](../../measurements/zh/windows_sdk.md)已通过验收。开发包版本为 `0.1.0`。发布前仍需验证实体鼠标捕获、帧间隔和跨屏 DPI。Linux 当前支持共用示例和只读查看器所需的四种控件。
 
-为观察历史增加限量分批读取。用每批 1,000 条和一次 20 万条的读回对照，验证并发写入时的顺序与完整性，保留现有全量读取接口和每个逻辑修订。
+[本机历史分页](../../measurements/zh/observation_pages.md)已通过验收。限制只读同步为传输而复制的历史。验证超过 1,024 帧的积压、字节上限、确认后重连与过滤快照恢复，保持 VFRO v1 兼容。

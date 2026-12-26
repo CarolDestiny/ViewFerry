@@ -178,7 +178,8 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Verify application-owned model subscriptions and cancellation using only the installed SDK.
 - [x] [Verify native menus, Direct2D custom drawing, package version checks and first paint](measurements/windows_sdk.md).
 - [x] [Measure the cost of retaining and reading 200,000 changes](measurements/observation_retention.md).
-- [ ] Read history in bounded pages without losing revisions.
+- [x] [Read history in bounded pages](measurements/observation_pages.md) without losing revisions.
+- [ ] Bound history reads during read-only reconnect and verify filtered recovery.
 - [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work

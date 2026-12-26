@@ -333,4 +333,4 @@ The development package is `0.1.0`. Physical capture, frame pacing and
 cross-monitor DPI still need verification before release. Linux supports
 the shared example and four read-only view controls.
 
-Add bounded reads for observation history. Compare pages of 1,000 changes with a single 200,000-change read. Verify order and exact coverage with concurrent writers, keep the existing full-read API and retain every revision.
+[Local history paging](../measurements/observation_pages.md) is verified. Bound the history copied for read-only synchronization. Exercise a backlog larger than 1,024 frames, byte limits, reconnect after acknowledgement, and filtered snapshot recovery without changes to VFRO v1.

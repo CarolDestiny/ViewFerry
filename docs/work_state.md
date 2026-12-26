@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Windows development SDK extension review
+- **Work unit** — Paged reads of local observation history
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `e8f4b4a`, installed guide update `f0bd737`
-- **Status** — Development package `0.1.0` verified. Physical display checks remain open. No release tag.
+- **Verified implementation** — `ff419b4`, measurements at `63a65c6`
+- **Status** — Local paging verified. No release tag.
 - **Owner** — ViewFerry maintainers
+
+## Local history reads
+
+- `11aee95` and `ff419b4` expose `ObservationHost::read_page` and `MainWindows::observation_page`. A cursor belongs to one window lifetime. The first page fixes the end of a pass while writers continue. The host keeps all revisions.
+- [Six 200,000-change trials](measurements/observation_pages.md) checked every entry. A page of 1,000 records held 168,000 bytes of record storage. A full read held 33,600,000 bytes. The median longest call was 0.167 ms and 7.503 ms respectively.
+- GCC Debug and Release passed the four focused tests three times, the four relocated consumers, and 105/113 on the private desktop. The same seven pixel checks and the lifecycle timeout remain. X11 and Win32 both passed the cross-thread page test 12 times.
 
 ## Windows SDK extensions
 
@@ -1121,7 +1127,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Add bounded reads for observation history. Compare pages of 1,000 changes with a single 200,000-change read. Verify order and exact coverage with concurrent writers, keep the existing full-read API and retain every revision.
+Bound the history copied for read-only synchronization. Exercise a backlog larger than 1,024 frames, byte limits, reconnect after acknowledgement, and filtered snapshot recovery without changes to VFRO v1.
 
 ## Work unit protocol
 
