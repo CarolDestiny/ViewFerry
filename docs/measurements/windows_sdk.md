@@ -157,6 +157,67 @@ samples ranged from 94.65 to 100.76 steps per second after the change.
 The reported intervals describe simulated work and include scheduling
 effects. They do not measure visible frame intervals or network speed.
 
+## Editing while a task runs
+
+In `9d93b4b` the [Gallery list](../../examples/gallery_list.hpp) supports
+renaming, conflict recovery and cancellation. Rebuild applications and
+derived controls to use the new TextEdit and ListView virtual hooks.
+The [interaction test](../../examples/test/gallery_list.cpp) drives a real
+window with directed messages. It checks committed Chinese text, undo
+isolation and 14 revisions, including a worker inserting, moving, renaming
+and removing rows. Closing the editor does not save its draft.
+
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887162024)
+  passed 142/142 and [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887161917)
+  passed X11 67/67 and portable 58/58 in each configuration. WSL passed
+  58/58 with ASan and UBSan.
+- Each relocated MSVC configuration passed 4 consumers, 6 installed demo
+  checks, 6 rebuilt example checks and 12 independent SDK probes. We
+  compared 45 headers and checked all 122 files after extracting the
+  Release archive. A second extraction to a path with Chinese characters
+  and spaces passed all 4 consumers and 6 rebuilt examples.
+- Three external Release runs kept a single task through 24 additional
+  start clicks. Fast restarts took 1004.5 to 1009.5 ms. Shutdown during
+  work took 211.3 to 248.9 ms. Native window bounds put the list and
+  editor in one column at 643 client pixels and two at 644. The probes
+  used a private desktop, with no system pointer or keyboard injection.
+- Both GCC configurations passed 36 focused cases three times. Each
+  full private desktop run passed 134/142. The same seven pixel checks
+  failed. The 36-window lifecycle case exceeded its 10 s timeout and
+  passed separately in 42.55 s Debug and 36.46 s Release.
+- In [the initial build](https://github.com/CarolDestiny/ViewFerry/actions/runs/51886179661),
+  allocation failure injected into the MSVC Debug iterator proxy terminated
+  a default vector constructor. `28e09f2` copies listeners inside the
+  exception boundary. The [test](../../source/model/test/builtin_subscription.cpp)
+  now fails each allocation in turn, checks the unchanged output and
+  history and then verifies a single successful removal. The original
+  timeout remains in place.
+
+### Model history readback
+
+The two built-in models retain every revision. `9d93b4b` uses the exclusive
+cursor as the offset into a contiguous change log. A failed allocation keeps
+the previous output. Read costs below compare `28e09f2` and `9d93b4b` on an
+i9-14900HX, Windows 11, MSVC x64 Release, with the reader pinned to logical
+processor 8. The item model repeatedly changed one row and the value model
+wrote integers. Each accumulated 200,000 revisions.
+
+| Model | Records returned | Before | After |
+| --- | ---: | ---: | ---: |
+| Item | 0 | 181.66 µs | 24.22 ns |
+| Item | 1 | 178.51 µs | 30.08 ns |
+| Item | 32 | 178.23 µs | 39.84 ns |
+| Value | 0 | 189.07 µs | 24.61 ns |
+| Value | 1 | 188.75 µs | 29.30 ns |
+| Value | 32 | 189.35 µs | 38.28 ns |
+
+Each number is the median of three process medians. Each process timed
+11 batches of 256 queries per range using a reserved output buffer, and
+checked content and order outside the timed loop. The comparison on
+logical processor 0 also favored short suffixes. Full copies of 6.4 MB
+varied across cores. This test excludes allocation of the initial buffer,
+concurrent writers and painting.
+
 ## Before release
 
 Physical mouse capture, cross-monitor DPI and frame pacing still need a

@@ -14,12 +14,12 @@ with the window.
 | [Label](../source/label/docs/README.md) | Windows, X11 | Title, heading, body and muted text | Text |
 | [CheckBox](../source/check_box/docs/README.md) | Windows, X11 | Boolean state and `on_toggled` | Checked state |
 | [ProgressBar](../source/progress_bar/docs/README.md) | Windows, X11 | Bounded progress | Integer value |
-| [TextEdit](../source/text_edit/docs/README.md) | Windows | Single-line UTF-8, selection, undo, IME and `on_text_edited` | Text with caret-preserving feedback |
+| [TextEdit](../source/text_edit/docs/README.md) | Windows | Single-line UTF-8, IME, undo, `on_text_edited`, `on_submit` and `on_cancel` | `select_all`, `reset_text` and caret-preserving feedback |
 | [ComboBox](../source/combo_box/docs/README.md) | Windows | Editable text, drop-down, `on_selection_edited` and `on_text_edited` | Keyed options and availability |
 | [RadioButton](../source/radio_button/docs/README.md) | Windows | Group selection and `on_selected` | Checked state |
 | [ToggleSwitch](../source/toggle_switch/docs/README.md) | Windows | Binary switch and `on_toggled` | Checked state |
 | [Slider](../source/slider/docs/README.md) | Windows | Pointer drag, arrows, Home, End and `on_value_edited` | Integer value |
-| [ListView](../source/list_view/docs/README.md) | Windows | Selection by stable key and `on_selection_changed` | `set_model` accepts an item model |
+| [ListView](../source/list_view/docs/README.md) | Windows | Stable keys, `on_selection_changed` and F2 via `on_edit_requested` | `set_model`, `set_current_key` and `selection` with a revision |
 | [Menu](../source/menu/docs/README.md) | Windows | Command IDs, separators, `on_action` | Flat command rows |
 | [Image](../source/image/docs/README.md) | Windows | Premultiplied BGRA8 pixel buffer | `set_pixels` |
 | [Separator](../source/separator/docs/README.md) | Windows | Horizontal or vertical rule | `set_orientation` |
@@ -33,9 +33,11 @@ with the window.
 
 - [Model bindings](../source/binding/docs/README.md) can connect a single
   item model to ListView, Menu and ComboBox. Use unique nonempty UTF-8 keys
-  free of NUL bytes. Pass the index and revision from one snapshot to
-  [`update_if_revision`](../source/model/docs/README.md) to avoid editing
-  a different row after a reorder.
+  free of NUL bytes. Pass the index and revision from one `ListSelection` to
+  [`update_if_revision` or `remove_if_revision`](../source/model/docs/README.md)
+  to avoid changing a different row after a reorder. A window callback can
+  use `request_unbind()` to stop accepting model updates. Finish with
+  `unbind()` on the application thread before releasing the borrowed objects.
 - Form edit callbacks stay silent on programmatic writes. The ListView
   selection callback also covers changes caused by an explicit selection
   or a model refresh. The [Gallery](../examples/docs/README.md#control-gallery)

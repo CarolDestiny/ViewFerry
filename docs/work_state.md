@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Editable controls, Gallery worker and SDK integration
+- **Work unit** — List editing and model delivery
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `38020aa`
-- **Status** — Both CI builds and the relocated SDK passed. Physical input, DPI transitions and display cadence remain open.
+- **Verified implementation** — `9d93b4b`
+- **Status** — Windows and Linux passed both CI configurations and SDK checks. Private desktop readbacks and activation latency are tracked separately.
 - **Owner** — ViewFerry maintainers
+
+## List editing and model delivery
+
+- The [Gallery editor](../examples/gallery_list.hpp) uses `ListSelection` and conditional updates and removals. `ac47f58` preserves drafts across background edits. `9d9aa98` handles F2 and `3911af8` adds Unicode selection shortcuts. Rebuild clients for the new ListView and TextEdit virtual methods.
+- `df7c27c` adds [two-step binding shutdown](../source/binding/docs/README.md#stopping-updates-from-a-window-callback). `28e09f2` fixes MSVC Debug failure injection during listener capture. `9d93b4b` reads only the requested model history suffix. See [measurements and SDK checks](measurements/windows_sdk.md#editing-while-a-task-runs).
+- Both configurations passed [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887162024) 142/142, [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887161917) X11 67/67 and portable 58/58. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887162002) passed on three systems. WSL ASan and UBSan passed 58/58. Each GCC build passed 36 focused cases three times and 134/142 on the private desktop. Seven readbacks failed and the 36-window test passed separately after the timeout.
 
 ## Editable controls and Gallery worker
 
@@ -1159,7 +1165,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Let users edit the selected ListView row while a worker inserts or removes rows. Capture a stable key and revision together. Reject stale edits and removals, preserve local text on conflicts and cover keyboard submission, cancellation and shutdown.
+Show a background window without requesting activation. Check focus, first paint and repeated creation. Keep ordinary show behavior and its original timing test.
 
 ## Work unit protocol
 

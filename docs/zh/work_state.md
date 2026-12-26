@@ -8,11 +8,17 @@
 
 ## 当前工作单元
 
-- **工作单元** — 可编辑控件、展示厅后台任务和 SDK 集成
+- **工作单元** — 列表编辑和模型投递
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `38020aa`
-- **状态** — 两种配置的 CI 和可迁移 SDK 验收通过。实际鼠标捕获、跨屏 DPI 和帧间隔仍待验证。
+- **已验证实现** — `9d93b4b`
+- **状态** — Windows 和 Linux 的两种 CI 配置及 SDK 复验均通过。单独记录私有桌面的像素读回和激活延迟。
 - **维护者** — ViewFerry 维护者
+
+## 列表编辑和模型投递
+
+- [展示厅编辑器](../../examples/gallery_list.hpp)使用 `ListSelection` 和带版本检查的更新与删除。`ac47f58` 在后台修改数据时保留草稿。`9d9aa98` 接入 F2，`3911af8` 支持 Unicode 选区快捷键。ListView 和 TextEdit 增加了虚函数，使用方需与库一起重新编译。
+- `df7c27c` 新增[分两步停止绑定](../../source/binding/docs/zh/README.md#从窗口回调停止更新)的方式。`28e09f2` 修复 MSVC Debug 在复制监听器时注入分配失败导致的终止。`9d93b4b` 直接读回指定修订之后的记录。详见[实测与 SDK 验收](../measurements/zh/windows_sdk.md#在后台任务运行时编辑列表)。
+- 两种配置的 [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887162024) 各通过 142/142，[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887161917) 各通过 X11 67/67、无原生后端 58/58。[绘制检查](https://github.com/CarolDestiny/ViewFerry/actions/runs/51887162002)在三个系统上通过。WSL ASan 和 UBSan 通过 58/58。GCC 两种配置各连续三次通过 36 项聚焦测试，私有桌面全量各通过 134/142。七项像素读回失败，36 窗口测试超时后单独运行通过。
 
 ## 可编辑控件和展示厅后台任务
 
@@ -728,7 +734,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-让用户能在后台增删行时编辑 ListView 的选中项。同时取得稳定键和版本，拒绝过期编辑及删除，冲突时保留本地文字。覆盖键盘提交、取消和编辑时关窗。
+支持显示后台窗口且不请求激活。检查焦点、首帧和重复创建。保持常规显示行为和原有压力测试。
 
 ## 工作单元流程
 

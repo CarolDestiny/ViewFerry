@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-The keyed choices, editable text, command bindings and Gallery worker passed integration. See the [control table](../controls.md) for the current scope.
+The [Gallery editor](../../examples/gallery_list.hpp), conditional changes and two-step shutdown passed integration.
 
-Let users edit the selected ListView row while a worker inserts or removes rows. Capture a stable key and revision together. Reject stale edits and removals, preserve local text on conflicts and cover keyboard submission, cancellation and shutdown.
+Show a background window without requesting activation. Check focus, first paint and repeated creation. Keep ordinary show behavior and its original timing test.
