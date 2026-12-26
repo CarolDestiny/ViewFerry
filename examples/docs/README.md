@@ -118,7 +118,9 @@ preserve the caret on each echo. Check the summary under the title.
 **Allow custom mirrors** switches between free text and a list. Select
 Percent or Fraction, start a simulated task and drag the slider to change
 its speed. Disable **Limit speed** to run at full speed. **Reset speed**
-restores the 64% limit. The worker reads an atomic value updated by the
+restores the 64% limit. Use Home and End for the minimum and maximum.
+The [task](../gallery_task.hpp) accepts one run at a time and can restart
+after completion. The worker reads an atomic value updated by the
 [form callbacks](../gallery_inputs.hpp). Switching tabs or pressing a toolbar
 button also scrolls the preview. Select a row to enable **Rename** and **Remove**
 in the menu beside the list. **Add** selects the new row. Removing it clears
