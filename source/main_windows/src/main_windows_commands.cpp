@@ -23,7 +23,7 @@ namespace view_ferry {
             case CommandType::NEED_CLOSE_WINDOW:
                 return handle_close_window();
             case CommandType::SET_VISIBILITY:
-                return handle_set_visibility(command.visible);
+                return handle_set_visibility(command.visible, command.activate);
             case CommandType::QUERY_VISIBILITY:
                 return handle_query_visibility(command.visible);
             case CommandType::SET_TITLE:
@@ -200,14 +200,21 @@ namespace view_ferry {
         return impl_ ? impl_->set_visibility(true) : ErrorCode::NOT_CONSTRUCTED;
     }
 
+    ErrorCode MainWindows::show_inactive() noexcept {
+        return impl_ ? impl_->set_visibility(true, false)
+                     : ErrorCode::NOT_CONSTRUCTED;
+    }
+
     ErrorCode MainWindows::hide() noexcept {
         return impl_ ? impl_->set_visibility(false)
                      : ErrorCode::NOT_CONSTRUCTED;
     }
 
-    ErrorCode MainWindows::Impl::set_visibility(bool visible) noexcept {
+    ErrorCode MainWindows::Impl::set_visibility(bool visible,
+                                                bool activate) noexcept {
         Command command(CommandType::SET_VISIBILITY);
         command.visible = visible;
+        command.activate = activate;
         return post_and_wait(command);
     }
 

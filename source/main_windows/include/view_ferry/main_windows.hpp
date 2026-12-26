@@ -56,6 +56,8 @@ public:
     ErrorCode theme(Theme& result) const noexcept;
 
     ErrorCode show() noexcept;
+    // Request visibility without asking the system to activate this window.
+    ErrorCode show_inactive() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
 

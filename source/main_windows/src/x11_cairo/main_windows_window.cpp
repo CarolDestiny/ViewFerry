@@ -3,6 +3,7 @@
 #include <glib.h>
 
 #include <climits>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -32,6 +33,49 @@ namespace view_ferry {
                 xcb_intern_atom(connection, 0, std::strlen(name), name),
                 nullptr));
             return result ? result->atom : XCB_NONE;
+        }
+
+        bool prepare_mapping(xcb_connection_t* connection, xcb_window_t window,
+                             bool activate, xcb_atom_t& hint) noexcept {
+            if (!activate) {
+                if (!hint) {
+                    hint = atom(connection, "_NET_WM_USER_TIME");
+                    if (!hint) {
+                        return false;
+                    }
+                }
+                // EWMH reserves zero for a window that requests no initial
+                // focus. Send the hint before the window manager sees a map.
+                const std::uint32_t time = 0;
+                return checked(connection,
+                               xcb_change_property_checked(
+                                   connection, XCB_PROP_MODE_REPLACE, window,
+                                   hint, XCB_ATOM_CARDINAL, 32, 1, &time));
+            }
+            if (!hint) {
+                return true;
+            }
+
+            const auto property = reply(xcb_get_property_reply(
+                connection,
+                xcb_get_property(connection, 0, window, hint, XCB_ATOM_CARDINAL,
+                                 0, 1),
+                nullptr));
+            if (!property) {
+                return false;
+            }
+            if (property->type != XCB_ATOM_CARDINAL || property->format != 32 ||
+                property->value_len != 1 || property->bytes_after != 0) {
+                return true;
+            }
+            std::uint32_t time = 0;
+            std::memcpy(&time, xcb_get_property_value(property.get()),
+                        sizeof(time));
+            // Ordinary mapping uses the usual window-manager policy. Remove
+            // the no-focus hint without changing an existing activity time.
+            return time != 0 ||
+                   checked(connection, xcb_delete_property_checked(
+                                           connection, window, hint));
         }
 
         xcb_visualtype_t* root_visual(xcb_screen_t& screen) noexcept {
@@ -132,6 +176,7 @@ namespace view_ferry {
             xcb_disconnect(connection);
             connection = nullptr;
         }
+        inactive_time_hint = XCB_NONE;
     }
 
     ErrorCode MainWindows::Impl::handle_close_window() noexcept {
@@ -178,9 +223,15 @@ namespace view_ferry {
         return OK;
     }
 
-    ErrorCode MainWindows::Impl::handle_set_visibility(bool show) noexcept {
+    ErrorCode MainWindows::Impl::handle_set_visibility(bool show,
+                                                       bool activate) noexcept {
         if (!dispatch_ready()) {
             return ErrorCode::WINDOW_CLOSING;
+        }
+        if (show && !visible && (!activate || inactive_time_hint) &&
+            !prepare_mapping(connection, window, activate,
+                             inactive_time_hint)) {
+            return FAILED;
         }
         if (!checked(connection,
                      show ? xcb_map_window_checked(connection, window)

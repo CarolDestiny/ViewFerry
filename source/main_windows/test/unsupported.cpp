@@ -61,6 +61,7 @@ int main() {
     VF_CHECK(window.clear_layout(control) == ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.relayout() == ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.show() == ErrorCode::NOT_CONSTRUCTED);
+    VF_CHECK(window.show_inactive() == ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.hide() == ErrorCode::NOT_CONSTRUCTED);
     VF_CHECK(window.is_visible(visible) == ErrorCode::NOT_CONSTRUCTED &&
              visible);

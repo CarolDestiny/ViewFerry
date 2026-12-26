@@ -70,6 +70,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         ErrorCode result = ErrorCode::INVALID_STATE;
         MainWindowsState state_result = MainWindowsState::FAILED;
         bool visible = false;
+        bool activate = true;
         int x = 0;
         int y = 0;
         unsigned int width = 0;
@@ -179,8 +180,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_destroy_runtime() noexcept;
     ErrorCode handle_close_window() noexcept;
     void on_window_destroyed() noexcept;
-    ErrorCode set_visibility(bool visible) noexcept;
-    ErrorCode handle_set_visibility(bool visible) noexcept;
+    ErrorCode set_visibility(bool visible, bool activate = true) noexcept;
+    ErrorCode handle_set_visibility(bool visible, bool activate) noexcept;
     ErrorCode handle_query_visibility(bool& visible) const noexcept;
     ErrorCode handle_title(Command& command) noexcept;
     ErrorCode handle_geometry(Command& command) noexcept;
@@ -251,6 +252,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     xcb_atom_t delete_window = XCB_NONE;
     xcb_atom_t net_name = XCB_NONE;
     xcb_atom_t utf8 = XCB_NONE;
+    xcb_atom_t inactive_time_hint = XCB_NONE;
     cairo_surface_t* surface = nullptr;
     int width = 640;
     int height = 480;

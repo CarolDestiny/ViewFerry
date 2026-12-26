@@ -22,6 +22,7 @@
 | 控件 | [`attach(Control&, Control&)`](#attach) | 在已挂载控件下创建子控件 |
 | 控件 | [`detach(Control&)`](#detach) | 销毁子窗口并解除关联 |
 | 可见性 | [`show()`](#show) | 显示窗口 |
+| 可见性 | [`show_inactive()`](#show_inactive) | 显示窗口且不请求激活 |
 | 可见性 | [`hide()`](#hide) | 隐藏窗口并保留原生资源 |
 | 可见性 | [`is_visible(bool&)`](#is_visible) | 查询窗口可见性 |
 | 标题 | [`set_title(const std::string&)`](#set_title) | 设置 UTF-8 窗口标题 |
@@ -87,6 +88,7 @@ public:
     ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
     ErrorCode show() noexcept;
+    ErrorCode show_inactive() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode set_title(const std::string& title) noexcept;
@@ -189,6 +191,12 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `show()`
 
 窗口创建后默认隐藏。`show()` 和 `hide()` 共用一条设置可见性的消息，UI 线程执行后返回。显示操作完成不保证画面已经呈现在屏幕上。Windows 下，`show()` 刷新顶级窗口露出的背景，子控件交给消息循环绘制。调用返回时子控件可能仍在绘制。请勿依赖 `show()` 等待首帧或释放绘制所需的资源。
+
+### `show_inactive()`
+
+显示后台任务或预览窗口时，`show_inactive()` 可以让窗口显示而不主动申请焦点。它与 `show()` 走同一窗口线程，生命周期规则相同。对已激活窗口调用时不会使其失去焦点，用户之后仍可主动操作。可见窗口可能被其他窗口遮挡。
+
+Windows 后端通过 [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos) 和 `SWP_NOACTIVATE` 显示窗口，保持现有堆叠顺序。X11 后端在映射隐藏窗口前设置[初始焦点提示](https://specifications.freedesktop.org/wm/latest/ar01s05.html)，是否采纳由窗口管理器决定。此后调用 `hide()` 再调用 `show()` 会恢复常规显示策略。
 
 ### `hide()`
 

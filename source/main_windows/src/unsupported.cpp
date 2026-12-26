@@ -37,6 +37,9 @@ namespace view_ferry {
     ErrorCode MainWindows::show() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }
+    ErrorCode MainWindows::show_inactive() noexcept {
+        return ErrorCode::NOT_CONSTRUCTED;
+    }
     ErrorCode MainWindows::hide() noexcept {
         return ErrorCode::NOT_CONSTRUCTED;
     }

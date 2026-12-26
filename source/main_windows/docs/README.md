@@ -22,6 +22,7 @@
 | Controls | [`attach(Control&, Control&)`](#attach) | Create a child under an attached control |
 | Controls | [`detach(Control&)`](#detach) | Destroy and unbind a child window |
 | Visibility | [`show()`](#show) | Show the window |
+| Visibility | [`show_inactive()`](#show_inactive) | Show without requesting activation |
 | Visibility | [`hide()`](#hide) | Hide the window and keep its native resources |
 | Visibility | [`is_visible(bool&)`](#is_visible) | Query window visibility |
 | Title | [`set_title(const std::string&)`](#set_title) | Set the UTF-8 window title |
@@ -90,6 +91,7 @@ public:
     ErrorCode attach(Control& control, Control& parent) noexcept;
     ErrorCode detach(Control& control) noexcept;
     ErrorCode show() noexcept;
+    ErrorCode show_inactive() noexcept;
     ErrorCode hide() noexcept;
     ErrorCode is_visible(bool& visible) const noexcept;
     ErrorCode set_title(const std::string& title) noexcept;
@@ -192,6 +194,19 @@ Both operations return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING
 ### `show()`
 
 A new window starts hidden. `show()` and `hide()` use the same visibility command and return after the UI thread applies it. Pixels may appear later. On Windows, `show()` refreshes the exposed window background and lets the message loop paint the child controls. The caller can return while a child is still drawing. Do not use `show()` to wait for the first frame or release resources that a painter needs.
+
+### `show_inactive()`
+
+Use `show_inactive()` to display a background task or a preview without
+asking the desktop to move focus to it. The call uses the same window thread
+and lifetime rules as `show()`. It does not deactivate an already active
+window or block later user interaction. A visible window may be behind others.
+
+On Windows, [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)
+shows the window with `SWP_NOACTIVATE` and leaves the stacking order unchanged.
+On X11, the backend sends the [initial focus hint](https://specifications.freedesktop.org/wm/latest/ar01s05.html)
+before mapping a hidden window. The window manager decides whether to honor it.
+A later `hide()` followed by `show()` uses the regular display policy.
 
 ### `hide()`
 

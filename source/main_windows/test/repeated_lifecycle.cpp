@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <windows.h>
+
+// MinGW requires the Win32 types before the process status API.
 #include <psapi.h>
 
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <set>
 #include <thread>
 #include <vector>
-
 #include <view_ferry/main_windows.hpp>
 
 namespace {
@@ -73,7 +75,9 @@ namespace {
         }                                                                 \
     } while (false)
 
-int main() {
+int main(int argc, char** argv) {
+    const bool inactive = argc == 2 && std::strcmp(argv[1], "--inactive") == 0;
+    VF_CHECK(argc == 1 || inactive);
     const SIZE_T initial_user_objects = gui_resources(GR_USEROBJECTS);
     const SIZE_T initial_gdi_objects = gui_resources(GR_GDIOBJECTS);
     const SIZE_T initial_committed_bytes = committed_bytes();
@@ -95,7 +99,15 @@ int main() {
         }
 
         for (unsigned int index = 0; index < WINDOWS_PER_ITERATION; ++index) {
-            VF_CHECK(windows[index].show() == ErrorCode::SUCCESS);
+            auto& window = windows[index];
+            const auto result =
+                inactive ? window.show_inactive() : window.show();
+            VF_CHECK(result == ErrorCode::SUCCESS);
+            if (inactive) {
+                bool visible = false;
+                VF_CHECK(window.is_visible(visible) == ErrorCode::SUCCESS &&
+                         visible);
+            }
         }
         for (unsigned int index = 0; index < WINDOWS_PER_ITERATION; ++index) {
             VF_CHECK(windows[index].close() == ErrorCode::SUCCESS);

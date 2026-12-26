@@ -83,6 +83,9 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             PRIVATE ViewFerry::main_windows psapi)
         add_test(NAME main_windows.repeated_lifecycle
             COMMAND vf_main_windows_repeated_lifecycle_test)
+        add_test(NAME main_windows.repeated_inactive
+            COMMAND vf_main_windows_repeated_lifecycle_test --inactive)
+        set_tests_properties(main_windows.repeated_inactive PROPERTIES TIMEOUT 10)
         add_executable(vf_main_windows_user_close_test test/user_close.cpp)
         target_link_libraries(vf_main_windows_user_close_test PRIVATE ViewFerry::main_windows)
         add_test(NAME main_windows.user_close COMMAND vf_main_windows_user_close_test)
@@ -92,7 +95,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::main_windows Threads::Threads)
         add_test(NAME main_windows.show_first_frame
             COMMAND vf_main_windows_show_first_frame_test)
-        set_tests_properties(main_windows.show_first_frame PROPERTIES TIMEOUT 15)
+        add_test(NAME main_windows.inactive_first_frame
+            COMMAND vf_main_windows_show_first_frame_test --inactive)
+        set_tests_properties(main_windows.show_first_frame main_windows.inactive_first_frame
+            PROPERTIES TIMEOUT 15)
+        add_executable(vf_main_windows_show_inactive_test test/show_inactive.cpp)
+        target_link_libraries(vf_main_windows_show_inactive_test PRIVATE
+            ViewFerry::main_windows Threads::Threads)
+        add_test(NAME main_windows.show_inactive
+            COMMAND vf_main_windows_show_inactive_test)
+        set_tests_properties(main_windows.show_inactive PROPERTIES TIMEOUT 15)
         add_executable(vf_main_windows_modal_loop_test test/modal_loop.cpp)
         target_link_libraries(vf_main_windows_modal_loop_test PRIVATE
             ViewFerry::main_windows ViewFerry::combo_box)
@@ -194,6 +206,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             add_test(NAME main_windows.${probe} COMMAND vf_main_windows_${probe}_test)
             set_tests_properties(main_windows.${probe} PROPERTIES TIMEOUT 20)
         endforeach()
+        # This probe acts as a window manager. Always give it its own display.
+        find_program(VIEW_FERRY_XVFB_RUN xvfb-run)
+        if(VIEW_FERRY_XVFB_RUN)
+            add_executable(vf_main_windows_x11_inactive_test test/x11_inactive.cpp)
+            target_link_libraries(vf_main_windows_x11_inactive_test PRIVATE
+                ViewFerry::main_windows PkgConfig::ViewFerryX11 Threads::Threads)
+            add_test(NAME main_windows.x11_inactive COMMAND
+                "${VIEW_FERRY_XVFB_RUN}" -a $<TARGET_FILE:vf_main_windows_x11_inactive_test>)
+            set_tests_properties(main_windows.x11_inactive PROPERTIES TIMEOUT 20)
+        endif()
         target_link_libraries(vf_main_windows_x11_lifecycle_test PRIVATE ViewFerry::text_edit)
         target_link_libraries(vf_main_windows_x11_native_test PRIVATE
             ViewFerry::check_box ViewFerry::progress_bar)

@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <view_ferry/d2d1_control.hpp>
 #include <view_ferry/main_windows.hpp>
@@ -67,7 +68,9 @@ namespace {
     };
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    const bool inactive = argc == 2 && std::strcmp(argv[1], "--inactive") == 0;
+    VF_CHECK(argc == 1 || inactive);
     Probe child;
     MainWindows window;
     VF_CHECK(window.construct() == OK);
@@ -80,12 +83,12 @@ int main() {
     Event show_finished;
     auto result = ErrorCode::INVALID_STATE;
     std::thread caller([&] {
-        result = window.show();
+        result = inactive ? window.show_inactive() : window.show();
         show_finished.signal();
     });
 
     VF_CHECK(child.draw_entered.wait());
-    // show() may already have returned when the first paint starts. Either
+    // The call may already have returned when the first paint starts. Either
     // way it must complete while the UI thread is paused in the callback.
     const bool returned_before_releasing_draw =
         show_finished.wait(SHOW_TIMEOUT_MS);
