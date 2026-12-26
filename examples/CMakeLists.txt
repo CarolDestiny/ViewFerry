@@ -68,7 +68,7 @@ target_link_libraries(view_ferry_settings_download_demo PRIVATE
 add_executable(view_ferry_control_gallery_demo
     control_gallery_demo.cpp gallery_chart.hpp gallery_inputs.hpp)
 target_link_libraries(view_ferry_control_gallery_demo PRIVATE
-    ViewFerry::button ViewFerry::check_box ViewFerry::combo_box
+    ViewFerry::binding ViewFerry::button ViewFerry::check_box ViewFerry::combo_box
     ViewFerry::image ViewFerry::label ViewFerry::list_view
     ViewFerry::main_windows ViewFerry::menu ViewFerry::panel
     ViewFerry::progress_bar ViewFerry::radio_button ViewFerry::scroll_view

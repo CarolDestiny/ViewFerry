@@ -19,7 +19,7 @@
 #include <view_ferry/layout.hpp>
 #include <view_ferry/list_view.hpp>
 #include <view_ferry/main_windows.hpp>
-#include <view_ferry/menu.hpp>
+#include <view_ferry/menu_binding.hpp>
 #include <view_ferry/panel.hpp>
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/radio_button.hpp>
@@ -51,6 +51,46 @@ namespace {
         std::function<void()> action_;
     };
 
+    class GalleryList final : public ListView {
+    public:
+        explicit GalleryList(MutableItemModel& commands) noexcept
+            : commands_(commands) {}
+
+        bool prepare_commands() {
+            const char* keys[] = {"add", "rename", "remove"};
+            const char* labels[] = {"Add", "Rename", "Remove"};
+            for (std::size_t i = 0; i < 3; ++i) {
+                ModelItem item;
+                item.key = keys[i];
+                item.text = labels[i];
+                item.enabled = i == 0;
+                ModelChange change;
+                if (commands_.insert(i, item, change) != OK) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+    private:
+        void on_selection_changed(std::size_t selected) noexcept override {
+            // Only the window thread changes these commands after setup.
+            for (std::size_t i = 1; i < 3; ++i) {
+                ModelItem item;
+                ModelChange change;
+                if (commands_.item(i, item) != OK) {
+                    break;
+                }
+                item.enabled = selected != NO_SELECTION;
+                if (commands_.update(i, item, change) != OK) {
+                    break;
+                }
+            }
+        }
+
+        MutableItemModel& commands_;
+    };
+
     class GalleryMenu final : public Menu {
     public:
         GalleryMenu(Label& status, MutableItemModel& model,
@@ -66,19 +106,36 @@ namespace {
                 if (action.id == "add") {
                     item.key = std::to_string(model_.revision() + 1);
                     item.text = "Item " + item.key;
-                    if (model_.insert(0, item, change) == OK) {
-                        (void)list_.set_current_index(0);
+                    if (model_.insert(0, item, change) != OK ||
+                        list_.set_current_index(0) != OK) {
+                        (void)status_.set_text("Could not add item");
+                        return;
                     }
                 } else if (list_.current_index(index) != OK ||
                            index == ListView::NO_SELECTION) {
                     (void)status_.set_text("Select a list item first");
                     return;
                 } else if (action.id == "remove") {
-                    (void)model_.remove(index, change);
-                } else if (model_.item(index, item) == OK) {
-                    item.text =
-                        "Renamed " + std::to_string(model_.revision() + 1);
-                    (void)model_.update(index, item, change);
+                    if (model_.remove(index, change) != OK ||
+                        list_.refresh() != OK) {
+                        (void)status_.set_text("Could not remove item");
+                        return;
+                    }
+                } else if (action.id == "rename") {
+                    ModelRevision version = 0;
+                    std::vector<ModelItem> rows;
+                    if (list_.selected_item(item) != OK ||
+                        model_.snapshot(rows, version) != OK ||
+                        index >= rows.size() || rows[index].key != item.key) {
+                        (void)status_.set_text("Select the item again");
+                        return;
+                    }
+                    rows[index].text = "Renamed " + std::to_string(version + 1);
+                    if (model_.update_if_revision(index, rows[index], version,
+                                                  change) != OK) {
+                        (void)status_.set_text("Select the item again");
+                        return;
+                    }
                 }
                 (void)status_.set_text("List revision " +
                                        std::to_string(model_.revision()));
@@ -214,8 +271,11 @@ int main(int argc, char** argv) {
     Label status_text;
     StatusBar status_bar;
     MutableItemModel navigation_model;
-    ListView navigation;
+    MutableItemModel commands;
+    GalleryList navigation(commands);
     GalleryMenu menu(status_text, navigation_model, navigation);
+    MenuBindingTarget menu_target(menu);
+    ItemBinding menu_link;
     Label inputs_heading;
     Label feedback_heading;
     Label composition_heading;
@@ -273,13 +333,6 @@ int main(int argc, char** argv) {
 
     MainWindows window;
     theme_button.bind(window);
-    std::vector<MenuItem> commands(3);
-    commands[0].id = "add";
-    commands[0].text = "Add";
-    commands[1].id = "rename";
-    commands[1].text = "Rename";
-    commands[2].id = "remove";
-    commands[2].text = "Remove";
     auto menu_slot = caption(100);
     menu_slot.min_height = 120;
     constexpr int page_padding = 16;
@@ -337,8 +390,8 @@ int main(int argc, char** argv) {
         progress_bar.set_value(0) != OK ||
         start_button.set_text("Run background task") != OK ||
         navigation.set_model(&navigation_model) != OK ||
-        navigation.set_current_index(0) != OK ||
-        menu.set_items(commands) != OK ||
+        !navigation.prepare_commands() ||
+        menu_link.bind(commands, menu_target) != OK ||
         scroll_item_one.set_text("Preview settings") != OK ||
         scroll_item_two.set_text("Shared controls") != OK ||
         scroll_item_three.set_text("Details below") != OK ||
@@ -459,8 +512,24 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
-        if (menu.activate("add") != OK || tabs.set_current_index(1) != OK ||
-            window.close() != OK) {
+        ModelItem selected;
+        std::size_t count = 0;
+        if (menu.activate("rename") != ErrorCode::INVALID_STATE ||
+            menu.activate("remove") != ErrorCode::INVALID_STATE ||
+            menu.activate("add") != OK ||
+            navigation.selected_item(selected) != OK ||
+            selected.text != "Item 5" || menu.activate("rename") != OK ||
+            navigation.selected_item(selected) != OK || selected.key != "5" ||
+            selected.text != "Renamed 6" || menu.activate("remove") != OK ||
+            navigation.item_count(count) != OK || count != 4 ||
+            navigation_model.revision() != 7 ||
+            menu.activate("rename") != ErrorCode::INVALID_STATE ||
+            menu_link.applied_revision() != commands.revision() ||
+            navigation.set_current_index(1) != OK ||
+            menu.activate("rename") != OK ||
+            navigation.selected_item(selected) != OK ||
+            selected.key != "Build" || selected.text != "Renamed 8" ||
+            tabs.set_current_index(1) != OK || window.close() != OK) {
             return 1;
         }
     } else if (window.show() != OK) {

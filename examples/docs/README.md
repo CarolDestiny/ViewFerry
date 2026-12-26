@@ -118,8 +118,10 @@ Percent or Fraction, start a simulated task and drag the slider to change
 its speed. Disable **Limit speed** to run at full speed. **Reset speed**
 restores the 64% limit. The worker reads an atomic value updated by the
 [form callbacks](../gallery_inputs.hpp). Switching tabs or pressing a toolbar
-button also scrolls the preview. Add, rename and remove
-items with the menu next to the list. Each action updates the model revision.
+button also scrolls the preview. Select a row to enable **Rename** and **Remove**
+in the menu beside the list. **Add** selects the new row. Removing it clears
+the selection and disables the two commands. An [item binding](../../source/binding/docs/README.md)
+delivers the enabled states. Rename checks the snapshot revision before writing.
 The default client is 844 by 672. Drag the right edge to collapse the two
 control groups and the three container columns into a single scrolling page.
 Choose **Dark theme** or **Light theme** to switch the window palette.
