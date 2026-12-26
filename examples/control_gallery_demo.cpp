@@ -30,6 +30,7 @@
 #include <view_ferry/toggle_switch.hpp>
 #include <view_ferry/toolbar.hpp>
 
+#include "gallery_chart.hpp"
 #include "responsive.hpp"
 
 namespace {
@@ -258,6 +259,9 @@ int main(int argc, char** argv) {
     Label inputs_heading;
     Label feedback_heading;
     Label composition_heading;
+    Label chart_heading;
+    Label chart_hint;
+    GalleryChart chart;
     Label text_edit_caption;
     Label combo_caption;
     Label progress_caption;
@@ -333,6 +337,11 @@ int main(int argc, char** argv) {
         inputs_heading.set_style(LabelStyle::HEADING) != OK ||
         feedback_heading.set_style(LabelStyle::HEADING) != OK ||
         composition_heading.set_style(LabelStyle::HEADING) != OK ||
+        chart_heading.set_style(LabelStyle::HEADING) != OK ||
+        chart_heading.set_text("Sample throughput") != OK ||
+        chart_hint.set_style(LabelStyle::MUTED) != OK ||
+        chart_hint.set_text("Right-click the chart or press Shift+F10 to "
+                            "change its style and grid.") != OK ||
         interaction_hint.set_style(LabelStyle::MUTED) != OK ||
         status_text.set_style(LabelStyle::MUTED) != OK ||
         status_text.set_text("Select an item to edit it.") != OK ||
@@ -454,7 +463,11 @@ int main(int argc, char** argv) {
         canvas.add_child(sections) != OK ||
         canvas.add_child(section_rule, band(1)) != OK ||
         canvas.add_child(composition_heading) != OK ||
-        canvas.add_child(demo_grid) != OK || !mount(window, viewport, canvas)) {
+        canvas.add_child(demo_grid) != OK ||
+        canvas.add_child(chart_heading) != OK ||
+        canvas.add_child(chart_hint) != OK ||
+        canvas.add_child(chart, band(136)) != OK ||
+        !mount(window, viewport, canvas)) {
         return 1;
     }
 
@@ -462,7 +475,9 @@ int main(int argc, char** argv) {
         for (unsigned width : {844u, 320u, 575u, 643u, 644u, 944u}) {
             auto style = width == 320 ? dark_theme() : light_theme();
             style.font_size = width == 320 ? 18.0f : 14.0f;
-            ControlPosition left = {}, right = {};
+            ControlPosition left = {}, right = {}, chart_origin = {},
+                            hint_origin = {};
+            ControlSize chart_size = {}, hint_size = {};
             ControlSize size = {}, extent = {}, available = {};
             if (window.set_size(width, 430) != OK ||
                 window.set_theme(style) != OK || inputs.position(left) != OK ||
@@ -472,6 +487,14 @@ int main(int argc, char** argv) {
                 available.width > static_cast<int>(width) ||
                 available.width < static_cast<int>(width) - 20 ||
                 extent.width != available.width ||
+                chart.position(chart_origin) != OK ||
+                chart.size(chart_size) != OK ||
+                chart_hint.position(hint_origin) != OK ||
+                chart_hint.size(hint_size) != OK ||
+                chart_origin.y < hint_origin.y + hint_size.height ||
+                chart_origin.y + chart_size.height > extent.height ||
+                chart_size.height != 136 ||
+                chart_size.width != available.width - 2 * page_padding ||
                 (available.width - 2 * page_padding < inputs_breakpoint
                      ? right.y < left.y + size.height
                      : right.x < left.x + size.width)) {

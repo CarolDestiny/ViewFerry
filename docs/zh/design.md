@@ -34,7 +34,7 @@
 
 [control](../../source/control/docs/zh/README.md) 定义子窗口控件的通用行为。[button](../../source/button/docs/zh/README.md) 在其上实现语义点击，默认外观仍由平台后端私有绘制。
 
-[main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择。Windows 后端让内置控件直接使用 Direct2D 绘制，CPU 绘制器保留为确定性参考实现和自定义绘制的回退路径。控件层的原生绘制扩展仍在规划中。布局接入会按挂载关系保存与平台无关的约束，父客户区变化后重新应用，并提供 `relayout()` 让调用方显式检查错误。
+[main_windows](../../source/main_windows/docs/zh/README.md) 负责顶级窗口。比如等待窗口退出时，调用方关心等待的是哪扇窗口、何时返回。Win32 实现可以使用自己的消息和同步机制，其他平台可以另选机制。窗口系统与像素呈现器分别选择。Windows 后端让内置控件直接使用 Direct2D 绘制，CPU 绘制器保留为确定性参考实现和自定义绘制的回退路径。应用可以继承 [D2D1Control](../../source/control/docs/zh/d2d1_control.md) 实现 Windows 原生自绘。布局接入会按挂载关系保存与平台无关的约束，父客户区变化后重新应用，并提供 `relayout()` 让调用方显式检查错误。
 
 [observation](../../source/observation/docs/zh/README.md) 提供与平台无关的进程内状态模型。`MainWindows` 会分配进程内窗口身份，并为每次成功的控件挂载分配控件身份，再暴露快照和按顺序保留的变化。首轮接入已经发布逻辑控件类型、挂载生命周期，以及基础几何、可见性和启用状态。内置 Button 和 TextEdit 现在还会发布已提交的 UTF-8 `text` 值，Button 激活也会在回调产生的状态变化之前记录 `click` 动作。[本机只读协议](../protocol/zh/observation_read_only.md)已支持向第二个进程发送过滤后的状态。跨机网络传输和远程交互留待后续工作。
 
@@ -112,21 +112,20 @@ ErrorCode text(std::string& result) const noexcept;
 ### 哪些细节留在 Windows 实现里
 
 - 窗口负责消息循环、跨线程投递和关闭。控件作者只需要描述输入如何改变状态、状态如何画出来。
-- 保留 Win32 子窗口路线。原生句柄、窗口消息编号、平台绘制资源留在 Windows 实现里。以后允许通过明确的扩展入口取原生能力。
+- 保留 Win32 子窗口路线。原生句柄、窗口消息编号、平台绘制资源留在 Windows 实现里。平台扩展只在需要的回调内借出原生资源。
 - 文本、可用性和布局等可重建的属性，与画刷、字体缓存等设备资源分开。重建绘制资源后，窗口内容仍来自当前状态。
 - 先写通一个实际后端，用第二个后端验证哪些地方需要抽象。其他平台的主线程要求单独评估。
 
 ### 绘制路径
 
-Windows 后端明确保留两条绘制路径。
+Windows 后端按控件选择绘制路径。
 
 - 默认风格由 Win32 + Direct2D 后端直接实现。内置控件直接画入自己的
   Direct2D 原生目标，公共语义层不承担默认外观实现。
-- 规划中的原生自绘扩展会接收平台绘制上下文，替换单次挂载的绘制器。
-  默认风格保持独立。当前 SDK 提供的 [Control 自绘](../../source/control/docs/zh/README.md#回调)
-  先画到 CPU 表面，再上传位图。
-- `DrawingContext` 和 `DrawingSurface` 继续用于确定性测试以及可移植回退，
-  但它们不是 Windows 默认风格的快速路径。
+- [D2D1Control](../../source/control/docs/zh/d2d1_control.md) 直接在回调借用的原生目标上绘制。
+  回调接收本帧主题快照和管理资源缓存用的目标代次。内置控件保持原有的独立绘制路径。
+- [Control::on_draw](../../source/control/docs/zh/README.md#回调) 先画到 CPU 表面，再上传位图。
+  `DrawingContext` 和 `DrawingSurface` 也用于确定性测试和可移植绘制。
 - 需要在默认控件上增加少量装饰时，优先使用另一个控件或覆盖层组合，保持
   默认控件的直接绘制路径。
 

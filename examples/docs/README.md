@@ -113,6 +113,12 @@ Scroll over the nested preview or drag its vertical thumb. At the boundary,
 the wheel scrolls the page. Run `ctest --preset debug -R examples.responsive_gallery`
 to check both arrangements in a hidden window.
 
+Scroll down to **Sample throughput**. Right-click the [chart](../gallery_chart.hpp)
+or focus it and press Shift+F10. Choose **Bar chart** or **Line chart**,
+toggle **Show grid**, or press Escape to keep the current settings. The
+samples are fixed. The chart uses [D2D1Control](../../source/control/docs/d2d1_control.md)
+and the native [ContextMenu](../../source/menu/docs/context_menu.md).
+
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo
 build\debug\view_ferry_control_gallery_demo.exe

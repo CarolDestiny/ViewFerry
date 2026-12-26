@@ -74,6 +74,8 @@ build\debug\view_ferry_download_demo.exe
 通过列表旁的菜单添加、重命名和移除条目，观察模型修订号的变化。
 默认客户区为 844 × 672。拖动窗口右边缘，双列控件组和三列容器会按各自断点改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。
 
+向下滚动到 **Sample throughput**，右击[图表](../../gallery_chart.hpp)，或聚焦后按 Shift+F10。选择 **Bar chart** 或 **Line chart** 切换柱状图和折线图，用 **Show grid** 控制网格，按 Esc 取消。图表使用固定样本，演示 [D2D1Control](../../../source/control/docs/zh/d2d1_control.md) 和原生 [ContextMenu](../../../source/menu/docs/zh/context_menu.md)。
+
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo
 build\debug\view_ferry_control_gallery_demo.exe
