@@ -26,6 +26,29 @@ if writers prevent a stable read. A custom model that always reports zero
 must provide its own consistency guarantee. Rebuild consumers after changing
 virtual interfaces.
 
+## Updating a row from a snapshot
+
+```cpp
+ErrorCode MutableItemModel::update_if_revision(std::size_t index,
+                                               const ModelItem& item,
+                                               ModelRevision expected,
+                                               ModelChange& change) noexcept;
+```
+
+Use the row index and revision from the same `snapshot()` when submitting an
+edit. The concrete `MutableItemModel` checks `expected` and writes under one
+lock. A different model revision returns `INVALID_STATE`, even if the change
+affected a different row. Read a new snapshot and resolve the intended item by
+its stable key before retrying. Reading a new revision alone cannot validate
+an earlier index. A matching revision with an invalid index returns
+`MODEL_INDEX_OUT_OF_RANGE`.
+
+A successful edit commits one revision and notifies after releasing the lock.
+An identical row at a matching revision succeeds with `change.count == 0`
+and creates no history or notification. A failed call preserves `change`,
+the model data, and its history. The unguarded `update()` still applies to the
+current row at the given index.
+
 ## Changes and cancellation
 
 - A logical mutation adds one revision. Repeating a value leaves the revision

@@ -17,6 +17,24 @@ ErrorCode ItemModel::snapshot(std::vector<ModelItem>& items, ModelRevision& revi
 
 自定义模型可以覆写 `snapshot()`。默认实现比较读取前后的 `revision()`，最多尝试四次。持续写入导致无法获取一致结果时返回 `INVALID_STATE`。总是返回零的自定义模型需要自行保证一致性。虚接口变更后需要重新构建使用方。
 
+## 更新快照中的行
+
+```cpp
+ErrorCode MutableItemModel::update_if_revision(std::size_t index,
+                                               const ModelItem& item,
+                                               ModelRevision expected,
+                                               ModelChange& change) noexcept;
+```
+
+提交编辑时，使用同一次 `snapshot()` 得到的行号和修订号。`MutableItemModel` 在同一把锁内检查
+`expected` 并写入。修订号不匹配时返回 `INVALID_STATE`，即使变化发生在其他行。重试前应读取新快照，
+按稳定键重新定位目标行。只读取新的修订号无法验证旧行号。修订号匹配但行号无效时返回
+`MODEL_INDEX_OUT_OF_RANGE`。
+
+实际修改成功后生成一条修订，并在解锁后通知观察者。修订号匹配且行内容相同也会成功，
+此时 `change.count == 0`，不会增加历史记录或发送通知。调用失败时，`change`、模型数据和历史保持原值。
+原有的 `update()` 继续直接更新该行号当前对应的条目。
+
 ## 变更与取消
 
 - 一次逻辑修改产生一次修订。重复写入相同值不增加修订号。`changes_since()` 按序返回变更元数据，不保留各版本的完整值。当前历史记录没有容量上限。

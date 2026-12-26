@@ -15,6 +15,10 @@ namespace view_ferry {
         std::vector<ModelChange> history;
         ModelListeners listeners;
         mutable std::mutex mutex;
+
+        ErrorCode update(std::size_t index, const ModelItem& item_value,
+                         const ModelRevision* expected,
+                         ModelChange& change) noexcept;
     };
 
     MutableItemModel::MutableItemModel() noexcept
@@ -156,27 +160,42 @@ namespace view_ferry {
     ErrorCode MutableItemModel::update(std::size_t index,
                                        const ModelItem& item_value,
                                        ModelChange& change) noexcept {
-        if (!impl_) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        ModelListeners listeners;
+        return impl_ ? impl_->update(index, item_value, nullptr, change)
+                     : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode MutableItemModel::update_if_revision(
+        std::size_t index, const ModelItem& item_value, ModelRevision expected,
+        ModelChange& change) noexcept {
+        return impl_ ? impl_->update(index, item_value, &expected, change)
+                     : ErrorCode::OUT_OF_MEMORY;
+    }
+
+    ErrorCode MutableItemModel::Impl::update(std::size_t index,
+                                             const ModelItem& item_value,
+                                             const ModelRevision* expected,
+                                             ModelChange& change) noexcept {
+        ModelListeners observers;
         ModelChange next;
         {
-            std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (index >= impl_->items.size()) {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (expected && *expected != revision) {
+                return ErrorCode::INVALID_STATE;
+            }
+            if (index >= items.size()) {
                 return ErrorCode::MODEL_INDEX_OUT_OF_RANGE;
             }
-            if (impl_->items[index].key == item_value.key &&
-                impl_->items[index].text == item_value.text &&
-                impl_->items[index].enabled == item_value.enabled) {
-                change.revision = impl_->revision;
+            if (items[index].key == item_value.key &&
+                items[index].text == item_value.text &&
+                items[index].enabled == item_value.enabled) {
+                change.revision = revision;
                 change.kind = ModelChangeKind::UPDATE;
                 change.index = index;
                 change.count = 0;
                 return ErrorCode::SUCCESS;
             }
             ModelRevision next_revision = 0;
-            if (!model_next_revision(impl_->revision, next_revision)) {
+            if (!model_next_revision(revision, next_revision)) {
                 return ErrorCode::MODEL_REVISION_EXHAUSTED;
             }
             next.revision = next_revision;
@@ -184,22 +203,21 @@ namespace view_ferry {
             next.index = index;
             next.count = 1;
             try {
-                model_prune(impl_->listeners);
-                listeners = impl_->listeners;
-                impl_->history.push_back(next);
                 ModelItem copy = item_value;
-                impl_->items[index] = std::move(copy);
-                impl_->revision = next_revision;
+                model_prune(listeners);
+                observers = listeners;
+                history.push_back(next);
+                // All remaining operations commit without allocating.
+                items[index].key.swap(copy.key);
+                items[index].text.swap(copy.text);
+                items[index].enabled = copy.enabled;
+                revision = next_revision;
                 change = next;
             } catch (...) {
-                if (!impl_->history.empty() &&
-                    impl_->history.back().revision == next_revision) {
-                    impl_->history.pop_back();
-                }
                 return ErrorCode::OUT_OF_MEMORY;
             }
         }
-        model_notify(listeners, next);
+        model_notify(observers, next);
         return ErrorCode::SUCCESS;
     }
 
