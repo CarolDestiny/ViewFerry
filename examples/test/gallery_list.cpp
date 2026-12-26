@@ -57,7 +57,7 @@ int main() {
         "ViewFerry Gallery List " + std::to_string(GetCurrentProcessId());
     VF_CHECK(window.construct() == OK && window.set_title(title) == OK &&
              window.set_size(620, 235) == OK && add_model_items(rows) &&
-             menu.prepare() && list.prepare_commands() &&
+             menu.prepare() && list.prepare_commands(menu) &&
              binding.bind(commands, target) == OK &&
              list.set_model(&rows) == OK);
     const auto attach = [&](Control& c, int x, int y, int w, int h) {
@@ -94,6 +94,8 @@ int main() {
     ListSelection selected;
     VF_CHECK(list.focus() == OK && menu.activate("rename") == STALE);
     const auto native_list = focused(root, list);
+    press(native_list, VK_F2);
+    VF_CHECK(focused(root, list) == native_list);
     press(native_list, VK_HOME);
     press(native_list, VK_DOWN);
     VF_CHECK(list.selection(selected) == OK && selected.item.key == "Build");
@@ -112,7 +114,20 @@ int main() {
              list.selection(selected) == OK &&
              selected.item.text == "\xe7\xbc\x96\xe8\xaf\x91" &&
              selected.item.key == "Build" && selected.revision == 5);
-    VF_CHECK(rename() == field && menu.field.undo() == STALE &&
+    // F2 only requests editing from the focused list on a fresh key press.
+    SendMessageW(native_list, WM_KEYDOWN, VK_F2, 0x40000001);
+    SendMessageW(native_list, WM_KEYUP, VK_F2, 0xc0000001u);
+    for (auto modifier : {VK_SHIFT, VK_CONTROL}) {
+        SendMessageW(native_list, WM_KEYDOWN, modifier, 1);
+        press(native_list, VK_F2);
+        SendMessageW(native_list, WM_KEYUP, modifier, 0xc0000001u);
+        VF_CHECK(focused(root, list) == native_list);
+    }
+    VF_CHECK(menu.focus() == OK);
+    press(native_list, VK_F2);
+    VF_CHECK(focused(root, menu) == native_menu && list.focus() == OK);
+    press(native_list, VK_F2);
+    VF_CHECK(focused(root, menu.field) == field && menu.field.undo() == STALE &&
              menu.field.redo() == STALE &&
              menu.field.selection(first, last) == OK && first == 0 &&
              last == 2);

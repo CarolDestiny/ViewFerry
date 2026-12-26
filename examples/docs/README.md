@@ -126,7 +126,7 @@ button also scrolls the preview.
 
 ### Edit a list while a task is running
 
-1. Select a row and choose **Rename**. Type the new name in **Item name**
+1. Select a row and press F2 or choose **Rename**. Type the new name in **Item name**
    and press Enter or **Save**. Esc and **Cancel** discard the draft.
    **Add** selects the new row by key. **Remove** clears the selection.
    An [item binding](../../source/binding/docs/README.md) enables the menu

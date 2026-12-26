@@ -49,6 +49,8 @@ protected:
     // Runs on the window thread when attached, or the caller when detached.
     // An index of NO_SELECTION indicates that the selection was cleared.
     virtual void on_selection_changed(std::size_t index) noexcept;
+    // F2 requests an editor for the current selection on the window thread.
+    virtual void on_edit_requested() noexcept {}
 
 private:
     struct Impl;

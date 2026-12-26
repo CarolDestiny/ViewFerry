@@ -183,7 +183,8 @@ int main(int argc, char** argv) {
                             "change its style and grid.") != OK ||
         interaction_hint.set_style(LabelStyle::MUTED) != OK ||
         status_text.set_style(LabelStyle::MUTED) != OK ||
-        status_text.set_text("Select a row and choose Rename.") != OK ||
+        status_text.set_text("Select a row. Press F2 or choose Rename.") !=
+            OK ||
         status_bar.set_text("Ready for a background task") != OK ||
         status_bar.set_progress_visible(false) != OK ||
         inputs_heading.set_text("Transfer settings") != OK ||
@@ -217,7 +218,7 @@ int main(int argc, char** argv) {
         progress_bar.set_value(0) != OK ||
         start_button.set_text("Run background task") != OK ||
         navigation.set_model(&navigation_model) != OK ||
-        !navigation.prepare_commands() ||
+        !navigation.prepare_commands(menu) ||
         menu_link.bind(commands, menu_target) != OK ||
         scroll_item_one.set_text("Preview settings") != OK ||
         scroll_item_two.set_text("Shared controls") != OK ||

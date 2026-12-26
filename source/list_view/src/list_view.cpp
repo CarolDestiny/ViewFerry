@@ -498,6 +498,25 @@ namespace view_ferry {
         if (!impl_ || !impl_->host.accepts_input()) {
             return;
         }
+        if (event.key == VK_F2) {
+            if (event.repeat || event.shift || event.control ||
+                GetFocus() != impl_->host.window ||
+                (GetKeyState(VK_MENU) & 0x8000) != 0 ||
+                (GetKeyState(VK_LWIN) & 0x8000) != 0 ||
+                (GetKeyState(VK_RWIN) & 0x8000) != 0) {
+                return;
+            }
+            {
+                // Dispatch any selection change before starting an editor.
+                Impl::SelectionChange change(*impl_);
+                if (impl_->reload(false) != ErrorCode::SUCCESS) return;
+            }
+            if (impl_->current != NO_SELECTION && impl_->host.accepts_input() &&
+                GetFocus() == impl_->host.window) {
+                on_edit_requested();
+            }
+            return;
+        }
         Impl::SelectionChange change(*impl_);
         if (impl_->reload(false) != ErrorCode::SUCCESS) {
             return;

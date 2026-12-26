@@ -44,7 +44,8 @@ namespace demo {
         explicit GalleryList(MutableItemModel& commands) noexcept
             : commands_(commands) {}
 
-        bool prepare_commands() {
+        bool prepare_commands(Menu& menu) {
+            menu_ = &menu;
             const char* keys[] = {"add", "rename", "remove"};
             const char* labels[] = {"Add", "Rename", "Remove"};
             for (std::size_t i = 0; i < 3; ++i) {
@@ -80,7 +81,14 @@ namespace demo {
             }
         }
 
+        void on_edit_requested() noexcept override {
+            if (menu_) {
+                (void)menu_->activate("rename");
+            }
+        }
+
         MutableItemModel& commands_;
+        Menu* menu_ = nullptr;
     };
 
     // Editing state belongs to the window thread. A worker may change the

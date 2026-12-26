@@ -52,6 +52,13 @@ Click an enabled row to select it. Up and Down move through enabled rows and
 Home and End select the first or last enabled row. Keyboard navigation keeps
 the selection visible.
 
+On Windows, pressing F2 with a row selected calls `on_edit_requested()`
+once on the focused list. Override this hook to open your own editor.
+Read `selection()` in the callback and use its revision when saving.
+The [Gallery](../../../examples/gallery_list.hpp) sends F2 and the Rename
+menu command through the same editor. Rebuild derived controls when
+updating the library because this hook extends the virtual interface.
+
 Override `on_selection_changed(index)` to react to a new selection,
 including an item that moved to another index or a cleared selection
 (`NO_SELECTION`). An update to the selected item's text alone leaves the

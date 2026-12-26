@@ -80,7 +80,7 @@ build\debug\view_ferry_download_demo.exe
 
 ### 在任务运行期间编辑列表
 
-1. 选中一行，点击 **Rename**，在 **Item name** 中输入名称。按 Enter 或点击 **Save** 保存，按 Esc 或点击 **Cancel** 放弃草稿。**Add** 按键选中新行，**Remove** 删除后清空选择。菜单通过[项目绑定](../../../source/binding/docs/zh/README.md)接收命令的启用状态。
+1. 选中一行，按 F2 或点击 **Rename**，在 **Item name** 中输入名称。按 Enter 或点击 **Save** 保存，按 Esc 或点击 **Cancel** 放弃草稿。**Add** 按键选中新行，**Remove** 删除后清空选择。菜单通过[项目绑定](../../../source/binding/docs/zh/README.md)接收命令的启用状态。
 2. 在编辑过程中点击 **Run background task**。工作线程会在列表顶部插入一条不可选的临时记录，任务结束后移除。行号可能变化，输入框保留草稿。
 3. 尝试保存时，[编辑器](../../gallery_list.hpp)检查开始编辑时的[选择快照](../../../source/list_view/docs/zh/README.md)。如果列表有变化，选中项的键和原文仍一致，核对草稿后再次保存即可。如果原项已被其他写入者改名或删除，可以点击 **Save copy** 另存为新项，也可以取消。连续按 Enter 不会创建副本或覆盖他人的修改。
 
