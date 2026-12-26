@@ -68,6 +68,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_executable(vf_main_windows_user_close_test test/user_close.cpp)
         target_link_libraries(vf_main_windows_user_close_test PRIVATE ViewFerry::main_windows)
         add_test(NAME main_windows.user_close COMMAND vf_main_windows_user_close_test)
+        add_executable(vf_main_windows_show_first_frame_test
+            test/show_first_frame.cpp)
+        target_link_libraries(vf_main_windows_show_first_frame_test PRIVATE
+            ViewFerry::main_windows Threads::Threads)
+        add_test(NAME main_windows.show_first_frame
+            COMMAND vf_main_windows_show_first_frame_test)
+        set_tests_properties(main_windows.show_first_frame PROPERTIES TIMEOUT 15)
         add_executable(vf_main_windows_modal_loop_test test/modal_loop.cpp)
         target_link_libraries(vf_main_windows_modal_loop_test PRIVATE
             ViewFerry::main_windows ViewFerry::combo_box)

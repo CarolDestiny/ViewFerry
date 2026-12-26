@@ -181,7 +181,7 @@ Both operations return `NOT_CONSTRUCTED` before construction and `WINDOW_CLOSING
 
 ### `show()`
 
-A new window starts hidden. `show()` and `hide()` use the same visibility command and return after the UI thread applies it. Pixels may appear later.
+A new window starts hidden. `show()` and `hide()` use the same visibility command and return after the UI thread applies it. Pixels may appear later. On Windows, `show()` refreshes the exposed window background and lets the message loop paint the child controls. The caller can return while a child is still drawing. Do not use `show()` to wait for the first frame or release resources that a painter needs.
 
 ### `hide()`
 

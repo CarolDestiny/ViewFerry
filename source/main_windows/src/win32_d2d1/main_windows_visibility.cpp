@@ -12,7 +12,10 @@ namespace view_ferry {
         // ShowWindow returns the previous visibility, not a success flag.
         ShowWindow(window, visible ? SW_SHOW : SW_HIDE);
         if (visible && window) {
-            UpdateWindow(window);
+            // Refresh the uncovered background now. A recursive UpdateWindow
+            // would run every child's first draw inside the visibility request.
+            RedrawWindow(window, nullptr, nullptr,
+                         RDW_UPDATENOW | RDW_NOCHILDREN);
         }
         return ErrorCode::SUCCESS;
     }
