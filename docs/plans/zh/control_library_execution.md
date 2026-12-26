@@ -272,6 +272,6 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 ## 后续顺序
 
-R1 至 R9、[Windows 集中修复](../../measurements/zh/windows_stabilization.md)与 [SDK 扩展](../../measurements/zh/windows_sdk.md)已通过验收。开发包版本为 `0.1.0`。发布前仍需验证实体鼠标捕获、帧间隔和跨屏 DPI。Linux 当前支持共用示例和只读查看器所需的四种控件。
+R1 至 R9 与 [Windows SDK 复验](../../measurements/zh/windows_sdk.md)已完成。只读续传与[历史存储](../../measurements/zh/observation_storage.md)已验证。实体鼠标捕获、帧间隔和跨屏 DPI 仍需实机验收。
 
-[本机历史分页](../../measurements/zh/observation_pages.md)已通过验收。限制只读同步为传输而复制的历史。验证超过 1,024 帧的积压、字节上限、确认后重连与过滤快照恢复，保持 VFRO v1 兼容。
+为表单控件提供有类型的用户编辑回调。程序设置和回放保持安静，验证重入读写、键盘和指针、输入法、取消以及展示厅反馈。

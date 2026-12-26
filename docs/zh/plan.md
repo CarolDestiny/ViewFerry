@@ -156,7 +156,9 @@ C++11、C++17 公共头文件检查全部通过。
 - [x] [复验原生菜单、Direct2D 自绘、包版本识别和首帧绘制](../measurements/zh/windows_sdk.md)。
 - [x] [测量保留和读回 20 万条变化的成本](../measurements/zh/observation_retention.md)。
 - [x] 支持[限量分批读取历史](../measurements/zh/observation_pages.md)，确保修订完整。
-- [ ] 限制只读重连的历史读回开销，验证过滤后的恢复。
+- [x] 限制[只读重连](../protocol/zh/observation_read_only.md)的历史读回开销，验证过滤后的恢复。
+- [x] 测量[历史存储](../measurements/zh/observation_storage.md)与[拖拽结束](../measurements/zh/resize_exit.md)的开销，复验模型重入通知。
+- [ ] 为应用提供表单编辑通知，并在展示厅中展示回调效果。
 - [ ] 实机验证鼠标捕获、帧间隔和跨屏 DPI。
 
 ## 后续可独立推进的方向

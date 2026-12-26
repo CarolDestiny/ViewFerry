@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Paged reads of local observation history
+- **Work unit** — Read-only resume, history storage and Win32 resize exit
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `ff419b4`, measurements at `63a65c6`
-- **Status** — Local paging verified. No release tag.
+- **Verified implementation** — `f2a7690`
+- **Status** — Local smoke and SDK checks passed. Display validation remains open.
 - **Owner** — ViewFerry maintainers
+
+## Bounded transfers and local runtime fixes
+
+- `fa6df1e`, `e03e874` and `479bb1c` bound [read-only transfers](protocol/observation_read_only.md) by count and frame bytes. A 2,079-revision backlog crossed a disconnect in batches of 1,024, 1,024 and 31. Both configurations passed [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51876557671) 115/115 and [Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51876557635) 57/57 X11 and 48/48 portable.
+- `30fc6a3` reduced [retained log memory](measurements/observation_storage.md) without dropping revisions. `3814303` preserves pending damage [after a drag](measurements/resize_exit.md). `f2a7690` keeps built-in model notifications stable during reentrant writes and retires expired subscriptions.
+- Windows GCC Debug and Release each passed seven focused tests three times and all four installed consumers. Private desktop 110/118 in each build, with the previous seven pixel readback failures and a window stress timeout.
 
 ## Local history reads
 
@@ -1127,7 +1133,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Bound the history copied for read-only synchronization. Exercise a backlog larger than 1,024 frames, byte limits, reconnect after acknowledgement, and filtered snapshot recovery without changes to VFRO v1.
+Give form controls typed callbacks for committed user edits. Keep programmatic and replay updates silent. Verify reentrant reads and writes, keyboard and pointer input, IME, cancellation and Gallery feedback.
 
 ## Work unit protocol
 

@@ -327,10 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R1 through R9, [Windows stabilization](../measurements/windows_stabilization.md)
-and [SDK extensions](../measurements/windows_sdk.md) have passed their checks.
-The development package is `0.1.0`. Physical capture, frame pacing and
-cross-monitor DPI still need verification before release. Linux supports
-the shared example and four read-only view controls.
+R1–R9 and the [Windows SDK review](../measurements/windows_sdk.md) are complete. Read-only resume and [log storage](../measurements/observation_storage.md) are verified. Mouse capture, frame pacing and cross-monitor DPI still require physical validation.
 
-[Local history paging](../measurements/observation_pages.md) is verified. Bound the history copied for read-only synchronization. Exercise a backlog larger than 1,024 frames, byte limits, reconnect after acknowledgement, and filtered snapshot recovery without changes to VFRO v1.
+Give form controls typed callbacks for committed user edits. Keep programmatic and replay updates silent. Verify reentrant reads and writes, keyboard and pointer input, IME, cancellation and Gallery feedback.
