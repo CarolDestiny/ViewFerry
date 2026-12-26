@@ -144,6 +144,24 @@ namespace view_ferry {
         return publish_state();
     }
 
+    ErrorCode ListView::Impl::set_key(const std::string& key) noexcept {
+        if (key.empty()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        auto match = ListView::NO_SELECTION;
+        for (std::size_t index = 0; index < items.size(); ++index) {
+            if (items[index].key != key) {
+                continue;
+            }
+            if (match != ListView::NO_SELECTION || !items[index].enabled) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            match = index;
+        }
+        return match == ListView::NO_SELECTION ? ErrorCode::INVALID_ARGUMENT
+                                               : set_index(match);
+    }
+
     void ListView::Impl::set_selection(std::size_t index) noexcept {
         if (current != index) {
             current = index;
@@ -217,7 +235,9 @@ namespace view_ferry {
             COUNT,
             INDEX,
             SELECT,
+            SELECT_KEY,
             ITEM,
+            SELECTION,
             REVISION
         };
         ModelRequest(Impl& state, Kind kind) noexcept
@@ -226,6 +246,8 @@ namespace view_ferry {
         Kind kind;
         ItemModel* model = nullptr;
         ModelItem* item = nullptr;
+        const std::string* key = nullptr;
+        ListSelection* selection = nullptr;
         bool flag = false;
         std::size_t index = 0;
         ModelRevision revision = 0;
@@ -283,8 +305,18 @@ namespace view_ferry {
                     break;
                 case Kind::SELECT:
                     return state.set_index(index);
+                case Kind::SELECT_KEY:
+                    return state.set_key(*key);
                 case Kind::ITEM:
                     return state.selected(*item);
+                case Kind::SELECTION: {
+                    const auto copied = state.selected(selection->item);
+                    if (copied == ErrorCode::SUCCESS) {
+                        selection->index = state.current;
+                        selection->revision = state.revision;
+                    }
+                    return copied;
+                }
                 case Kind::REVISION:
                     revision = state.revision;
                     break;
@@ -408,6 +440,21 @@ namespace view_ferry {
         request.index = index;
         return request.run();
     }
+    ErrorCode ListView::set_current_key(const std::string& key) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        std::string key_copy;
+        try {
+            key_copy = key;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ModelRequest request(*impl_,
+                                   Impl::ModelRequest::Kind::SELECT_KEY);
+        request.key = &key_copy;
+        return request.run();
+    }
     ErrorCode ListView::current_index(std::size_t& result) const noexcept {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
@@ -426,6 +473,24 @@ namespace view_ferry {
         Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::ITEM);
         request.item = &result;
         return request.run();
+    }
+
+    ErrorCode ListView::selection(ListSelection& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        ListSelection snapshot = {};
+        Impl::ModelRequest request(*impl_, Impl::ModelRequest::Kind::SELECTION);
+        request.selection = &snapshot;
+        const auto status = request.run();
+        if (status == ErrorCode::SUCCESS) {
+            result.index = snapshot.index;
+            result.item.key.swap(snapshot.item.key);
+            result.item.text.swap(snapshot.item.text);
+            result.item.enabled = snapshot.item.enabled;
+            result.revision = snapshot.revision;
+        }
+        return status;
     }
 
     void ListView::on_key_down(const KeyEvent& event) noexcept {

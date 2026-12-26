@@ -4,12 +4,20 @@
 #define VIEW_FERRY_LIST_VIEW_HPP_
 
 #include <cstddef>
+#include <string>
 #include <view_ferry/control.hpp>
 #include <view_ferry/item_model.hpp>
 
 namespace view_ferry {
+    struct ListSelection;
     class ListView;
-}
+}  // namespace view_ferry
+
+struct view_ferry::ListSelection {
+    std::size_t index = static_cast<std::size_t>(-1);
+    ModelItem item;
+    ModelRevision revision = 0;
+};
 
 class view_ferry::ListView : public view_ferry::Control {
 public:
@@ -25,8 +33,10 @@ public:
     // The revision of the displayed snapshot, or zero without a model.
     ErrorCode model_revision(ModelRevision& result) const noexcept;
     ErrorCode set_current_index(std::size_t index) noexcept;
+    ErrorCode set_current_key(const std::string& key) noexcept;
     ErrorCode current_index(std::size_t& result) const noexcept;
     ErrorCode selected_item(ModelItem& result) const noexcept;
+    ErrorCode selection(ListSelection& result) const noexcept;
 
 protected:
     ErrorCode on_measure(int available_width,

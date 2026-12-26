@@ -25,7 +25,17 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_list_view_value_test test/value.cpp)
     target_link_libraries(vf_list_view_value_test PRIVATE ViewFerry::list_view)
     add_test(NAME list_view.value COMMAND vf_list_view_value_test)
+    add_executable(vf_list_view_selection_test test/selection.cpp)
+    target_link_libraries(vf_list_view_selection_test PRIVATE
+        ViewFerry::list_view Threads::Threads)
+    add_test(NAME list_view.selection COMMAND vf_list_view_selection_test)
+    set_tests_properties(list_view.selection PROPERTIES TIMEOUT 15)
     if(WIN32)
+        target_link_libraries(vf_list_view_selection_test PRIVATE
+            ViewFerry::main_windows)
+        add_test(NAME list_view.selection_window
+            COMMAND vf_list_view_selection_test --window)
+        set_tests_properties(list_view.selection_window PROPERTIES TIMEOUT 15)
         add_executable(vf_list_view_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_list_view_lifecycle_test PRIVATE
             ViewFerry::list_view ViewFerry::main_windows)

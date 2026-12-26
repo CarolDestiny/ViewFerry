@@ -14,12 +14,13 @@ destroying it.
   refresh on the owning UI thread and return without waiting for it. Several
   revisions can share a refresh. The model keeps the full change history
   available through `ItemModel::changes_since()`.
-- `item_count()`, `current_index()`, `selected_item()`, and `model_revision()`
-  synchronize pending changes before reading the snapshot. `refresh()` forces
-  a reread. These calls use the window thread when attached and serialize
-  operations when detached. Built-in models copy the rows and revision under one
-  lock. A custom model using the fallback snapshot under heavy writes can return `INVALID_STATE`. The previous snapshot is retained and the
-  next refresh can retry.
+- `item_count()`, `current_index()`, `selected_item()`, `selection()`, and
+  `model_revision()` synchronize pending changes before reading the snapshot.
+  `refresh()` forces a reread. These calls use the window thread when attached
+  and serialize operations when detached. Built-in models copy the rows and
+  revision under one lock. A custom model using the fallback snapshot under
+  heavy writes can return `INVALID_STATE`. The previous snapshot is retained
+  and the next refresh can retry.
 - `model_revision()` reports the displayed snapshot revision, or zero without
   a model. Attached lists publish `item_count`, `current_index` and
   `model_revision` as observation properties, including while hidden.
@@ -28,7 +29,19 @@ destroying it.
 
 `set_current_index()` selects an enabled item or clears the selection with
 `NO_SELECTION`. A disabled or out-of-range index returns `INVALID_ARGUMENT`.
-`selected_item()` returns `INVALID_STATE` without a selection.
+
+`set_current_key(const std::string& key)` refreshes, finds the key, and selects
+its row in one request. The key must be nonempty and identify exactly one
+enabled item. An empty, duplicate, disabled, or missing key returns
+`INVALID_ARGUMENT` without making a selection change. The refresh can still
+preserve, move, or clear the previous selection as the model changes.
+
+`selection(ListSelection& result) const noexcept` copies the index, complete
+item, and revision from one synchronized model snapshot. Its `index`, `item`,
+and `revision` describe the captured selection even if the model changes
+again before the caller uses it. Without a selection, `selection()` and
+`selected_item()` return `INVALID_STATE`. A failed `selection()` leaves the
+output unchanged.
 
 Use stable, unique, nonempty item keys to preserve selection when rows move.
 Removing or disabling the selected item clears its selection. An empty key
@@ -45,6 +58,8 @@ including an item that moved to another index or a cleared selection
 index unchanged. The callback runs on the owning window thread when attached
 and on the invoking thread after the request unlocks the list when detached.
 Detached callbacks can overlap when multiple callers use the list concurrently.
+A refresh can trigger this callback. `selection()` captures its result before
+the callback runs, so reentrant changes leave that result intact.
 
 The mouse wheel scrolls the rows with the system wheel setting. The selection
 stays in place while browsing, including during model updates. At the top or
@@ -58,3 +73,9 @@ does not force a tall list when the window narrows.
 The Win32 renderer sizes rows from the theme font and spacing. Pointer
 selection uses the same row height. Text that exceeds the available width is
 shown with an ellipsis, and the model keeps the full text.
+
+## Verification
+
+The [selection tests](../test/selection.cpp) cover keyed selection, background
+insertion and removal, model replacement, preserved outputs on failure, and
+reentrant callbacks on detached and attached lists.

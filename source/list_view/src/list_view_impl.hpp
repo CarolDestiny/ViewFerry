@@ -54,6 +54,7 @@ struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
     ErrorCode set_model(ItemModel* value) noexcept;
     ErrorCode reload(bool force, bool publish = false) noexcept;
     ErrorCode set_index(std::size_t index) noexcept;
+    ErrorCode set_key(const std::string& key) noexcept;
     void set_selection(std::size_t index) noexcept;
     ErrorCode selected(ModelItem& result) const noexcept;
     ErrorCode publish_state() noexcept;
