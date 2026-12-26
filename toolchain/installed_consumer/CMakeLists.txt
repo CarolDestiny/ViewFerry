@@ -6,6 +6,22 @@ project(ViewFerryInstalledConsumer LANGUAGES CXX)
 find_package(ViewFerry CONFIG REQUIRED)
 include(CTest)
 
+if(BUILD_TESTING)
+    # Exercise version matching only against the SDK chosen above.
+    find_package(ViewFerry 0.1.0 EXACT CONFIG REQUIRED
+        PATHS "${ViewFerry_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+
+    # A separate result name preserves the successful ViewFerry_DIR cache.
+    find_package(ViewFerryIncompatible 0.0.9 CONFIG QUIET
+        NAMES ViewFerry CONFIGS ViewFerryConfig.cmake
+        PATHS "${ViewFerry_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    if(ViewFerryIncompatible_FOUND OR
+       NOT ViewFerryIncompatible_CONSIDERED_CONFIGS STREQUAL ViewFerry_CONFIG)
+        message(FATAL_ERROR
+            "The installed ViewFerry SDK must reject a request for 0.0.9")
+    endif()
+endif()
+
 option(VIEW_FERRY_CONSUMER_CHECK_HEADERS
     "Compile each installed ViewFerry header in its own translation unit" OFF)
 

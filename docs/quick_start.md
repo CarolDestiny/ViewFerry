@@ -87,6 +87,11 @@ add_executable(hello main.cpp)
 target_link_libraries(hello PRIVATE ViewFerry::main_windows ViewFerry::button)
 ```
 
+The current CMake package uses the development version `0.1.0`. To pin the
+SDK version, use `find_package(ViewFerry 0.1.0 EXACT CONFIG REQUIRED)`.
+The package checks version-qualified requests using CMake's `ExactVersion`
+policy. This development version carries no ABI compatibility guarantee.
+
 **hello/main.cpp**
 
 ```cpp

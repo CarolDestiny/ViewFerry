@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.21)
-project(ViewFerry LANGUAGES CXX)
+project(ViewFerry VERSION 0.1.0 LANGUAGES CXX)
 
 if(PROJECT_IS_TOP_LEVEL)
     include(CTest)
@@ -48,7 +48,13 @@ if(VIEW_FERRY_INSTALL)
         "${CMAKE_CURRENT_BINARY_DIR}/ViewFerryConfig.cmake"
         INSTALL_DESTINATION "${package_dir}"
         NO_SET_AND_CHECK_MACRO)
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ViewFerryConfig.cmake"
+    write_basic_package_version_file(
+        "${CMAKE_CURRENT_BINARY_DIR}/ViewFerryConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}"
+        COMPATIBILITY ExactVersion)
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/ViewFerryConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/ViewFerryConfigVersion.cmake"
         DESTINATION "${package_dir}")
     install(EXPORT ViewFerryTargets NAMESPACE ViewFerry::
         DESTINATION "${package_dir}")

@@ -66,6 +66,10 @@ add_executable(hello main.cpp)
 target_link_libraries(hello PRIVATE ViewFerry::main_windows ViewFerry::button)
 ```
 
+当前 CMake 安装包使用开发版本号 `0.1.0`。如需固定 SDK 版本，可使用
+`find_package(ViewFerry 0.1.0 EXACT CONFIG REQUIRED)`。安装包使用 CMake 的
+`ExactVersion` 策略处理带版本号的查找。本开发版本不承诺 ABI 兼容性。
+
 **hello/main.cpp**
 
 ```cpp
