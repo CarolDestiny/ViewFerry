@@ -68,6 +68,7 @@ namespace view_ferry {
             shift_down = false;
             control_down = false;
             pending_high_surrogate = 0;
+            ++composition_generation;
             control.on_cancel_interaction();
             release_pointer();
             if (tracking_mouse) {

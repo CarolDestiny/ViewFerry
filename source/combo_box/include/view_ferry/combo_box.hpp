@@ -29,6 +29,10 @@ public:
     ErrorCode text(std::string& result) const noexcept;
 
 protected:
+    // Local edits only. Programmatic updates never call these hooks.
+    virtual void on_selection_edited(std::size_t) noexcept {}
+    virtual void on_text_edited(const std::string&) noexcept {}
+
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {

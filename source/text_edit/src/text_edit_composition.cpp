@@ -38,39 +38,17 @@ namespace view_ferry {
             }
             return count;
         }
-
-        std::size_t byte_offset(const std::string& value,
-                                std::size_t code_point) noexcept {
-            std::size_t count = 0;
-            std::size_t offset = 0;
-            while (offset < value.size() && count < code_point) {
-                ++offset;
-                while (offset < value.size() &&
-                       (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
-                           0x80u) {
-                    ++offset;
-                }
-                ++count;
-            }
-            return offset;
-        }
-
-        bool replace_range(std::string& value, std::size_t start,
-                           std::size_t end,
-                           const std::string& replacement) noexcept {
-            std::string next;
-            try {
-                next.reserve(value.size() - (end - start) + replacement.size());
-                next.append(value, 0, start);
-                next.append(replacement);
-                next.append(value, end, std::string::npos);
-            } catch (...) {
-                return false;
-            }
-            value.swap(next);
-            return true;
-        }
     }  // namespace
+
+    void TextEdit::Impl::discard_composition() noexcept {
+#ifdef _WIN32
+        // When a commit callback reenters to change the editor, any preview
+        // queued with that commit belongs to the preceding input state.
+        ++host.composition_generation;
+#endif
+        composition.clear();
+        composition_active = false;
+    }
 
     void TextEdit::on_text_composition(
         const TextCompositionEvent& event) noexcept {
@@ -96,21 +74,13 @@ namespace view_ferry {
             return;
         }
 
-        const auto start = byte_offset(impl_->value, impl_->selection_start);
-        const auto end = byte_offset(impl_->value, impl_->selection_end);
-        impl_->record_history();
-        if (!replace_range(impl_->value, start, end, event.text)) {
-            return;
-        }
-        impl_->selection_start += code_point_count(event.text);
-        impl_->selection_end = impl_->selection_start;
-        impl_->selection_anchor = impl_->selection_start;
-        impl_->selection_extending = false;
-        impl_->selection_reversed = false;
-        impl_->composition.clear();
-        impl_->composition_active = false;
-        impl_->refresh();
-        (void)impl_->publish_text();
+        Impl::EditNotification notification;
+        const auto start = impl_->value_byte_offset(impl_->selection_start);
+        const auto end = impl_->value_byte_offset(impl_->selection_end);
+        const auto caret =
+            impl_->selection_start + code_point_count(event.text);
+        impl_->replace_local_text(start, end, event.text, caret, notification);
+        impl_->notify_text_edited(notification);
     }
 
     void TextEdit::on_cancel_interaction() noexcept {

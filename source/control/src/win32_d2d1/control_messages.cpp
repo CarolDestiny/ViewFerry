@@ -159,6 +159,22 @@ namespace view_ferry {
             return result;
         }
 
+        void Backend::deliver_composition(const std::string* committed,
+                                          const std::string* preview) noexcept {
+            const auto serial = ++composition_generation;
+            if (committed) {
+                control.on_text_composition(
+                    {TextCompositionPhase::COMMIT, *committed});
+            }
+            // A nested composition message or loss of focus supersedes this
+            // preview, even if focus returned before the callback completed.
+            if (preview && serial == composition_generation &&
+                accepts_input()) {
+                control.on_text_composition(
+                    {TextCompositionPhase::UPDATE, *preview});
+            }
+        }
+
         LRESULT Backend::handle_message(HWND hwnd, UINT message, WPARAM w,
                                         LPARAM l) noexcept {
             const ControlPosition point = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -380,21 +396,23 @@ namespace view_ferry {
                     if (!context) {
                         return 0;
                     }
-                    std::string text;
-                    if ((l & GCS_RESULTSTR) != 0 &&
-                        read_ime_string(context, GCS_RESULTSTR, text)) {
-                        control.on_text_composition(
-                            {TextCompositionPhase::COMMIT, text});
-                    }
-                    if ((l & GCS_COMPSTR) != 0 &&
-                        read_ime_string(context, GCS_COMPSTR, text)) {
-                        control.on_text_composition(
-                            {TextCompositionPhase::UPDATE, text});
-                    }
+                    // A commit may call application code that pumps the
+                    // message queue. Capture both strings before releasing
+                    // the IME context and entering either callback.
+                    std::string committed, preview;
+                    const bool commit =
+                        (l & GCS_RESULTSTR) &&
+                        read_ime_string(context, GCS_RESULTSTR, committed);
+                    const bool update =
+                        (l & GCS_COMPSTR) &&
+                        read_ime_string(context, GCS_COMPSTR, preview);
                     ImmReleaseContext(hwnd, context);
+                    deliver_composition(commit ? &committed : nullptr,
+                                        update ? &preview : nullptr);
                     return 0;
                 }
                 case WM_IME_ENDCOMPOSITION: {
+                    ++composition_generation;
                     const std::string empty;
                     control.on_text_composition(
                         {TextCompositionPhase::CANCEL, empty});

@@ -292,13 +292,23 @@ namespace view_ferry {
             return;
         }
         std::string updated;
+        std::string committed;
         try {
             updated = edit_text;
             updated.replace(first, last - first, data, length);
+            // A callback can replace the text synchronously. Keep a stable
+            // copy and finish all allocations before committing the edit.
+            if (updated != edit_text) {
+                committed = updated;
+            }
         } catch (...) {
             return;
         }
-        (void)set_edit_text(updated, first + length);
+        const bool changed = updated != edit_text;
+        if (set_edit_text(updated, first + length) == ErrorCode::SUCCESS &&
+            changed) {
+            owner.on_text_edited(committed);
+        }
     }
 
     void ComboBox::Impl::edit_clipboard(unsigned key) noexcept {

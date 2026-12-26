@@ -12,6 +12,7 @@ and link `ViewFerry::combo_box`.
   or changes the selected index.
 - [Editable text](#editable-text) enables free-form input and reads or writes
   the displayed text.
+- [User edits](#user-edits) reports explicit choices and text edits.
 - [Interaction](#interaction) describes the Win32 keyboard and pointer behavior.
 
 ## Usage notes
@@ -57,6 +58,25 @@ mode. In editable mode, it accepts valid UTF-8 and returns `INVALID_ARGUMENT`
 for invalid UTF-8 or `OUT_OF_MEMORY` if the copy fails. Programmatic text writes
 and interactive edits select the first exact item match. Free-form text uses
 `NO_SELECTION`. Changing the editable flag preserves the displayed value.
+
+## User edits
+
+```cpp
+virtual void on_selection_edited(std::size_t index) noexcept;
+virtual void on_text_edited(const std::string& text) noexcept;
+```
+
+Override these protected callbacks for local Windows input. The window
+thread calls them after committing the change and its observation fields.
+Choosing a different row through the menu or arrow keys calls
+`on_selection_edited` once. Typing, deleting or committing composition text
+calls `on_text_edited` once when the displayed text changes. An exact match
+can update the index during typing. Only the text callback runs in that case.
+
+The UTF-8 argument remains valid for this callback even if it calls
+`set_text` again. Copy it to retain it. No business callback runs on
+initialization, programmatic updates, an unchanged choice, cancelled input
+or a composition preview. Rebuild derived controls with the updated header.
 
 ## Interaction
 

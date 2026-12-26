@@ -182,6 +182,9 @@ namespace view_ferry {
             mutable int measured_width = 0;
             mutable float measured_font = 0;
             mutable ControlSize measured_size = {};
+            std::uint64_t composition_generation = 0;
+            void deliver_composition(const std::string* committed,
+                                     const std::string* preview) noexcept;
             bool shift_down = false;
             bool control_down = false;
             wchar_t pending_high_surrogate = 0;

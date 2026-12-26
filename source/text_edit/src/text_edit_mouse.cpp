@@ -167,8 +167,7 @@ namespace view_ferry {
         if (!impl_->host.begin_press()) {
             return;
         }
-        impl_->composition.clear();
-        impl_->composition_active = false;
+        impl_->discard_composition();
         std::size_t caret = 0;
         if (!Impl::point_to_code_point(*impl_, event.position, caret)) {
             impl_->host.release_pointer();

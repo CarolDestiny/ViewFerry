@@ -21,7 +21,10 @@ struct view_ferry::ComboBox::Impl {
     struct EditableRequest;
     struct TextRequest;
 
-    explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
+    Impl(ComboBox& owner, control_detail::Backend& backend) noexcept
+        : owner(owner), host(backend) {}
+
+    ComboBox& owner;
 
     control_detail::Backend& host;
     std::vector<std::string> values;
@@ -31,6 +34,8 @@ struct view_ferry::ComboBox::Impl {
 
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
+    ErrorCode publish_edit(std::size_t previous_index,
+                           const std::string& previous_text) noexcept;
     ErrorCode select(std::size_t next_index) noexcept;
     ErrorCode set_edit_text(std::string& value,
                             std::size_t next_caret) noexcept;
@@ -53,6 +58,7 @@ struct view_ferry::ComboBox::Impl {
 
     void cancel_popup() noexcept;
     ErrorCode open_popup() noexcept;
+    ErrorCode select_from_input(std::size_t next_index) noexcept;
     void select_relative(bool forward) noexcept;
     void edit_key(const KeyEvent& event) noexcept;
     void set_caret(ControlPosition point, bool extend) noexcept;

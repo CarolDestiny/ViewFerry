@@ -14,22 +14,6 @@
 
 namespace view_ferry {
     namespace {
-        std::size_t byte_offset(const std::string& value,
-                                std::size_t code_point) noexcept {
-            std::size_t count = 0;
-            std::size_t offset = 0;
-            while (offset < value.size() && count < code_point) {
-                ++offset;
-                while (offset < value.size() &&
-                       (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
-                           0x80u) {
-                    ++offset;
-                }
-                ++count;
-            }
-            return offset;
-        }
-
         std::size_t code_point_count(const std::string& value) noexcept {
             std::size_t count = 0;
             for (unsigned char byte : value) {
@@ -154,8 +138,8 @@ namespace view_ferry {
                     return converted;
                 }
                 const auto start =
-                    byte_offset(state.value, state.selection_start);
-                const auto end = byte_offset(state.value, state.selection_end);
+                    state.value_byte_offset(state.selection_start);
+                const auto end = state.value_byte_offset(state.selection_end);
                 std::string next;
                 try {
                     next.reserve(state.value.size() - (end - start) +
@@ -166,22 +150,28 @@ namespace view_ferry {
                 } catch (...) {
                     return ErrorCode::OUT_OF_MEMORY;
                 }
-                state.record_history();
-                state.value.swap(next);
+                const bool changed = state.value != next;
+                if (changed) {
+                    state.record_history();
+                    state.value.swap(next);
+                }
                 state.selection_start += code_point_count(value);
                 state.selection_end = state.selection_start;
                 state.selection_anchor = state.selection_start;
                 state.selection_extending = false;
                 state.selection_reversed = false;
+                state.discard_composition();
                 state.refresh();
-                (void)state.publish_text();
+                if (changed) {
+                    (void)state.publish_text();
+                }
                 return ErrorCode::SUCCESS;
             }
             if (state.selection_start == state.selection_end) {
                 return ErrorCode::SUCCESS;
             }
-            const auto start = byte_offset(state.value, state.selection_start);
-            const auto end = byte_offset(state.value, state.selection_end);
+            const auto start = state.value_byte_offset(state.selection_start);
+            const auto end = state.value_byte_offset(state.selection_end);
             std::wstring selected;
             const auto converted =
                 utf8_to_wide(state.value, start, end, selected);
@@ -198,6 +188,7 @@ namespace view_ferry {
             state.selection_anchor = state.selection_start;
             state.selection_extending = false;
             state.selection_reversed = false;
+            state.discard_composition();
             state.refresh();
             (void)state.publish_text();
             return ErrorCode::SUCCESS;

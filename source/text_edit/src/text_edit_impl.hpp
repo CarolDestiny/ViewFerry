@@ -22,6 +22,10 @@ struct view_ferry::TextEdit::Impl {
         std::size_t selection_end = 0;
     };
     struct HistoryRequest;
+    struct EditNotification {
+        std::string text;
+        bool ready = false;
+    };
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
     control_detail::Backend& host;
@@ -39,9 +43,17 @@ struct view_ferry::TextEdit::Impl {
     std::vector<HistoryEntry> undo_stack;
     std::vector<HistoryEntry> redo_stack;
     void refresh() noexcept;
+    void discard_composition() noexcept;
     ErrorCode publish_text() noexcept;
+    ErrorCode publish_text(const std::string& committed) noexcept;
     void record_history() noexcept;
-    ErrorCode move_history(bool redo) noexcept;
+    ErrorCode move_history(bool redo,
+                           EditNotification* notification = nullptr) noexcept;
+    std::size_t value_byte_offset(std::size_t code_point) const noexcept;
+    void replace_local_text(std::size_t start, std::size_t end,
+                            const std::string& replacement, std::size_t caret,
+                            EditNotification& notification) noexcept;
+    void notify_text_edited(const EditNotification& notification) noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;

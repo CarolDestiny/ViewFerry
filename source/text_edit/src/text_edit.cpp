@@ -45,7 +45,20 @@ namespace view_ferry {
     }
 
     ErrorCode TextEdit::Impl::publish_text() noexcept {
-        return host.publish_property("text", value);
+        return publish_text(value);
+    }
+
+    ErrorCode TextEdit::Impl::publish_text(
+        const std::string& committed) noexcept {
+        return host.publish_property("text", committed);
+    }
+
+    void TextEdit::Impl::notify_text_edited(
+        const EditNotification& notification) noexcept {
+        if (notification.ready) {
+            static_cast<TextEdit&>(host.control)
+                .on_text_edited(notification.text);
+        }
     }
 
     void TextEdit::Impl::refresh() noexcept {

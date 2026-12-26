@@ -159,6 +159,7 @@ namespace view_ferry {
             }
 #ifdef _WIN32
             state.cancel_popup();
+            ++state.host.composition_generation;
 #endif
             return state.set_edit_text(value, value.size());
         }
@@ -167,7 +168,7 @@ namespace view_ferry {
     ComboBox::ComboBox() noexcept : impl_(nullptr) {
         auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
-            impl_ = new (std::nothrow) Impl(*host);
+            impl_ = new (std::nothrow) Impl(*this, *host);
 #ifdef _WIN32
             if (impl_) {
                 host->native_paint = &Impl::paint;
@@ -314,15 +315,17 @@ namespace view_ferry {
 #ifdef _WIN32
         cancel_popup();
 #endif
+        const auto previous = index;
         index = next_index;
         edit_text.swap(next_text);
         reset_editor();
         refresh();
-        return publish_state();
+        return publish_edit(previous, next_text);
     }
 
     ErrorCode ComboBox::Impl::set_edit_text(std::string& value,
                                             std::size_t next_caret) noexcept {
+        const auto previous = index;
         edit_text.swap(value);
         index = NO_SELECTION;
         for (std::size_t position = 0; position < values.size(); ++position) {
@@ -338,11 +341,25 @@ namespace view_ferry {
         (void)next_caret;
 #endif
         refresh();
-        return publish_state();
+        return publish_edit(previous, value);
+    }
+
+    ErrorCode ComboBox::Impl::publish_edit(
+        std::size_t previous_index, const std::string& previous_text) noexcept {
+        if (index != previous_index) {
+            const auto result = publish_unsigned(host, "current_index", index);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+        }
+        return edit_text == previous_text
+                   ? ErrorCode::SUCCESS
+                   : host.publish_property("text", edit_text);
     }
 
     void ComboBox::Impl::reset_editor() noexcept {
 #ifdef _WIN32
+        ++host.composition_generation;
         anchor = caret = edit_text.size();
         horizontal_offset = 0.0f;
         composition.clear();

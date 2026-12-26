@@ -55,19 +55,19 @@ namespace view_ferry {
                 if (!valid_utf8(value)) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
-                if (state.value != value) {
+                const bool changed = state.value != value;
+                if (changed) {
                     state.record_history();
+                    state.value.swap(value);
                 }
-                state.value.swap(value);
-                state.composition.clear();
-                state.composition_active = false;
+                state.discard_composition();
                 state.selection_start = state.selection_end =
                     code_point_count(state.value);
                 state.selection_anchor = state.selection_start;
                 state.selection_extending = false;
                 state.selection_reversed = false;
                 state.refresh();
-                return state.publish_text();
+                return changed ? state.publish_text() : ErrorCode::SUCCESS;
             }
             try {
                 value = state.value;
@@ -124,8 +124,7 @@ namespace view_ferry {
                 state.selection_anchor = start;
                 state.selection_extending = start != end;
                 state.selection_reversed = false;
-                state.composition.clear();
-                state.composition_active = false;
+                state.discard_composition();
                 state.refresh();
                 return ErrorCode::SUCCESS;
             }

@@ -194,7 +194,7 @@ all derived controls together when updating this virtual interface.
 
 `TextInputEvent::code_point` is a Unicode scalar value. Control callbacks receive printable and control input through separate raw key and text events. The base callback ignores text input, so controls opt in by overriding it. The Windows backend drops an unmatched low surrogate and reports an unmatched high surrogate as U+FFFD.
 
-`TextCompositionEvent::text` is a temporary UTF-8 string valid only during the callback. `TextCompositionPhase::UPDATE` replaces the current preview, `COMMIT` reports text that must become part of the committed value, and `CANCEL` discards the preview. When a Windows composition message contains both result and composition strings, the backend sends `COMMIT` before `UPDATE`. The base callback ignores composition events. A control should keep preview text separate from its committed value until a `COMMIT` event arrives.
+`TextCompositionEvent::text` is a temporary UTF-8 string valid only during the callback. `TextCompositionPhase::UPDATE` replaces the current preview, `COMMIT` reports text that must become part of the committed value, and `CANCEL` discards the preview. When a Windows composition message contains both result and composition strings, the backend copies both strings, releases the input context, and sends `COMMIT` before `UPDATE`. A nested composition, loss of focus or editor reset during the commit discards the stale preview. The base callback ignores composition events. A control should keep preview text separate from its committed value until a `COMMIT` event arrives.
 
 `KeyEvent::shift` reports whether Shift was held when the key message was dispatched. The Windows backend reads the state on the owning UI thread.
 

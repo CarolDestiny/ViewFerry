@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -10,6 +11,36 @@
 
 namespace {
     struct CompositionProbe : view_ferry::ComboBox {
+        std::atomic<unsigned> selections{0};
+        std::atomic<unsigned> edits{0};
+        std::atomic<std::size_t> last{NO_SELECTION};
+        std::atomic<DWORD> thread{0};
+        std::atomic<bool> valid{true};
+
+        void on_selection_edited(std::size_t choice) noexcept override {
+            thread = GetCurrentThreadId();
+            last = choice;
+            ++selections;
+        }
+
+        void on_text_edited(const std::string& value) noexcept override {
+            using view_ferry::ErrorCode;
+            std::string actual;
+            if (thread != GetCurrentThreadId() ||
+                text(actual) != ErrorCode::SUCCESS || actual != value) {
+                valid = false;
+            }
+            if (value == "z") {
+                // Replacing the control's storage must leave the callback
+                // argument stable and must not emit a second edit.
+                if (set_text("replaced") != ErrorCode::SUCCESS ||
+                    value != "z") {
+                    valid = false;
+                }
+            }
+            ++edits;
+        }
+
         void on_key_down(const view_ferry::KeyEvent& event) noexcept override {
             using Phase = view_ferry::TextCompositionPhase;
             Phase phase = Phase::CANCEL;
@@ -148,18 +179,19 @@ int main() {
     const auto thread = GetWindowThreadProcessId(child.value, nullptr);
     const auto popup = wait_for_popup(thread);
     VF_CHECK(popup != nullptr);
-    // Post keys to the menu owner without moving the desktop cursor.
-    // Wait for each native highlight instead of assuming a starting row.
+    // During startup a native menu can clear its highlight again. Drive the
+    // selection from the actual row, including a transient unselected state.
+    const auto start = GetTickCount();
     int row = highlighted(popup);
-    VF_CHECK(row >= -1);
-    for (int i = 0; i < 3 && row != 1; ++i) {
-        const int previous = row;
+    while (row != 1 && IsWindow(popup) && GetTickCount() - start < 1500) {
+        const auto before = row;
         VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_DOWN, 1));
-        for (int attempt = 0; attempt < 100 && row == previous; ++attempt) {
+        VF_CHECK(PostMessageW(child.value, WM_KEYUP, VK_DOWN, 0xc0000001u));
+        const auto sent = GetTickCount();
+        do {
             Sleep(5);
             row = highlighted(popup);
-        }
-        VF_CHECK(row >= 0 && row != previous);
+        } while ((row < 0 || row == before) && GetTickCount() - sent < 100);
     }
     VF_CHECK(row == 1);
     VF_CHECK(PostMessageW(child.value, WM_KEYDOWN, VK_RETURN, 1));
@@ -172,11 +204,14 @@ int main() {
         }
     }
     VF_CHECK(index == 1);
+    VF_CHECK(combo.selections == 1 && combo.last == 1 && combo.edits == 0 &&
+             combo.thread == thread);
     key(child.value, VK_DOWN);
     VF_CHECK(combo.current_index(index) == OK && index == 2);
     key(child.value, VK_UP);
     VF_CHECK(combo.current_index(index) == OK && index == 1);
 
+    VF_CHECK(combo.selections == 3 && combo.last == 1 && combo.edits == 0);
     VF_CHECK(combo.set_editable(true) == OK);
     click(child.value, 10, 18);
     VF_CHECK(menu_is_closed(thread));
@@ -184,6 +219,7 @@ int main() {
     SendMessageW(child.value, WM_CHAR, L'!', 0);
     std::string text;
     VF_CHECK(combo.text(text) == OK && text == "Two!");
+    VF_CHECK(combo.edits == 1 && combo.selections == 3);
     VF_CHECK(combo.current_index(index) == OK &&
              index == ComboBox::NO_SELECTION);
     key(child.value, VK_LEFT);
@@ -210,16 +246,20 @@ int main() {
     key(child.value, VK_DELETE);
     VF_CHECK(combo.text(text) == OK && text.empty());
 
+    const auto before_composition = combo.edits.load();
     key(child.value, VK_F2);
     VF_CHECK(combo.text(text) == OK && text.empty());
     key(child.value, VK_F6);
     VF_CHECK(combo.text(text) == OK && text.empty());
     key(child.value, VK_F2);
+    VF_CHECK(combo.edits == before_composition);
     key(child.value, VK_F3);
+    VF_CHECK(combo.edits == before_composition + 1);
     VF_CHECK(combo.text(text) == OK && text == "\xe4\xba\x8c");
     key(child.value, VK_BACK);
     VF_CHECK(combo.text(text) == OK && text.empty());
 
+    const auto before_cancel = combo.edits.load();
     // Only the arrow opens the editable dropdown. Escape leaves text intact.
     VF_CHECK(PostMessageW(child.value, WM_LBUTTONDOWN, MK_LBUTTON,
                           MAKELPARAM(192, 18)));
@@ -265,7 +305,14 @@ int main() {
                            reinterpret_cast<LPARAM>(&replacement));
     VF_CHECK(replacement.value != nullptr);
     SendMessageW(replacement.value, WM_CHAR, L'z', 0);
-    VF_CHECK(combo.text(text) == OK && text == "z");
+    VF_CHECK(combo.text(text) == OK && text == "replaced");
+    VF_CHECK(combo.valid && combo.selections == 3 &&
+             combo.edits == before_cancel + 1);
+    VF_CHECK(combo.set_text("New") == OK && combo.set_current_index(1) == OK &&
+             combo.edits == before_cancel + 1 && combo.selections == 3);
+    VF_CHECK(combo.set_items({"Only"}) == OK);
+    key(replacement.value, VK_DOWN);
+    VF_CHECK(combo.selections == 3 && combo.edits == before_cancel + 1);
     VF_CHECK(window.destruct() == OK);
     return 0;
 }

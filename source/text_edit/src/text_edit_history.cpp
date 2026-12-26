@@ -18,13 +18,18 @@ namespace view_ferry {
         }
     }
 
-    ErrorCode TextEdit::Impl::move_history(bool redo) noexcept {
+    ErrorCode TextEdit::Impl::move_history(
+        bool redo, EditNotification* notification) noexcept {
         auto& source = redo ? redo_stack : undo_stack;
         auto& destination = redo ? undo_stack : redo_stack;
         if (source.empty()) {
             return ErrorCode::INVALID_STATE;
         }
+        const bool changed = value != source.back().value;
         try {
+            if (changed && notification) {
+                notification->text = source.back().value;
+            }
             HistoryEntry current;
             current.value = value;
             current.selection_start = selection_start;
@@ -32,6 +37,13 @@ namespace view_ferry {
             destination.push_back(std::move(current));
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (changed) {
+            const auto status = publish_text(source.back().value);
+            if (status != ErrorCode::SUCCESS) {
+                destination.pop_back();
+                return status;
+            }
         }
         HistoryEntry target = std::move(source.back());
         source.pop_back();
@@ -41,10 +53,12 @@ namespace view_ferry {
         selection_anchor = selection_start;
         selection_extending = false;
         selection_reversed = false;
-        composition.clear();
-        composition_active = false;
+        discard_composition();
         refresh();
-        return publish_text();
+        if (notification) {
+            notification->ready = changed;
+        }
+        return ErrorCode::SUCCESS;
     }
 
     struct TextEdit::Impl::HistoryRequest final

@@ -166,7 +166,7 @@ Windows 在控件内部释放右键时，先调用 `on_mouse_up`，再发出菜�
 
 `TextInputEvent::code_point` 是 Unicode 标量值。控件通过原始键盘事件和文本事件分别接收输入。基类忽略文本输入，控件需要重写回调来启用它。Windows 后端丢弃没有前导代理项的低代理项，并把没有后续低代理项的高代理项报告为 U+FFFD。
 
-`TextCompositionEvent::text` 是只在回调期间有效的临时 UTF-8 字符串。`TextCompositionPhase::UPDATE` 替换当前预览，`COMMIT` 表示应写入已提交值的文本，`CANCEL` 丢弃预览。如果 Windows 的一次组合消息同时包含结果字符串和组合字符串，后端先发送 `COMMIT`，再发送 `UPDATE`。基类忽略组合事件。控件应在收到 `COMMIT` 前把预览文字和已提交值分开保存。
+`TextCompositionEvent::text` 是只在回调期间有效的临时 UTF-8 字符串。`TextCompositionPhase::UPDATE` 替换当前预览，`COMMIT` 表示应写入已提交值的文本，`CANCEL` 丢弃预览。如果 Windows 的一次组合消息同时包含结果字符串和组合字符串，后端复制两个字符串并释放输入法上下文，然后先发送 `COMMIT`，再发送 `UPDATE`。提交回调内发生新组合、失焦或编辑器重置时，后端丢弃上一条消息中已失效的预览。基类忽略组合事件。控件应在收到 `COMMIT` 前把预览文字和已提交值分开保存。
 
 `KeyEvent::shift` 表示分发键盘消息时是否按住 Shift。Windows 后端在所属 UI 线程读取这个状态。
 

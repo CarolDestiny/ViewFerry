@@ -10,6 +10,7 @@
 
 - [选项与选择](#选项与选择)配置选项列表，读取或修改当前索引。
 - [可编辑文本](#可编辑文本)开启自由输入，读取或修改显示文本。
+- [用户编辑](#用户编辑)区分选择选项与编辑文本。
 - [交互](#交互)说明 Win32 下的键盘与鼠标操作。
 
 ## 使用约定
@@ -49,6 +50,17 @@ ErrorCode text(std::string& result) const noexcept;
 可编辑时接受合法的 UTF-8，编码无效时返回 `INVALID_ARGUMENT`，复制失败时
 返回 `OUT_OF_MEMORY`。程序写入或用户编辑的文本会匹配第一项完全相同的选项。
 自由输入的文本对应 `NO_SELECTION`。切换可编辑状态时保留已显示的值。
+
+## 用户编辑
+
+```cpp
+virtual void on_selection_edited(std::size_t index) noexcept;
+virtual void on_text_edited(const std::string& text) noexcept;
+```
+
+可以覆写这两个受保护的回调来接收 Windows 本地操作。窗口线程在值和观察属性提交后调用它们。通过菜单或方向键选中不同的行时，调用一次 `on_selection_edited`。键入、删除或提交输入法文本使文字变化时，调用一次 `on_text_edited`。键入内容与现有选项完全匹配时也会更新索引，此时只通知文本编辑。
+
+UTF-8 参数在本次回调期间有效，即使回调内部再次调用 `set_text`，参数也保持稳定。要长期保存时请复制。初始化、程序更新、重复选择、取消和输入法预览均不触发业务回调。更新头文件后需要重编译派生控件。
 
 ## 交互
 

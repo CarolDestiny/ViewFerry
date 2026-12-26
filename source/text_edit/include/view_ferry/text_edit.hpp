@@ -33,6 +33,9 @@ protected:
         return "text_edit";
     }
     ErrorCode on_observation_attached() noexcept override;
+    // Called on the owning UI thread. The committed value is borrowed only
+    // for this call and stays stable across reentrant edits.
+    virtual void on_text_edited(const std::string&) noexcept {}
 
 private:
     struct Impl;

@@ -44,6 +44,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_executable(vf_control_ime_reentry_test test/ime_reentry.cpp)
+    target_link_libraries(vf_control_ime_reentry_test PRIVATE ViewFerry::main_windows)
+    add_test(NAME control.ime_reentry COMMAND vf_control_ime_reentry_test)
+    set_tests_properties(control.ime_reentry PROPERTIES TIMEOUT 15)
+
     add_executable(vf_d2d1_control_test test/d2d1_control.cpp)
     target_link_libraries(vf_d2d1_control_test PRIVATE ViewFerry::main_windows)
     add_test(NAME control.d2d1 COMMAND vf_d2d1_control_test)

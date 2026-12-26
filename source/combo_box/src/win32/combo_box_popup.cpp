@@ -106,7 +106,17 @@ namespace view_ferry {
             !host.accepts_input() || GetFocus() != host.window) {
             return ErrorCode::SUCCESS;
         }
-        return select(command - 1);
+        return select_from_input(command - 1);
+    }
+
+    ErrorCode ComboBox::Impl::select_from_input(
+        std::size_t next_index) noexcept {
+        const auto previous = index;
+        const auto result = select(next_index);
+        if (result == ErrorCode::SUCCESS && previous != index) {
+            owner.on_selection_edited(index);
+        }
+        return result;
     }
 
     void ComboBox::Impl::select_relative(bool forward) noexcept {
@@ -114,11 +124,11 @@ namespace view_ferry {
             return;
         }
         if (index == NO_SELECTION) {
-            (void)select(forward ? 0 : values.size() - 1);
+            (void)select_from_input(forward ? 0 : values.size() - 1);
         } else if (forward) {
-            (void)select(index == values.size() - 1 ? 0 : index + 1);
+            (void)select_from_input(index == values.size() - 1 ? 0 : index + 1);
         } else {
-            (void)select(index == 0 ? values.size() - 1 : index - 1);
+            (void)select_from_input(index == 0 ? values.size() - 1 : index - 1);
         }
     }
 }  // namespace view_ferry

@@ -7,6 +7,7 @@
 #include "text_edit_impl.hpp"
 
 namespace view_ferry {
+#ifdef _WIN32
     namespace {
         bool append_utf8(std::string& value,
                          std::uint32_t code_point) noexcept {
@@ -43,54 +44,69 @@ namespace view_ferry {
             }
             return true;
         }
+    }  // namespace
+#endif
 
-        std::size_t byte_offset(const std::string& value,
-                                std::size_t code_point) noexcept {
-            std::size_t count = 0;
-            std::size_t offset = 0;
-            while (offset < value.size() && count < code_point) {
+    std::size_t TextEdit::Impl::value_byte_offset(
+        std::size_t code_point) const noexcept {
+        std::size_t count = 0;
+        std::size_t offset = 0;
+        while (offset < value.size() && count < code_point) {
+            ++offset;
+            while (offset < value.size() &&
+                   (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
+                       0x80u) {
                 ++offset;
-                while (offset < value.size() &&
-                       (static_cast<unsigned char>(value[offset]) & 0xc0u) ==
-                           0x80u) {
-                    ++offset;
-                }
-                ++count;
             }
-            return offset;
+            ++count;
         }
+        return offset;
+    }
 
-        bool replace_range(std::string& value, std::size_t start,
-                           std::size_t end,
-                           const std::string& replacement) noexcept {
+    void TextEdit::Impl::replace_local_text(
+        std::size_t start, std::size_t end, const std::string& replacement,
+        std::size_t caret, EditNotification& notification) noexcept {
+        const bool changed =
+            value.compare(start, end - start, replacement) != 0;
+        if (changed) {
             std::string next;
             try {
                 next.reserve(value.size() - (end - start) + replacement.size());
                 next.append(value, 0, start);
                 next.append(replacement);
                 next.append(value, end, std::string::npos);
+                notification.text = next;
             } catch (...) {
-                return false;
+                return;
             }
+            // No mutation or application callback can interleave these
+            // operations on the owning UI thread.
+            if (publish_text(next) != ErrorCode::SUCCESS) {
+                return;
+            }
+            record_history();
             value.swap(next);
-            return true;
         }
-    }  // namespace
+        selection_start = selection_end = selection_anchor = caret;
+        selection_extending = false;
+        selection_reversed = false;
+        composition.clear();
+        composition_active = false;
+        refresh();
+        notification.ready = changed;
+    }
 
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.control && !event.repeat &&
-            (event.key == 'Z' || event.key == 'z')) {
-            impl_->move_history(false);
+        const bool undo = event.key == 'Z' || event.key == 'z';
+        const bool redo = event.key == 'Y' || event.key == 'y';
+        if (event.control && !event.repeat && (undo || redo)) {
+            Impl::EditNotification notification;
+            (void)impl_->move_history(redo, &notification);
+            impl_->notify_text_edited(notification);
             return;
         }
-        if (event.control && !event.repeat &&
-            (event.key == 'Y' || event.key == 'y')) {
-            impl_->move_history(true);
-            return;
-        }
-        impl_->composition.clear();
-        impl_->composition_active = false;
+        impl_->discard_composition();
         if (event.key != VK_BACK && event.key != VK_DELETE &&
             event.key != VK_LEFT && event.key != VK_RIGHT) {
             return;
@@ -113,8 +129,8 @@ namespace view_ferry {
                         --caret;
                     }
                 } else {
-                    const auto current = byte_offset(impl_->value, caret);
-                    const auto next = byte_offset(impl_->value, caret + 1);
+                    const auto current = impl_->value_byte_offset(caret);
+                    const auto next = impl_->value_byte_offset(caret + 1);
                     if (next != current) {
                         ++caret;
                     }
@@ -140,9 +156,9 @@ namespace view_ferry {
                     impl_->selection_start = impl_->selection_end;
                 } else {
                     const auto caret =
-                        byte_offset(impl_->value, impl_->selection_start);
+                        impl_->value_byte_offset(impl_->selection_start);
                     const auto next =
-                        byte_offset(impl_->value, impl_->selection_start + 1);
+                        impl_->value_byte_offset(impl_->selection_start + 1);
                     if (next != caret) {
                         ++impl_->selection_start;
                         impl_->selection_end = impl_->selection_start;
@@ -155,50 +171,25 @@ namespace view_ferry {
             impl_->refresh();
             return;
         }
-        if (impl_->selection_start != impl_->selection_end) {
-            const auto start =
-                byte_offset(impl_->value, impl_->selection_start);
-            const auto end = byte_offset(impl_->value, impl_->selection_end);
-            impl_->record_history();
-            impl_->value.erase(start, end - start);
-            impl_->selection_end = impl_->selection_start;
-            impl_->selection_anchor = impl_->selection_start;
-            impl_->selection_extending = false;
-            impl_->selection_reversed = false;
-            impl_->refresh();
-            (void)impl_->publish_text();
-            return;
+        auto caret = impl_->selection_start;
+        auto start = impl_->value_byte_offset(caret);
+        auto end = impl_->value_byte_offset(impl_->selection_end);
+        if (start == end) {
+            if (event.key == VK_BACK) {
+                if (caret == 0) {
+                    return;
+                }
+                start = impl_->value_byte_offset(--caret);
+            } else {
+                end = impl_->value_byte_offset(caret + 1);
+                if (end == start) {
+                    return;
+                }
+            }
         }
-        const auto caret = byte_offset(impl_->value, impl_->selection_start);
-        if (event.key == VK_BACK) {
-            if (impl_->selection_start == 0 || impl_->value.empty()) {
-                return;
-            }
-            std::size_t start = caret - 1;
-            while (start > 0 &&
-                   (static_cast<unsigned char>(impl_->value[start]) & 0xc0u) ==
-                       0x80u) {
-                --start;
-            }
-            impl_->record_history();
-            impl_->value.erase(start, caret - start);
-            --impl_->selection_start;
-            impl_->selection_end = impl_->selection_start;
-        } else {
-            const auto next =
-                byte_offset(impl_->value, impl_->selection_start + 1);
-            if (next == caret) {
-                return;
-            }
-            impl_->record_history();
-            impl_->value.erase(caret, next - caret);
-        }
-        impl_->selection_end = impl_->selection_start;
-        impl_->selection_anchor = impl_->selection_start;
-        impl_->selection_extending = false;
-        impl_->selection_reversed = false;
-        impl_->refresh();
-        (void)impl_->publish_text();
+        Impl::EditNotification notification;
+        impl_->replace_local_text(start, end, {}, caret, notification);
+        impl_->notify_text_edited(notification);
 #else
         (void)event;
 #endif
@@ -206,29 +197,24 @@ namespace view_ferry {
 
     void TextEdit::on_text_input(const TextInputEvent& event) noexcept {
 #ifdef _WIN32
-        impl_->composition.clear();
-        impl_->composition_active = false;
+        impl_->discard_composition();
         if (event.code_point < 0x20u || event.code_point == 0x7fu ||
             event.code_point > 0x10ffffu ||
             (event.code_point >= 0xd800u && event.code_point <= 0xdfffu)) {
             return;
         }
-        std::string replacement;
-        if (!append_utf8(replacement, event.code_point)) {
-            return;
+        Impl::EditNotification notification;
+        {
+            std::string replacement;
+            if (!append_utf8(replacement, event.code_point)) {
+                return;
+            }
+            const auto start = impl_->value_byte_offset(impl_->selection_start);
+            const auto end = impl_->value_byte_offset(impl_->selection_end);
+            impl_->replace_local_text(start, end, replacement,
+                                      impl_->selection_start + 1, notification);
         }
-        const auto start = byte_offset(impl_->value, impl_->selection_start);
-        const auto end = byte_offset(impl_->value, impl_->selection_end);
-        impl_->record_history();
-        if (replace_range(impl_->value, start, end, replacement)) {
-            ++impl_->selection_start;
-            impl_->selection_end = impl_->selection_start;
-            impl_->selection_anchor = impl_->selection_start;
-            impl_->selection_extending = false;
-            impl_->selection_reversed = false;
-            impl_->refresh();
-            (void)impl_->publish_text();
-        }
+        impl_->notify_text_edited(notification);
 #else
         (void)event;
 #endif
