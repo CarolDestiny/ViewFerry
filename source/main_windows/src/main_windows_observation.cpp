@@ -69,19 +69,45 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::NOT_CONSTRUCTED;
         }
+        const Impl::ObservationPreparation request = {
+            hello, policy, &batch, &decision, nullptr, 0};
         Impl::Command command(Impl::CommandType::QUERY_OBSERVATION_PREPARE);
-        command.observation_hello = &hello;
-        command.observation_policy = &policy;
-        command.observation_batch = &batch;
-        command.observation_decision = &decision;
+        command.observation_preparation = &request;
         return impl_->post_and_wait(command);
     }
 
+    ErrorCode MainWindows::observation_prepare_page(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportPage& result,
+        ObservationRevision through) const noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        ObservationTransportPage page;
+        const Impl::ObservationPreparation request = {hello,   policy, nullptr,
+                                                      nullptr, &page,  through};
+        Impl::Command command(Impl::CommandType::QUERY_OBSERVATION_PREPARE);
+        command.observation_preparation = &request;
+        const auto status = impl_->post_and_wait(command);
+        if (status == ErrorCode::SUCCESS) {
+            // Replace any previous encoded frames on the caller's thread.
+            result = std::move(page);
+        }
+        return status;
+    }
+
     ErrorCode MainWindows::Impl::prepare_observation(
-        const Command& command) const noexcept {
+        const ObservationPreparation& request) const noexcept {
         const ObservationTransportPublisher publisher(observation);
-        return publisher.prepare(
-            *command.observation_hello, *command.observation_policy,
-            *command.observation_batch, *command.observation_decision);
+        if (request.page) {
+            return publisher.prepare_page(request.hello, request.policy,
+                                          *request.page, request.through);
+        }
+        if (!request.batch || !request.decision) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        return publisher.prepare(request.hello, request.policy, *request.batch,
+                                 *request.decision);
     }
 }  // namespace view_ferry

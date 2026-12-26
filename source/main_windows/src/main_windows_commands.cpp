@@ -86,7 +86,10 @@ namespace view_ferry {
                                          *command.output_observation_cursor);
         }
         if (command.type == CommandType::QUERY_OBSERVATION_PREPARE) {
-            return prepare_observation(command);
+            if (!command.observation_preparation) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            return prepare_observation(*command.observation_preparation);
         }
         if (command.type == CommandType::QUERY_OBSERVATION_PAGE) {
             if (!command.output_page) {

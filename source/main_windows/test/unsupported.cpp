@@ -89,6 +89,17 @@ int main() {
     VF_CHECK(window.observation_prepare({}, {}, batch, decision) ==
                  ErrorCode::NOT_CONSTRUCTED &&
              decision.revision == cursor);
+    view_ferry::ObservationTransportPage transport_page;
+    transport_page.through = 91;
+    transport_page.decision.revision = cursor;
+    transport_page.batch.frames = {{5, 2}};
+    VF_CHECK(window.observation_prepare_page({}, {}, transport_page) ==
+                 ErrorCode::NOT_CONSTRUCTED &&
+             transport_page.through == 91 &&
+             transport_page.decision.revision == cursor &&
+             transport_page.batch.frames.size() == 1 &&
+             transport_page.batch.frames.front().size() == 2 &&
+             transport_page.batch.frames.front().front() == 5);
     view_ferry::InteractionResult response;
     response.sequence = 19;
     VF_CHECK(window.interact({}, {}, response) == ErrorCode::NOT_CONSTRUCTED &&

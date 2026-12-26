@@ -41,6 +41,7 @@
 | Observation | [`observation_changes()`](#observation) | Read changes after a revision |
 | Observation | [`observation_page()`](#observation_page) | Read a bounded page of changes for this window |
 | Observation | [`observation_prepare()`](#observation) | Prepare a filtered snapshot or changes for delivery |
+| Observation | [`observation_prepare_page()`](#observation_prepare_page) | Prepare one bounded batch and its continuation endpoint |
 | Interaction | [`interact()`](#interact) | Query controls, request a click or look up its receipt |
 
 ## Usage notes
@@ -121,6 +122,11 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode observation_prepare_page(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportPage& result,
+        ObservationRevision through = 0) const noexcept;
     ErrorCode interact(const InteractionAccess& access,
                        const InteractionRequest& request,
                        InteractionResult& result) noexcept;
@@ -261,7 +267,7 @@ Waits for UI thread exit and returns `SELF_JOIN` on that thread. Ordinary `close
 ### Observation
 
 Include [`<view_ferry/observation_transport.hpp>`](../../observation/include/view_ferry/observation_transport.hpp)
-to call `observation_prepare(hello, policy, batch, decision)`. It uses the same
+for `observation_prepare()` and `observation_prepare_page()`. Both use the same
 serialized window thread as the local queries so the snapshot and subsequent
 revisions follow native control updates. Preparing a batch can allocate and
 encode frames. Deliver the resulting frames from the transport thread after
@@ -304,6 +310,33 @@ An unconstructed runtime returns `NOT_CONSTRUCTED`. When dispatcher shutdown
 prevents the query from completing, the call returns `WINDOW_CLOSING`.
 The page limit bounds the returned copy. History is retained for the runtime's
 lifetime.
+
+### `observation_prepare_page()`
+
+Use `observation_prepare_page(hello, policy, result)` to prepare a filtered
+snapshot or the next bounded batch of encoded changes. Each `CHANGES` batch
+contains at most 1,024 frames and 64 MiB of complete encoded frames. The call
+runs on the window's UI thread. Keep `hello` and `policy` unchanged until it
+returns. Send the frames afterward and advance the resume cursor only after
+the viewer has applied them.
+
+A zero `through` captures the latest revision as the catch-up endpoint.
+`result.decision.revision` is the end of this batch. When
+`result.has_more()` is true, set the next hello's `last_window` and
+`last_revision` from the decision for the applied batch and pass
+`result.through` with the same policy. Once that interval is complete,
+use a zero `through` to begin another catch-up. A hidden change or a structural
+change that cannot safely be sent with the policy produces a filtered snapshot
+at the current revision and ends the interval there. Use a fresh snapshot
+when the sharing policy changes.
+
+A nonzero `through` earlier than the acknowledged revision or later than the
+host's current revision returns `INVALID_ARGUMENT`. A rejected hello returns
+`SUCCESS` with a `REJECTED` decision and no frames. An unconstructed runtime
+returns `NOT_CONSTRUCTED`. Dispatcher shutdown can return `WINDOW_CLOSING`.
+Observation reads remain available after native window closure while the
+runtime accepts commands. Failed calls leave `result` unchanged. The existing `observation_prepare()` API remains available
+for a single batch.
 
 ### `interact()`
 

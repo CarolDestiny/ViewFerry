@@ -41,6 +41,7 @@
 | 观察 | [`observation_changes()`](#观察) | 读取某版本之后的变化 |
 | 观察 | [`observation_page()`](#observation_page) | 分页读取当前窗口的变化 |
 | 观察 | [`observation_prepare()`](#观察) | 准备可传输的过滤快照或增量 |
+| 观察 | [`observation_prepare_page()`](#observation_prepare_page) | 准备一批有上限的增量，并记录本轮续读终点 |
 | 交互 | [`interact()`](#interact) | 按主机授权查询控件、执行动作或核对回执 |
 
 ## 调用约定
@@ -118,6 +119,11 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode observation_prepare_page(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportPage& result,
+        ObservationRevision through = 0) const noexcept;
     ErrorCode interact(const InteractionAccess& access,
                        const InteractionRequest& request,
                        InteractionResult& result) noexcept;
@@ -251,9 +257,9 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 ### 观察
 
-调用 `observation_prepare(hello, policy, batch, decision)` 时请包含
+调用 `observation_prepare()` 和 `observation_prepare_page()` 时请包含
 [`<view_ferry/observation_transport.hpp>`](../../../observation/include/view_ferry/observation_transport.hpp)。
-该接口和本地查询共用窗口线程的串行命令路径，让准备好的快照及后续修订反映原生控件更新顺序。
+这两个接口和本地查询共用窗口线程的串行命令路径，让准备好的快照及后续修订反映原生控件更新顺序。
 准备过程可能分配内存和编码帧。调用返回后，由传输线程发送这些帧。该接口不读写管道或套接字，
 也不会调用应用回调。
 
@@ -286,6 +292,26 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 `REMOVE` 记录。运行时未构造时返回 `NOT_CONSTRUCTED`。派发器关闭导致请求
 无法执行时返回 `WINDOW_CLOSING`。分页限制每次复制返回的记录数，历史仍保留
 至运行时析构。
+
+### `observation_prepare_page()`
+
+使用 `observation_prepare_page(hello, policy, result)` 取得过滤快照或下一批
+已编码的有界增量。每批 `CHANGES` 最多 1,024 帧，所有完整编码帧加起来最多
+64 MiB。该操作在窗口 UI 线程执行，返回前请保持 `hello` 和 `policy` 不变。
+返回后再发送帧，等查看端确认应用完毕再推进游标。
+
+`through` 为零时，将当前最新版本记为本轮追赶终点。
+`result.decision.revision` 是本批结束版本。若 `result.has_more()` 为 true，
+用已应用批次的 decision 更新下一份 hello 的 `last_window` 和 `last_revision`，
+并传回 `result.through`，继续使用相同共享策略。追赶本区间完成后，可再次传入
+零值开始下一轮。遇到隐藏变化或共享策略下无法安全发送的结构变化时，改为
+返回当前版本的过滤快照，并将本轮终点设到该版本。共享策略变化后重新获取快照。
+
+非零 `through` 早于已确认版本或晚于主机当前版本时，返回 `INVALID_ARGUMENT`。
+被拒绝的 hello 返回 `SUCCESS` 和 `REJECTED` 决策，帧列表为空。运行时未构造
+时返回 `NOT_CONSTRUCTED`，派发器关闭时可能返回 `WINDOW_CLOSING`。
+原生窗口关闭后，只要运行时还接受命令，就可以继续读取观察记录。
+调用失败时，`result` 保持不变。现有 `observation_prepare()` 仍可用于单批读取。
 
 ### `interact()`
 

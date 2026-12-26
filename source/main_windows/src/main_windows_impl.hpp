@@ -54,6 +54,15 @@ namespace view_ferry {
 struct view_ferry::MainWindows::Impl : control_detail::Host {
     using CommandType = main_windows_detail::CommandType;
 
+    struct ObservationPreparation {
+        const ObservationSessionHello& hello;
+        const ObservationSessionAccessPolicy& policy;
+        ObservationTransportBatch* batch;
+        ObservationSessionDecisionResult* decision;
+        ObservationTransportPage* page;
+        ObservationRevision through;
+    };
+
     struct Command {
         explicit Command(CommandType type) noexcept : type(type) {}
 
@@ -82,10 +91,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         ObservationRevision observation_through = 0;
         std::size_t observation_limit = 0;
         ObservationPage* output_page = nullptr;
-        const ObservationSessionHello* observation_hello = nullptr;
-        const ObservationSessionAccessPolicy* observation_policy = nullptr;
-        ObservationTransportBatch* observation_batch = nullptr;
-        ObservationSessionDecisionResult* observation_decision = nullptr;
+        const ObservationPreparation* observation_preparation = nullptr;
         const InteractionAccess* access = nullptr;
         const InteractionRequest* interaction = nullptr;
         InteractionResult* interaction_result = nullptr;
@@ -180,7 +186,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode handle_geometry(Command& command) noexcept;
     ErrorCode handle_query_state(MainWindowsState& result) const noexcept;
     ErrorCode handle_observation(Command& command) const noexcept;
-    ErrorCode prepare_observation(const Command& command) const noexcept;
+    ErrorCode prepare_observation(
+        const ObservationPreparation& request) const noexcept;
     ErrorCode handle_interaction(const InteractionAccess& access,
                                  const InteractionRequest& request,
                                  InteractionResult& result) noexcept;

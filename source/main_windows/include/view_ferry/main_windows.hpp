@@ -18,6 +18,7 @@ namespace view_ferry {
     class MainWindows;
     class Dialog;
     struct ObservationTransportBatch;
+    struct ObservationTransportPage;
 }  // namespace view_ferry
 
 enum class view_ferry::MainWindowsState : unsigned int {
@@ -84,6 +85,11 @@ public:
         const ObservationSessionAccessPolicy& policy,
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
+    ErrorCode observation_prepare_page(
+        const ObservationSessionHello& hello,
+        const ObservationSessionAccessPolicy& policy,
+        ObservationTransportPage& result,
+        ObservationRevision through = 0) const noexcept;
 
     // Access is supplied by the host, independently of the peer request.
     ErrorCode interact(const InteractionAccess& access,

@@ -55,6 +55,14 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_test(NAME main_windows.observation_page
             COMMAND vf_main_windows_observation_page_test)
         set_tests_properties(main_windows.observation_page PROPERTIES TIMEOUT 15)
+        add_executable(vf_main_windows_observation_prepare_page_test
+            test/observation_prepare_page.cpp)
+        target_link_libraries(vf_main_windows_observation_prepare_page_test
+            PRIVATE ViewFerry::main_windows)
+        add_test(NAME main_windows.observation_prepare_page
+            COMMAND vf_main_windows_observation_prepare_page_test)
+        set_tests_properties(main_windows.observation_prepare_page
+            PROPERTIES TIMEOUT 20)
     endif()
 
     if(WIN32)
