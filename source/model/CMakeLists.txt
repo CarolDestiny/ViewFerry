@@ -7,6 +7,7 @@ add_library(view_ferry_model
     docs/README.md
     docs/zh/README.md
     src/model.cpp
+    src/change_source.cpp
     src/model_impl.hpp
     src/value_model.cpp
     src/item_model.cpp)
@@ -23,6 +24,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_model_test test/model.cpp)
     target_link_libraries(vf_model_test PRIVATE ViewFerry::model Threads::Threads)
     add_test(NAME model.basic COMMAND vf_model_test)
+
+    add_executable(vf_model_change_source_test test/change_source.cpp)
+    target_link_libraries(vf_model_change_source_test PRIVATE ViewFerry::model)
+    add_test(NAME model.change_source COMMAND vf_model_change_source_test)
+    set_tests_properties(model.change_source PROPERTIES TIMEOUT 15)
 
     add_executable(vf_model_subscription_concurrency_test
         test/subscription_concurrency.cpp)

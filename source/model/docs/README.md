@@ -31,7 +31,7 @@ virtual interfaces.
 - A logical mutation adds one revision. Repeating a value leaves the revision
   unchanged. `changes_since()` returns ordered metadata, not historical values.
   The current history has no retention limit.
-- Writers deliver notifications synchronously after unlocking. Concurrent
+- Built-in models deliver notifications synchronously after unlocking. Concurrent
   writers may reach an observer concurrently or out of order. Read a snapshot
   for current data and use the model history for ordered changes.
 - `ModelSubscription::reset()` blocks new entries and waits for callbacks
@@ -41,3 +41,68 @@ virtual interfaces.
 - Give each token one owner. Serialize replacement, move, reset and destruction
   of that token. Keep the observer alive until reset completes. Stop model
   writers before destroying a model.
+
+## Subscriptions for custom models
+
+Keep one `ModelChangeSource` per `ValueModel` or `ItemModel`. The application
+owns its data and forwards `subscribe`, `revision` and `changes_since` to
+the source. See the [C++11 installed consumer](../../../toolchain/installed_consumer/custom_model.cpp)
+for a counter with `ValueBinding` and a fixed-size editable row with `ListView`.
+
+```cpp
+ErrorCode ModelChangeSource::subscribe(ModelObserver& observer,
+                                       ModelSubscription& token) noexcept;
+ErrorCode ModelChangeSource::record(ModelChange& change) noexcept;
+ErrorCode ModelChangeSource::notify_through(ModelRevision revision) noexcept;
+ModelRevision ModelChangeSource::revision() const noexcept;
+ErrorCode ModelChangeSource::changes_since(
+    ModelRevision after, std::vector<ModelChange>& result) const noexcept;
+```
+
+Prepare any fallible changes first. Validate the integer type before this
+example. Hold the same model mutex for reads, revision queries and writes.
+Inside the lock, skip unchanged values, call `record`, then commit the new
+data with a non-throwing assignment or swap. After unlocking, call
+`notify_through` with the revision returned by `record`.
+
+```cpp
+ModelChange next;
+next.kind = ModelChangeKind::VALUE;
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (value_ == value.integer_value) {
+        next.revision = changes_.revision();
+        change = next;
+        return ErrorCode::SUCCESS;
+    }
+    next.count = 1;
+    const auto status = changes_.record(next);
+    if (status != ErrorCode::SUCCESS) {
+        return status;
+    }
+    value_ = value.integer_value;
+    change = next;
+}
+return changes_.notify_through(next.revision);
+```
+
+- `record` stores metadata, assigns the next revision starting at 1 and
+  never calls observers. Unknown kinds and a zero count except for `RESET`
+  return `INVALID_ARGUMENT`. A failed record preserves the input and history.
+  Revision overflow returns `MODEL_REVISION_EXHAUSTED`. Storage allocation
+  failure returns `OUT_OF_MEMORY`. An empty or unallocated source reports 0.
+- `notify_through` releases every revision up to the argument for delivery.
+  The first dispatcher calls observers outside the source lock, in order.
+  Concurrent and reentrant writers can return while that dispatcher finishes
+  their notifications. Repeated or older requests succeed without duplicates.
+  Never notify past a write that still holds the model lock.
+- `changes_since` returns all later records, including those awaiting
+  delivery. Both methods reject future revisions with `INVALID_ARGUMENT`.
+  Failed history reads leave the output unchanged. History grows for the
+  lifetime of the source.
+- Subscribe without holding the model lock. Replacing a token cancels its
+  previous registration first, so allocation failure can leave it empty.
+  New observers receive only changes recorded after registration. Subscribe
+  before taking an initial snapshot. The cancellation rules above apply
+  during delivery. Stop all callers and let callbacks return before destroying
+  the source. Destruction deactivates outstanding tokens.

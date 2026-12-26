@@ -40,19 +40,25 @@ foreach(level IN ITEMS ${oldest} 17)
     set(client view_ferry_consumer_${level})
     add_executable(${client} main.cpp ${header_probes})
     target_link_libraries(${client} PRIVATE ViewFerry::main_windows ViewFerry::button)
-    set_target_properties(${client} PROPERTIES
-        CXX_STANDARD ${level} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO
-        NO_SYSTEM_FROM_IMPORTED YES)
+    set(custom_model view_ferry_custom_model_${level})
+    add_executable(${custom_model} custom_model.cpp)
+    target_link_libraries(${custom_model} PRIVATE ViewFerry::binding ViewFerry::list_view)
+    foreach(target IN ITEMS ${client} ${custom_model})
+        set_target_properties(${target} PROPERTIES
+            CXX_STANDARD ${level} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO
+            NO_SYSTEM_FROM_IMPORTED YES)
+        if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+            target_compile_options(${target} PRIVATE -pedantic-errors)
+        endif()
+    endforeach()
     target_compile_definitions(${client} PRIVATE VF_CONSUMER_CXX_LEVEL=${level})
-    if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
-        target_compile_options(${client} PRIVATE -pedantic-errors)
-    endif()
-
     if(VIEW_FERRY_X11)
         target_compile_definitions(${client} PRIVATE VF_CONSUMER_HAS_X11)
     endif()
 
     if(BUILD_TESTING)
+        add_test(NAME installed.model_cpp${level} COMMAND ${custom_model})
+        set_tests_properties(installed.model_cpp${level} PROPERTIES TIMEOUT 15)
         add_test(NAME installed.cpp${level} COMMAND ${client})
         set_tests_properties(installed.cpp${level} PROPERTIES TIMEOUT 15)
     endif()

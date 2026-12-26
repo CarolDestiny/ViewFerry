@@ -23,6 +23,7 @@ namespace view_ferry {
     class ModelObserver;
     struct ModelSubscriptionState;
     class ModelSubscription;
+    class ModelChangeSource;
     class ValueModel;
     class ItemModel;
 }  // namespace view_ferry
@@ -80,11 +81,34 @@ public:
 private:
     friend class ValueModel;
     friend class ItemModel;
+    friend class ModelChangeSource;
     friend class MutableValueModel;
     friend class MutableItemModel;
     void install(std::shared_ptr<ModelSubscriptionState> state) noexcept;
     mutable std::mutex mutex_;
     std::shared_ptr<ModelSubscriptionState> state_;
+};
+
+// Record under the model lock. Notify after unlocking.
+class view_ferry::ModelChangeSource {
+public:
+    ModelChangeSource() noexcept;
+    ~ModelChangeSource() noexcept;
+
+    ModelChangeSource(const ModelChangeSource&) = delete;
+    ModelChangeSource& operator=(const ModelChangeSource&) = delete;
+
+    ErrorCode subscribe(ModelObserver& observer,
+                        ModelSubscription& subscription) noexcept;
+    ErrorCode record(ModelChange& change) noexcept;
+    ErrorCode notify_through(ModelRevision revision) noexcept;
+    ModelRevision revision() const noexcept;
+    ErrorCode changes_since(ModelRevision after,
+                            std::vector<ModelChange>& result) const noexcept;
+
+private:
+    struct Impl;
+    Impl* impl_;
 };
 
 class view_ferry::ValueModel {
