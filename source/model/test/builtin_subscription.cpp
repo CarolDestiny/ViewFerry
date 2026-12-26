@@ -36,6 +36,20 @@ void* operator new(std::size_t size) {
 
 void operator delete(void* memory) noexcept { std::free(memory); }
 
+// Keep nothrow allocations on the same allocator when a sanitizer
+// intercepts the standard library's nothrow overload separately.
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    try {
+        return ::operator new(size);
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+void operator delete(void* memory, const std::nothrow_t&) noexcept {
+    ::operator delete(memory);
+}
+
 #if defined(__cpp_sized_deallocation)
 void operator delete(void* memory, std::size_t) noexcept {
     ::operator delete(memory);
