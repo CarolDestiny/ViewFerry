@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R1–R9 and the [Windows SDK review](../measurements/windows_sdk.md) are complete. Read-only resume and [log storage](../measurements/observation_storage.md) are verified. Mouse capture, frame pacing and cross-monitor DPI still require physical validation.
+Local and pipe history paging, block storage and resize exit are verified. Form notifications and Gallery wiring have passed focused tests. The next step is one full integration check.
 
-Give form controls typed callbacks for committed user edits. Keep programmatic and replay updates silent. Verify reentrant reads and writes, keyboard and pointer input, IME, cancellation and Gallery feedback.
+Finish validation of `90feb1c`. Inspect `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` and fix any failures. Run both GCC suites using the [private desktop launcher](../toolchain/isolated_ctest/README.md), rebuild both MSVC configurations in fresh directories, relocate the SDK, test the installed consumers and examples, then verify the extracted Release archive. Update the [ongoing plan](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c) after validation.

@@ -8,11 +8,18 @@
 
 ## 当前工作单元
 
-- **工作单元** — 只读续传、历史存储与 Win32 拖拽结束重绘
+- **工作单元** — 表单输入回调和展示厅联动
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `f2a7690`
-- **状态** — 本机冒烟和接入测试已通过，实机显示验收仍待完成。
+- **已验证实现** — `90feb1c`（聚焦测试），上一份全量 CI 基线为 `f2a7690`。
+- **状态** — 上下文压缩前的恢复点。表单这轮尚待核对完整流水线，并重新打包。
 - **维护者** — ViewFerry 维护者
+
+## 表单回调恢复点
+
+- `9838e92` 增加 TextEdit 和 ComboBox 编辑通知。Windows 后端先释放输入法上下文再执行回调，重入后丢弃过时的预览。`ecec39d` 为 Slider、CheckBox、RadioButton、ToggleSwitch 和 TabView 增加本地输入通知。程序设置和回放不触发业务回调。重复拖动时，两个实际变化的观察修订从 655 条降至 2 条。
+- `90feb1c` 将[展示厅表单](../../examples/gallery_inputs.hpp)接入文件名与镜像预览、限速和滚动位置，示例按钮改用有类型的捕获，工作线程通过原子变量读取速度。[联动测试](../../examples/test/gallery_inputs.cpp)向当前聚焦的控件发送定向消息。
+- Windows GCC Debug 和 Release 在独立桌面各通过 10/10 项聚焦测试，日志为 `build/next-debug/checkpoint.log` 与 `build/next-release/checkpoint.log`。上一份 `f2a7690` 的 [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660764)、[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660772) 和[绘制检查](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660778)全绿。该版本本机独立桌面各通过 110/118，七项像素检查失败，一项生命周期超时。
+- `f0bd737` 试用包早于这批虚接口改动。使用方和库都需要全新构建。未发布或打标签，实体鼠标捕获、跨屏 DPI 和帧间隔仍待实机验收。
 
 ## 传输分批与本机运行时修复
 
@@ -702,7 +709,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-为表单控件提供有类型的用户编辑回调。程序设置和回放保持安静，验证重入读写、键盘和指针、输入法、取消以及展示厅反馈。
+完成 `90feb1c` 的集成验收。先用 `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` 核对远程流水线并修复失败项。用[独立桌面启动器](../../toolchain/isolated_ctest/zh/README.md)复跑 GCC 两种配置的全量测试，MSVC 使用全新目录重建 Debug 和 Release，移动 SDK 后验证接入程序及示例，最后核对解压后的 Release 试用包。验收完成后同步[持续开发计划](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c)。
 
 ## 工作单元流程
 

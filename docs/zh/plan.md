@@ -158,7 +158,8 @@ C++11、C++17 公共头文件检查全部通过。
 - [x] 支持[限量分批读取历史](../measurements/zh/observation_pages.md)，确保修订完整。
 - [x] 限制[只读重连](../protocol/zh/observation_read_only.md)的历史读回开销，验证过滤后的恢复。
 - [x] 测量[历史存储](../measurements/zh/observation_storage.md)与[拖拽结束](../measurements/zh/resize_exit.md)的开销，复验模型重入通知。
-- [ ] 为应用提供表单编辑通知，并在展示厅中展示回调效果。
+- [x] 接入表单编辑通知，在[展示厅](../../examples/gallery_inputs.hpp)验证定向输入与控件联动。
+- [ ] 完成表单集成全量验收，重建并验证可迁移开发包。
 - [ ] 实机验证鼠标捕获、帧间隔和跨屏 DPI。
 
 ## 后续可独立推进的方向

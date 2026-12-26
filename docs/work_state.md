@@ -8,11 +8,18 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Read-only resume, history storage and Win32 resize exit
+- **Work unit** — Form input callbacks and Gallery integration
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `f2a7690`
-- **Status** — Local smoke and SDK checks passed. Display validation remains open.
+- **Verified implementation** — `90feb1c` (focused tests). Last full CI baseline `f2a7690`.
+- **Status** — Checkpoint before context compression. Full form integration checks and a new package are pending.
 - **Owner** — ViewFerry maintainers
+
+## Form callback checkpoint
+
+- `9838e92` adds committed edits to TextEdit and ComboBox. The Windows backend releases its IME context before callbacks and discards stale previews after reentry. `ecec39d` adds Slider, CheckBox, RadioButton, ToggleSwitch and TabView notifications for user input. Setters and replay stay silent. A repeated drag with two distinct edits produced two observation revisions in place of 655.
+- `90feb1c` connects the [Gallery controls](../examples/gallery_inputs.hpp) to a file and mirror preview, speed limit and scroll position. It replaces button context pointers with typed captures. The worker reads the speed atomically. The [integration test](../examples/test/gallery_inputs.cpp) sends directed messages to focused controls.
+- GCC Debug and Release on isolated Windows desktops each passed 10/10 focused tests. Logs are `build/next-debug/checkpoint.log` and `build/next-release/checkpoint.log`. The prior full [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660764), [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660772) and [drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51877660778) checks passed on `f2a7690`. Local private desktop results for that baseline were 110/118, with seven pixel checks and the lifecycle timeout outstanding.
+- The `f0bd737` review ZIP predates these virtual interface changes. Do a fresh build before distributing or linking applications. No release tag. Physical capture, cross-monitor DPI and frame pacing remain unverified.
 
 ## Bounded transfers and local runtime fixes
 
@@ -1133,7 +1140,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Give form controls typed callbacks for committed user edits. Keep programmatic and replay updates silent. Verify reentrant reads and writes, keyboard and pointer input, IME, cancellation and Gallery feedback.
+Finish validation of `90feb1c`. Inspect `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` and fix any failures. Run both GCC suites using the [private desktop launcher](../toolchain/isolated_ctest/README.md), rebuild both MSVC configurations in fresh directories, relocate the SDK, test the installed consumers and examples, then verify the extracted Release archive. Update the [ongoing plan](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c) after validation.
 
 ## Work unit protocol
 
