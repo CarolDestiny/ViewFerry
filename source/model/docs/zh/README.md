@@ -45,7 +45,7 @@ ErrorCode MutableItemModel::update_if_revision(std::size_t index,
 
 ## 自定义模型订阅
 
-每个 `ValueModel` 或 `ItemModel` 可以持有一个 `ModelChangeSource`。应用自己保存数据，将 `subscribe`、`revision` 和 `changes_since` 转给它。[C++11 安装包接入示例](../../../../toolchain/installed_consumer/custom_model.cpp)展示了连接 `ValueBinding` 的计数器，以及接入 `ListView` 的单行可编辑模型。
+每个 `ValueModel` 或 `ItemModel` 可以持有一个 `ModelChangeSource`。应用自己保存数据，将 `subscribe`、`revision` 和 `changes_since` 转给它。[C++11 安装包接入示例](../../../../toolchain/installed_consumer/custom_model.cpp)展示了连接 `ValueBinding` 的计数器，以及供 `ListView`、`Menu` 和 `ComboBox` 共用的单行可编辑模型。
 
 ```cpp
 ErrorCode ModelChangeSource::subscribe(ModelObserver& observer,

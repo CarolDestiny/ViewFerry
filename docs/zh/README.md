@@ -6,7 +6,7 @@
 
 假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。目前可授权本机另一个进程或脚本 Agent 查询状态、点击按钮。跨机器访问仍在规划中。
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、可编辑模型、值绑定、可编辑 ComboBox、单选组和模型驱动的 ListView。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布、只读同步与[主机授权交互](../protocol/zh/observation_interaction.md)的进度见[执行计划](../plans/zh/control_library_execution.md)。
+**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、[可编辑模型](../../source/model/docs/zh/README.md)、[值和项目绑定](../../source/binding/docs/zh/README.md)及 [18 种内置控件](controls.md)。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布、只读同步与[主机授权交互](../protocol/zh/observation_interaction.md)的进度见[执行计划](../plans/zh/control_library_execution.md)。
 
 **Windows 开发版 SDK 0.1.0**　[自定义模型](../../source/model/docs/zh/README.md#自定义模型订阅)可直接使用应用自己的数据。右击[展示厅](../../examples/docs/zh/README.md#控件展示厅)底部的示例图表，试用[上下文菜单](../../source/menu/docs/zh/context_menu.md)和 [Direct2D 原生自绘](../../source/control/docs/zh/d2d1_control.md)。
 

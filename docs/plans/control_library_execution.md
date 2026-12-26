@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-The relocated SDK, menu commands, stale row edits and flat Panel background have passed integration checks.
+The keyed choices, editable text, command bindings and Gallery worker passed integration. See the [control table](../controls.md) for the current scope.
 
-Bind keyed choices and editable text. Preserve the selected key across insertions, reject stale popup gestures and keep the caret stable on an unchanged model echo.
+Let users edit the selected ListView row while a worker inserts or removes rows. Capture a stable key and revision together. Reject stale edits and removals, preserve local text on conflicts and cover keyboard submission, cancellation and shutdown.

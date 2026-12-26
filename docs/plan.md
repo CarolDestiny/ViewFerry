@@ -186,7 +186,9 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Verify native ComboBox menu selection under repeated input.
 - [x] Bind editable item snapshots to menu commands and validate replacement during input.
 - [x] Measure [flat Panel painting](../toolchain/panel_probe/README.md) and verify clipping.
-- [ ] Preserve ComboBox selection by key and keep the caret stable on model feedback.
+- [x] Preserve ComboBox selection by key and keep the caret stable on model feedback.
+- [x] Verify [Gallery restart, pacing and active shutdown](measurements/windows_sdk.md). Publish the [control table](controls.md).
+- [ ] Exercise a list editor during background insertion and removal. Apply or reject edits against the selected snapshot.
 - [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work

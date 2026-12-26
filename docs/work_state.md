@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Versioned menu commands and Win32 background painting
+- **Work unit** — Editable controls, Gallery worker and SDK integration
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `66f1989`
-- **Status** — The Gallery and SDK passed CI. The private desktop reproduces the earlier display and timeout limitations.
+- **Verified implementation** — `38020aa`
+- **Status** — Both CI builds and the relocated SDK passed. Physical input, DPI transitions and display cadence remain open.
 - **Owner** — ViewFerry maintainers
+
+## Editable controls and Gallery worker
+
+- `87d66b8` adds keyed ComboBox options and TextEdit feedback that preserves the caret for equal text. [Control capabilities](controls.md) lists the Windows, X11 and read-only viewer scope. `8cb2352` maps Home and End to slider bounds.
+- `38020aa` adds a [repeat start test](../examples/test/gallery_task.cpp) and uses steady-clock deadlines. [Extracted SDK verification](measurements/windows_sdk.md) includes all 121 files, three external runs, a separate task probe, 45 standalone public headers, a second extraction to a Chinese path with spaces and 12 independent review cases per MSVC configuration. The package is a local development build with no release tag.
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470144) passed 134/134, [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470076) 64/64 X11 and 55/55 portable per configuration. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470098) passed on all three systems. WSL ASan and UBSan passed 55/55. Each GCC build passed 21 focused cases three times and 126/134 in the full private desktop suite. Seven readbacks still fail. The 36-window test passes separately after exceeding the CTest timeout.
 
 ## Commands and background painting
 
@@ -1153,7 +1159,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Bind keyed choices and editable text. Preserve the selected key across insertions, reject stale popup gestures and keep the caret stable on an unchanged model echo.
+Let users edit the selected ListView row while a worker inserts or removes rows. Capture a stable key and revision together. Reject stale edits and removals, preserve local text on conflicts and cover keyboard submission, cancellation and shutdown.
 
 ## Work unit protocol
 

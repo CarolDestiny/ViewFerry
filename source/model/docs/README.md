@@ -75,7 +75,8 @@ current row at the given index.
 Keep one `ModelChangeSource` per `ValueModel` or `ItemModel`. The application
 owns its data and forwards `subscribe`, `revision` and `changes_since` to
 the source. See the [C++11 installed consumer](../../../toolchain/installed_consumer/custom_model.cpp)
-for a counter with `ValueBinding` and a fixed-size editable row with `ListView`.
+for a counter with `ValueBinding` and an editable row shared by `ListView`,
+`Menu` and `ComboBox`.
 
 ```cpp
 ErrorCode ModelChangeSource::subscribe(ModelObserver& observer,

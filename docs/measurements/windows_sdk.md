@@ -106,6 +106,57 @@ failed. The lifecycle test hit its 10 s timeout and succeeded separately in
 54.64 s Debug and 36.44 s Release. Both full runs passed ComboBox interaction.
 One additional Debug run failed to highlight the second popup row.
 
+## Editable controls at `38020aa`
+
+The [control table](../controls.md) covers 18 attachable Windows controls.
+A single model now supplies the ListView, ComboBox and Menu in the
+[installed consumer](../../toolchain/installed_consumer/custom_model.cpp).
+The [Gallery input test](../../examples/test/gallery_inputs.cpp) inserts
+two characters into the middle of a filename, verifies two model revisions
+and navigates past an offline mirror. The [worker test](../../examples/test/gallery_task.cpp)
+presses Start 25 times, checks that one task starts, switches the speed to
+maximum, waits for both progress values to reach 100, restarts and closes
+while the new task is active.
+
+| Environment | Result per configuration |
+| --- | --- |
+| [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470144) | 134/134 tests, 4/4 consumers, 6/6 rebuilt example checks |
+| [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470076) | 64/64 X11, 55/55 portable, 4/4 consumers, 1/1 rebuilt example |
+| [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51883470098) | Passed on Windows, Ubuntu and macOS |
+| Local SDK | GCC 16.2 and MSVC 19.51 compiled 45 installed headers in both language modes and passed 4/4 consumers. MSVC passed 6/6 installed checks, 6/6 rebuilt examples and 12/12 independent cases. |
+
+Both GCC builds passed the same 21 focused tests three times. The private
+desktop suites each passed 126/134. The seven known readbacks still failed.
+The 36-window program exceeded its 10 s limit and passed separately in
+48.60 s Debug and 40.45 s Release. A separate WSL portable Debug build
+passed 55/55 under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+All 121 files extracted from `ViewFerry-win64-msvc-0.1.0-38020aa-review.zip`
+matched the Release installation. The Gallery chart menu checks and manager
+shutdown with an open popup passed on the extracted build. MSVC rebuilt all
+four consumer tests and six example checks from a second extraction under
+`试用 目录`. All ten passed with spaces and Chinese characters in the path.
+
+### Simulated task pacing
+
+On Windows 11 build 26300 with MSVC x64 Release, a local external probe ran
+the packaged Gallery in three separate private desktops per build. It sent
+directed child-window messages and tracked the worker thread. Each slow run
+accepted one worker across 24 additional clicks. A separate task began at
+the minimum rate for 1.5 seconds before a directed drag to the maximum.
+The last trial in each process closed the window during an active transfer.
+
+| Build | Slow run (ms) | Fast restart (ms) | Time after drag (ms) | Shutdown (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| `66f1989`, wait after each update | 10905 | 1559 | 1429 | 238 |
+| `38020aa`, steady-clock deadlines | 10025 | 1020 | 920 | 220 |
+
+Entries are medians of the three process runs. A separate harness compiled
+the packaged example source and read the progress property. Its three fast
+samples ranged from 94.65 to 100.76 steps per second after the change.
+The reported intervals describe simulated work and include scheduling
+effects. They do not measure visible frame intervals or network speed.
+
 ## Before release
 
 Physical mouse capture, cross-monitor DPI and frame pacing still need a
