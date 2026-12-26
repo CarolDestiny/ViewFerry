@@ -274,4 +274,4 @@ join/result、关闭回调、状态转换和生命周期测试。第一版保持
 
 本机和管道分页、分块存储与拖拽退出重绘已验收。表单回调及展示厅联动通过聚焦测试，下一项为统一集成验收。
 
-完成 `90feb1c` 的集成验收。先用 `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` 核对远程流水线并修复失败项。用[独立桌面启动器](../../toolchain/isolated_ctest/zh/README.md)复跑 GCC 两种配置的全量测试，MSVC 使用全新目录重建 Debug 和 Release，移动 SDK 后验证接入程序及示例，最后核对解压后的 Release 试用包。验收完成后同步[持续开发计划](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c)。
+完成 `90feb1c` 的集成验收。先用 `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` 核对远程流水线并修复失败项。用[独立桌面启动器](../../../toolchain/isolated_ctest/zh/README.md)复跑 GCC 两种配置的全量测试，MSVC 使用全新目录重建 Debug 和 Release，移动 SDK 后验证接入程序及示例，最后核对解压后的 Release 试用包。验收完成后同步[持续开发计划](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c)。
