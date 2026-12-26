@@ -33,7 +33,7 @@ namespace view_ferry {
             // Called with the host locked. Select a complete prefix before
             // copying strings. The page boundary always falls between frames.
             ErrorCode select(const ObservationSnapshot& current,
-                             const std::vector<ObservationChange>& log,
+                             const observation_detail::History& log,
                              const ObservationSessionHello& hello,
                              const ObservationSessionAccessPolicy& policy,
                              ObservationRevision through,
@@ -70,7 +70,7 @@ namespace view_ferry {
                     (std::min)(available,
                                OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES);
                 const auto needs_snapshot =
-                    [&](const ObservationChange& change) {
+                    [&](const observation_detail::History::Entry& change) {
                         // The selected tree may have changed shape. Send a
                         // filtered snapshot instead of replaying the whole log.
                         return (!policy.visible_controls.empty() &&
@@ -78,18 +78,23 @@ namespace view_ferry {
                                  change.kind == Kind::REMOVE)) ||
                                !visibility.includes(change.identity) ||
                                (change.kind == Kind::PROPERTY &&
-                                observation_detail::policy_hides_property(
-                                    policy, change.property_name));
+                                std::any_of(policy.hidden_properties.begin(),
+                                            policy.hidden_properties.end(),
+                                            [&](const std::string& name) {
+                                                return change.names(name);
+                                            }));
                     };
-                const auto first = log.begin() + start;
                 const bool filtered = !policy.visible_controls.empty() ||
                                       !policy.hidden_properties.empty();
                 if (!allow_partial) {
                     // Preserve the single-batch API's snapshot fallback even
                     // when a hidden change occurs beyond the first page.
-                    if (filtered &&
-                        std::any_of(first, first + available, needs_snapshot)) {
-                        return resync(current, policy);
+                    if (filtered) {
+                        for (std::size_t i = 0; i < available; ++i) {
+                            if (needs_snapshot(log[start + i])) {
+                                return resync(current, policy);
+                            }
+                        }
                     }
                     if (available > limit) {
                         return ErrorCode::INVALID_ARGUMENT;
@@ -98,12 +103,13 @@ namespace view_ferry {
                 std::size_t bytes = 0;
                 std::size_t count = 0;
                 for (; count < limit; ++count) {
-                    const auto& change = first[count];
+                    const auto& change = log[start + count];
                     if (allow_partial && needs_snapshot(change)) {
                         return resync(current, policy);
                     }
                     std::size_t size = 0;
-                    if (!observation_detail::change_frame_size(change, size)) {
+                    if (!observation_detail::change_frame_size(
+                            change.kind, change.text.size(), size)) {
                         return ErrorCode::INVALID_ARGUMENT;
                     }
                     if (size > OBSERVATION_TRANSPORT_MAX_BATCH_BYTES - bytes) {
@@ -114,10 +120,9 @@ namespace view_ferry {
                     }
                     bytes += size;
                 }
-                try {
-                    changes.assign(first, first + count);
-                } catch (...) {
-                    return ErrorCode::OUT_OF_MEMORY;
+                const auto copied = log.copy(start, count, changes);
+                if (copied != OK) {
+                    return copied;
                 }
                 decision.revision = hello.last_revision + count;
                 return OK;

@@ -13,6 +13,8 @@ add_library(view_ferry_observation
     src/observation_read_only.cpp
     src/observation_interaction.cpp
     src/observation_interaction_wire.cpp
+    src/observation_history.cpp
+    src/observation_history.hpp
     src/observation_host_impl.hpp
     src/observation_publisher.cpp
     src/observation_wire_size.hpp
@@ -72,6 +74,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_observation_model_test test/model.cpp)
     target_link_libraries(vf_observation_model_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.model COMMAND vf_observation_model_test)
+
+    add_executable(vf_observation_history_equivalence_test test/history_equivalence.cpp)
+    target_link_libraries(vf_observation_history_equivalence_test PRIVATE ViewFerry::observation)
+    add_test(NAME observation.history_equivalence COMMAND vf_observation_history_equivalence_test)
+    set_tests_properties(observation.history_equivalence PROPERTIES TIMEOUT 20)
 
     add_executable(vf_observation_pages_test test/pages.cpp)
     target_link_libraries(vf_observation_pages_test PRIVATE

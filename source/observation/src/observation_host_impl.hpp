@@ -7,8 +7,10 @@
 #include <vector>
 #include <view_ferry/observation.hpp>
 
+#include "observation_history.hpp"
+
 struct view_ferry::ObservationHost::Impl {
-    explicit Impl(ObservationIdentity window) noexcept {
+    explicit Impl(ObservationIdentity window) noexcept : changes(window) {
         state.window = window;
     }
 
@@ -16,7 +18,7 @@ struct view_ferry::ObservationHost::Impl {
     std::mutex mutex;
     ObservationSnapshot state;
     ObservationIdentity next_identity = 1;
-    std::vector<ObservationChange> changes;
+    observation_detail::History changes;
 };
 
 #endif  // VIEW_FERRY_OBSERVATION_HOST_IMPL_HPP_

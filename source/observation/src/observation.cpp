@@ -130,12 +130,14 @@ namespace view_ferry {
             if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
-            impl_->changes.push_back(next);
+            const auto recorded = impl_->changes.append(next);
+            if (recorded != ErrorCode::SUCCESS) {
+                return recorded;
+            }
             impl_->state.controls.push_back(std::move(control));
         } catch (...) {
-            if (!impl_->changes.empty() &&
-                impl_->changes.back().revision == next.revision) {
-                impl_->changes.pop_back();
+            if (impl_->changes.size() > impl_->state.revision) {
+                impl_->changes.rollback();
             }
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -163,10 +165,9 @@ namespace view_ferry {
         if (!next_revision(impl_->state.revision, next.revision)) {
             return ErrorCode::INVALID_STATE;
         }
-        try {
-            impl_->changes.push_back(next);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+        const auto recorded = impl_->changes.append(next);
+        if (recorded != ErrorCode::SUCCESS) {
+            return recorded;
         }
         erase_subtree(impl_->state.controls, identity);
         impl_->state.revision = next.revision;
@@ -195,7 +196,10 @@ namespace view_ferry {
             if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
-            impl_->changes.push_back(next);
+            const auto recorded = impl_->changes.append(next);
+            if (recorded != ErrorCode::SUCCESS) {
+                return recorded;
+            }
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -208,9 +212,8 @@ namespace view_ferry {
             }
             control->properties.push_back({name, value});
         } catch (...) {
-            if (!impl_->changes.empty() &&
-                impl_->changes.back().revision == next.revision) {
-                impl_->changes.pop_back();
+            if (impl_->changes.size() > impl_->state.revision) {
+                impl_->changes.rollback();
             }
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -239,7 +242,10 @@ namespace view_ferry {
             if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
-            impl_->changes.push_back(next);
+            const auto recorded = impl_->changes.append(next);
+            if (recorded != ErrorCode::SUCCESS) {
+                return recorded;
+            }
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -271,7 +277,10 @@ namespace view_ferry {
             if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
-            impl_->changes.push_back(next);
+            const auto recorded = impl_->changes.append(next);
+            if (recorded != ErrorCode::SUCCESS) {
+                return recorded;
+            }
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -303,20 +312,20 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (after > impl_->state.revision) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
         std::vector<ObservationChange> next;
-        try {
-            // The retained log starts at revision one and has no gaps.
-            next.assign(
-                impl_->changes.begin() + static_cast<std::size_t>(after),
-                impl_->changes.end());
-            result = std::move(next);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+        {
+            std::lock_guard<std::mutex> lock(impl_->mutex);
+            if (after > impl_->state.revision) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            const auto first = static_cast<std::size_t>(after);
+            const auto status =
+                impl_->changes.copy(first, impl_->changes.size() - first, next);
+            if (status != ErrorCode::SUCCESS) {
+                return status;
+            }
         }
+        result.swap(next);
         return ErrorCode::SUCCESS;
     }
 
@@ -347,12 +356,10 @@ namespace view_ferry {
             const auto remaining =
                 static_cast<std::size_t>(page.through - after.revision);
             const auto count = (std::min)(remaining, limit);
-            const auto first = impl_->changes.begin() +
-                               static_cast<std::size_t>(after.revision);
-            try {
-                page.changes.assign(first, first + count);
-            } catch (...) {
-                return ErrorCode::OUT_OF_MEMORY;
+            const auto status = impl_->changes.copy(
+                static_cast<std::size_t>(after.revision), count, page.changes);
+            if (status != ErrorCode::SUCCESS) {
+                return status;
             }
             page.next = {after.window, after.revision + count};
         }
@@ -367,19 +374,24 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (after > impl_->state.revision) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
         ObservationSnapshot next_snapshot;
         std::vector<ObservationChange> next_changes;
-        try {
-            next_snapshot = impl_->state;
-            next_changes.assign(
-                impl_->changes.begin() + static_cast<std::size_t>(after),
-                impl_->changes.end());
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+        {
+            std::lock_guard<std::mutex> lock(impl_->mutex);
+            if (after > impl_->state.revision) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            try {
+                next_snapshot = impl_->state;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            const auto first = static_cast<std::size_t>(after);
+            const auto status = impl_->changes.copy(
+                first, impl_->changes.size() - first, next_changes);
+            if (status != ErrorCode::SUCCESS) {
+                return status;
+            }
         }
         snapshot = std::move(next_snapshot);
         changes = std::move(next_changes);
@@ -403,13 +415,15 @@ namespace view_ferry {
         if (replica.apply_snapshot(initial) != ErrorCode::SUCCESS) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        for (const auto& change : impl_->changes) {
-            if (change.revision > revision) {
-                break;
+        for (std::size_t i = 0; i < revision; ++i) {
+            ObservationChange change;
+            const auto status = impl_->changes.expand(i, change);
+            if (status != ErrorCode::SUCCESS) {
+                return status;
             }
-            const auto apply_result = replica.apply_change(change);
-            if (apply_result != ErrorCode::SUCCESS) {
-                return ErrorCode::INVALID_STATE;
+            const auto applied = replica.apply_change(change);
+            if (applied != ErrorCode::SUCCESS) {
+                return applied;
             }
         }
         ObservationSnapshot next;
