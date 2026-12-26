@@ -20,7 +20,7 @@ target_compile_features(view_ferry_text_edit PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_text_edit PUBLIC ViewFerry::control)
 if(WIN32)
     target_sources(view_ferry_text_edit PRIVATE src/win32/text_edit_paint.cpp)
-    target_link_libraries(view_ferry_text_edit PRIVATE d2d1 dwrite)
+    target_link_libraries(view_ferry_text_edit PRIVATE d2d1 dwrite imm32)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -32,6 +32,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_test(NAME text_edit.text COMMAND vf_text_edit_text_test)
 
     if(WIN32)
+        add_executable(vf_text_edit_actions_test test/actions.cpp)
+        target_include_directories(vf_text_edit_actions_test PRIVATE ../control/src)
+        target_link_libraries(vf_text_edit_actions_test PRIVATE
+            ViewFerry::text_edit ViewFerry::main_windows)
+        add_test(NAME text_edit.actions COMMAND vf_text_edit_actions_test)
+        set_tests_properties(text_edit.actions PROPERTIES TIMEOUT 15)
+
         add_executable(vf_text_edit_edited_test test/edited.cpp)
         target_include_directories(vf_text_edit_edited_test PRIVATE ../control/src)
         target_link_libraries(vf_text_edit_edited_test PRIVATE

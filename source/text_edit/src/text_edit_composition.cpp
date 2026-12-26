@@ -1,9 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#ifdef _WIN32
+#include <windows.h>
+
+// The IMM header depends on Win32 declarations in MinGW.
+#include <imm.h>
+#endif
+
 #include "text_edit_impl.hpp"
 
 namespace view_ferry {
     namespace {
+#ifdef _WIN32
+        class InputContext {
+        public:
+            explicit InputContext(HWND window) noexcept
+                : window_(window), context_(ImmGetContext(window)) {}
+            ~InputContext() noexcept {
+                if (context_) {
+                    ImmReleaseContext(window_, context_);
+                }
+            }
+
+            InputContext(const InputContext&) = delete;
+            InputContext& operator=(const InputContext&) = delete;
+
+            bool has_preedit() const noexcept {
+                return context_ &&
+                       (ImmGetCompositionStringW(context_, GCS_COMPSTR, nullptr,
+                                                 0) > 0 ||
+                        ImmGetCompositionStringW(context_, GCS_COMPREADSTR,
+                                                 nullptr, 0) > 0);
+            }
+
+            bool cancel() const noexcept {
+                return ImmNotifyIME(context_, NI_COMPOSITIONSTR, CPS_CANCEL,
+                                    0) != FALSE;
+            }
+
+        private:
+            const HWND window_;
+            const HIMC context_;
+        };
+
+        struct CancelScope {
+            explicit CancelScope(bool& flag) noexcept : flag(flag) {
+                flag = true;
+            }
+            ~CancelScope() noexcept { flag = false; }
+            bool& flag;
+        };
+#endif
+
         bool valid_utf8(const std::string& text) noexcept {
             unsigned remaining = 0;
             unsigned low = 0x80;
@@ -40,6 +88,28 @@ namespace view_ferry {
         }
     }  // namespace
 
+#ifdef _WIN32
+    bool TextEdit::Impl::has_native_preedit() const noexcept {
+        // IMM can have composition text before its update reaches the editor.
+        return host.window && InputContext(host.window).has_preedit();
+    }
+
+    ErrorCode TextEdit::Impl::cancel_native_preedit() noexcept {
+        // An unfocused editor may share the input context of another field.
+        if (!host.window || GetFocus() != host.window ||
+            cancelling_native_preedit) {
+            return ErrorCode::SUCCESS;
+        }
+        CancelScope scope(cancelling_native_preedit);
+        const InputContext context(host.window);
+        if (!context.has_preedit()) {
+            return ErrorCode::SUCCESS;
+        }
+        return context.cancel() ? ErrorCode::SUCCESS
+                                : ErrorCode::WINDOW_OPERATION_FAILED;
+    }
+#endif
+
     void TextEdit::Impl::discard_composition() noexcept {
 #ifdef _WIN32
         // When a commit callback reenters to change the editor, any preview
@@ -52,6 +122,11 @@ namespace view_ferry {
 
     void TextEdit::on_text_composition(
         const TextCompositionEvent& event) noexcept {
+#ifdef _WIN32
+        if (impl_->cancelling_native_preedit) {
+            return;
+        }
+#endif
         if (event.phase == TextCompositionPhase::CANCEL) {
             if (impl_->composition_active || !impl_->composition.empty()) {
                 impl_->composition.clear();

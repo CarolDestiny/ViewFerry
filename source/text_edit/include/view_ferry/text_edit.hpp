@@ -19,6 +19,8 @@ public:
     ErrorCode set_text(const std::string& text) noexcept;
     // Leave the editor state intact when the committed UTF-8 bytes match.
     ErrorCode set_text_if_changed(const std::string& text) noexcept;
+    // Replace the text and discard the history of the previous editing session.
+    ErrorCode reset_text(const std::string& text) noexcept;
     ErrorCode text(std::string& result) const noexcept;
     ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
     ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
@@ -38,6 +40,9 @@ protected:
     // Called on the owning UI thread. The committed value is borrowed only
     // for this call and stays stable across reentrant edits.
     virtual void on_text_edited(const std::string&) noexcept {}
+    // Called on the owning UI thread for an unmodified local action key.
+    virtual void on_submit() noexcept {}
+    virtual void on_cancel() noexcept {}
 
 private:
     struct Impl;

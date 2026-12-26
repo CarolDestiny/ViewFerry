@@ -55,6 +55,10 @@ struct view_ferry::TextEdit::Impl {
                             EditNotification& notification) noexcept;
     void notify_text_edited(const EditNotification& notification) noexcept;
 #ifdef _WIN32
+    bool cancelling_native_preedit = false;
+    bool has_native_preedit() const noexcept;
+    ErrorCode cancel_native_preedit() noexcept;
+
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     ErrorCode text_layout(

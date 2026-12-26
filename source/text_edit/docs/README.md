@@ -23,6 +23,7 @@ namespace view_ferry {
 
         ErrorCode set_text(const std::string& text) noexcept;
         ErrorCode set_text_if_changed(const std::string& text) noexcept;
+        ErrorCode reset_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
@@ -47,6 +48,14 @@ owner-thread request or under the detached control lock. Equal text returns
 and redo history. This path leaves repaint and observation state unchanged.
 It is suitable for writing a model value back to an editor after a local edit.
 
+Use `reset_text()` when the field starts editing another record. A successful
+reset clears both history stacks and the composition preview, and moves the
+caret to the end, including when the requested text matches the current value.
+On Windows a reset of the focused field also asks the IME to cancel active
+composition text. If the IME refuses, the reset returns
+`WINDOW_OPERATION_FAILED`. Invalid UTF-8 leaves the text and history unchanged.
+A reset publishes the text property only when the committed value changes.
+
 After attachment, reads and writes run synchronously on the owning window thread. `text()` leaves its output unchanged when it fails. Remote state replay must update the value without invoking an application callback solely because the value changed.
 
 When the parent exposes its observation stream, the edit publishes its committed UTF-8 value as the logical `text` property. The initial value is published during attachment. Public writes, keyboard edits, clipboard edits, input-method commits, and undo or redo publish a new revision when the text changes. Composition previews affect presentation only.
@@ -56,8 +65,15 @@ A reentrant write leaves the borrowed snapshot intact. A call to `set_text()`,
 a different value passed to `set_text_if_changed()`, or a selection write
 discards any preview carried by the same native input message.
 
-Attachment, remote replay, and public calls to either text setter,
+Attachment, remote replay, and public calls to the text setters, `reset_text()`,
 `undo()`, `redo()`, and the clipboard methods leave this callback quiet. Selection changes, caret movement, composition preview, cancellation, and replacing a selection with the same text also leave it quiet.
+
+On Windows a focused field calls `on_submit()` for Enter and `on_cancel()`
+for Escape. These optional protected hooks run on the owning UI thread.
+Modified keys, auto-repeat and keys used during an input-method composition
+leave the hooks quiet. Changing focus ends the preview without submitting or
+cancelling the application edit. The application can use the hooks to decide
+whether to save or discard its draft.
 
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width scroll horizontally to keep the active caret visible while the text area remains clipped to the control. A solid caret is drawn at the active insertion point while the control is focused. Blinking is not implemented yet.
 
@@ -71,8 +87,9 @@ Successful value changes create local history entries. `undo()` and `redo()` syn
 
 ## Verification
 
+- On Windows, [`test/actions.cpp`](../test/actions.cpp) covers focused Enter and Escape, modifiers, repeats, composition phases and silent resets without native clipboard access.
 - On Windows, [`test/edited.cpp`](../test/edited.cpp) covers notification count and order, text returned from a callback or worker thread, active and pending composition previews, and unchanged writes. It runs without accessing the native clipboard.
-- [`test/text.cpp`](../test/text.cpp) covers detached writes, UTF-8 validation, empty strings, selection, and undo and redo preservation.
+- [`test/text.cpp`](../test/text.cpp) covers detached writes, UTF-8 validation, selection, unchanged history, and resetting both history stacks between records.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
 - On Windows, [`test/button_connection.cpp`](../test/button_connection.cpp) derives a button that stores a typed `TextEdit&`, reads the field from its click callback, and verifies the callback runs on the owner UI thread without an untyped application pointer.
 

@@ -23,6 +23,7 @@ namespace view_ferry {
 
         ErrorCode set_text(const std::string& text) noexcept;
         ErrorCode set_text_if_changed(const std::string& text) noexcept;
+        ErrorCode reset_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
@@ -45,6 +46,11 @@ namespace view_ferry {
 返回 `SUCCESS`，保留光标、选区、输入法预览、撤销和重做历史，也不请求重绘
 或发布观察记录。适用于本地编辑后将模型值回送给编辑框。
 
+切换到另一条记录时使用 `reset_text()`。成功后会清空两套历史与输入法预览，
+并将光标移到末尾，同值重置也一样。在 Windows 上，如果编辑框有焦点且输入法仍有
+组合文字，重置会请求输入法取消组合。输入法拒绝时返回 `WINDOW_OPERATION_FAILED`。
+无效 UTF-8 保留原文字与历史。只有已提交文本实际变化时才发布观察属性。
+
 挂载后，读写会在所属窗口 UI 线程同步执行。`text()` 失败时保持输出原值。远程状态回放只能更新值，不能仅因值变化就调用业务回调。
 
 当父窗口提供观察流时，TextEdit 会把已提交的 UTF-8 值作为逻辑 `text` 属性发布。初始值在挂载期间发布。之后只有内容变化才会增加文本修订。公开写入、键盘编辑、剪贴板编辑、输入法提交和撤销或重做均遵循此规则。组合输入预览只影响呈现。
@@ -53,7 +59,12 @@ namespace view_ferry {
 不会改变传入的快照。调用 `set_text()`、通过 `set_text_if_changed()` 写入不同的值，
 或写入选区，都会丢弃同一条原生消息携带的预览。
 
-挂载初始化、远程回放、两个公开文本设置接口、`undo()`、`redo()` 和剪贴板接口均保持静默。鼠标选区、光标移动、预编辑、取消以及用相同内容替换选区也不会触发回调。
+挂载初始化、远程回放、文本设置接口、`reset_text()`、`undo()`、`redo()` 和剪贴板接口均保持静默。鼠标选区、光标移动、预编辑、取消以及用相同内容替换选区也不会触发回调。
+
+在 Windows 上，编辑框获得焦点后，Enter 调用 `on_submit()`，Esc 调用
+`on_cancel()`。这两个可选的受保护回调在所属 UI 线程执行。带修饰键的按键、
+长按自动重复或组合输入期间的按键不会触发回调。焦点离开会结束预览，
+不会自动提交或取消应用中的编辑。应用可在回调里决定是否保存草稿。
 
 Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 DirectWrite 绘制值。首版呈现使用左对齐、垂直居中的单行文字，并根据焦点改变边框颜色。超出可见宽度的内容会水平滚动以保持当前插入点可见，文字区域仍会裁剪在控件内部。获得焦点时会在当前插入点绘制实心光标，暂不闪烁。
 
@@ -67,8 +78,9 @@ Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`�
 
 ## 验证
 
+- Windows 下的 [`test/actions.cpp`](../../test/actions.cpp) 覆盖有焦点时的 Enter 与 Esc、修饰键、重复键、输入法阶段和静默重置，不访问原生剪贴板。
 - Windows 下的 [`test/edited.cpp`](../../test/edited.cpp) 检查通知次数与顺序、回调内及工作线程中的文本回送、正在显示和等待显示的输入法预览，以及同值写入。此用例不访问原生剪贴板。
-- [`test/text.cpp`](../../test/text.cpp) 覆盖未挂载时写入、UTF-8 校验、空字符串，以及选区、撤销和重做历史的保留。
+- [`test/text.cpp`](../../test/text.cpp) 覆盖未挂载时写入、UTF-8 校验、选区、同值写入保留历史，以及切换记录时清空两套历史。
 - Windows 下的 [`test/lifecycle.cpp`](../../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新、键盘输入、选区、剪贴板失败处理、输入法取消和卸载后保留值。
 - Windows 下的 [`test/button_connection.cpp`](../../test/button_connection.cpp) 派生一个保存有类型 `TextEdit&` 的按钮，在点击回调中读取编辑框，并验证不需要无类型的业务指针。
 

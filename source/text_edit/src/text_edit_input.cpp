@@ -9,6 +9,12 @@
 namespace view_ferry {
 #ifdef _WIN32
     namespace {
+        bool system_modifier_down() noexcept {
+            return (GetKeyState(VK_MENU) & 0x8000) != 0 ||
+                   (GetKeyState(VK_LWIN) & 0x8000) != 0 ||
+                   (GetKeyState(VK_RWIN) & 0x8000) != 0;
+        }
+
         bool append_utf8(std::string& value,
                          std::uint32_t code_point) noexcept {
             char encoded[4] = {};
@@ -98,6 +104,22 @@ namespace view_ferry {
 
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
+        if (impl_->cancelling_native_preedit) {
+            return;
+        }
+        if (event.key == VK_RETURN || event.key == VK_ESCAPE) {
+            const auto window = impl_->host.window;
+            if (window && !event.repeat && !event.shift && !event.control &&
+                !system_modifier_down() && GetFocus() == window &&
+                !impl_->composition_active && !impl_->has_native_preedit()) {
+                if (event.key == VK_RETURN) {
+                    on_submit();
+                } else {
+                    on_cancel();
+                }
+            }
+            return;
+        }
         const bool undo = event.key == 'Z' || event.key == 'z';
         const bool redo = event.key == 'Y' || event.key == 'y';
         if (event.control && !event.repeat && (undo || redo)) {
@@ -106,7 +128,6 @@ namespace view_ferry {
             impl_->notify_text_edited(notification);
             return;
         }
-        impl_->discard_composition();
         if (event.key != VK_BACK && event.key != VK_DELETE &&
             event.key != VK_LEFT && event.key != VK_RIGHT) {
             return;
@@ -114,6 +135,7 @@ namespace view_ferry {
         if (event.repeat && event.key != VK_LEFT && event.key != VK_RIGHT) {
             return;
         }
+        impl_->discard_composition();
         if (event.key == VK_LEFT || event.key == VK_RIGHT) {
             if (event.shift) {
                 if (!impl_->selection_extending) {
@@ -197,12 +219,12 @@ namespace view_ferry {
 
     void TextEdit::on_text_input(const TextInputEvent& event) noexcept {
 #ifdef _WIN32
-        impl_->discard_composition();
-        if (event.code_point < 0x20u || event.code_point == 0x7fu ||
-            event.code_point > 0x10ffffu ||
+        if (impl_->cancelling_native_preedit || event.code_point < 0x20u ||
+            event.code_point == 0x7fu || event.code_point > 0x10ffffu ||
             (event.code_point >= 0xd800u && event.code_point <= 0xdfffu)) {
             return;
         }
+        impl_->discard_composition();
         Impl::EditNotification notification;
         {
             std::string replacement;

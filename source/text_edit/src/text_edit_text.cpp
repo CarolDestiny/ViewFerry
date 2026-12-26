@@ -44,7 +44,7 @@ namespace view_ferry {
 
     struct TextEdit::Impl::TextRequest final
         : control_detail::ExtensionRequest {
-        enum class Operation { READ, SET, SET_IF_CHANGED };
+        enum class Operation { READ, SET, SET_IF_CHANGED, RESET };
 
         explicit TextRequest(Impl& state,
                              Operation operation = Operation::READ) noexcept
@@ -77,8 +77,27 @@ namespace view_ferry {
                 if (!valid_utf8(value)) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
-                if (changed) {
+                const bool reset = operation == Operation::RESET;
+                if (reset) {
+#ifdef _WIN32
+                    const auto cancellation = state.cancel_native_preedit();
+                    if (cancellation != ErrorCode::SUCCESS) {
+                        return cancellation;
+                    }
+#endif
+                    // Publish before dropping the previous editing session.
+                    if (changed) {
+                        const auto status = state.publish_text(value);
+                        if (status != ErrorCode::SUCCESS) {
+                            return status;
+                        }
+                    }
+                    state.undo_stack.clear();
+                    state.redo_stack.clear();
+                } else if (changed) {
                     state.record_history();
+                }
+                if (changed) {
                     state.value.swap(value);
                 }
                 state.discard_composition();
@@ -88,7 +107,8 @@ namespace view_ferry {
                 state.selection_extending = false;
                 state.selection_reversed = false;
                 state.refresh();
-                return changed ? state.publish_text() : ErrorCode::SUCCESS;
+                return changed && !reset ? state.publish_text()
+                                         : ErrorCode::SUCCESS;
             }
             try {
                 value = state.value;
@@ -107,6 +127,11 @@ namespace view_ferry {
     ErrorCode TextEdit::set_text_if_changed(const std::string& text) noexcept {
         using Request = Impl::TextRequest;
         return Request::set(impl_, text, Request::Operation::SET_IF_CHANGED);
+    }
+
+    ErrorCode TextEdit::reset_text(const std::string& text) noexcept {
+        using Request = Impl::TextRequest;
+        return Request::set(impl_, text, Request::Operation::RESET);
     }
 
     ErrorCode TextEdit::text(std::string& result) const noexcept {
