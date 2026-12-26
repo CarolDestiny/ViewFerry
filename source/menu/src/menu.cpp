@@ -3,6 +3,7 @@
 #include <new>
 
 #include "menu_impl.hpp"
+#include "menu_items.hpp"
 
 namespace view_ferry {
     constexpr std::size_t Menu::Impl::NO_ITEM;
@@ -38,6 +39,26 @@ namespace view_ferry {
         }
     }  // namespace
 
+    bool menu_detail::valid_items(const std::vector<MenuItem>& items) noexcept {
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const auto& item = items[i];
+            if (item.id.empty() || !valid_utf8(item.id) ||
+                !valid_utf8(item.text) || !valid_kind(item.kind)) {
+                return false;
+            }
+            for (std::size_t j = 0; j < i; ++j) {
+                if (items[j].id == item.id) {
+                    return false;
+                }
+            }
+            if (item.kind == MenuItemKind::SEPARATOR &&
+                (item.enabled || item.checked)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     struct Menu::Impl::ItemsRequest final : control_detail::ExtensionRequest {
         explicit ItemsRequest(Impl& state) noexcept : state(state) {}
         Impl& state;
@@ -51,19 +72,8 @@ namespace view_ferry {
                 }
                 return ErrorCode::SUCCESS;
             }
-            for (std::size_t i = 0; i < values.size(); ++i) {
-                const auto& item = values[i];
-                if (item.id.empty() || !valid_utf8(item.id) ||
-                    !valid_utf8(item.text) || !valid_kind(item.kind)) {
-                    return ErrorCode::INVALID_ARGUMENT;
-                }
-                for (std::size_t j = 0; j < i; ++j) {
-                    if (values[j].id == item.id) return ErrorCode::INVALID_ARGUMENT;
-                }
-                if (item.kind == MenuItemKind::SEPARATOR &&
-                    (item.enabled || item.checked)) {
-                    return ErrorCode::INVALID_ARGUMENT;
-                }
+            if (!menu_detail::valid_items(values)) {
+                return ErrorCode::INVALID_ARGUMENT;
             }
             state.owner.on_cancel_interaction();
             state.cursor = NO_ITEM;

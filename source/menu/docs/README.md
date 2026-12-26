@@ -34,3 +34,5 @@ The first implementation must preserve the following behavior.
 Required tests cover item validation, state updates, activation sources,
 callback ordering, detached behavior, and shutdown races. The public header is
 backend-independent and remains C++11 compatible.
+
+Use the [ContextMenu](context_menu.md) API to open a native popup from an existing control.
