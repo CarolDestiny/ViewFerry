@@ -112,9 +112,13 @@ to see the queue at its current progress.
 
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
 showcase for the public controls. Type into the ComboBox or press F4 to
-choose a mirror. Select Percent or Fraction, drag the slider and click
-**Read slider value**. Run a simulated background task, switch tabs, or use
-the toolbar to change both the tab and scroll position. Add, rename and remove
+choose a mirror. Edit the file name and check the summary under the title.
+**Allow custom mirrors** switches between free text and a list. Select
+Percent or Fraction, start a simulated task and drag the slider to change
+its speed. Disable **Limit speed** to run at full speed. **Reset speed**
+restores the 64% limit. The worker reads an atomic value updated by the
+[form callbacks](../gallery_inputs.hpp). Switching tabs or pressing a toolbar
+button also scrolls the preview. Add, rename and remove
 items with the menu next to the list. Each action updates the model revision.
 The default client is 844 by 672. Drag the right edge to collapse the two
 control groups and the three container columns into a single scrolling page.

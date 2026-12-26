@@ -4,8 +4,10 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 #include <view_ferry/button.hpp>
 #include <view_ferry/check_box.hpp>
@@ -31,6 +33,7 @@
 #include <view_ferry/toolbar.hpp>
 
 #include "gallery_chart.hpp"
+#include "gallery_inputs.hpp"
 #include "responsive.hpp"
 
 namespace {
@@ -38,22 +41,14 @@ namespace {
 
     constexpr ErrorCode OK = ErrorCode::SUCCESS;
 
-    using ButtonAction = void (*)(void* context);
-
     class ActionButton final : public Button {
     public:
-        ActionButton(ButtonAction action, void* context) noexcept
-            : action_(action), context_(context) {}
+        explicit ActionButton(std::function<void()> action) noexcept
+            : action_(std::move(action)) {}
 
     private:
-        void on_click(const ButtonClickEvent&) noexcept override {
-            if (action_) {
-                action_(context_);
-            }
-        }
-
-        ButtonAction action_;
-        void* context_;
+        void on_click(const ButtonClickEvent&) noexcept override { action_(); }
+        std::function<void()> action_;
     };
 
     class GalleryMenu final : public Menu {
@@ -99,8 +94,9 @@ namespace {
 
     class ProgressDriver final {
     public:
-        ProgressDriver(ProgressBar& progress, StatusBar& status) noexcept
-            : progress_(progress), status_(status) {}
+        ProgressDriver(ProgressBar& progress, StatusBar& status,
+                       const demo::TransferSpeed& speed) noexcept
+            : progress_(progress), status_(status), speed_(speed) {}
 
         ~ProgressDriver() noexcept { join(); }
 
@@ -144,7 +140,13 @@ namespace {
                 }
                 (void)progress_.set_value(value);
                 (void)status_.set_progress(value);
-                std::this_thread::sleep_for(std::chrono::milliseconds(16));
+                // 10 to 100 updates per second. The worker only reads the
+                // form's atomic rate, never its window-thread state.
+                const auto rate = speed_.rate();
+                if (value != 100 && rate >= 10) {
+                    std::this_thread::sleep_for(
+                        std::chrono::milliseconds(1000 / rate));
+                }
             }
             if (!cancelled_.load()) {
                 (void)status_.set_text("Background task complete");
@@ -154,53 +156,11 @@ namespace {
 
         ProgressBar& progress_;
         StatusBar& status_;
+        const demo::TransferSpeed& speed_;
         std::atomic<bool> cancelled_{false};
         std::atomic<bool> running_{false};
         std::thread worker_;
     };
-
-    struct GalleryActions {
-        ProgressDriver* progress = nullptr;
-        StatusBar* status = nullptr;
-        TabView* tabs = nullptr;
-        Slider* slider = nullptr;
-        RadioButton* percent = nullptr;
-        ScrollView* scroll = nullptr;
-    };
-
-    void start_progress(void* context) noexcept {
-        static_cast<GalleryActions*>(context)->progress->start();
-    }
-
-    void show_preview_tab(void* context) noexcept {
-        auto& actions = *static_cast<GalleryActions*>(context);
-        (void)actions.tabs->set_current_index(0);
-        (void)actions.scroll->set_scroll_offset({0, 0});
-        (void)actions.status->set_text("TabView selected: Preview");
-    }
-
-    void show_details_tab(void* context) noexcept {
-        auto& actions = *static_cast<GalleryActions*>(context);
-        (void)actions.tabs->set_current_index(1);
-        (void)actions.scroll->set_scroll_offset({0, 86});
-        (void)actions.status->set_text("TabView selected: Details");
-    }
-
-    void read_slider_value(void* context) noexcept {
-        auto& actions = *static_cast<GalleryActions*>(context);
-        int value = 0;
-        bool percent = false;
-        if (actions.slider->value(value) == OK &&
-            actions.percent->is_checked(percent) == OK) {
-            try {
-                (void)actions.status->set_text("Slider " +
-                                               std::to_string(value) +
-                                               (percent ? "%" : " / 100"));
-            } catch (...) {
-                (void)actions.status->set_text("Could not format value");
-            }
-        }
-    }
 
     std::vector<std::uint8_t> make_gallery_image() {
         constexpr int width = 96;
@@ -272,18 +232,23 @@ int main(int argc, char** argv) {
     Label toggle_caption;
     Label slider_caption;
 
-    TextEdit text_edit;
-    ComboBox combo_box;
-    CheckBox check_box;
-    RadioButton radio_button;
-    RadioButton fraction;
-    ToggleSwitch toggle_switch;
-    Slider slider;
-    GalleryActions actions;
-    ActionButton basic_button(read_slider_value, &actions);
+    TransferSummary summary(subtitle);
+    FileName text_edit(summary);
+    Mirror combo_box(summary);
+    AllowCustomMirror check_box(combo_box, interaction_hint);
+    TransferSpeed slider(slider_caption);
+    SpeedFormat radio_button(slider, true);
+    SpeedFormat fraction(slider, false);
+    LimitSpeed toggle_switch(slider);
+    ActionButton basic_button([&]() noexcept {
+        if (slider.set_value(64) == OK &&
+            toggle_switch.set_checked(true) == OK) {
+            slider.set_limited(true);
+        }
+    });
     ProgressBar progress_bar;
-    ProgressDriver progress_driver(progress_bar, status_bar);
-    ActionButton start_button(start_progress, &actions);
+    ProgressDriver progress_driver(progress_bar, status_bar, slider);
+    ActionButton start_button([&]() noexcept { progress_driver.start(); });
 
     ScrollView scroll_view;
     Panel scroll_content;
@@ -292,26 +257,19 @@ int main(int argc, char** argv) {
     Label scroll_item_three;
     Separator scroll_separator;
 
-    TabView tabs;
+    GalleryTabs tabs(scroll_view);
     Panel preview_page;
     Panel details_page;
     Label preview_label;
     Label details_label;
 
     Toolbar toolbar;
-    ActionButton toolbar_button_one(show_preview_tab, &actions);
-    ActionButton toolbar_button_two(show_details_tab, &actions);
+    ActionButton toolbar_button_one([&]() noexcept { tabs.select(0); });
+    ActionButton toolbar_button_two([&]() noexcept { tabs.select(1); });
     Image image;
     if (!add_model_items(navigation_model)) {
         return 1;
     }
-
-    actions.progress = &progress_driver;
-    actions.status = &status_bar;
-    actions.tabs = &tabs;
-    actions.slider = &slider;
-    actions.percent = &radio_button;
-    actions.scroll = &scroll_view;
 
     MainWindows window;
     theme_button.bind(window);
@@ -333,7 +291,8 @@ int main(int argc, char** argv) {
         heading.set_style(LabelStyle::TITLE) != OK ||
         heading.set_text("Control gallery") != OK ||
         subtitle.set_style(LabelStyle::MUTED) != OK ||
-        subtitle.set_text("ViewFerry   /   Win32 + Direct2D") != OK ||
+        summary.file("viewferry.zip") != OK ||
+        summary.mirror("Primary") != OK ||
         inputs_heading.set_style(LabelStyle::HEADING) != OK ||
         feedback_heading.set_style(LabelStyle::HEADING) != OK ||
         composition_heading.set_style(LabelStyle::HEADING) != OK ||
@@ -347,25 +306,24 @@ int main(int argc, char** argv) {
         status_text.set_text("Select an item to edit it.") != OK ||
         status_bar.set_text("Ready for a background task") != OK ||
         status_bar.set_progress_visible(false) != OK ||
-        inputs_heading.set_text("Text and selection") != OK ||
-        feedback_heading.set_text("Values and feedback") != OK ||
+        inputs_heading.set_text("Transfer settings") != OK ||
+        feedback_heading.set_text("Speed and progress") != OK ||
         composition_heading.set_text("Containers and live data") != OK ||
         interaction_hint.set_text(
             "Press F4 to choose a mirror, or type your own.") != OK ||
-        text_edit_caption.set_text("TextEdit") != OK ||
-        combo_caption.set_text("Editable ComboBox") != OK ||
-        toggle_caption.set_text("Toggle switch") != OK ||
-        slider_caption.set_text("Slider display format") != OK ||
+        text_edit_caption.set_text("File name  /  TextEdit") != OK ||
+        combo_caption.set_text("Mirror  /  ComboBox") != OK ||
+        toggle_caption.set_text("Limit speed") != OK ||
         progress_caption.set_text("Background progress") != OK ||
         scroll_caption.set_text("ScrollView and Image") != OK ||
         list_caption.set_text("Menu and ListView") != OK ||
         tab_caption.set_text("TabView and Toolbar") != OK ||
-        text_edit.set_text("Edit a value") != OK ||
+        text_edit.set_text("viewferry.zip") != OK ||
         combo_box.set_items(std::vector<std::string>{"Primary", "Mirror A",
                                                      "Mirror B"}) != OK ||
         combo_box.set_editable(true) != OK ||
         combo_box.set_current_index(0) != OK ||
-        check_box.set_text("Enable notifications") != OK ||
+        check_box.set_text("Allow custom mirrors") != OK ||
         check_box.set_checked(true) != OK ||
         radio_button.set_group("format") != OK ||
         fraction.set_group("format") != OK ||
@@ -373,10 +331,10 @@ int main(int argc, char** argv) {
         fraction.set_text("Fraction") != OK ||
         radio_button.set_checked(true) != OK ||
         toggle_switch.set_checked(true) != OK ||
-        slider.set_range(0, 100) != OK || slider.set_value(64) != OK ||
-        basic_button.set_text("Read slider value") != OK ||
+        slider.set_range(10, 100) != OK || slider.set_value(64) != OK ||
+        slider.update() != OK || basic_button.set_text("Reset speed") != OK ||
         progress_bar.set_range(0, 100) != OK ||
-        progress_bar.set_value(64) != OK ||
+        progress_bar.set_value(0) != OK ||
         start_button.set_text("Run background task") != OK ||
         navigation.set_model(&navigation_model) != OK ||
         navigation.set_current_index(0) != OK ||
@@ -386,8 +344,8 @@ int main(int argc, char** argv) {
         scroll_item_three.set_text("Details below") != OK ||
         tabs.add_page(preview_page, "Preview") != OK ||
         tabs.add_page(details_page, "Details") != OK ||
-        preview_label.set_text("Preview page") != OK ||
-        details_label.set_text("Details page") != OK ||
+        preview_label.set_text("Scroll to review settings") != OK ||
+        details_label.set_text("Scroll to see details") != OK ||
         toolbar_button_one.set_text("Preview") != OK ||
         toolbar_button_two.set_text("Details") != OK ||
         image.set_pixels({96, 64}, make_gallery_image()) != OK ||
