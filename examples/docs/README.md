@@ -44,7 +44,7 @@ involved.
    remain private. Close the host to end the session. Closing either child
    independently leaves local operation available.
 
-The live viewer uses the R7 stream with an idle heartbeat. The controller
+The live viewer receives bounded change batches and an idle heartbeat. The controller
 polls filtered snapshots for its small status panel. Add `--smoke` to run
 without visible windows. The host drops the controller reply after execution.
 The controller reconnects, checks the receipt, replays the request and checks
@@ -67,8 +67,18 @@ areas. The viewer builds native controls, disables input and uses a placeholder
 for `transfer_rate`. **Private workspace** stays on the host. Closing either
 window ends the demo.
 
+The host sends a large backlog in bounded change batches. Each offer advertises
+the last revision in that batch. After the viewer acknowledges it, the host
+continues toward the end of the same catch-up range. Reconnecting with a matching
+confirmed cursor resumes that range. A hidden revision or a client-size change
+can trigger a fresh filtered snapshot.
+
 Add `--smoke` to run hidden windows, check recovery and print the
-[pipe measurements](../../docs/measurements/r7_read_only.md). The [read-only
+[pipe measurements](../../docs/measurements/r7_read_only.md). The smoke test also
+queues 2,079 changes, loses the connection after the first acknowledgement,
+and checks `1,024 + 1,024 + 31` change frames through the fixed endpoint. It then
+checks that a snapshot filters a later private control update and a hidden
+property while advancing to the current revision. The [read-only
 protocol](../../docs/protocol/observation_read_only.md) uses local Windows
 pipes and requires no external service.
 

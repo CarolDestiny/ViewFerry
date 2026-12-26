@@ -62,6 +62,7 @@ namespace {
                 ObservationView::capabilities(types_) != OK) {
                 return 2;
             }
+            bool retried = false;
             while (view_.is_open()) {
                 Message hello;
                 hello.supported_types = types_;
@@ -85,9 +86,14 @@ namespace {
                         return 0;
                     }
                     if (outcome == Outcome::RECONNECT) {
+                        if (retried) {
+                            return 4;
+                        }
+                        retried = true;
                         link_.pipe.close();
                         break;
                     }
+                    retried = false;
                 }
             }
             return smoke ? 5 : 0;

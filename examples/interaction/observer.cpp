@@ -42,32 +42,34 @@ namespace interaction_demo {
         constexpr auto HEARTBEAT = std::chrono::milliseconds(900);
         constexpr std::uint64_t SESSION = 1;
         demo::Message confirmed;
+        ObservationRevision through = 0;
         auto last_sent = Clock::now();
         while (!stopping.load()) {
-            ObservationTransportBatch batch;
-            ObservationSessionDecisionResult decision;
+            ObservationTransportPage page;
             auto error =
-                window.observation_prepare(cursor, policy, batch, decision);
+                window.observation_prepare_page(cursor, policy, page, through);
             if (error == ErrorCode::INVALID_ARGUMENT && cursor.last_window) {
                 cursor.last_window = OBSERVATION_ROOT;
                 cursor.last_revision = 0;
-                error =
-                    window.observation_prepare(cursor, policy, batch, decision);
+                error = window.observation_prepare_page(cursor, policy, page);
             }
             if (error != OK) {
                 break;
             }
-            if (batch.frames.empty() && Clock::now() - last_sent < HEARTBEAT) {
+            if (page.batch.frames.empty() &&
+                Clock::now() - last_sent < HEARTBEAT) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(80));
                 continue;
             }
             demo::Message offer;
-            if (observation_read_only_offer(SESSION, decision, offer) != OK ||
+            if (observation_read_only_offer(SESSION, page.decision, offer) !=
+                    OK ||
                 !link.send(offer) ||
-                decision.decision == ObservationSessionDecision::REJECTED) {
+                page.decision.decision ==
+                    ObservationSessionDecision::REJECTED) {
                 return;
             }
-            for (const auto& frame : batch.frames) {
+            for (const auto& frame : page.batch.frames) {
                 if (!link.send(frame)) {
                     return;
                 }
@@ -80,6 +82,9 @@ namespace interaction_demo {
             confirmed = std::move(reply);
             cursor.last_window = confirmed.window;
             cursor.last_revision = confirmed.revision;
+            through = offer.kind == demo::Kind::CHANGES && page.has_more()
+                          ? page.through
+                          : 0;
             last_sent = Clock::now();
         }
         if (confirmed.session) {

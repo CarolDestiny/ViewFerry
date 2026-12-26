@@ -55,6 +55,7 @@ namespace demo {
         std::uint64_t session = 0;
         ObservationSessionHello request;
         Message confirmed;
+        ObservationRevision pending_through = 0;
         std::vector<std::string> types;
         Clock::time_point last_update;
         unsigned int width = 0;
@@ -68,6 +69,10 @@ namespace demo {
         std::size_t frame_bytes = 0;
         std::size_t frames = 0;
         double round_trip_us = 0;
+
+    private:
+        enum class PublishResult { DONE, RESYNC, FAILED };
+        PublishResult publish_page(bool smoke, bool drop_first);
     };
 
     bool smoke_test(Session& session);

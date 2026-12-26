@@ -18,6 +18,58 @@
     } while (false)
 
 namespace demo {
+    namespace {
+        bool backlog_test(Session& s) {
+            constexpr auto PAGE = OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES;
+            constexpr unsigned TAIL = 31;
+            constexpr auto BACKLOG = 2 * PAGE + TAIL;
+            auto& host = s.host;
+            const auto baseline = s.confirmed.revision;
+            const auto through = baseline + BACKLOG;
+            for (std::size_t i = 0; i < BACKLOG; ++i) {
+                CHECK(host.progress.set_value(static_cast<unsigned>(i % 101)) ==
+                      OK);
+            }
+            ObservationSnapshot full;
+            CHECK(host.window.observation_snapshot(full) == OK &&
+                  full.revision == through);
+            CHECK(s.publish(true) && s.last_offer == Kind::CHANGES &&
+                  s.frames == PAGE && s.confirmed.revision == baseline + PAGE &&
+                  s.pending_through == through);
+
+            const auto previous_session = s.session;
+            s.link.pipe.close();
+            // These writes occur outside the range already being delivered.
+            // The next catch-up must filter the two private revisions.
+            CHECK(host.progress.set_value(99) == OK &&
+                  host.local.set_text("Private workspace / offline") == OK &&
+                  host.pause.disable() == OK);
+            CHECK(s.reconnect() && s.session == previous_session + 1 &&
+                  s.request.last_revision == baseline + PAGE &&
+                  s.pending_through == through);
+            CHECK(s.publish(true) && s.last_offer == Kind::CHANGES &&
+                  s.frames == PAGE &&
+                  s.confirmed.revision == baseline + 2 * PAGE &&
+                  s.pending_through == through);
+            CHECK(s.publish(true) && s.last_offer == Kind::CHANGES &&
+                  s.frames == TAIL && s.confirmed.revision == through &&
+                  s.pending_through == 0);
+            CHECK(host.window.observation_snapshot(full) == OK &&
+                  full.revision == through + 3);
+            CHECK(s.publish(true) && s.last_offer == Kind::SNAPSHOT &&
+                  s.frames == 1 && s.confirmed.revision == full.revision &&
+                  s.pending_through == 0);
+            std::printf(
+                "backlog=%zu batches=%zu+%zu+%u resume_revision=%llu "
+                "through=%llu hidden_fields=filtered final_revision=%llu\n",
+                BACKLOG, PAGE, PAGE, TAIL,
+                static_cast<unsigned long long>(baseline + PAGE),
+                static_cast<unsigned long long>(through),
+                static_cast<unsigned long long>(s.confirmed.revision));
+            return true;
+        }
+    }  // namespace
+
     bool smoke_test(Session& s) {
         auto& host = s.host;
         CHECK(s.viewer.id() != ViewerProcess::host_id() && s.session == 1);
@@ -94,12 +146,11 @@ namespace demo {
               s.last_offer == Kind::SNAPSHOT &&
               s.confirmed.revision == before_resize && s.width == 582 &&
               s.height == 408);
-        CHECK(s.finish());
         std::printf(
             "gap=snapshot reconnect=two_changes "
             "hidden_update=filtered_snapshot resize=582x408 "
             "final_revision=%llu\n",
             static_cast<unsigned long long>(s.confirmed.revision));
-        return true;
+        return backlog_test(s) && s.finish();
     }
 }  // namespace demo

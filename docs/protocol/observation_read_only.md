@@ -49,7 +49,7 @@ different version to allow an explicit version rejection.
    record. Keep confirmations per viewer, host instance and sharing policy.
    Pass a default confirmation on a restart or policy change. A cursor
    mismatch requests a snapshot. Capabilities affect rendering only.
-2. Call `MainWindows::observation_prepare` with the request and an explicit
+2. Call `MainWindows::observation_prepare_page` with the request and an explicit
    policy. The window thread prepares the filtered batch. The caller performs
    all pipe I/O after this method returns. Map the decision with
    `observation_read_only_offer`. The demo reads the host client size
@@ -64,7 +64,10 @@ different version to allow an explicit version rejection.
 4. On a gap, discard the incomplete batch, send RESYNC and reconnect without a
    cursor. On a broken pipe retain the last applied cursor for HELLO. The host
    creates a new session and resumes only from a matching confirmation. The
-   sample retries an oversized change batch once as a filtered snapshot.
+   host announces only the current page's final revision. Keep the original
+   end locally until all pages are acknowledged, including across a
+   confirmed reconnect. A missing confirmation or changed window size
+   resets the range. The sample retries an invalid delta once as a snapshot.
    On a quiet connection it sends an empty offer after two seconds. A hidden
    revision also causes a filtered snapshot, preserving source numbering.
 
