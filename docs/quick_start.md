@@ -140,7 +140,9 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-The five tests run Task Tally, the Gallery, manager, read-only pair and interaction demo with hidden windows.
+The six Windows tests cover Task Tally, the Gallery, the manager, the
+read-only pair and the interaction demo. The manager has an additional
+shutdown test that opens a real popup. Run it on a test desktop.
 The default install places headers in `include/view_ferry`, package files in
 `lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
 You can move the entire directory. Update `$sdk` and configure in a new build

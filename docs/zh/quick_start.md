@@ -116,4 +116,4 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-五个测试分别在隐藏窗口中运行任务计数器、Gallery、下载管理器、双进程只读示例和交互示例。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
+Windows 的六项测试覆盖任务计数器、Gallery、下载管理器、双进程只读示例和交互示例。下载管理器额外检查了菜单展开时的关闭行为，运行时会显示真实菜单，建议在测试桌面上执行。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。

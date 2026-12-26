@@ -8,6 +8,11 @@ Imagine a long computation already in progress. A worker thread opens a monitor 
 
 **Current status** — ViewFerry supports top-level and custom child windows on Win32, a Direct2D presenter, layout constraints, [read-only synchronization across two local processes](docs/protocol/observation_read_only.md), an editable model module, revision-aware value binding, public Label, Separator, Image, CheckBox, ToggleSwitch, RadioButton, ComboBox, Slider, Panel, ScrollView, TabView, Toolbar, StatusBar, ListView, Menu, Dialog, and ProgressBar controls, and a [simulated download manager](examples/docs/settings_download_demo.md) that keeps its queue alive across windows. The [execution plan](docs/plans/control_library_execution.md) tracks distribution, read-only synchronization and [host-authorized interaction](docs/protocol/observation_interaction.md).
 
+**Windows SDK 0.1.0 (development)** — Use [custom models](source/model/docs/README.md#subscriptions-for-custom-models)
+with your own storage. In the [Gallery](examples/docs/README.md#control-gallery),
+right-click the sample chart to try [ContextMenu](source/menu/docs/context_menu.md)
+and [native Direct2D drawing](source/control/docs/d2d1_control.md).
+
 **Linux X11** — The [second backend](source/main_windows/docs/linux_x11.md)
 runs the same [Task Tally](examples/button_demo.cpp) as Windows. It supports
 Button, Label, CheckBox, ProgressBar, custom Control drawing and the read-only
