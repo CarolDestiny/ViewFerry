@@ -5,7 +5,9 @@
 // Windows types used by psapi.h come from windows.h.
 #include <psapi.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
@@ -77,34 +79,36 @@ namespace {
                  _wcsicmp(current_name, input_name) != 0);
     }
 
+    PROCESS_MEMORY_COUNTERS_EX memory_counters() noexcept {
+        PROCESS_MEMORY_COUNTERS_EX counters{};
+        counters.cb = sizeof(counters);
+        VF_CHECK(GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+            counters.cb));
+        VF_CHECK(counters.PrivateUsage <= PRIVATE_BUDGET);
+        return counters;
+    }
+
     struct Series {
         unsigned int lifetime;
         ULONGLONG start;
 
         void sample(const char* stage, unsigned int writes,
                     ObservationRevision revision) const noexcept {
-            PROCESS_MEMORY_COUNTERS_EX counters{};
-            counters.cb = sizeof(counters);
-            VF_CHECK(GetProcessMemoryInfo(
-                GetCurrentProcess(),
-                reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
-                counters.cb));
+            const auto counters = memory_counters();
             std::printf(
                 "%u,%s,%llu,%u,%llu,%llu,%llu\n", lifetime, stage,
                 GetTickCount64() - start, writes, revision,
                 static_cast<unsigned long long>(counters.PrivateUsage),
                 static_cast<unsigned long long>(counters.WorkingSetSize));
-            VF_CHECK(counters.PrivateUsage <= PRIVATE_BUDGET);
         }
     };
 
-    void read_and_verify(const MainWindows& window,
-                         const ObservationSnapshot& baseline,
-                         unsigned int previous_writes, unsigned int writes,
-                         std::vector<ObservationChange>& changes) noexcept {
+    void verify(const ObservationSnapshot& baseline,
+                unsigned int previous_writes, unsigned int writes,
+                const std::vector<ObservationChange>& changes) noexcept {
         const auto after = baseline.revision + previous_writes;
-        VF_CHECK(window.observation_changes(after, changes) ==
-                 ErrorCode::SUCCESS);
         VF_CHECK(changes.size() == writes - previous_writes);
         for (std::size_t index = 0; index < changes.size(); ++index) {
             const auto& change = changes[index];
@@ -119,6 +123,15 @@ namespace {
             VF_CHECK(change.property_name == "value");
             VF_CHECK(change.property_value == expected);
         }
+    }
+
+    void read_and_verify(const MainWindows& window,
+                         const ObservationSnapshot& baseline,
+                         unsigned int previous_writes, unsigned int writes,
+                         std::vector<ObservationChange>& changes) noexcept {
+        VF_CHECK(window.observation_changes(baseline.revision + previous_writes,
+                                            changes) == ErrorCode::SUCCESS);
+        verify(baseline, previous_writes, writes, changes);
     }
 
     void run_lifetime(MainWindows& window, const Series& series, bool poll,
@@ -192,6 +205,150 @@ namespace {
         VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
         series.sample("destructed", WRITES, current.revision);
     }
+
+#if defined(VIEW_FERRY_HISTORY_PAGE_PROBE)
+    using Clock = std::chrono::steady_clock;
+    using view_ferry::ObservationCursor;
+    using view_ferry::ObservationPage;
+
+    constexpr unsigned int PAGE_LIMIT = 1000;
+    static_assert(WRITES % PAGE_LIMIT == 0, "The workload uses complete pages");
+
+    long long microseconds(Clock::duration elapsed) noexcept {
+        return std::chrono::duration_cast<std::chrono::microseconds>(elapsed)
+            .count();
+    }
+
+    struct ReadMetrics {
+        unsigned int calls = 0;
+        std::size_t max_records = 0;
+        std::size_t max_record_capacity = 0;
+        SIZE_T max_private_bytes = 0;
+        SIZE_T max_working_set_bytes = 0;
+        Clock::duration api_time{};
+        Clock::duration max_api_time{};
+
+        void sample(Clock::duration elapsed,
+                    const std::vector<ObservationChange>& changes) noexcept {
+            const auto counters = memory_counters();
+            ++calls;
+            api_time += elapsed;
+            max_api_time = (std::max)(max_api_time, elapsed);
+            max_records = (std::max)(max_records, changes.size());
+            max_record_capacity =
+                (std::max)(max_record_capacity, changes.capacity());
+            max_private_bytes =
+                (std::max)(max_private_bytes, counters.PrivateUsage);
+            max_working_set_bytes =
+                (std::max)(max_working_set_bytes, counters.WorkingSetSize);
+        }
+    };
+
+    void read_full(const MainWindows& window,
+                   const ObservationSnapshot& baseline,
+                   ReadMetrics& metrics) noexcept {
+        std::vector<ObservationChange> changes;
+        const auto start = Clock::now();
+        const auto error =
+            window.observation_changes(baseline.revision, changes);
+        const auto elapsed = Clock::now() - start;
+        VF_CHECK(error == ErrorCode::SUCCESS);
+        metrics.sample(elapsed, changes);
+        verify(baseline, 0, WRITES, changes);
+    }
+
+    void read_pages(const MainWindows& window,
+                    const ObservationSnapshot& baseline,
+                    ReadMetrics& metrics) noexcept {
+        ObservationCursor cursor{};
+        cursor.window = baseline.window;
+        cursor.revision = baseline.revision;
+        ObservationRevision through = 0;
+        for (unsigned int verified = 0; verified < WRITES;
+             verified += PAGE_LIMIT) {
+            ObservationPage page;
+            const auto start = Clock::now();
+            const auto error =
+                window.observation_page(cursor, PAGE_LIMIT, page, through);
+            const auto elapsed = Clock::now() - start;
+            VF_CHECK(error == ErrorCode::SUCCESS);
+            metrics.sample(elapsed, page.changes);
+            if (through == 0) {
+                through = page.through;
+            }
+            const auto total = verified + PAGE_LIMIT;
+            VF_CHECK(through == baseline.revision + WRITES &&
+                     page.through == through);
+            VF_CHECK(page.next.window == baseline.window);
+            VF_CHECK(page.next.revision == baseline.revision + total);
+            VF_CHECK(page.has_more() == (total < WRITES));
+            verify(baseline, verified, total, page.changes);
+            cursor = page.next;
+        }
+    }
+
+    int run_read_comparison(const std::string& mode) noexcept {
+        ProgressBar progress;
+        MainWindows window;
+        VF_CHECK(window.construct() == ErrorCode::SUCCESS);
+        VF_CHECK(window.attach(progress) == ErrorCode::SUCCESS);
+        ObservationSnapshot baseline;
+        VF_CHECK(window.observation_snapshot(baseline) == ErrorCode::SUCCESS);
+        VF_CHECK(baseline.window != 0 && baseline.controls.size() == 1);
+
+        const auto write_start = Clock::now();
+        for (unsigned int write = 1; write <= WRITES; ++write) {
+            VF_CHECK(progress.set_value(write % VALUES) == ErrorCode::SUCCESS);
+        }
+        const auto write_time = Clock::now() - write_start;
+        const auto before = memory_counters();
+        ReadMetrics metrics;
+        const auto read_start = Clock::now();
+        if (mode == "paged") {
+            read_pages(window, baseline, metrics);
+        } else {
+            read_full(window, baseline, metrics);
+        }
+        const auto read_time = Clock::now() - read_start;
+        const auto after = memory_counters();
+        ObservationSnapshot current;
+        VF_CHECK(window.observation_snapshot(current) == ErrorCode::SUCCESS);
+        VF_CHECK(current.window == baseline.window);
+        VF_CHECK(current.revision == baseline.revision + WRITES);
+        VF_CHECK(window.close() == ErrorCode::SUCCESS);
+        VF_CHECK(window.wait_closed() == ErrorCode::SUCCESS);
+        VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
+
+        std::printf(
+            "mode=%s writes=%u baseline_revision=%llu end_revision=%llu "
+            "change_size=%zu calls=%u largest_result=%zu "
+            "largest_capacity=%zu\n",
+            mode.c_str(), WRITES, baseline.revision, current.revision,
+            sizeof(ObservationChange), metrics.calls, metrics.max_records,
+            metrics.max_record_capacity);
+        std::printf(
+            "write_us=%lld api_total_us=%lld api_max_us=%lld "
+            "read_with_verify_and_sampling_us=%lld\n",
+            microseconds(write_time), microseconds(metrics.api_time),
+            microseconds(metrics.max_api_time), microseconds(read_time));
+        std::printf(
+            "private_before_bytes=%llu private_result_max_bytes=%llu "
+            "private_growth_bytes=%lld private_released_bytes=%llu\n",
+            static_cast<unsigned long long>(before.PrivateUsage),
+            static_cast<unsigned long long>(metrics.max_private_bytes),
+            static_cast<long long>(metrics.max_private_bytes) -
+                static_cast<long long>(before.PrivateUsage),
+            static_cast<unsigned long long>(after.PrivateUsage));
+        std::printf(
+            "working_set_before_bytes=%llu working_set_result_max_bytes=%llu "
+            "working_set_released_bytes=%llu\n",
+            static_cast<unsigned long long>(before.WorkingSetSize),
+            static_cast<unsigned long long>(metrics.max_working_set_bytes),
+            static_cast<unsigned long long>(after.WorkingSetSize));
+        std::puts("verified");
+        return EXIT_SUCCESS;
+    }
+#endif
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -199,6 +356,11 @@ int main(int argc, char** argv) {
     require_isolated_desktop();
     VF_CHECK(argc == 2);
     const std::string mode = argv[1];
+#if defined(VIEW_FERRY_HISTORY_PAGE_PROBE)
+    if (mode == "full" || mode == "paged") {
+        return run_read_comparison(mode);
+    }
+#endif
     VF_CHECK(mode == "unread" || mode == "polling");
     const bool poll = mode == "polling";
     std::printf("mode=%s writes_per_lifetime=%u change_size=%zu\n",
