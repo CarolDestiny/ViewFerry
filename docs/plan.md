@@ -182,7 +182,9 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Bound history reads during [read-only reconnect](protocol/observation_read_only.md) and verify filtered recovery.
 - [x] Measure [retained log storage](measurements/observation_storage.md) and [resize exit](measurements/resize_exit.md). Verify reentrant model notifications.
 - [x] Connect committed form edits to the [Gallery](../examples/gallery_inputs.hpp) and verify directed input.
-- [ ] Complete full form integration checks and rebuild the relocated development SDK.
+- [x] Complete full form integration checks and rebuild the [relocated development SDK](measurements/windows_sdk.md).
+- [ ] Verify native ComboBox menu selection under repeated input.
+- [ ] Bind editable item snapshots to menu commands and validate replacement during input.
 - [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work

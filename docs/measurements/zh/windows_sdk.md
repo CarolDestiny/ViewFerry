@@ -38,6 +38,21 @@ Debug 和 Release 均已完成下列检查。
 
 本机 GCC 在[隔离桌面](../../../toolchain/isolated_ctest/zh/README.md)各通过 103/111。与[上次复验](windows_stabilization.md)相同的七项像素读回失败，36 个窗口的生命周期测试超过 10 秒。该程序单独运行通过，Debug 用时 40.46 秒，Release 用时 38.37 秒。另一次每组 18 个窗口的对照中，裸 Win32 和 SDK 显示窗口后的 USER/GDI 计数增长接近，仅靠这些计数无法判定库存在泄漏。
 
+## `90feb1c` 表单试用包
+
+七种控件新增用户操作回调，虚接口有变化，应用需要与库一起重编译。在[展示厅](../../../examples/gallery_inputs.hpp)修改文件名、选择镜像并在任务运行期间调整限速。预览应随输入更新。关闭限速后滑块禁用，工作线程在下一步读取新速度。
+
+| 环境 | Debug 和 Release 各自的结果 |
+| --- | --- |
+| [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159241) | 125/125 项测试、4/4 项独立接入、6/6 项重建示例 |
+| [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159265) | X11 59/59、无原生后端 50/50、独立接入 4/4、重建示例 1/1 |
+| [绘制一致性](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159299) | Windows、Ubuntu 和 macOS 均通过 |
+| 本机迁移安装目录 | GCC 和 MSVC 均验证了 41 个独立头文件和 4/4 项接入。MSVC 另从空目录构建并通过 6/6 项安装示例、6/6 项重建示例及 12/12 项独立审查。 |
+
+`ViewFerry-win64-msvc-0.1.0-90feb1c-review.zip` 解压后 116 个文件与 Release 安装目录逐字节一致。解压版展示厅通过三种菜单入口测试，管理器在弹窗开启时正常退出，另通过五次重新打开测试。安装版又连续五次通过原有的 2.5 秒响应检查。
+
+本机 GCC 在独立桌面各通过 117/125。此前七项像素读回仍失败，生命周期测试超过 10 秒，单独运行通过，Debug 耗时 54.64 秒，Release 耗时 36.44 秒。两次全量测试中组合框交互通过，另一次 Debug 复跑没有高亮弹出菜单第二行。
+
 ## 发布前剩余工作
 
-实体鼠标捕获、跨屏 DPI 和帧间隔仍需在实际显示环境验证。[观察历史](observation_retention.md)占用随窗口存活期间的修订数增长。下一项用同一组 20 万条变化验证限量分批读回，每个逻辑修订都要保留。
+实体鼠标捕获、跨屏 DPI 和帧间隔仍需在实际显示环境验证。[历史存储](observation_storage.md)随修订数增长。[分页读回](observation_pages.md)限制单批输出并保留完整历史。

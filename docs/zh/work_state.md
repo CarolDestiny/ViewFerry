@@ -8,11 +8,17 @@
 
 ## 当前工作单元
 
-- **工作单元** — 表单输入回调和展示厅联动
+- **工作单元** — 表单集成与 SDK 迁移验证
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `90feb1c`（聚焦测试），上一份全量 CI 基线为 `f2a7690`。
-- **状态** — 上下文压缩前的恢复点。表单这轮尚待核对完整流水线，并重新打包。
+- **已验证实现** — `90feb1c`
+- **状态** — 两种配置的 CI 均通过。独立桌面重复测试发现 ComboBox 原生菜单选中偶发失败。
 - **维护者** — ViewFerry 维护者
+
+## 表单集成验收
+
+- 两种配置的 [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159241) 各通过 125/125，[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159265) 各通过 X11 59/59、无原生后端 50/50。[绘制检查](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159299)在三个系统上通过。
+- MSVC 两种配置均从空目录构建，各通过 4 项接入、6 项安装示例、6 项重建示例和 12 项独立审查。[Release 试用包](../measurements/zh/windows_sdk.md)解压后 116 个文件与安装目录一致，仍属开发版。
+- 本机 GCC 独立桌面各通过 117/125。仍有七项像素读回失败和一项 10 秒生命周期超时。两次全量测试中 `combo_box.interaction` 均通过，另一次 Debug 复跑却未能高亮菜单第二行。
 
 ## 表单回调恢复点
 
@@ -709,7 +715,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-完成 `90feb1c` 的集成验收。先用 `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` 核对远程流水线并修复失败项。用[独立桌面启动器](../../toolchain/isolated_ctest/zh/README.md)复跑 GCC 两种配置的全量测试，MSVC 使用全新目录重建 Debug 和 Release，移动 SDK 后验证接入程序及示例，最后核对解压后的 Release 试用包。验收完成后同步[持续开发计划](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c)。
+先用可重复的定向输入验证原生弹出菜单的选中行为。随后将命令菜单接入可编辑项目模型，覆盖按下期间替换项目和快照失败后的恢复。
 
 ## 工作单元流程
 

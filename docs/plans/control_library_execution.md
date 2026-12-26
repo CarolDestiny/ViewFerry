@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-Local and pipe history paging, block storage and resize exit are verified. Form notifications and Gallery wiring have passed focused tests. The next step is one full integration check.
+History paging, block storage, resize exit and form integration are verified. See the [SDK measurements](../measurements/windows_sdk.md).
 
-Finish validation of `90feb1c`. Inspect `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` and fix any failures. Run both GCC suites using the [private desktop launcher](../../toolchain/isolated_ctest/README.md), rebuild both MSVC configurations in fresh directories, relocate the SDK, test the installed consumers and examples, then verify the extracted Release archive. Update the [ongoing plan](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c) after validation.
+Stabilize native popup selection with a repeatable directed input check. Next, connect menu commands to an editable item model, including replacement while pressed and failed snapshot recovery.

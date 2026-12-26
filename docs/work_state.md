@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Form input callbacks and Gallery integration
+- **Work unit** — Form integration and relocated SDK verification
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `90feb1c` (focused tests). Last full CI baseline `f2a7690`.
-- **Status** — Checkpoint before context compression. Full form integration checks and a new package are pending.
+- **Verified implementation** — `90feb1c`
+- **Status** — Both CI configurations passed. A private desktop repeat exposed an intermittent native ComboBox test failure.
 - **Owner** — ViewFerry maintainers
+
+## Form integration
+
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159241) passed 125/125 in Debug and Release. [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159265) passed 59/59 X11 and 50/50 portable in each. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159299) passed on three systems.
+- Both fresh MSVC builds passed 4 installed consumers, 6 installed example checks, 6 rebuilt example checks and 12 independent review cases. The 116 files in the [Release archive](measurements/windows_sdk.md) matched the relocated installation. This is a development build.
+- Local GCC passed 117/125 on each isolated desktop. Seven pixel readbacks and the 10 s lifecycle timeout remain. A separate Debug repeat failed to highlight row two in `combo_box.interaction`. Both full suites passed that case.
 
 ## Form callback checkpoint
 
@@ -1140,7 +1146,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Finish validation of `90feb1c`. Inspect `gh run list --commit 90feb1ccb9bca16d34bf8aedaef865a6e1215fba` and fix any failures. Run both GCC suites using the [private desktop launcher](../toolchain/isolated_ctest/README.md), rebuild both MSVC configurations in fresh directories, relocate the SDK, test the installed consumers and examples, then verify the extracted Release archive. Update the [ongoing plan](https://chatgpt.com/space/page_dd502c8d08508191b637ea65097c676c) after validation.
+Stabilize native popup selection with a repeatable directed input check. Next, connect menu commands to an editable item model, including replacement while pressed and failed snapshot recovery.
 
 ## Work unit protocol
 

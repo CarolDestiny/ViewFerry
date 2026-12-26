@@ -80,9 +80,35 @@ in [stabilization](windows_stabilization.md), and the 36-window test exceeded
 Release. A separate 18-window comparison saw similar USER/GDI growth with
 bare Win32 and the SDK. Counts alone cannot establish a library leak.
 
+## Form SDK at `90feb1c`
+
+The seven new user edit callbacks change virtual interfaces. Rebuild applications
+against the matching SDK. In the [Gallery](../../examples/gallery_inputs.hpp)
+edit the file name, choose a mirror and change the speed while a task runs.
+The file and mirror preview should follow the edits. Turning the limit off
+disables the slider. The worker reads the current speed on its next step.
+
+| Environment | Result in each of Debug and Release |
+| --- | --- |
+| [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159241) | 125/125 tests, 4/4 installed consumers, 6/6 rebuilt examples |
+| [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159265) | 59/59 X11, 50/50 portable, 4/4 consumers, 1/1 rebuilt example |
+| [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51879159299) | The consistency check passed on Windows, Ubuntu and macOS. |
+| Relocated SDK | GCC and MSVC checked 41 standalone headers and passed 4/4 consumers. Fresh MSVC builds also passed 6/6 installed checks, 6/6 rebuilt examples and 12/12 independent review cases. |
+
+All 116 files extracted from `ViewFerry-win64-msvc-0.1.0-90feb1c-review.zip`
+matched the Release installation byte for byte. The extracted Gallery passed
+three menu input paths. The manager closed with a popup open and passed five
+normal reopen probes. The original 2.5 s check passed five more times on the
+installed build.
+
+Local GCC passed 117/125 on a private desktop. The same seven readbacks
+failed. The lifecycle test hit its 10 s timeout and succeeded separately in
+54.64 s Debug and 36.44 s Release. Both full runs passed ComboBox interaction.
+One additional Debug run failed to highlight the second popup row.
+
 ## Before release
 
 Physical mouse capture, cross-monitor DPI and frame pacing still need a
-display test. [Retained history](observation_retention.md) grows throughout
-a window's lifetime. The next check is bounded reads of the same 200,000
-changes while preserving every revision.
+display test. [History storage](observation_storage.md) grows with the number
+of committed revisions. [Paged reads](observation_pages.md) bound each output
+batch while retaining the complete log.
