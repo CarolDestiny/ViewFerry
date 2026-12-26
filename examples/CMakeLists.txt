@@ -98,7 +98,7 @@ if(BUILD_TESTING)
     if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
         add_executable(vf_gallery_inputs_test test/gallery_inputs.cpp)
         target_link_libraries(vf_gallery_inputs_test PRIVATE
-            ViewFerry::main_windows ViewFerry::label ViewFerry::text_edit
+            ViewFerry::binding ViewFerry::main_windows ViewFerry::label ViewFerry::text_edit
             ViewFerry::combo_box ViewFerry::check_box ViewFerry::slider
             ViewFerry::radio_button ViewFerry::toggle_switch
             ViewFerry::scroll_view ViewFerry::tab_view user32)

@@ -44,8 +44,14 @@ int main() {
     using namespace demo;
     Label summary_label, hint, caption, first, second, content;
     TransferSummary summary(summary_label);
-    FileName name(summary);
+    MutableValueModel file(file_name("file"));
+    FileName name(summary, file);
+    TextEditBindingTarget edit_target(name);
+    ValueBinding file_link;
+    MutableItemModel mirrors;
     Mirror mirror(summary);
+    ComboBoxBindingTarget mirror_target(mirror);
+    ItemBinding mirror_link;
     AllowCustomMirror custom(mirror, hint);
     TransferSpeed speed(caption);
     SpeedFormat percent(speed, true), fraction(speed, false);
@@ -64,8 +70,10 @@ int main() {
     };
 
     VF_CHECK(summary.file("file") == OK && summary.mirror("Primary") == OK &&
-             name.set_text("file") == OK && name.set_selection(4, 4) == OK);
-    VF_CHECK(mirror.set_items({"Primary", "Backup"}) == OK &&
+             file_link.bind(file, edit_target) == OK &&
+             name.set_selection(2, 2) == OK);
+    VF_CHECK(load_mirrors(mirrors) &&
+             mirror_link.bind(mirrors, mirror_target) == OK &&
              mirror.set_current_index(0) == OK &&
              mirror.set_editable(true) == OK);
     VF_CHECK(custom.set_checked(true) == OK && limit.set_checked(true) == OK);
@@ -95,11 +103,22 @@ int main() {
              pid == GetCurrentProcessId());
     std::string value;
     input(native, name, 'X', true);
-    VF_CHECK(summary_label.text(value) == OK && value == "fileX   /   Primary");
+    std::size_t start = 0, end = 0;
+    VF_CHECK(name.selection(start, end) == OK && start == 3 && end == 3);
+    input(native, name, 'Y', true);
+    ModelValue stored;
+    VF_CHECK(file.read(stored) == OK && stored.text_value == "fiXYle" &&
+             file.revision() == 2 && file_link.applied_revision() == 2 &&
+             summary_label.text(value) == OK &&
+             value == "fiXYle   /   Primary");
     input(native, mirror, VK_DOWN);
-    VF_CHECK(summary_label.text(value) == OK && value == "fileX   /   Backup");
+    ModelItem selected;
+    VF_CHECK(mirror.selected_item(selected) == OK && selected.key == "backup" &&
+             summary_label.text(value) == OK &&
+             value == "fiXYle   /   Mirror B");
     input(native, mirror, 'Y', true);
-    VF_CHECK(summary_label.text(value) == OK && value == "fileX   /   BackupY");
+    VF_CHECK(summary_label.text(value) == OK &&
+             value == "fiXYle   /   Mirror BY");
     input(native, custom, VK_SPACE);
     bool flag = true;
     VF_CHECK(mirror.is_editable(flag) == OK && !flag);

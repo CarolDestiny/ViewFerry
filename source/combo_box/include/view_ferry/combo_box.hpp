@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <view_ferry/control.hpp>
+#include <view_ferry/item_model.hpp>
 
 namespace view_ferry {
     class ComboBox;
@@ -21,6 +22,9 @@ public:
 
     ErrorCode set_items(const std::vector<std::string>& items) noexcept;
     ErrorCode items(std::vector<std::string>& result) const noexcept;
+    ErrorCode set_options(const std::vector<ModelItem>& options) noexcept;
+    ErrorCode options(std::vector<ModelItem>& result) const noexcept;
+    ErrorCode selected_item(ModelItem& result) const noexcept;
     ErrorCode set_current_index(std::size_t index) noexcept;
     ErrorCode current_index(std::size_t& result) const noexcept;
     ErrorCode set_editable(bool editable) noexcept;

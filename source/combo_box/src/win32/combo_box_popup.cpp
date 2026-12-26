@@ -65,7 +65,7 @@ namespace view_ferry {
         }
         for (std::size_t row = 0; row < values.size(); ++row) {
             std::wstring label;
-            const auto converted = to_wide(values[row], label);
+            const auto converted = to_wide(values[row].text, label);
             if (converted != ErrorCode::SUCCESS) {
                 return converted;
             }
@@ -80,7 +80,8 @@ namespace view_ferry {
                 return ErrorCode::OUT_OF_MEMORY;
             }
             const auto command = static_cast<UINT>(row + 1);
-            const UINT flags = MF_STRING | (row == index ? MF_CHECKED : 0);
+            const UINT flags = MF_STRING | (row == index ? MF_CHECKED : 0) |
+                               (values[row].enabled ? 0 : MF_GRAYED);
             if (!AppendMenuW(menu.handle, flags, command, label.c_str())) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
@@ -102,7 +103,7 @@ namespace view_ferry {
             &placement);
         popup_open = false;
         refresh();
-        if (popup_cancelled || command == 0 || command > values.size() ||
+        if (popup_cancelled || command == 0 || !available(command - 1) ||
             !host.accepts_input() || GetFocus() != host.window) {
             return ErrorCode::SUCCESS;
         }
@@ -123,12 +124,18 @@ namespace view_ferry {
         if (values.empty()) {
             return;
         }
-        if (index == NO_SELECTION) {
-            (void)select_from_input(forward ? 0 : values.size() - 1);
-        } else if (forward) {
-            (void)select_from_input(index == values.size() - 1 ? 0 : index + 1);
-        } else {
-            (void)select_from_input(index == 0 ? values.size() - 1 : index - 1);
+        const auto last = values.size() - 1;
+        auto next = index == NO_SELECTION ? (forward ? last : 0) : index;
+        for (std::size_t checked = 0; checked < values.size(); ++checked) {
+            if (forward) {
+                next = next == last ? 0 : next + 1;
+            } else {
+                next = next == 0 ? last : next - 1;
+            }
+            if (available(next)) {
+                (void)select_from_input(next);
+                return;
+            }
         }
     }
 }  // namespace view_ferry

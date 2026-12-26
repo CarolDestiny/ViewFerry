@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <windows.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <view_ferry/combo_box.hpp>
+#include <view_ferry/main_windows.hpp>
+
+#define VF_CHECK(expression)                                              \
+    do {                                                                  \
+        if (!(expression)) {                                              \
+            std::fprintf(stderr, "Line %d: %s\n", __LINE__, #expression); \
+            std::fflush(stderr);                                          \
+            std::_Exit(1);                                                \
+        }                                                                 \
+    } while (false)
+
+namespace {
+    using namespace view_ferry;
+    constexpr auto OK = ErrorCode::SUCCESS;
+
+    ModelItem item(const char* key, const char* text, bool enabled = true) {
+        ModelItem result;
+        result.key = key;
+        result.text = text;
+        result.enabled = enabled;
+        return result;
+    }
+
+    class Probe final : public ComboBox {
+    public:
+        std::atomic<unsigned> choices{0};
+        std::atomic<unsigned> edits{0};
+
+    protected:
+        void on_selection_edited(std::size_t index) noexcept override {
+            std::size_t current = NO_SELECTION;
+            ModelItem selected;
+            VF_CHECK(current_index(current) == OK && current == index &&
+                     selected_item(selected) == OK && selected.enabled &&
+                     !selected.key.empty());
+            ++choices;
+        }
+
+        void on_text_edited(const std::string&) noexcept override { ++edits; }
+    };
+
+    BOOL CALLBACK find_popup(HWND window, LPARAM output) noexcept {
+        wchar_t name[24] = {};
+        if (IsWindowVisible(window) && GetClassNameW(window, name, 24) &&
+            lstrcmpW(name, L"#32768") == 0) {
+            *reinterpret_cast<HWND*>(output) = window;
+            return FALSE;
+        }
+        return TRUE;
+    }
+
+    GUITHREADINFO current_gui(DWORD thread) noexcept {
+        GUITHREADINFO info = {};
+        info.cbSize = sizeof(info);
+        VF_CHECK(GetGUIThreadInfo(thread, &info));
+        return info;
+    }
+
+    template <class Condition>
+    void wait_until(Condition condition) noexcept {
+        const auto start = GetTickCount();
+        while (!condition()) {
+            VF_CHECK(GetTickCount() - start < 1800);
+            Sleep(5);
+        }
+    }
+
+    HMENU wait_for_popup(HWND owner, DWORD thread) noexcept {
+        HMENU menu = nullptr;
+        wait_until([&] {
+            const auto info = current_gui(thread);
+            if (!(info.flags & GUI_POPUPMENUMODE) ||
+                info.hwndMenuOwner != owner || info.hwndFocus != owner) {
+                return false;
+            }
+            HWND popup = nullptr;
+            EnumThreadWindows(thread, find_popup,
+                              reinterpret_cast<LPARAM>(&popup));
+            MENUBARINFO bar = {};
+            bar.cbSize = sizeof(bar);
+            if (popup && GetMenuBarInfo(popup, OBJID_CLIENT, 0, &bar) &&
+                GetMenuItemCount(bar.hMenu) == 4) {
+                menu = bar.hMenu;
+                return true;
+            }
+            return false;
+        });
+        return menu;
+    }
+
+    int highlighted(HMENU menu) noexcept {
+        const auto count = GetMenuItemCount(menu);
+        for (int row = 0; row < count; ++row) {
+            const auto state = GetMenuState(menu, row, MF_BYPOSITION);
+            if (state != static_cast<UINT>(-1) && (state & MF_HILITE)) {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    void navigate_popup(HWND owner, HMENU menu, int target) {
+        auto row = highlighted(menu);
+        const auto count = GetMenuItemCount(menu);
+        for (int step = 0; row != target && step < count; ++step) {
+            const auto previous = row;
+            const bool backwards = row > target;
+            const UINT key = backwards ? VK_UP : VK_DOWN;
+            const LPARAM scan = backwards ? 0x01480001 : 0x01500001;
+            VF_CHECK(PostMessageW(owner, WM_KEYDOWN, key, scan));
+            wait_until([&] {
+                row = highlighted(menu);
+                return row >= 0 && row != previous;
+            });
+        }
+        VF_CHECK(row == target);
+    }
+
+    void send(HWND target, UINT message, WPARAM w, LPARAM l) noexcept {
+        DWORD_PTR ignored = 0;
+        VF_CHECK(SendMessageTimeoutW(target, message, w, l,
+                                     SMTO_ABORTIFHUNG | SMTO_BLOCK, 1800,
+                                     &ignored));
+    }
+
+    void key(HWND child, WPARAM value) noexcept {
+        send(child, WM_KEYDOWN, value, 1);
+        send(child, WM_KEYUP, value, static_cast<LPARAM>(0xc0000001u));
+    }
+
+    void expect_value(const ComboBox& combo, std::size_t index,
+                      const std::string& text) {
+        std::size_t selected = ComboBox::NO_SELECTION;
+        std::string actual;
+        VF_CHECK(combo.current_index(selected) == OK && selected == index &&
+                 combo.text(actual) == OK && actual == text);
+    }
+}  // namespace
+
+int main() {
+    Probe combo;
+    MainWindows window;
+    const auto first = item("first", "First");
+    const auto blocked = item("disabled", "Unavailable", false);
+    const auto third = item("third", "Third");
+    const auto last = item("last", "Disabled tail", false);
+
+    std::fprintf(stderr, "construct\n");
+    VF_CHECK(combo.set_options({first, blocked, third, last}) == OK);
+    VF_CHECK(combo.set_current_index(0) == OK);
+    VF_CHECK(combo.set_position({14, 14}) == OK);
+    VF_CHECK(combo.set_size({190, 40}) == OK);
+    VF_CHECK(window.construct() == OK);
+    const auto title = std::wstring(L"ViewFerry keyed combo ") +
+                       std::to_wstring(GetCurrentProcessId());
+    VF_CHECK(window.set_title(std::string(title.begin(), title.end())) == OK);
+    VF_CHECK(window.attach(combo) == OK && window.show() == OK);
+    VF_CHECK(combo.focus() == OK);
+    const auto top = FindWindowW(L"ViewFerry.MainWindows", title.c_str());
+    VF_CHECK(top);
+    const auto child = GetWindow(top, GW_CHILD);
+    DWORD pid = 0;
+    const auto thread = GetWindowThreadProcessId(child, &pid);
+    VF_CHECK(child && thread && pid == GetCurrentProcessId());
+
+    std::fprintf(stderr, "native arrows\n");
+    key(child, VK_DOWN);
+    expect_value(combo, 2, "Third");
+    key(child, VK_RIGHT);
+    expect_value(combo, 0, "First");
+    key(child, VK_UP);
+    expect_value(combo, 2, "Third");
+    key(child, VK_LEFT);
+    expect_value(combo, 0, "First");
+    VF_CHECK(combo.choices == 4 && combo.edits == 0);
+
+    std::fprintf(stderr, "native popup\n");
+    const auto renamed = item("first", "Renamed first");
+    VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
+    const HMENU menu = wait_for_popup(child, thread);
+    const auto selected = GetMenuState(menu, 0, MF_BYPOSITION);
+    const auto unavailable = GetMenuState(menu, 1, MF_BYPOSITION);
+    const auto available = GetMenuState(menu, 2, MF_BYPOSITION);
+    VF_CHECK(selected != static_cast<UINT>(-1) && (selected & MF_CHECKED));
+    VF_CHECK(unavailable != static_cast<UINT>(-1) &&
+             (unavailable & (MF_GRAYED | MF_DISABLED)));
+    VF_CHECK(available != static_cast<UINT>(-1) &&
+             !(available & (MF_GRAYED | MF_DISABLED)));
+    navigate_popup(child, menu, 2);
+    VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
+    wait_until([&] {
+        return !(current_gui(thread).flags & GUI_INMENUMODE) &&
+               combo.choices == 5;
+    });
+    send(child, WM_KEYUP, VK_RETURN, static_cast<LPARAM>(0xc01c0001u));
+    expect_value(combo, 2, "Third");
+
+    std::fprintf(stderr, "replace open menu\n");
+    VF_CHECK(combo.set_current_index(0) == OK);
+    VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
+    VF_CHECK(wait_for_popup(child, thread));
+    VF_CHECK(combo.set_options({blocked, third, renamed, last}) == OK);
+    wait_until([&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+    send(child, WM_KEYUP, VK_F4, static_cast<LPARAM>(0xc0000001u));
+    expect_value(combo, 2, "Renamed first");
+    VF_CHECK(combo.choices == 5 && combo.edits == 0);
+
+    std::fprintf(stderr, "cancel pressed gesture\n");
+    // A release from before replacement must neither open the new list nor
+    // deliver a selection from the old one.
+    send(child, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(30, 18));
+    VF_CHECK(current_gui(thread).hwndCapture == child);
+    VF_CHECK(combo.set_options({renamed, blocked, third}) == OK);
+    VF_CHECK(current_gui(thread).hwndCapture != child);
+    send(child, WM_LBUTTONUP, 0, MAKELPARAM(30, 18));
+    VF_CHECK(!(current_gui(thread).flags & GUI_INMENUMODE));
+    expect_value(combo, 0, "Renamed first");
+    VF_CHECK(combo.choices == 5 && combo.edits == 0);
+
+    std::fprintf(stderr, "discard stale UTF16\n");
+    VF_CHECK(combo.set_editable(true) == OK &&
+             combo.set_text("free form") == OK);
+    send(child, WM_CHAR, 0xd83d, 1);
+    VF_CHECK(combo.set_options({blocked, third, renamed}) == OK);
+    send(child, WM_CHAR, 0xde00, 1);
+    expect_value(combo, ComboBox::NO_SELECTION, "free form");
+    VF_CHECK(combo.choices == 5 && combo.edits == 0);
+
+    std::fprintf(stderr, "all disabled\n");
+    VF_CHECK(combo.set_options({blocked, last}) == OK);
+    key(child, VK_DOWN);
+    key(child, VK_UP);
+    expect_value(combo, ComboBox::NO_SELECTION, "free form");
+    VF_CHECK(combo.choices == 5 && combo.edits == 0);
+
+    std::fprintf(stderr, "observe and close\n");
+    ObservationSnapshot snapshot;
+    VF_CHECK(window.observation_snapshot(snapshot) == OK &&
+             snapshot.controls.size() == 1);
+    bool text_observed = false;
+    for (const auto& property : snapshot.controls.front().properties) {
+        if (property.name == "text") {
+            VF_CHECK(property.value == "free form");
+            text_observed = true;
+        }
+    }
+    VF_CHECK(text_observed && window.close() == OK &&
+             window.wait_closed() == OK && window.destruct() == OK);
+    return 0;
+}

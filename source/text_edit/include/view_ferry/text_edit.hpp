@@ -17,6 +17,8 @@ public:
     ~TextEdit() noexcept override;
 
     ErrorCode set_text(const std::string& text) noexcept;
+    // Leave the editor state intact when the committed UTF-8 bytes match.
+    ErrorCode set_text_if_changed(const std::string& text) noexcept;
     ErrorCode text(std::string& result) const noexcept;
     ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
     ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;

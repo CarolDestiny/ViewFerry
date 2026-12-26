@@ -35,7 +35,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_executable(vf_text_edit_edited_test test/edited.cpp)
         target_include_directories(vf_text_edit_edited_test PRIVATE ../control/src)
         target_link_libraries(vf_text_edit_edited_test PRIVATE
-            ViewFerry::text_edit ViewFerry::main_windows)
+            ViewFerry::text_edit ViewFerry::main_windows Threads::Threads)
         add_test(NAME text_edit.edited COMMAND vf_text_edit_edited_test)
         set_tests_properties(text_edit.edited PROPERTIES TIMEOUT 15)
 

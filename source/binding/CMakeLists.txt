@@ -5,6 +5,8 @@ add_library(view_ferry_binding
     include/view_ferry/control_binding.hpp
     include/view_ferry/item_binding.hpp
     include/view_ferry/menu_binding.hpp
+    include/view_ferry/combo_box_binding.hpp
+    include/view_ferry/text_edit_binding.hpp
     src/binding.cpp
     docs/README.md
     docs/zh/README.md)
@@ -24,7 +26,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_binding_items_test PRIVATE
         ViewFerry::binding ViewFerry::menu)
     add_test(NAME binding.items COMMAND vf_binding_items_test)
-    set_tests_properties(binding.behavior binding.items PROPERTIES TIMEOUT 15)
+    add_executable(vf_binding_combo_box_test test/combo_box.cpp)
+    target_link_libraries(vf_binding_combo_box_test PRIVATE
+        ViewFerry::binding ViewFerry::combo_box)
+    add_test(NAME binding.combo_box COMMAND vf_binding_combo_box_test)
+    add_executable(vf_binding_text_edit_test test/text_edit.cpp)
+    target_link_libraries(vf_binding_text_edit_test PRIVATE
+        ViewFerry::binding ViewFerry::text_edit)
+    add_test(NAME binding.text_edit COMMAND vf_binding_text_edit_test)
+    set_tests_properties(binding.behavior binding.items binding.combo_box binding.text_edit
+        PROPERTIES TIMEOUT 15)
     if(WIN32)
         add_executable(vf_binding_menu_input_test test/menu_input.cpp)
         target_link_libraries(vf_binding_menu_input_test PRIVATE

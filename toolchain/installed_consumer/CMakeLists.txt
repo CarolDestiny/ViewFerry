@@ -58,7 +58,8 @@ foreach(level IN ITEMS ${oldest} 17)
     target_link_libraries(${client} PRIVATE ViewFerry::main_windows ViewFerry::button)
     set(custom_model view_ferry_custom_model_${level})
     add_executable(${custom_model} custom_model.cpp)
-    target_link_libraries(${custom_model} PRIVATE ViewFerry::binding ViewFerry::list_view ViewFerry::menu)
+    target_link_libraries(${custom_model} PRIVATE
+        ViewFerry::binding ViewFerry::list_view ViewFerry::menu ViewFerry::combo_box)
     foreach(target IN ITEMS ${client} ${custom_model})
         set_target_properties(${target} PROPERTIES
             CXX_STANDARD ${level} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO

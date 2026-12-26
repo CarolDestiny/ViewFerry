@@ -75,7 +75,7 @@ build\debug\view_ferry_download_demo.exe
 ## 控件展示厅
 
 `control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。可以在 ComboBox 输入镜像名或按 F4 选择镜像。
-编辑文件名或镜像时，标题下方会更新预览。**Allow custom mirrors** 在自由输入和列表选择之间切换。
+方向键会跳过离线镜像。在文件名中间连续输入时，[模型绑定](../../../source/binding/docs/zh/README.md)保留光标位置。编辑文件名或镜像时，标题下方会更新预览。**Allow custom mirrors** 在自由输入和列表选择之间切换。
 选择 Percent 或 Fraction，启动模拟任务并拖动滑块调整速度。关闭 **Limit speed** 后全速运行，**Reset speed** 恢复 64% 的限速。工作线程读取[表单回调](../../gallery_inputs.hpp)更新的原子值。切换标签页或点击工具栏按钮也会移动预览区的滚动位置。
 选择一行后，旁边的 **Rename** 和 **Remove** 才可用。**Add** 自动选中新行，移除后清空选择并禁用这两条命令。菜单通过[项目绑定](../../../source/binding/docs/zh/README.md)接收启用状态，重命名前会检查快照版本。
 默认客户区为 844 × 672。拖动窗口右边缘，双列控件组和三列容器会按各自断点改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。

@@ -27,13 +27,21 @@ struct view_ferry::ComboBox::Impl {
     ComboBox& owner;
 
     control_detail::Backend& host;
-    std::vector<std::string> values;
+    std::vector<ModelItem> values;
+    bool keyed = false;
     std::size_t index = ComboBox::NO_SELECTION;
     std::string edit_text;
     bool editable = false;
 
     void refresh() noexcept;
     ErrorCode publish_state() noexcept;
+    ErrorCode publish_state(std::size_t count, std::size_t current,
+                            const std::string& text) noexcept;
+    ErrorCode replace_items(std::vector<ModelItem>& next,
+                            bool with_keys) noexcept;
+    bool available(std::size_t position) const noexcept {
+        return position < values.size() && values[position].enabled;
+    }
     ErrorCode publish_edit(std::size_t previous_index,
                            const std::string& previous_text) noexcept;
     ErrorCode select(std::size_t next_index) noexcept;
@@ -47,6 +55,7 @@ struct view_ferry::ComboBox::Impl {
         const auto width = 3 * host.theme.spacing;
         return width < 24 ? 24 : width;
     }
+    std::uint64_t options_generation = 0;
     bool pressed = false;
     bool selecting = false;
     bool popup_open = false;

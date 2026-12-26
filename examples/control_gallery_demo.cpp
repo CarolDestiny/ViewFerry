@@ -293,8 +293,14 @@ int main(int argc, char** argv) {
     Label slider_caption;
 
     TransferSummary summary(subtitle);
-    FileName text_edit(summary);
+    MutableValueModel file(file_name("viewferry.zip"));
+    FileName text_edit(summary, file);
+    TextEditBindingTarget name_target(text_edit);
+    ValueBinding name_link;
+    MutableItemModel mirrors;
     Mirror combo_box(summary);
+    ComboBoxBindingTarget mirror_target(combo_box);
+    ItemBinding mirror_link;
     AllowCustomMirror check_box(combo_box, interaction_hint);
     TransferSpeed slider(slider_caption);
     SpeedFormat radio_button(slider, true);
@@ -371,9 +377,8 @@ int main(int argc, char** argv) {
         scroll_caption.set_text("ScrollView and Image") != OK ||
         list_caption.set_text("Menu and ListView") != OK ||
         tab_caption.set_text("TabView and Toolbar") != OK ||
-        text_edit.set_text("viewferry.zip") != OK ||
-        combo_box.set_items(std::vector<std::string>{"Primary", "Mirror A",
-                                                     "Mirror B"}) != OK ||
+        name_link.bind(file, name_target) != OK || !load_mirrors(mirrors) ||
+        mirror_link.bind(mirrors, mirror_target) != OK ||
         combo_box.set_editable(true) != OK ||
         combo_box.set_current_index(0) != OK ||
         check_box.set_text("Allow custom mirrors") != OK ||

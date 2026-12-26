@@ -7,14 +7,15 @@
 #include <cstddef>
 #include <string>
 #include <view_ferry/check_box.hpp>
-#include <view_ferry/combo_box.hpp>
+#include <view_ferry/combo_box_binding.hpp>
 #include <view_ferry/label.hpp>
 #include <view_ferry/radio_button.hpp>
 #include <view_ferry/scroll_view.hpp>
 #include <view_ferry/slider.hpp>
 #include <view_ferry/tab_view.hpp>
-#include <view_ferry/text_edit.hpp>
+#include <view_ferry/text_edit_binding.hpp>
 #include <view_ferry/toggle_switch.hpp>
+#include <view_ferry/value_model.hpp>
 
 namespace demo {
     using namespace view_ferry;
@@ -62,17 +63,52 @@ namespace demo {
         std::string mirror_;
     };
 
+    inline ModelValue file_name(const std::string& name) {
+        ModelValue value;
+        value.kind = ModelValueKind::TEXT;
+        value.text_value = name;
+        return value;
+    }
+
     class FileName final : public TextEdit {
     public:
-        explicit FileName(TransferSummary& summary) noexcept
-            : summary_(summary) {}
+        FileName(TransferSummary& summary, ValueModel& model) noexcept
+            : summary_(summary), model_(model) {}
 
     private:
         void on_text_edited(const std::string& value) noexcept override {
-            (void)summary_.file(value);
+            try {
+                ModelChange change;
+                const auto result = model_.write(file_name(value), change);
+                if (result != ErrorCode::SUCCESS) {
+                    (void)set_error(true);
+                    return;
+                }
+                (void)set_error(summary_.file(value) != ErrorCode::SUCCESS);
+            } catch (...) {
+                (void)set_error(true);
+            }
         }
         TransferSummary& summary_;
+        ValueModel& model_;
     };
+
+    inline bool load_mirrors(MutableItemModel& model) {
+        const char* keys[] = {"primary", "maintenance", "backup", "secondary"};
+        const char* labels[] = {"Primary", "Mirror A (offline)", "Mirror B",
+                                "Mirror C"};
+        for (std::size_t i = 0; i < 4; ++i) {
+            ModelItem item;
+            item.key = keys[i];
+            item.text = labels[i];
+            item.enabled = i != 1;
+            ModelChange change;
+            if (model.insert(i, item, change) != ErrorCode::SUCCESS) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     class Mirror final : public ComboBox {
     public:

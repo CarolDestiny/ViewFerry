@@ -11,7 +11,7 @@ target_include_directories(view_ferry_combo_box PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_include_directories(view_ferry_combo_box PRIVATE ../control/src)
 target_compile_features(view_ferry_combo_box PUBLIC cxx_std_11)
-target_link_libraries(view_ferry_combo_box PUBLIC ViewFerry::control)
+target_link_libraries(view_ferry_combo_box PUBLIC ViewFerry::control ViewFerry::model)
 if(WIN32)
     target_sources(view_ferry_combo_box PRIVATE
         src/win32/combo_box_input.cpp
@@ -26,7 +26,17 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_combo_box_value_test test/value.cpp)
     target_link_libraries(vf_combo_box_value_test PRIVATE ViewFerry::combo_box)
     add_test(NAME combo_box.value COMMAND vf_combo_box_value_test)
+
+    add_executable(vf_combo_box_options_test test/options.cpp)
+    target_link_libraries(vf_combo_box_options_test PRIVATE ViewFerry::combo_box)
+    add_test(NAME combo_box.options COMMAND vf_combo_box_options_test)
     if(WIN32)
+        add_executable(vf_combo_box_options_input_test test/options_input.cpp)
+        target_link_libraries(vf_combo_box_options_input_test PRIVATE
+            ViewFerry::combo_box ViewFerry::main_windows)
+        add_test(NAME combo_box.options_input COMMAND vf_combo_box_options_input_test)
+        set_tests_properties(combo_box.options_input PROPERTIES TIMEOUT 15 RUN_SERIAL TRUE)
+
         add_executable(vf_combo_box_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_combo_box_lifecycle_test PRIVATE
             ViewFerry::combo_box ViewFerry::main_windows)

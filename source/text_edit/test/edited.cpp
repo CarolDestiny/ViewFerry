@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <thread>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/text_edit.hpp>
 
@@ -57,6 +58,7 @@ namespace {
         std::size_t caret;
         DWORD thread;
         const char* reentrant_text;
+        bool echo;
     };
 
     class Probe final : public TextEdit {
@@ -85,6 +87,12 @@ namespace {
             VF_CHECK(selection(start, end) == OK && start == expected->caret &&
                      end == expected->caret);
             VF_CHECK(check_observed(window_, value) == expected->revision);
+            if (expected->echo) {
+                VF_CHECK(set_text_if_changed(value) == OK);
+                VF_CHECK(selection(start, end) == OK &&
+                         start == expected->caret && end == expected->caret);
+                VF_CHECK(check_observed(window_, value) == expected->revision);
+            }
             if (expected->reentrant_text) {
                 VF_CHECK(set_text(expected->reentrant_text) == OK);
                 VF_CHECK(text(current) == OK &&
@@ -137,21 +145,76 @@ namespace {
     struct PairedComposition final : control_detail::ExtensionRequest {
         PairedComposition(control_detail::Backend& backend,
                           const std::string& committed,
-                          const std::string& preview) noexcept
-            : backend(backend), committed(committed), preview(preview) {}
+                          const std::string& preview,
+                          bool keep_preview = false) noexcept
+            : backend(backend),
+              committed(committed),
+              preview(preview),
+              keep_preview(keep_preview) {}
 
         control_detail::Backend& backend;
         const std::string& committed;
         const std::string& preview;
+        bool keep_preview;
 
         ErrorCode apply() noexcept override {
             const auto serial = backend.composition_generation;
             backend.deliver_composition(&committed, &preview);
-            // Delivery advances the counter once. A write from the commit
-            // callback advances it again and invalidates this pending preview.
-            VF_CHECK(backend.composition_generation == serial + 2);
+            // The old setter invalidates a preview queued with this commit.
+            // A same-value echo leaves the preview eligible for delivery.
+            VF_CHECK(backend.composition_generation ==
+                     serial + (keep_preview ? 1 : 2));
+            VF_CHECK(ValidateRect(backend.window, nullptr));
+            const std::string empty;
+            CompositionDriver::deliver(backend.control,
+                                       {TextCompositionPhase::CANCEL, empty});
+            // Cancelling an active preview requests a fresh paint.
+            VF_CHECK((GetUpdateRect(backend.window, nullptr, FALSE) != FALSE) ==
+                     keep_preview);
             return OK;
         }
+    };
+
+    struct PreviewWrites final : control_detail::ExtensionRequest {
+        PreviewWrites(control_detail::Backend& backend, Probe& field,
+                      const std::string& value) noexcept
+            : backend(backend), field(field), value(value) {}
+
+        ErrorCode apply() noexcept override {
+            // Keep the test's damage checks in one UI operation.
+            control_detail::Host::LayoutScope scope(*backend.owner);
+            const std::string preview = "temporary text";
+            const std::string empty;
+            CompositionDriver::deliver(field,
+                                       {TextCompositionPhase::UPDATE, preview});
+            VF_CHECK(ValidateRect(backend.window, nullptr));
+            const auto serial = backend.composition_generation;
+            VF_CHECK(field.set_text_if_changed(value) == OK &&
+                     backend.composition_generation == serial &&
+                     !GetUpdateRect(backend.window, nullptr, FALSE));
+            std::size_t start = 0, end = 0;
+            VF_CHECK(field.selection(start, end) == OK && start == 1 &&
+                     end == 3);
+            CompositionDriver::deliver(field,
+                                       {TextCompositionPhase::CANCEL, empty});
+            VF_CHECK(GetUpdateRect(backend.window, nullptr, FALSE));
+
+            CompositionDriver::deliver(field,
+                                       {TextCompositionPhase::UPDATE, preview});
+            VF_CHECK(field.set_text(value) == OK &&
+                     backend.composition_generation == serial + 1);
+            VF_CHECK(field.selection(start, end) == OK &&
+                     start == value.size() && end == value.size());
+            VF_CHECK(ValidateRect(backend.window, nullptr));
+            CompositionDriver::deliver(field,
+                                       {TextCompositionPhase::CANCEL, empty});
+            VF_CHECK(!GetUpdateRect(backend.window, nullptr, FALSE));
+            return OK;
+        }
+
+        control_detail::Backend& backend;
+        Probe& field;
+        const std::string& value;
     };
 
     struct Check {
@@ -171,9 +234,9 @@ namespace {
 
         template <typename Input>
         void edit(const std::string& value, std::size_t caret, Input input,
-                  const char* reentrant_text = nullptr) {
-            const ExpectedEdit expected = {value, cursor + 1, caret, thread,
-                                           reentrant_text};
+                  const char* reentrant_text = nullptr, bool echo = false) {
+            const ExpectedEdit expected = {value,  cursor + 1,     caret,
+                                           thread, reentrant_text, echo};
             field.expect(expected);
             input();
             VF_CHECK(field.complete());
@@ -242,7 +305,11 @@ int main() {
     check.unchanged();
     VF_CHECK(field.set_selection(2, 2) == OK);
 
-    check.edit("abXc", 3, [&] { send(child, WM_CHAR, L'X', 1); });
+    check.edit(
+        "abXc", 3, [&] { send(child, WM_CHAR, L'X', 1); }, nullptr, true);
+    check.edit(
+        "abXYc", 4, [&] { send(child, WM_CHAR, L'Y', 1); }, nullptr, true);
+    check.edit("abXc", 3, [&] { key(child, VK_BACK); });
     check.edit("abc", 2, [&] { key(child, VK_BACK); });
     check.edit("ab", 2, [&] { key(child, VK_DELETE); });
     key(child, VK_DELETE);
@@ -297,6 +364,42 @@ int main() {
         },
         "replacement from IME handler");
     check.unchanged();
+
+    VF_CHECK(field.set_text("start") == OK);
+    check.state("start", 1);
+    VF_CHECK(field.set_selection(1, 1) == OK);
+    PairedComposition with_echo(*backend, ime, preview, true);
+    check.edit(
+        "s" + ime + "tart", 2,
+        [&] {
+            VF_CHECK(control_detail::Backend::run(backend, with_echo) == OK);
+        },
+        nullptr, true);
+
+    const std::string worker_value = "model text";
+    VF_CHECK(field.set_text_if_changed(worker_value) == OK);
+    check.state(worker_value, 1);
+    VF_CHECK(field.set_selection(1, 3) == OK);
+    PreviewWrites preview_writes(*backend, field, worker_value);
+    VF_CHECK(control_detail::Backend::run(backend, preview_writes) == OK);
+    check.unchanged();
+
+    VF_CHECK(field.set_selection(2, 4) == OK);
+    std::thread matching_worker([&] {
+        VF_CHECK(field.set_text_if_changed(worker_value) == OK &&
+                 field.set_text_if_changed("\x80") ==
+                     ErrorCode::INVALID_ARGUMENT);
+        std::size_t first = 0, last = 0;
+        VF_CHECK(field.selection(first, last) == OK && first == 2 && last == 4);
+    });
+    matching_worker.join();
+    check.unchanged();
+
+    std::thread changing_worker(
+        [&] { VF_CHECK(field.set_text_if_changed("updated") == OK); });
+    changing_worker.join();
+    check.state("updated", 1);
+    VF_CHECK(field.selection(start, end) == OK && start == 7 && end == 7);
 
     VF_CHECK(window.close() == OK && window.wait_closed() == OK);
     VF_CHECK(window.destruct() == OK);

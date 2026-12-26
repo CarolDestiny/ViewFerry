@@ -9,7 +9,7 @@ and link `ViewFerry::combo_box`.
 ## API index
 
 - [Items and selection](#items-and-selection) configures the choices and reads
-  or changes the selected index.
+  or changes the selected index and item.
 - [Editable text](#editable-text) enables free-form input and reads or writes
   the displayed text.
 - [User edits](#user-edits) reports explicit choices and text edits.
@@ -29,6 +29,9 @@ the time it returns. Painting follows on the window thread.
 static constexpr std::size_t NO_SELECTION = static_cast<std::size_t>(-1);
 ErrorCode set_items(const std::vector<std::string>& items) noexcept;
 ErrorCode items(std::vector<std::string>& result) const noexcept;
+ErrorCode set_options(const std::vector<ModelItem>& options) noexcept;
+ErrorCode options(std::vector<ModelItem>& result) const noexcept;
+ErrorCode selected_item(ModelItem& result) const noexcept;
 ErrorCode set_current_index(std::size_t index) noexcept;
 ErrorCode current_index(std::size_t& result) const noexcept;
 ```
@@ -36,13 +39,36 @@ ErrorCode current_index(std::size_t& result) const noexcept;
 A new ComboBox has no items or selection. `set_items()` copies validated UTF-8
 items. A previously selected index is kept if it still exists, moved to the
 last item if it is out of range, or cleared if the new list is empty. The
-displayed text follows the selected item. With no selection, an editable
-ComboBox keeps its free-form text when the list changes.
+displayed text follows the selected item. If replacing the string list leaves
+an editable ComboBox with no selection, its displayed text is preserved.
 
 `set_current_index()` copies an item's text into the field. Pass
 `NO_SELECTION` to clear both the index and the text. An out-of-range index or
 invalid UTF-8 returns `INVALID_ARGUMENT`. A failed allocation can return
 `OUT_OF_MEMORY`.
+
+### Keyed options
+
+`set_options()` validates and replaces the option list in a single control
+request. A `ModelItem` key must be unique, nonempty, valid UTF-8. Display text
+may be empty or repeated, and must be valid UTF-8. Keys and display text
+cannot contain an embedded NUL.
+
+When both lists use keys, the selection follows its key through reordering or
+renaming. Removing or disabling the selected key clears its index and text.
+Switching from an unkeyed list clears any index-based selection. In editable
+mode, an unselected free-form value survives all list replacements, even if
+its text matches a new option. `set_items()` switches back to the unkeyed
+mode and applies its index-based rules. `options()` returns both modes'
+current list as `ModelItem` values. In the unkeyed mode every key is empty
+and every item is enabled. `items()` returns the display text in either mode.
+
+`selected_item()` copies the current row, or returns `INVALID_STATE` and
+preserves its output if there is no selection. A disabled index, invalid
+key, or invalid text returns `INVALID_ARGUMENT`. A failed list replacement
+preserves the control's option list, selection, and displayed value.
+Observation properties retain their separate revisions. Replacing a list
+cancels any popup and in-progress gesture without emitting a user callback.
 
 ## Editable text
 
@@ -56,7 +82,8 @@ ErrorCode text(std::string& result) const noexcept;
 Editing is off by default. `set_text()` returns `INVALID_STATE` in read-only
 mode. In editable mode, it accepts valid UTF-8 and returns `INVALID_ARGUMENT`
 for invalid UTF-8 or `OUT_OF_MEMORY` if the copy fails. Programmatic text writes
-and interactive edits select the first exact item match. Free-form text uses
+and interactive edits select the first enabled item with exactly matching text.
+Free-form text uses
 `NO_SELECTION`. Changing the editable flag preserves the displayed value.
 
 ## User edits
@@ -89,8 +116,9 @@ or a composition preview. Rebuild derived controls with the updated header.
   composition previews in the field and commits through the same editing path.
 - The arrow button and F4 open the list in editable mode. Up/Down move through
   the choices when text composition is inactive. In either mode, keyboard
-  arrows wrap between the first and last items.
-- Choosing an item in the popup updates the index and text together. Escape or
+  arrows wrap between the first and last enabled items and skip disabled rows.
+- Choosing an item in the popup updates the index and text together. A disabled
+  option is grayed out and cannot be selected. Escape or
   clicking away cancels the popup. Changing the item snapshot or disabling the
   control dismisses an open popup before its result can change the value.
 

@@ -44,18 +44,39 @@ namespace view_ferry {
 
     struct TextEdit::Impl::TextRequest final
         : control_detail::ExtensionRequest {
-        explicit TextRequest(Impl& state) noexcept : state(state) {}
+        enum class Operation { READ, SET, SET_IF_CHANGED };
+
+        explicit TextRequest(Impl& state,
+                             Operation operation = Operation::READ) noexcept
+            : state(state), operation(operation) {}
+
+        static ErrorCode set(Impl* state, const std::string& text,
+                             Operation operation) noexcept {
+            if (!state) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            TextRequest request(*state, operation);
+            try {
+                request.value = text;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            return control_detail::Backend::run(&state->host, request);
+        }
 
         Impl& state;
+        const Operation operation;
         std::string value;
-        bool write = false;
 
         ErrorCode apply() noexcept override {
-            if (write) {
+            if (operation != Operation::READ) {
+                const bool changed = state.value != value;
+                if (operation == Operation::SET_IF_CHANGED && !changed) {
+                    return ErrorCode::SUCCESS;
+                }
                 if (!valid_utf8(value)) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
-                const bool changed = state.value != value;
                 if (changed) {
                     state.record_history();
                     state.value.swap(value);
@@ -79,17 +100,13 @@ namespace view_ferry {
     };
 
     ErrorCode TextEdit::set_text(const std::string& text) noexcept {
-        if (!impl_) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        Impl::TextRequest request(*impl_);
-        request.write = true;
-        try {
-            request.value = text;
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        return control_detail::Backend::run(&impl_->host, request);
+        using Request = Impl::TextRequest;
+        return Request::set(impl_, text, Request::Operation::SET);
+    }
+
+    ErrorCode TextEdit::set_text_if_changed(const std::string& text) noexcept {
+        using Request = Impl::TextRequest;
+        return Request::set(impl_, text, Request::Operation::SET_IF_CHANGED);
     }
 
     ErrorCode TextEdit::text(std::string& result) const noexcept {

@@ -22,6 +22,7 @@ namespace view_ferry {
         ~TextEdit() noexcept override;
 
         ErrorCode set_text(const std::string& text) noexcept;
+        ErrorCode set_text_if_changed(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
@@ -39,17 +40,28 @@ namespace view_ferry {
 
 `set_text()` copies a valid UTF-8 value. Empty text is valid. The value can be set before attachment and survives attachment, detachment, and recreation. Invalid UTF-8 returns `INVALID_ARGUMENT` and preserves the previous value. Allocation failures return `OUT_OF_MEMORY`.
 
+`set_text_if_changed()` applies the same replacement when the requested
+UTF-8 bytes differ from the committed value. It compares and updates in one
+owner-thread request or under the detached control lock. Equal text returns
+`SUCCESS` and preserves the caret, selection, composition preview and undo
+and redo history. This path leaves repaint and observation state unchanged.
+It is suitable for writing a model value back to an editor after a local edit.
+
 After attachment, reads and writes run synchronously on the owning window thread. `text()` leaves its output unchanged when it fails. Remote state replay must update the value without invoking an application callback solely because the value changed.
 
 When the parent exposes its observation stream, the edit publishes its committed UTF-8 value as the logical `text` property. The initial value is published during attachment. Public writes, keyboard edits, clipboard edits, input-method commits, and undo or redo publish a new revision when the text changes. Composition previews affect presentation only.
 
-Override `on_text_edited()` to handle successful local edits such as typing, deletion, keyboard undo or redo, and input-method commits. The callback runs once on the owning UI thread after the value, selection, and observation change have been committed and the input-method context has been released. Its argument is a stable snapshot borrowed for the callback. The callback can use `text()`, `selection()`, and `set_text()`. A reentrant write leaves the snapshot intact. When the callback sets the text or selection, it also discards any preview carried by the same native input message.
+Override `on_text_edited()` to handle successful local edits such as typing, deletion, keyboard undo or redo, and input-method commits. The callback runs once on the owning UI thread after the value, selection, and observation change have been committed and the input-method context has been released. Its argument is a stable snapshot borrowed for the callback. The callback can read `text()` and `selection()` or write through either setter.
+A reentrant write leaves the borrowed snapshot intact. A call to `set_text()`,
+a different value passed to `set_text_if_changed()`, or a selection write
+discards any preview carried by the same native input message.
 
-Attachment, remote replay, and public calls to `set_text()`, `undo()`, `redo()`, and the clipboard methods leave this callback quiet. Selection changes, caret movement, composition preview, cancellation, and replacing a selection with the same text also leave it quiet.
+Attachment, remote replay, and public calls to either text setter,
+`undo()`, `redo()`, and the clipboard methods leave this callback quiet. Selection changes, caret movement, composition preview, cancellation, and replacing a selection with the same text also leave it quiet.
 
 On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width scroll horizontally to keep the active caret visible while the text area remains clipped to the control. A solid caret is drawn at the active insertion point while the control is focused. Blinking is not implemented yet.
 
-`set_text()` places the insertion point at the end of the value. Left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input inserts one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
+`set_text()` always places the insertion point at the end of the value, even when the text is unchanged. Left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input inserts one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
 
 Mouse dragging uses DirectWrite hit testing to map client pixels to Unicode code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
@@ -59,8 +71,8 @@ Successful value changes create local history entries. `undo()` and `redo()` syn
 
 ## Verification
 
-- On Windows, [`test/edited.cpp`](../test/edited.cpp) covers edit notification count and order, reentrant reads and writes, composition commit phases, and unchanged operations. It runs without accessing the native clipboard.
-- [`test/text.cpp`](../test/text.cpp) covers UTF-8 values, empty text, invalid sequences, and failed-update preservation.
+- On Windows, [`test/edited.cpp`](../test/edited.cpp) covers notification count and order, text returned from a callback or worker thread, active and pending composition previews, and unchanged writes. It runs without accessing the native clipboard.
+- [`test/text.cpp`](../test/text.cpp) covers detached writes, UTF-8 validation, empty strings, selection, and undo and redo preservation.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
 - On Windows, [`test/button_connection.cpp`](../test/button_connection.cpp) derives a button that stores a typed `TextEdit&`, reads the field from its click callback, and verifies the callback runs on the owner UI thread without an untyped application pointer.
 

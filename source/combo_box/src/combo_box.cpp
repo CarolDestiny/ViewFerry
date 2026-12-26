@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <new>
+#include <unordered_set>
 
 #include "combo_box_impl.hpp"
 
@@ -48,50 +49,115 @@ namespace view_ferry {
 
     struct ComboBox::Impl::ItemsRequest final
         : control_detail::ExtensionRequest {
-        explicit ItemsRequest(Impl& state) noexcept : state(state) {}
+        enum class Kind { SET_ITEMS, SET_OPTIONS, LABELS, OPTIONS, SELECTED };
+
+        ItemsRequest(Impl& state, Kind kind) noexcept
+            : state(state), kind(kind) {}
+
         Impl& state;
-        std::vector<std::string> values;
-        bool write = false;
+        Kind kind;
+        std::vector<ModelItem> options;
+        std::vector<std::string> labels;
+        ModelItem selection;
 
         ErrorCode apply() noexcept override {
-            if (!write) {
-                try {
-                    values = state.values;
-                } catch (...) {
-                    return ErrorCode::OUT_OF_MEMORY;
-                }
-                return ErrorCode::SUCCESS;
-            }
-            for (const auto& value : values) {
-                if (!valid_utf8(value)) {
-                    return ErrorCode::INVALID_ARGUMENT;
-                }
-            }
-            std::size_t next_index = state.index;
-            if (next_index != NO_SELECTION && next_index >= values.size()) {
-                next_index = values.empty() ? NO_SELECTION : values.size() - 1;
-            }
-            std::string next_text;
             try {
-                if (next_index != NO_SELECTION) {
-                    next_text = values[next_index];
-                } else if (state.editable) {
-                    next_text = state.edit_text;
+                switch (kind) {
+                    case Kind::SET_ITEMS:
+                    case Kind::SET_OPTIONS:
+                        return state.replace_items(options,
+                                                   kind == Kind::SET_OPTIONS);
+                    case Kind::LABELS:
+                        labels.reserve(state.values.size());
+                        for (const auto& option : state.values) {
+                            labels.push_back(option.text);
+                        }
+                        break;
+                    case Kind::OPTIONS:
+                        options = state.values;
+                        break;
+                    case Kind::SELECTED:
+                        if (!state.available(state.index)) {
+                            return ErrorCode::INVALID_STATE;
+                        }
+                        selection = state.values[state.index];
+                        break;
                 }
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
-#ifdef _WIN32
-            state.cancel_popup();
-#endif
-            state.values.swap(values);
-            state.index = next_index;
-            state.edit_text.swap(next_text);
-            state.reset_editor();
-            state.refresh();
-            return state.publish_state();
+            return ErrorCode::SUCCESS;
         }
     };
+
+    ErrorCode ComboBox::Impl::replace_items(std::vector<ModelItem>& next,
+                                            bool with_keys) noexcept {
+        std::size_t next_index = NO_SELECTION;
+        std::string next_text;
+        try {
+            std::unordered_set<std::string> keys;
+            if (with_keys) {
+                keys.reserve(next.size());
+            }
+            for (const auto& option : next) {
+                if (!valid_utf8(option.text) ||
+                    (with_keys &&
+                     (option.key.empty() ||
+                      option.key.find('\0') != std::string::npos ||
+                      option.text.find('\0') != std::string::npos ||
+                      !valid_utf8(option.key) ||
+                      !keys.emplace(option.key).second))) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+            }
+            if (index != NO_SELECTION) {
+                if (with_keys && keyed) {
+                    const auto& previous_key = values[index].key;
+                    for (std::size_t i = 0; i < next.size(); ++i) {
+                        if (next[i].key == previous_key) {
+                            if (next[i].enabled) {
+                                next_index = i;
+                            }
+                            break;
+                        }
+                    }
+                } else if (!with_keys && !next.empty()) {
+                    next_index = (std::min)(index, next.size() - 1);
+                }
+            }
+            if (next_index != NO_SELECTION) {
+                next_text = next[next_index].text;
+            } else if (editable && (!with_keys || index == NO_SELECTION)) {
+                next_text = edit_text;
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+
+        // Leave the control untouched if publishing a field fails. The
+        // observation stream records each property independently.
+        const auto status = publish_state(next.size(), next_index, next_text);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        values.swap(next);
+        keyed = with_keys;
+        index = next_index;
+        edit_text.swap(next_text);
+        reset_editor();
+#ifdef _WIN32
+        ++options_generation;
+        host.pending_high_surrogate = 0;
+        const bool gesture = pressed || selecting;
+        pressed = selecting = false;
+        cancel_popup();
+        if (gesture) {
+            (void)host.release_pointer();
+        }
+#endif
+        refresh();
+        return ErrorCode::SUCCESS;
+    }
 
     struct ComboBox::Impl::IndexRequest final
         : control_detail::ExtensionRequest {
@@ -208,10 +274,12 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::ItemsRequest request(*impl_);
-        request.write = true;
+        Impl::ItemsRequest request(*impl_, Impl::ItemsRequest::Kind::SET_ITEMS);
         try {
-            request.values = items;
+            request.options.resize(items.size());
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                request.options[i].text = items[i];
+            }
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -222,10 +290,51 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::ItemsRequest request(*impl_);
+        Impl::ItemsRequest request(*impl_, Impl::ItemsRequest::Kind::LABELS);
         const auto status = control_detail::Backend::run(&impl_->host, request);
         if (status == ErrorCode::SUCCESS) {
-            result.swap(request.values);
+            result.swap(request.labels);
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::set_options(
+        const std::vector<ModelItem>& options) noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ItemsRequest request(*impl_,
+                                   Impl::ItemsRequest::Kind::SET_OPTIONS);
+        try {
+            request.options = options;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode ComboBox::options(std::vector<ModelItem>& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ItemsRequest request(*impl_, Impl::ItemsRequest::Kind::OPTIONS);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result.swap(request.options);
+        }
+        return status;
+    }
+
+    ErrorCode ComboBox::selected_item(ModelItem& result) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        Impl::ItemsRequest request(*impl_, Impl::ItemsRequest::Kind::SELECTED);
+        const auto status = control_detail::Backend::run(&impl_->host, request);
+        if (status == ErrorCode::SUCCESS) {
+            result.key.swap(request.selection.key);
+            result.text.swap(request.selection.text);
+            result.enabled = request.selection.enabled;
         }
         return status;
     }
@@ -301,13 +410,13 @@ namespace view_ferry {
     }
 
     ErrorCode ComboBox::Impl::select(std::size_t next_index) noexcept {
-        if (next_index != NO_SELECTION && next_index >= values.size()) {
+        if (next_index != NO_SELECTION && !available(next_index)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         std::string next_text;
         try {
             if (next_index != NO_SELECTION) {
-                next_text = values[next_index];
+                next_text = values[next_index].text;
             }
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
@@ -329,7 +438,8 @@ namespace view_ferry {
         edit_text.swap(value);
         index = NO_SELECTION;
         for (std::size_t position = 0; position < values.size(); ++position) {
-            if (values[position] == edit_text) {
+            if (values[position].enabled &&
+                values[position].text == edit_text) {
                 index = position;
                 break;
             }
@@ -367,11 +477,24 @@ namespace view_ferry {
     }
 
     ErrorCode ComboBox::Impl::publish_state() noexcept {
-        auto result = publish_unsigned(host, "item_count", values.size());
+        return publish_state(values.size(), index, edit_text);
+    }
+
+    ErrorCode ComboBox::Impl::publish_state(std::size_t count,
+                                            std::size_t current,
+                                            const std::string& text) noexcept {
+        std::string count_value, index_value;
+        try {
+            count_value = std::to_string(count);
+            index_value = std::to_string(current);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        auto result = host.publish_property("item_count", count_value);
         if (result != ErrorCode::SUCCESS) {
             return result;
         }
-        result = publish_unsigned(host, "current_index", index);
+        result = host.publish_property("current_index", index_value);
         if (result != ErrorCode::SUCCESS) {
             return result;
         }
@@ -379,7 +502,7 @@ namespace view_ferry {
         if (result != ErrorCode::SUCCESS) {
             return result;
         }
-        return host.publish_property("text", edit_text);
+        return host.publish_property("text", text);
     }
 
     void ComboBox::Impl::refresh() noexcept {

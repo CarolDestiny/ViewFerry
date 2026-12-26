@@ -112,7 +112,9 @@ to see the queue at its current progress.
 
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
 showcase for the public controls. Type into the ComboBox or press F4 to
-choose a mirror. Edit the file name and check the summary under the title.
+choose a mirror. The arrow keys skip the offline option. Edit the middle of
+the file name. The [model bindings](../../source/binding/docs/README.md)
+preserve the caret on each echo. Check the summary under the title.
 **Allow custom mirrors** switches between free text and a list. Select
 Percent or Fraction, start a simulated task and drag the slider to change
 its speed. Disable **Limit speed** to run at full speed. **Reset speed**

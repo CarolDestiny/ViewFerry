@@ -4,5 +4,6 @@
 
 int main() {
     view_ferry::TextEdit edit;
-    return edit.set_text("") == view_ferry::ErrorCode::SUCCESS ? 0 : 1;
+    return edit.set_text_if_changed("") == view_ferry::ErrorCode::SUCCESS ? 0
+                                                                          : 1;
 }

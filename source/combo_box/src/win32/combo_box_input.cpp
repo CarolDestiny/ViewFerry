@@ -102,7 +102,15 @@ namespace view_ferry {
     void ComboBox::on_mouse_down(const MouseEvent& event) noexcept {
         auto& state = *impl_;
         if (event.button != MouseButton::LEFT ||
-            !state.host.contains(event.position) || !state.host.begin_press()) {
+            !state.host.contains(event.position)) {
+            return;
+        }
+        const auto generation = state.options_generation;
+        if (!state.host.begin_press()) {
+            return;
+        }
+        if (generation != state.options_generation) {
+            (void)state.host.release_pointer();
             return;
         }
         state.selecting =
@@ -135,10 +143,12 @@ namespace view_ferry {
         if (state.selecting) {
             state.set_caret(event.position, true);
         }
+        const auto generation = state.options_generation;
         state.pressed = state.selecting = false;
         (void)state.host.release_pointer();
         state.refresh();
-        if (activate && (!state.editable || over_arrow)) {
+        if (activate && generation == state.options_generation &&
+            (!state.editable || over_arrow)) {
             (void)state.open_popup();
         }
     }

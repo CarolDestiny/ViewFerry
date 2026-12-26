@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include <view_ferry/binding.hpp>
+#include <view_ferry/combo_box_binding.hpp>
 #include <view_ferry/list_view.hpp>
 #include <view_ferry/menu_binding.hpp>
 
@@ -223,6 +224,13 @@ namespace {
     bool check_row() {
         StatusRow model;
         ListView list;
+        ComboBox choice;
+        ComboBoxBindingTarget options(choice);
+        ItemBinding option_link;
+        if (option_link.bind(model, options) != OK ||
+            choice.set_current_index(0) != OK) {
+            return false;
+        }
         Menu menu;
         MenuBindingTarget commands(menu);
         ItemBinding menu_link;
@@ -244,11 +252,13 @@ namespace {
         std::vector<ModelChange> history;
         return model.update(0, row, change) == OK &&
                list.selected_item(selected) == OK && selected.text == "Done" &&
-               menu_link.applied_revision() == 1 && menu.items(items) == OK &&
-               items.size() == 1 && items[0].id == "job" &&
-               items[0].text == "Done" && list.model_revision(revision) == OK &&
-               revision == 1 && model.changes_since(0, history) == OK &&
-               history.size() == 1 &&
+               option_link.applied_revision() == 1 &&
+               choice.selected_item(selected) == OK && selected.key == "job" &&
+               selected.text == "Done" && menu_link.applied_revision() == 1 &&
+               menu.items(items) == OK && items.size() == 1 &&
+               items[0].id == "job" && items[0].text == "Done" &&
+               list.model_revision(revision) == OK && revision == 1 &&
+               model.changes_since(0, history) == OK && history.size() == 1 &&
                history[0].kind == ModelChangeKind::UPDATE &&
                list.set_model(nullptr) == OK;
     }

@@ -22,6 +22,7 @@ namespace view_ferry {
         ~TextEdit() noexcept override;
 
         ErrorCode set_text(const std::string& text) noexcept;
+        ErrorCode set_text_if_changed(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
@@ -39,17 +40,24 @@ namespace view_ferry {
 
 `set_text()` 复制有效 UTF-8 值。空字符串有效。挂载前可以设置值，值会跨越挂载、卸载和原生窗口重建继续保留。无效 UTF-8 返回 `INVALID_ARGUMENT` 并保留旧值。分配失败返回 `OUT_OF_MEMORY`。
 
+`set_text_if_changed()` 在请求的 UTF-8 字节与已提交值不同时执行相同的替换操作。
+比较和更新在同一个所属 UI 线程请求内完成，未挂载时在控件锁内完成。值相等时
+返回 `SUCCESS`，保留光标、选区、输入法预览、撤销和重做历史，也不请求重绘
+或发布观察记录。适用于本地编辑后将模型值回送给编辑框。
+
 挂载后，读写会在所属窗口 UI 线程同步执行。`text()` 失败时保持输出原值。远程状态回放只能更新值，不能仅因值变化就调用业务回调。
 
 当父窗口提供观察流时，TextEdit 会把已提交的 UTF-8 值作为逻辑 `text` 属性发布。初始值在挂载期间发布。之后只有内容变化才会增加文本修订。公开写入、键盘编辑、剪贴板编辑、输入法提交和撤销或重做均遵循此规则。组合输入预览只影响呈现。
 
-派生控件可重写 `on_text_edited()`。键入、删除、键盘撤销或重做、输入法提交等本地操作成功改变已提交文本时，在所属 UI 线程调用一次。回调发生在文本、选区和观察记录提交之后，并在输入法上下文释放后执行。参数是本次编辑的稳定快照，仅在回调期间有效。回调内可以调用 `text()`、`selection()` 和 `set_text()`，重入写入不会改变传入的快照。回调内重新设置文本或选区时，也会丢弃同一条原生消息携带的预览。
+派生控件可重写 `on_text_edited()`。键入、删除、键盘撤销或重做、输入法提交等本地操作成功改变已提交文本时，在所属 UI 线程调用一次。回调发生在文本、选区和观察记录提交之后，并在输入法上下文释放后执行。参数是本次编辑的稳定快照，仅在回调期间有效。回调内可以读取 `text()`、`selection()`，也可通过两个文本设置接口写入。重入写入
+不会改变传入的快照。调用 `set_text()`、通过 `set_text_if_changed()` 写入不同的值，
+或写入选区，都会丢弃同一条原生消息携带的预览。
 
-挂载初始化、远程回放、公开的 `set_text()`、`undo()`、`redo()` 和剪贴板接口均保持静默。鼠标选区、光标移动、预编辑、取消以及用相同内容替换选区也不会触发回调。
+挂载初始化、远程回放、两个公开文本设置接口、`undo()`、`redo()` 和剪贴板接口均保持静默。鼠标选区、光标移动、预编辑、取消以及用相同内容替换选区也不会触发回调。
 
 Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 DirectWrite 绘制值。首版呈现使用左对齐、垂直居中的单行文字，并根据焦点改变边框颜色。超出可见宽度的内容会水平滚动以保持当前插入点可见，文字区域仍会裁剪在控件内部。获得焦点时会在当前插入点绘制实心光标，暂不闪烁。
 
-`set_text()` 会把插入点放到末尾，左右方向键按 Unicode 码点移动插入点，Shift 加方向键按码点扩展选区，可打印 Unicode 输入在插入点插入一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点，Delete 会删除下一个码点或当前选区。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。获得焦点的控件会绘制选区高亮。
+`set_text()` 始终把插入点放到末尾，同值写入也一样。左右方向键按 Unicode 码点移动插入点，Shift 加方向键按码点扩展选区，可打印 Unicode 输入在插入点插入一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点，Delete 会删除下一个码点或当前选区。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。获得焦点的控件会绘制选区高亮。
 
 鼠标拖动会使用 DirectWrite 命中测试把客户区像素映射到 Unicode 码点边界。按下左键后拖动会选中锚点和当前位置之间的范围，即使指针移出文字本身也会继续更新。Windows 输入法组合更新会以临时文字显示，并替换当前选区。组合进行期间，`text()` 仍返回已提交值。结果字符串按照键盘输入的替换规则提交，然后移动插入点。组合更新不会修改已提交值。失去焦点、系统取消、`set_text()` 或 `set_selection()` 会丢弃未提交组合。如果一次消息同时包含输入法结果和新的组合预览，后端先处理结果，再处理预览。
 
@@ -59,8 +67,8 @@ Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`�
 
 ## 验证
 
-- Windows 下的 [`test/edited.cpp`](../../test/edited.cpp) 检查文本变化通知的次数、顺序、回调内的重入读写、输入法提交阶段以及无变化操作。此用例不访问原生剪贴板。
-- [`test/text.cpp`](../../test/text.cpp) 覆盖 UTF-8 值、空字符串、无效序列和失败更新保留旧值。
+- Windows 下的 [`test/edited.cpp`](../../test/edited.cpp) 检查通知次数与顺序、回调内及工作线程中的文本回送、正在显示和等待显示的输入法预览，以及同值写入。此用例不访问原生剪贴板。
+- [`test/text.cpp`](../../test/text.cpp) 覆盖未挂载时写入、UTF-8 校验、空字符串，以及选区、撤销和重做历史的保留。
 - Windows 下的 [`test/lifecycle.cpp`](../../test/lifecycle.cpp) 覆盖挂载前设置、挂载期间工作线程更新、键盘输入、选区、剪贴板失败处理、输入法取消和卸载后保留值。
 - Windows 下的 [`test/button_connection.cpp`](../../test/button_connection.cpp) 派生一个保存有类型 `TextEdit&` 的按钮，在点击回调中读取编辑框，并验证不需要无类型的业务指针。
 
