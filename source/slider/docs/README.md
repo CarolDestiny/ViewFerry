@@ -25,7 +25,7 @@ On Windows, a left-button press on the track maps the pointer position to the
 range. After acquiring capture, the slider updates while the pointer moves
 and uses the release position to finish the drag. Loss of capture cancels the
 drag. A focused slider uses the configured step for each arrow-key press.
-Arrow-key auto-repeat is ignored.
+Home jumps to the minimum and End to the maximum. Key repeats are ignored.
 
 Derived controls can override this protected hook.
 

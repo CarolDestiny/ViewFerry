@@ -348,6 +348,12 @@ namespace view_ferry {
         if (event.repeat || !impl_->host.accepts_input()) {
             return;
         }
+        if (event.key == VK_HOME || event.key == VK_END) {
+            (void)impl_->set_value(
+                event.key == VK_HOME ? impl_->minimum : impl_->maximum,
+                Impl::ValueSource::INPUT);
+            return;
+        }
         const bool increase = event.key == VK_RIGHT || event.key == VK_UP;
         const bool decrease = event.key == VK_LEFT || event.key == VK_DOWN;
         if (!increase && !decrease) {

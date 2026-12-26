@@ -245,8 +245,15 @@ int main() {
                   {{"value", "75"}, {"value", "72"}, {"value", "100"}});
     slider.check_edits({7, 98, 7, 82, 66, 72, 75, 72});
 
+    VF_CHECK(slider.set_range(-30, 99) == OK);
+    before = snapshot(window);
+    SendMessageW(child, WM_KEYDOWN, VK_HOME, 1);
+    SendMessageW(child, WM_KEYDOWN, VK_END, (1L << 30) | 1);
+    SendMessageW(child, WM_KEYDOWN, VK_HOME, 1);
+    SendMessageW(child, WM_KEYDOWN, VK_END, 1);
+    check_changes(window, before, {{"value", "-30"}, {"value", "99"}});
     VF_CHECK(binding.unbind() == OK && window.detach(slider) == OK &&
              slider.set_value(12) == OK && window.destruct() == OK);
-    slider.check_edits({7, 98, 7, 82, 66, 72, 75, 72});
+    slider.check_edits({7, 98, 7, 82, 66, 72, 75, 72, -30, 99});
     return 0;
 }
