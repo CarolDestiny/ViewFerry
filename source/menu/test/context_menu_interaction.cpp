@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <view_ferry/context_menu.hpp>
@@ -23,6 +24,13 @@ namespace {
     using namespace view_ferry;
 
     constexpr auto OK = ErrorCode::SUCCESS;
+    constexpr LPARAM KEY_DOWN = 1;
+    constexpr LPARAM KEY_REPEAT = static_cast<LPARAM>(0x40000001u);
+    constexpr LPARAM KEY_UP = static_cast<LPARAM>(0xc0000001u);
+    constexpr WPARAM BARRIER_KEY = VK_F8;
+    constexpr ControlPosition RIGHT_CLICK = {20, 21};
+    constexpr ControlPosition CONTEXT_CLICK = {34, 32};
+    constexpr ControlPosition KEYBOARD_ORIGIN = {0, 0};
 
     std::vector<MenuItem> make_items() {
         MenuItem first;
@@ -50,34 +58,55 @@ namespace {
     public:
         const std::vector<MenuItem> items = make_items();
         std::atomic<unsigned> completed{0};
-        ErrorCode status = ErrorCode::INVALID_STATE;
-        std::string selected = "previous";
+        std::atomic<unsigned> barrier{0};
 
-    protected:
-        void on_mouse_up(const MouseEvent& event) noexcept override {
-            if (event.button == MouseButton::RIGHT) {
-                open(event.position);
-            }
+        bool matches(const char* id, ControlPosition position,
+                     bool keyboard) noexcept {
+            std::lock_guard<std::mutex> lock(result_mutex_);
+            return status_ == OK && selected_ == id &&
+                   last_position_.x == position.x &&
+                   last_position_.y == position.y && from_keyboard_ == keyboard;
         }
 
-        void on_key_down(const KeyEvent& event) noexcept override {
-            if (!event.repeat && event.key == VK_APPS) {
-                open({12, 12});
+    protected:
+        bool on_context_menu(const ContextMenuEvent& event) noexcept override {
+            const auto origin =
+                event.keyboard ? ControlPosition{12, 12} : event.position;
+            std::string selected;
+            const auto status =
+                ContextMenu::show(*this, origin, items, selected);
+            std::lock_guard<std::mutex> lock(result_mutex_);
+            status_ = status;
+            selected_.swap(selected);
+            last_position_ = event.position;
+            from_keyboard_ = event.keyboard;
+            ++completed;
+            return true;
+        }
+
+        void on_key_up(const KeyEvent& event) noexcept override {
+            if (event.key == BARRIER_KEY) {
+                ++barrier;
             }
         }
 
     private:
-        void open(ControlPosition position) noexcept {
-            status = ContextMenu::show(*this, position, items, selected);
-            ++completed;
-        }
+        std::mutex result_mutex_;
+        ErrorCode status_ = ErrorCode::INVALID_STATE;
+        std::string selected_;
+        ControlPosition last_position_ = {};
+        bool from_keyboard_ = false;
     };
 
     template <typename Predicate>
-    void wait_until(Predicate condition) {
+    void wait_until(const char* step, Predicate condition) {
         const auto start = GetTickCount();
         while (!condition()) {
-            VF_CHECK(GetTickCount() - start < 2500);
+            if (GetTickCount() - start >= 2500) {
+                std::fprintf(stderr, "Timed out waiting for %s\n", step);
+                std::fflush(stderr);
+                std::_Exit(1);
+            }
             Sleep(5);
         }
     }
@@ -92,9 +121,9 @@ namespace {
         return TRUE;
     }
 
-    HWND wait_for_popup(DWORD thread) {
+    HWND wait_for_popup(DWORD thread, const char* route = "native popup") {
         HWND popup = nullptr;
-        wait_until([&] {
+        wait_until(route, [&] {
             GUITHREADINFO info = {};
             info.cbSize = sizeof(info);
             VF_CHECK(GetGUIThreadInfo(thread, &info));
@@ -125,8 +154,16 @@ namespace {
         return -1;
     }
 
-    void key(HWND window, WPARAM value) {
-        VF_CHECK(PostMessageW(window, WM_KEYDOWN, value, 1));
+    void key_down(HWND window, WPARAM value, bool system = false,
+                  bool repeat = false) {
+        const auto message = system ? WM_SYSKEYDOWN : WM_KEYDOWN;
+        VF_CHECK(PostMessageW(window, message, value,
+                              repeat ? KEY_REPEAT : KEY_DOWN));
+    }
+
+    void key_up(HWND window, WPARAM value, bool system = false) {
+        const auto message = system ? WM_SYSKEYUP : WM_KEYUP;
+        VF_CHECK(PostMessageW(window, message, value, KEY_UP));
     }
 }  // namespace
 
@@ -148,16 +185,37 @@ int main() {
     VF_CHECK(child);
     const auto thread = GetWindowThreadProcessId(child, nullptr);
     unsigned expected = 0;
-    const auto wait_for_result = [&](const char* id) {
+    const auto wait_for_result = [&](const char* id, ControlPosition position,
+                                     bool keyboard) {
         ++expected;
-        wait_until([&] { return anchor.completed.load() == expected; });
-        VF_CHECK(anchor.status == OK && anchor.selected == id);
+        wait_until("callback result",
+                   [&] { return anchor.completed.load() == expected; });
+        VF_CHECK(anchor.matches(id, position, keyboard));
     };
-
+    const auto wait_for_idle = [&](const char* step) {
+        const auto target = anchor.barrier.load() + 1;
+        // The posted key-up is processed after the preceding input. A
+        // spurious popup would take the menu loop or consume this key-up.
+        key_down(child, BARRIER_KEY);
+        key_up(child, BARRIER_KEY);
+        wait_until(step, [&] { return anchor.barrier.load() == target; });
+        GUITHREADINFO info = {};
+        info.cbSize = sizeof(info);
+        VF_CHECK(GetGUIThreadInfo(thread, &info));
+        VF_CHECK((info.flags & GUI_INMENUMODE) == 0);
+        VF_CHECK(anchor.completed.load() == expected);
+    };
+    const auto cancel_menu = [&](const char* route, ControlPosition position,
+                                 bool keyboard) {
+        wait_for_popup(thread, route);
+        key_down(child, VK_ESCAPE);
+        wait_for_result("", position, keyboard);
+        key_up(child, VK_ESCAPE);
+    };
     const auto click = [&] {
-        VF_CHECK(PostMessageW(child, WM_RBUTTONDOWN, MK_RBUTTON,
-                              MAKELPARAM(20, 21)));
-        VF_CHECK(PostMessageW(child, WM_RBUTTONUP, 0, MAKELPARAM(20, 21)));
+        const auto coordinates = MAKELPARAM(RIGHT_CLICK.x, RIGHT_CLICK.y);
+        VF_CHECK(PostMessageW(child, WM_RBUTTONDOWN, MK_RBUTTON, coordinates));
+        VF_CHECK(PostMessageW(child, WM_RBUTTONUP, 0, coordinates));
     };
 
     click();
@@ -183,37 +241,85 @@ int main() {
     int row = highlighted(menu);
     for (int i = 0; i < 4 && row != 0; ++i) {
         const auto previous = row;
-        key(child, VK_DOWN);
-        wait_until([&] {
+        key_down(child, VK_DOWN);
+        key_up(child, VK_DOWN);
+        wait_until("menu highlight", [&] {
             row = highlighted(menu);
             return row >= 0 && row != previous;
         });
     }
     VF_CHECK(row == 0);
-    key(child, VK_RETURN);
-    wait_for_result("selected");
+    key_down(child, VK_RETURN);
+    wait_for_result("selected", RIGHT_CLICK, false);
+    key_up(child, VK_RETURN);
+    wait_for_idle("input barrier after right click");
 
-    key(child, VK_APPS);
-    wait_for_popup(thread);
-    key(child, VK_ESCAPE);
-    wait_for_result("");
+    key_down(child, VK_APPS);
+    cancel_menu("VK_APPS popup", KEYBOARD_ORIGIN, true);
+    key_up(child, VK_APPS);
+    wait_for_idle("input barrier after VK_APPS");
+
+    for (bool system : {false, true}) {
+        key_down(child, VK_SHIFT);
+        key_down(child, VK_F10, system);
+        cancel_menu(system ? "system Shift+F10 popup" : "Shift+F10 popup",
+                    KEYBOARD_ORIGIN, true);
+        key_up(child, VK_F10, system);
+        key_up(child, VK_SHIFT);
+        wait_for_idle("input barrier after Shift+F10");
+    }
+
+    const auto origin = reinterpret_cast<WPARAM>(child);
+    VF_CHECK(PostMessageW(child, WM_CONTEXTMENU, origin, -1));
+    cancel_menu("keyboard WM_CONTEXTMENU popup", KEYBOARD_ORIGIN, true);
+    wait_for_idle("input barrier after keyboard WM_CONTEXTMENU");
+
+    POINT screen = {CONTEXT_CLICK.x, CONTEXT_CLICK.y};
+    VF_CHECK(ClientToScreen(child, &screen));
+    VF_CHECK(PostMessageW(child, WM_CONTEXTMENU, origin,
+                          MAKELPARAM(screen.x, screen.y)));
+    cancel_menu("pointer WM_CONTEXTMENU popup", CONTEXT_CLICK, false);
+    wait_for_idle("input barrier after pointer WM_CONTEXTMENU");
+
+    key_down(child, VK_APPS, false, true);
+    key_up(child, VK_APPS);
+    wait_for_idle("input barrier after repeated VK_APPS");
+    for (bool system : {false, true}) {
+        key_down(child, VK_F10, system);
+        key_up(child, VK_F10, system);
+        if (system) {
+            // DefWindowProc may activate the top-level system menu for
+            // unmodified F10. Leave it before testing the next key. If this
+            // key opened the control menu, its cancelled callback still
+            // changes the completion count and fails the idle check.
+            VF_CHECK(PostMessageW(top, WM_CANCELMODE, 0, 0));
+        }
+        wait_for_idle(system ? "input barrier after plain system F10"
+                             : "input barrier after plain F10");
+
+        key_down(child, VK_SHIFT);
+        key_down(child, VK_F10, system, true);
+        key_up(child, VK_F10, system);
+        key_up(child, VK_SHIFT);
+        wait_for_idle("input barrier after repeated Shift+F10");
+    }
 
     click();
     wait_for_popup(thread);
     VF_CHECK(anchor.disable() == OK);
-    wait_for_result("");
+    wait_for_result("", RIGHT_CLICK, false);
     VF_CHECK(anchor.enable() == OK);
 
     click();
     wait_for_popup(thread);
     VF_CHECK(window.hide() == OK);
-    wait_for_result("");
+    wait_for_result("", RIGHT_CLICK, false);
     VF_CHECK(window.show() == OK);
 
     click();
     wait_for_popup(thread);
     VF_CHECK(window.close() == ErrorCode::INVALID_STATE);
-    wait_for_result("");
+    wait_for_result("", RIGHT_CLICK, false);
     VF_CHECK(window.close() == OK);
     VF_CHECK(window.wait_closed() == OK);
     VF_CHECK(window.destruct() == OK);

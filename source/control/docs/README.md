@@ -52,6 +52,7 @@ namespace view_ferry {
     class DrawingContext;
     enum class MouseButton;
     struct MouseEvent;
+    struct ContextMenuEvent;
     struct KeyEvent;
     struct TextInputEvent;
     enum class TextCompositionPhase;
@@ -168,6 +169,7 @@ subclasses that override `on_draw()`.
 | `invalidate()` | Synchronously queues a repaint request to the owner UI thread; drawing itself happens later. |
 | `void on_mouse_down(const MouseEvent&) noexcept` | Receives a mouse-button press and the signed client-area position. |
 | `void on_mouse_up(const MouseEvent&) noexcept` | Receives a mouse-button release and the signed client-area position. |
+| `bool on_context_menu(const ContextMenuEvent&) noexcept` | On Windows, return `true` after handling a menu request. The default returns `false`. |
 | `bool on_mouse_wheel(int delta) noexcept` | On Windows, return `true` to consume the vertical wheel input or `false` to let an ancestor handle it. |
 | `void on_mouse_move(const MouseEvent&) noexcept` | Receives pointer motion; `button` is `MouseButton::NONE`. |
 | `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | Track pointer entry and exit in the client area. |
@@ -180,6 +182,15 @@ subclasses that override `on_draw()`.
 | `void on_text_composition(const TextCompositionEvent&) noexcept` | Receives an IME preview, committed text, or cancellation notification. |
 
 `MouseButton` is `NONE`, `LEFT`, `MIDDLE`, or `RIGHT`. A custom control interprets raw input and defines higher-level semantics. For example, a button decides whether a press/release sequence constitutes a click; `Control` does not synthesize click events.
+
+Windows sends a context request after a right-button release inside the
+control. The raw `on_mouse_up` still runs first. Open a menu in only one
+of these handlers. For a pointer request, `position` uses client pixels.
+For the Menu key, Shift+F10 or a native keyboard request, `keyboard` is
+`true` and `position` is `{0, 0}`. Choose a point near the selection.
+Returning `true` consumes the shortcut before `on_key_down`. See
+[ContextMenu](../../menu/docs/context_menu.md). Rebuild the library and
+all derived controls together when updating this virtual interface.
 
 `TextInputEvent::code_point` is a Unicode scalar value. Control callbacks receive printable and control input through separate raw key and text events. The base callback ignores text input, so controls opt in by overriding it. The Windows backend drops an unmatched low surrogate and reports an unmatched high surrogate as U+FFFD.
 

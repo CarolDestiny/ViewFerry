@@ -134,17 +134,11 @@ namespace demo {
             }
         }
 
-        void on_mouse_up(const MouseEvent& event) noexcept override {
-            if (event.button == MouseButton::RIGHT) {
-                open_menu(event.position);
-            }
-        }
-
-        void on_key_down(const view_ferry::KeyEvent& event) noexcept override {
-            if (!event.repeat && (event.key == VK_APPS ||
-                                  (event.shift && event.key == VK_F10))) {
-                open_menu({16, 16});
-            }
+        bool on_context_menu(
+            const view_ferry::ContextMenuEvent& event) noexcept override {
+            open_menu(event.keyboard ? view_ferry::ControlPosition{16, 16}
+                                     : event.position);
+            return true;
         }
 
         void on_focus_gained() noexcept override {

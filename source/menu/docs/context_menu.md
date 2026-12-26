@@ -15,11 +15,14 @@ and link `ViewFerry::menu`.
 
 ## Calling contract
 
-Call from a mouse or keyboard callback on the anchor's owning UI thread. The
-anchor must be attached, visible, and enabled, as must its window and any
-ancestors. Pass the opening position in the anchor's client pixels. For
-keyboard input, choose a local position near the relevant content. Keep the
-anchor and output string alive until the function returns.
+Call from the anchor's owning UI thread. The anchor must be attached,
+visible, and enabled, as must its window and any ancestors. On Windows,
+override `Control::on_context_menu()` to handle right-click, the context menu
+key, or Shift+F10. Return `true` once your control has handled the request.
+Mouse events supply an anchor-relative position in client pixels. A keyboard
+request has `keyboard == true` and `position == {0, 0}`. Choose a local
+position near the relevant content. Keep the anchor and output string alive
+until `show()` returns.
 
 The menu uses a snapshot of the entries. Each item needs a unique, nonempty
 UTF-8 ID. Commands support UTF-8 labels without embedded NUL bytes. An
@@ -66,29 +69,20 @@ public:
         : items_(std::move(items)) {}
 
 protected:
-    void on_mouse_up(const view_ferry::MouseEvent& event) noexcept override {
-        if (event.button == view_ferry::MouseButton::RIGHT) {
-            show_menu(event.position);
-        }
-    }
-
-    void on_key_down(const view_ferry::KeyEvent& event) noexcept override {
-        constexpr unsigned int APPLICATIONS_KEY = 0x5D;
-        if (event.key == APPLICATIONS_KEY && !event.repeat) {
-            show_menu({8, 8});
-        }
-    }
-
-private:
-    void show_menu(view_ferry::ControlPosition position) noexcept {
+    bool on_context_menu(
+        const view_ferry::ContextMenuEvent& event) noexcept override {
+        const auto position = event.keyboard ? view_ferry::ControlPosition{8, 8}
+                                             : event.position;
         std::string selected;
         if (view_ferry::ContextMenu::show(*this, position, items_, selected) ==
                 view_ferry::ErrorCode::SUCCESS &&
             selected == "details") {
             // Open the details view.
         }
+        return true;
     }
 
+private:
     std::vector<view_ferry::MenuItem> items_;
 };
 ```

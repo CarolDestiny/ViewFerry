@@ -15,10 +15,12 @@
 
 ## 调用约定
 
-在定位控件所属 UI 线程的鼠标或键盘回调中调用。控件需已挂载，且控件、祖先
-控件和所属窗口均须可见、启用。位置使用定位控件的客户区像素坐标。用键盘
-打开时，在相关内容附近取一个局部坐标。定位控件和输出字符串须存活到函数
-返回。
+在定位控件所属的 UI 线程调用。控件需已挂载，且控件、祖先控件和所属窗口
+均须可见、启用。在 Windows 上重写 `Control::on_context_menu()` 可响应
+右键、菜单键和 Shift+F10。控件处理请求后返回 `true`。鼠标请求的位置
+使用定位控件的客户区像素坐标。键盘请求的 `keyboard` 为 `true`，
+`position` 为 `{0, 0}`。可在相关内容附近另选一个局部坐标。定位控件和输出
+字符串须存活到 `show()` 返回。
 
 菜单使用传入的条目快照。每项须有唯一且非空的 UTF-8 ID。命令标签可以用
 UTF-8，且不可包含 NUL 字节。标签里的 `&` 按原样显示。将 `enabled` 设为
@@ -59,29 +61,20 @@ public:
         : items_(std::move(items)) {}
 
 protected:
-    void on_mouse_up(const view_ferry::MouseEvent& event) noexcept override {
-        if (event.button == view_ferry::MouseButton::RIGHT) {
-            show_menu(event.position);
-        }
-    }
-
-    void on_key_down(const view_ferry::KeyEvent& event) noexcept override {
-        constexpr unsigned int APPLICATIONS_KEY = 0x5D;
-        if (event.key == APPLICATIONS_KEY && !event.repeat) {
-            show_menu({8, 8});
-        }
-    }
-
-private:
-    void show_menu(view_ferry::ControlPosition position) noexcept {
+    bool on_context_menu(
+        const view_ferry::ContextMenuEvent& event) noexcept override {
+        const auto position = event.keyboard ? view_ferry::ControlPosition{8, 8}
+                                             : event.position;
         std::string selected;
         if (view_ferry::ContextMenu::show(*this, position, items_, selected) ==
                 view_ferry::ErrorCode::SUCCESS &&
             selected == "details") {
             // Open the details view.
         }
+        return true;
     }
 
+private:
     std::vector<view_ferry::MenuItem> items_;
 };
 ```

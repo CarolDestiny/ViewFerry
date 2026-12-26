@@ -256,9 +256,56 @@ namespace view_ferry {
                                                     : message == WM_MBUTTONUP
                                                         ? MouseButton::MIDDLE
                                                         : MouseButton::RIGHT});
+                        if (message == WM_RBUTTONUP && accepts_input() &&
+                            contains(point)) {
+                            control.on_context_menu({point, false});
+                        }
                     }
                     return 0;
-                case WM_KEYDOWN:
+                case WM_CONTEXTMENU: {
+                    // DefWindowProc can forward a child's unhandled request.
+                    // Only the original control should offer its own menu.
+                    if (!accepts_input() ||
+                        (w && reinterpret_cast<HWND>(w) != hwnd)) {
+                        break;
+                    }
+                    const bool keyboard = point.x == -1 && point.y == -1;
+                    POINT local = {point.x, point.y};
+                    if (!keyboard && !ScreenToClient(hwnd, &local)) {
+                        break;
+                    }
+                    const ControlPosition anchor =
+                        keyboard ? ControlPosition{0, 0}
+                                 : ControlPosition{static_cast<int>(local.x),
+                                                   static_cast<int>(local.y)};
+                    if (control.on_context_menu({anchor, keyboard})) {
+                        return 0;
+                    }
+                    break;
+                }
+                case WM_SYSKEYDOWN:
+                case WM_KEYDOWN: {
+                    const bool system = message == WM_SYSKEYDOWN;
+                    const bool repeat = (l & (1L << 30)) != 0;
+                    const bool alt = system && (l & (1L << 29)) != 0;
+                    const bool menu_key =
+                        w == VK_APPS ||
+                        (w == VK_F10 &&
+                         (shift_down || (GetKeyState(VK_SHIFT) & 0x8000)));
+                    if (menu_key && !alt && accepts_input()) {
+                        if (!repeat &&
+                            control.on_context_menu({{0, 0}, true})) {
+                            // The native menu loop may have consumed Shift-up.
+                            shift_down = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                            return 0;
+                        }
+                        if (system && repeat) {
+                            return 0;
+                        }
+                    }
+                    if (system) {
+                        break;
+                    }
                     if (accepts_input()) {
                         if (w == VK_SHIFT || w == VK_LSHIFT || w == VK_RSHIFT) {
                             shift_down = true;
@@ -268,13 +315,14 @@ namespace view_ferry {
                             control_down = true;
                         }
                         control.on_key_down(
-                            {static_cast<unsigned>(w), (l & (1L << 30)) != 0,
+                            {static_cast<unsigned>(w), repeat,
                              shift_down ||
                                  (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0,
                              control_down ||
                                  (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0});
                     }
                     return 0;
+                }
                 case WM_KEYUP:
                     if (accepts_input()) {
                         control.on_key_up(

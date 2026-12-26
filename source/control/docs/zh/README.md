@@ -52,6 +52,7 @@ namespace view_ferry {
     class DrawingContext;
     enum class MouseButton;
     struct MouseEvent;
+    struct ContextMenuEvent;
     struct KeyEvent;
     struct TextInputEvent;
     enum class TextCompositionPhase;
@@ -147,6 +148,7 @@ Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历
 | `invalidate()` | 同步向所属 UI 线程排入重绘请求；实际绘制随后发生。 |
 | `void on_mouse_down(const MouseEvent&) noexcept` | 接收鼠标按下和相对客户区的有符号坐标。 |
 | `void on_mouse_up(const MouseEvent&) noexcept` | 接收鼠标释放和相对客户区的有符号坐标。 |
+| `bool on_context_menu(const ContextMenuEvent&) noexcept` | 在 Windows 上处理菜单请求后返回 `true`，默认返回 `false`。 |
 | `bool on_mouse_wheel(int delta) noexcept` | 在 Windows 上返回 `true` 表示已处理垂直滚轮输入，返回 `false` 让祖先控件接手。 |
 | `void on_mouse_move(const MouseEvent&) noexcept` | 接收指针移动；此时 `button` 为 `MouseButton::NONE`。 |
 | `void on_mouse_enter() noexcept` / `void on_mouse_leave() noexcept` | 跟踪鼠标进入和移出客户区。 |
@@ -159,6 +161,8 @@ Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历
 | `void on_text_composition(const TextCompositionEvent&) noexcept` | 接收输入法预览、已提交文本或取消通知。 |
 
 `MouseButton` 的值为 `NONE`、`LEFT`、`MIDDLE` 或 `RIGHT`。自定义控件解释原始输入并定义更高层语义。例如，按钮自行判断按下和释放是否构成点击；`Control` 不会合成点击事件。
+
+Windows 在控件内部释放右键时，先调用 `on_mouse_up`，再发出菜单请求。只在其中一个回调内弹出菜单。指针请求的 `position` 使用控件客户区像素坐标。菜单键、Shift+F10 或原生键盘菜单请求会将 `keyboard` 设为 `true`，`position` 设为 `{0, 0}`，应用可在当前选中内容附近选择位置。返回 `true` 会在 `on_key_down` 之前消费该快捷键。见 [ContextMenu](../../../menu/docs/zh/context_menu.md)。更新这个虚接口后，请一起重新编译库和所有派生控件。
 
 `TextInputEvent::code_point` 是 Unicode 标量值。控件通过原始键盘事件和文本事件分别接收输入。基类忽略文本输入，控件需要重写回调来启用它。Windows 后端丢弃没有前导代理项的低代理项，并把没有后续低代理项的高代理项报告为 U+FFFD。
 

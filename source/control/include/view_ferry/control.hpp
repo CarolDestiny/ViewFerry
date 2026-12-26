@@ -17,6 +17,7 @@ namespace view_ferry {
     struct ControlDrawEvent;
     enum class MouseButton;
     struct MouseEvent;
+    struct ContextMenuEvent;
     struct KeyEvent;
     struct TextInputEvent;
     enum class TextCompositionPhase;
@@ -49,6 +50,11 @@ enum class view_ferry::MouseButton { NONE, LEFT, MIDDLE, RIGHT };
 struct view_ferry::MouseEvent {
     ControlPosition position;
     MouseButton button;
+};
+
+struct view_ferry::ContextMenuEvent {
+    ControlPosition position;
+    bool keyboard;
 };
 
 struct view_ferry::KeyEvent {
@@ -135,6 +141,9 @@ protected:
     virtual void on_key_up(const KeyEvent&) noexcept {}
     virtual void on_text_input(const TextInputEvent&) noexcept {}
     virtual void on_text_composition(const TextCompositionEvent&) noexcept {}
+    virtual bool on_context_menu(const ContextMenuEvent&) noexcept {
+        return false;
+    }
 
 private:
     friend struct control_detail::Backend;
