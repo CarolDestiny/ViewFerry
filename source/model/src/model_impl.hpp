@@ -63,6 +63,35 @@ namespace view_ferry {
         }
     }
 
+    // History is contiguous, retained from revision one. An exclusive
+    // revision cursor is already the zero-based offset of the next change.
+    inline ErrorCode model_changes_since(
+        const std::vector<ModelChange>& history, ModelRevision after,
+        std::vector<ModelChange>& result) noexcept {
+        if (after > history.size()) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        const auto offset = static_cast<std::size_t>(after);
+        const auto count = history.size() - offset;
+        if (!count) {
+            result.clear();
+            return ErrorCode::SUCCESS;
+        }
+        try {
+            const auto first = history.begin() + offset;
+            if (count > result.capacity()) {
+                // Allocate before replacing the caller's last successful read.
+                std::vector<ModelChange> copy(first, history.end());
+                result.swap(copy);
+            } else {
+                result.assign(first, history.end());
+            }
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        return ErrorCode::SUCCESS;
+    }
+
     // Enter with the model locked. A mutation must preserve the old data on
     // failure. Only a successful commit releases the lock and calls listeners.
     template <typename Model, typename Mutation>

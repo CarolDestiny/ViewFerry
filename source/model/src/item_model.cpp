@@ -271,20 +271,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (after > impl_->revision) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        try {
-            result.clear();
-            for (const auto& change : impl_->history) {
-                if (change.revision > after) {
-                    result.push_back(change);
-                }
-            }
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        return ErrorCode::SUCCESS;
+        return model_changes_since(impl_->history, after, result);
     }
 
     ModelRevision MutableItemModel::revision() const noexcept {

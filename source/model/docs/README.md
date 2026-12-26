@@ -57,7 +57,12 @@ and `remove()` still use the current row at the given index.
 
 - A logical mutation adds one revision. Repeating a value leaves the revision
   unchanged. `changes_since()` returns ordered metadata, not historical values.
-  The current history has no retention limit.
+  The current history has no retention limit. Built-in models and
+  `ModelChangeSource` read directly from the requested offset. With room in
+  the output vector, a read of the last `k` changes reuses its storage and
+  copies only `k` records. The current revision returns an empty vector.
+  A future revision returns `INVALID_ARGUMENT`. Failed reads preserve the
+  previous output.
 - Built-in models deliver notifications synchronously after unlocking. Concurrent
   writers can call the same observer concurrently. Concurrent and reentrant
   writes can deliver notifications out of order. Use a snapshot for current

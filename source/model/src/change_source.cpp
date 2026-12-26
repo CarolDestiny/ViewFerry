@@ -169,18 +169,6 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        const auto& history = impl_->history;
-        if (after > history.size()) {
-            return ErrorCode::INVALID_ARGUMENT;
-        }
-        try {
-            std::vector<ModelChange> copy(
-                history.begin() + static_cast<std::size_t>(after),
-                history.end());
-            result.swap(copy);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
-        return ErrorCode::SUCCESS;
+        return model_changes_since(impl_->history, after, result);
     }
 }  // namespace view_ferry

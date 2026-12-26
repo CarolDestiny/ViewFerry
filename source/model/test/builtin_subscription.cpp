@@ -246,6 +246,58 @@ namespace {
         VF_CHECK(observer.count == 0);
     }
 
+    template <typename Model>
+    void history_suffix(const Model& model, ModelChangeKind expected) {
+        std::vector<ModelChange> changes(1);
+        changes.front().revision = 999;
+        constexpr ModelRevision COUNT = 257;
+        VF_CHECK(model.changes_since(COUNT + 1, changes) ==
+                     ErrorCode::INVALID_ARGUMENT &&
+                 changes.size() == 1 && changes.front().revision == 999);
+
+        // A failed growth must leave the caller's last read intact.
+        failed_allocations = 0;
+        fail_nth = 1;
+        const auto failed = model.changes_since(0, changes);
+        fail_nth = 0;
+        VF_CHECK(failed == ErrorCode::OUT_OF_MEMORY &&
+                 failed_allocations == 1 && changes.size() == 1 &&
+                 changes.front().revision == 999);
+        VF_CHECK(model.changes_since(0, changes) == OK &&
+                 changes.size() == COUNT);
+        const auto* storage = changes.data();
+        for (ModelRevision after :
+             {COUNT - 1, COUNT - 32, COUNT / 2, COUNT, ModelRevision(0)}) {
+            failed_allocations = 0;
+            fail_nth = 1;
+            const auto result = model.changes_since(after, changes);
+            fail_nth = 0;
+            VF_CHECK(result == OK && failed_allocations == 0 &&
+                     changes.size() == COUNT - after);
+            for (std::size_t i = 0; i < changes.size(); ++i) {
+                const auto& entry = changes[i];
+                VF_CHECK(changes.data() == storage &&
+                         entry.revision == after + i + 1 &&
+                         entry.kind == expected && entry.count == 1);
+            }
+        }
+    }
+
+    void check_histories() {
+        MutableItemModel rows;
+        MutableValueModel values;
+        ModelChangeSource source;
+        for (int i = 0; i < 257; ++i) {
+            ModelChange change;
+            VF_CHECK(rows.insert(i, {}, change) == OK);
+            VF_CHECK(source.record(change) == OK);
+            VF_CHECK(values.write(integer(i + 1), change) == OK);
+        }
+        history_suffix(rows, ModelChangeKind::INSERT);
+        history_suffix(source, ModelChangeKind::INSERT);
+        history_suffix(values, ModelChangeKind::VALUE);
+    }
+
     void remove_allocation_failure() {
         MutableItemModel model;
         Recorder observer;
@@ -326,5 +378,6 @@ int main() {
         return items.insert(0, {}, change);
     });
     remove_allocation_failure();
+    check_histories();
     return EXIT_SUCCESS;
 }
