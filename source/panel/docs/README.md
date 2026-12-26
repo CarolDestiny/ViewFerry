@@ -33,6 +33,12 @@ to mutate the same panel during a layout pass return `INVALID_STATE`.
 Operations can also report shutdown errors from the owning window. A panel
 does not receive keyboard focus by default.
 
+On Windows a plain `Panel` uses its Win32 paint DC to fill the damaged region
+with the theme background. Child windows keep their own painters. Derived
+panels can still customize appearance through
+[`Control::on_draw()`](../../control/docs/README.md#callbacks). A plain panel
+stores the error flag from `set_error()` without drawing an outline.
+
 ## API reference
 
 ### Flow options

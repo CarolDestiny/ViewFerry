@@ -21,6 +21,7 @@ if(WIN32)
     target_sources(view_ferry_control PRIVATE
         include/view_ferry/d2d1_control.hpp
         src/win32_d2d1/d2d1_control.cpp
+        src/win32_d2d1/control_background.hpp
         src/win32_d2d1/control_input.cpp
         src/win32_d2d1/control_lifetime.cpp
         src/win32_d2d1/control_messages.cpp

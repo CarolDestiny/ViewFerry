@@ -21,6 +21,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_panel_behavior_test PRIVATE ViewFerry::panel)
     add_test(NAME panel.behavior COMMAND vf_panel_behavior_test)
     if(WIN32)
+        add_executable(vf_panel_background_test test/background.cpp)
+        target_include_directories(vf_panel_background_test PRIVATE ../control/src)
+        target_link_libraries(vf_panel_background_test PRIVATE
+            ViewFerry::panel ViewFerry::main_windows ViewFerry::scroll_view)
+        add_test(NAME panel.background COMMAND vf_panel_background_test)
+        set_tests_properties(panel.background PROPERTIES TIMEOUT 15)
         add_executable(vf_panel_responsive_test test/responsive.cpp)
         target_link_libraries(vf_panel_responsive_test PRIVATE
             ViewFerry::panel ViewFerry::main_windows)

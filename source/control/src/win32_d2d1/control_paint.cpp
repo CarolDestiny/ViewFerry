@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "../control_backend.hpp"
+#include "control_background.hpp"
 
 namespace {
     std::uint8_t color_component(float value) noexcept {
@@ -156,9 +157,14 @@ namespace view_ferry {
             const HDC dc = BeginPaint(hwnd, &paint);
             ErrorCode result = ErrorCode::WINDOW_OPERATION_FAILED;
             if (dc) {
-                result = IsRectEmpty(&paint.rcPaint)
-                             ? ErrorCode::SUCCESS
-                             : render(hwnd, paint.rcPaint);
+                if (IsRectEmpty(&paint.rcPaint)) {
+                    result = ErrorCode::SUCCESS;
+                } else if (background_only && !native_paint) {
+                    result = paint_flat_background(dc, paint.rcPaint,
+                                                   theme.background);
+                } else {
+                    result = render(hwnd, paint.rcPaint);
+                }
                 EndPaint(hwnd, &paint);
             }
             if (result != ErrorCode::SUCCESS) {
