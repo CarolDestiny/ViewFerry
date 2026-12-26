@@ -327,9 +327,10 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-R1 through R9 and the [Windows fixes](../measurements/windows_stabilization.md)
-have passed their checks. The next work unit is an external C++11 model
-using only installed headers. Verify subscription, ordered changes and
-cancellation, including removal during a callback. Preserve every logical
-revision. Versioning and release timing remain open. Linux currently supports
+R1 through R9, [Windows stabilization](../measurements/windows_stabilization.md)
+and [SDK extensions](../measurements/windows_sdk.md) have passed their checks.
+The development package is `0.1.0`. Physical capture, frame pacing and
+cross-monitor DPI still need verification before release. Linux supports
 the shared example and four read-only view controls.
+
+Add bounded reads for observation history. Compare pages of 1,000 changes with a single 200,000-change read. Verify order and exact coverage with concurrent writers, keep the existing full-read API and retain every revision.

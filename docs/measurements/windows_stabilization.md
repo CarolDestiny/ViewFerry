@@ -52,10 +52,9 @@ and gives the manager 30 seconds to shut down.
 ctest --preset release -R 'main_windows\.(modal_|close_order|user_close)|combo_box\.interaction|scroll_view\.responsive|settings_download_popup_close|embedded_host_shared' --output-on-failure
 ```
 
-## Remaining release work
+## Follow-up
 
-The next SDK check is an independently implemented model that can subscribe
-and cancel using only installed public headers. The public ContextMenu,
-native custom drawing extension, version policy, long-running history
-retention measurements and physical display checks remain open. The current
-tests do not establish frame rate, physical pointer capture or cross-monitor DPI.
+The [SDK review](windows_sdk.md) covers custom models, native menus, Direct2D
+custom drawing and package version checks. See also the
+[history retention measurements](observation_retention.md). Physical display
+checks remain open.

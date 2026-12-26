@@ -37,6 +37,6 @@ Windows 11 26300，x64，MSVC 19.51 和 GCC 16.2。本机测试使用隔离桌�
 ctest --preset release -R 'main_windows\.(modal_|close_order|user_close)|combo_box\.interaction|scroll_view\.responsive|settings_download_popup_close|embedded_host_shared' --output-on-failure
 ```
 
-## 发布前剩余工作
+## 后续复验
 
-下一个 SDK 验收项是让独立实现的模型仅依赖安装包公共头文件，就能注册和取消订阅。还要处理公开的 ContextMenu、原生自绘扩展、版本策略、历史记录长期保留测量和实机显示检查。当前测试没有验证帧率、物理鼠标捕获或跨屏 DPI。
+[SDK 复验](windows_sdk.md)记录自定义模型、原生上下文菜单、Direct2D 自绘和版本检查。另见[历史保留测量](observation_retention.md)。实机显示检查仍待完成。

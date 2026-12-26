@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Windows stabilization after the first candidate review
+- **Work unit** — Windows development SDK extension review
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `f66f870` on top of the review at `e5a010e`
-- **Status** — S1–S3, nested scrolling and embedded builds verified. No release tag or version.
+- **Verified implementation** — `e8f4b4a`, installed guide update `f0bd737`
+- **Status** — Development package `0.1.0` verified. Physical display checks remain open. No release tag.
 - **Owner** — ViewFerry maintainers
+
+## Windows SDK extensions
+
+- `7a6585e` and `0c5c37e` support custom models with ordered delivery. `e4f9fad`, `385bcfa`, `4b84156` and `35be054` add Direct2D custom controls, native menus and the Gallery chart. `d30b2dc` adds package version matching. `6af9f3f` measures history retention and provides a private desktop launcher. `e8f4b4a` keeps child paints outside the synchronous show request.
+- [Review and reproduction](measurements/windows_sdk.md). Both configurations passed Windows CI 111/111, Linux X11 53/53, portable 46/46 and 12 independent MSVC audit cases. Local GCC on the private desktop passed 103/111. Seven pixel checks failed and the 36-window stress test exceeded 10 seconds. It passed separately.
+- Local Release package `build/ViewFerry-win64-msvc-0.1.0-f0bd737-review.zip`, 115 files. Source and package were verified on the development branch. The [retention study](measurements/observation_retention.md) measured an extra 32.1 MiB for a single 200,000-change read.
 
 ## Windows stabilization
 
@@ -1115,9 +1121,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Provide a supported subscription path for an external [custom model](../source/model/docs/README.md).
-Use a C++11 consumer with only installed headers to verify ordered notifications,
-cancellation during a callback and observer lifetime. Keep revision history lossless.
+Add bounded reads for observation history. Compare pages of 1,000 changes with a single 200,000-change read. Verify order and exact coverage with concurrent writers, keep the existing full-read API and retain every revision.
 
 ## Work unit protocol
 

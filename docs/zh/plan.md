@@ -152,7 +152,11 @@ C++11、C++17 公共头文件检查全部通过。
 
 - [x] [首轮审查与控件能力矩阵](../measurements/zh/windows_release_review.md)已完成，建议暂缓交付。
 - [x] [集中修复复验](../measurements/zh/windows_stabilization.md)覆盖同步派发、子控件清理、接口文档、嵌套滚动和源码接入。安装版管理器退出测试通过。
-- [ ] 验证仅使用已安装公共 SDK 的自定义模型能够注册和取消订阅。
+- [x] 验证仅使用已安装公共 SDK 的自定义模型能够注册和取消订阅。
+- [x] [复验原生菜单、Direct2D 自绘、包版本识别和首帧绘制](../measurements/zh/windows_sdk.md)。
+- [x] [测量保留和读回 20 万条变化的成本](../measurements/zh/observation_retention.md)。
+- [ ] 支持限量分批读取历史，确保修订完整。
+- [ ] 实机验证鼠标捕获、帧间隔和跨屏 DPI。
 
 ## 后续可独立推进的方向
 

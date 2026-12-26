@@ -1,0 +1,43 @@
+# Windows 开发版 SDK 复验
+
+[English](../windows_sdk.md) · **简体中文**
+
+`e8f4b4a` 补齐了[首轮审查](windows_release_review.md)发现的公开扩展接口缺口。`f0bd737` 更新了随包安装的快速入门。[CMake 包](../../zh/quick_start.md)使用开发版本号 `0.1.0`，支持 `0.1.0 EXACT`。当前不承诺跨构建的 ABI 兼容性。新增 `Control::on_context_menu` 虚接口后，库和使用方需要一起重编译。尚未创建发布标签。
+
+## 试用扩展接口
+
+1. 按[安装包验证](../../zh/CONTRIBUTING.md#验证安装包)运行独立接入程序。[应用自己的模型](../../../toolchain/installed_consumer/custom_model.cpp)通过 `ModelChangeSource` 接入 `ValueBinding` 和 `ListView`。[并发用例](../../../source/model/test/change_source.cpp)让写入者 1 暂停通知，等写入者 2 发起投递后再恢复。观察者依次收到修订 1、2，每条只收到一次。用例还覆盖回调内写入、自行取消、其他线程取消，以及四个线程共写入 4,000 条变更。
+2. 运行 `view_ferry_control_gallery_demo.exe`，滚动到 **Sample throughput**。右击[图表](../../../examples/gallery_chart.hpp)，选择 **Bar chart**，按 Shift+F10 关闭 **Show grid**，再次打开菜单后按 Esc，检查选项保持不变。还可以切换主题、缩窄窗口。图表使用固定样本。
+3. [D2D1Control](../../../source/control/docs/zh/d2d1_control.md) 在回调借用的目标上绘制，内置控件保持独立的直接绘制路径。Windows [菜单测试](../../../source/menu/test/context_menu_interaction.cpp)覆盖右键、菜单键、两种 F10 消息、原生指针和键盘请求、取消与关窗。[弹出菜单](../../../source/menu/docs/zh/context_menu.md)目前支持单层命令。
+
+## 显示与首帧绘制
+
+本机 Release 审查中，从紧凑模式重开下载管理器时，偶尔超过 2.5 秒响应上限。诊断使用 Windows 11 build 26300、MSVC 19.51 x64、Win32 隔离桌面和模拟任务。探针在重开的管理器可见后，同步发送第一条 `WM_NULL`，将单次等待上限设为 15 秒以记录慢请求。下表是每版各五次的往返耗时，单位为毫秒。
+
+| 实现 | 样本 | 中位数 |
+| --- | --- | ---: |
+| `35be054`，同步更新子控件 | 2484、2484、2297、2375、2453 | 2453 |
+| `e8f4b4a`，显示时只立即刷新背景 | 2016、1969、1985、1969、1984 | 1984 |
+
+在同一场景中分别计时，重开时 `ShowWindow` 用时 2,000 至 2,016 毫秒。原来的 `UpdateWindow` 会递归刷新子控件，两次测得额外耗时 266 和 281 毫秒。[可见性命令](../../../source/main_windows/src/win32_d2d1/main_windows_visibility.cpp)现在立即刷新顶级窗口露出的背景，子控件交给消息循环绘制。原来 2.5 秒的限时检查连续通过五次。系统激活窗口仍可能延迟返回。这组数据只反映非活动桌面的消息响应，无法据此判断帧率或首帧上屏时间。
+
+[首帧回归测试](../../../source/main_windows/test/show_first_frame.cpp)暂停子控件绘制，在释放回调前检查 `show()` 已成功返回。旧版在这一步失败，修复版连续通过 12 次。
+
+## 验证结果
+
+Debug 和 Release 均已完成下列检查。
+
+| 环境 | 每种配置的结果 |
+| --- | --- |
+| [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928138) | 全量 111/111，安装包接入 4/4，重建示例 6/6 |
+| [Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928183) | X11 53/53，可移植配置 46/46，安装包接入 4/4，重建示例 1/1 |
+| [绘制 CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928164) | Windows、Ubuntu 和 macOS 均通过 |
+| 本机迁移安装目录 | GCC 16.2 C++11/17、MSVC 19.51 C++14/17 分别单独编译 41 个公共头文件，接入测试各通过 4/4。MSVC 另通过 6 项安装示例、6 项重建示例和 12 项独立审查用例。 |
+
+展示厅独立探针预期的子窗口数从 58 更新为 61，增加了图表位于提示文字下方的检查。解压后的 Release SDK 通过展示厅多种菜单入口和管理器展开菜单关窗测试，115 个文件与安装目录逐一匹配。
+
+本机 GCC 在[隔离桌面](../../../toolchain/isolated_ctest/zh/README.md)各通过 103/111。与[上次复验](windows_stabilization.md)相同的七项像素读回失败，36 个窗口的生命周期测试超过 10 秒。该程序单独运行通过，Debug 用时 40.46 秒，Release 用时 38.37 秒。另一次每组 18 个窗口的对照中，裸 Win32 和 SDK 显示窗口后的 USER/GDI 计数增长接近，仅靠这些计数无法判定库存在泄漏。
+
+## 发布前剩余工作
+
+实体鼠标捕获、跨屏 DPI 和帧间隔仍需在实际显示环境验证。[观察历史](observation_retention.md)占用随窗口存活期间的修订数增长。下一项用同一组 20 万条变化验证限量分批读回，每个逻辑修订都要保留。

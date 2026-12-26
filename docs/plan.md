@@ -175,7 +175,11 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Complete the [first review and capability matrix](measurements/windows_release_review.md).
   The release remains on hold.
 - [x] [Verify the Windows fixes](measurements/windows_stabilization.md) for synchronous dispatch, child teardown, documentation, nested scrolling and embedded builds. Repeat the installed manager shutdown test.
-- [ ] Verify subscriptions and cancellation from a custom model built against the installed public SDK.
+- [x] Verify application-owned model subscriptions and cancellation using only the installed SDK.
+- [x] [Verify native menus, Direct2D custom drawing, package version checks and first paint](measurements/windows_sdk.md).
+- [x] [Measure the cost of retaining and reading 200,000 changes](measurements/observation_retention.md).
+- [ ] Read history in bounded pages without losing revisions.
+- [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work
 

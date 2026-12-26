@@ -1,0 +1,88 @@
+# Windows development SDK review
+
+**English** · [简体中文](zh/windows_sdk.md)
+
+The Windows SDK at `e8f4b4a` closes the public extension gaps in the
+[first review](windows_release_review.md). `f0bd737` updates the installed
+quick starts. The [CMake package](../quick_start.md) identifies itself as
+`0.1.0` and accepts `0.1.0 EXACT`. This development version carries no
+cross-build ABI guarantee. Rebuild the library and application together
+after the addition of `Control::on_context_menu`. No release tag was created.
+
+## Try the extensions
+
+1. Run the [installed consumer checks](../CONTRIBUTING.md#checking-the-installed-package).
+   [Application-owned models](../../toolchain/installed_consumer/custom_model.cpp)
+   use `ModelChangeSource` with `ValueBinding` and `ListView`. The
+   [concurrency test](../../source/model/test/change_source.cpp) delays
+   the first writer until the second has requested delivery. Observers receive
+   revisions 1 and 2 exactly once. It also exercises reentrancy, cancellation
+   during a callback and 4,000 changes from four writers.
+2. Start `view_ferry_control_gallery_demo.exe`. Scroll to **Sample throughput**
+   and right-click the [chart](../../examples/gallery_chart.hpp). Select
+   **Bar chart**, press Shift+F10, turn **Show grid** off and press Escape
+   the next time the menu opens. The choices persist. Check the theme and
+   try the narrow layout. The samples are fixed.
+3. [D2D1Control](../../source/control/docs/d2d1_control.md) draws on a borrowed
+   target while built-in controls keep their direct painters. The Windows
+   [menu test](../../source/menu/test/context_menu_interaction.cpp) exercises
+   right-click, the Menu key, both F10 message paths, native pointer and
+   keyboard requests, cancellation and shutdown. The [popup](../../source/menu/docs/context_menu.md)
+   supports one level of commands.
+
+## Visibility and first paint
+
+A local Release audit occasionally exceeded the 2.5 s response limit after
+reopening the manager from compact mode. On Windows 11 build 26300, MSVC
+19.51 x64, a private Win32 desktop and simulated tasks, a diagnostic run
+measured the first synchronous `WM_NULL` round trip after the reopened
+manager became visible. The diagnostic probe allowed 15 s to capture slow
+responses. These are five local samples per build, in milliseconds.
+
+| Implementation | Samples | Median |
+| --- | --- | ---: |
+| `35be054`, synchronous child updates | 2484, 2484, 2297, 2375, 2453 | 2453 |
+| `e8f4b4a`, background only during show | 2016, 1969, 1985, 1969, 1984 | 1984 |
+
+Separate instrumentation of the same scenario timed `ShowWindow` at
+2,000–2,016 ms on reopen. The previous recursive `UpdateWindow` took another
+266–281 ms in two trials. The [visibility command](../../source/main_windows/src/win32_d2d1/main_windows_visibility.cpp)
+now updates the exposed background and leaves child painting to the message
+loop. The original 2.5 s check passed five consecutive runs. Native activation
+can still delay the call. These timings cover response on an inactive desktop,
+not frame rate or time to first visible pixels.
+
+The [first-frame test](../../source/main_windows/test/show_first_frame.cpp)
+pauses the child painter and checks that `show()` returns successfully before
+releasing it. The old implementation failed this check. The new one passed
+12 consecutive runs.
+
+## Verification
+
+Both Debug and Release passed the following checks.
+
+| Environment | Result per configuration |
+| --- | --- |
+| [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928138) | 111/111 tests, 4/4 installed consumers, 6/6 rebuilt examples |
+| [Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928183) | 53/53 X11, 46/46 portable, 4/4 consumers, 1/1 rebuilt example |
+| [Drawing CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/51873928164) | Windows, Ubuntu and macOS passed |
+| Local relocated SDK | GCC 16.2 C++11/17 and MSVC 19.51 C++14/17 each compiled 41 headers separately and passed four consumers. MSVC also passed six installed checks, six rebuilt example checks and 12 independent audit cases. |
+
+The independent Gallery probe now expects 61 descendants, up from 58, and
+checks placement of the chart below its caption. The extracted Release SDK
+passed the Gallery menu paths and manager popup shutdown. Its 115 files matched
+the installation.
+
+Local GCC on an [isolated desktop](../../toolchain/isolated_ctest/README.md)
+passed 103/111 per configuration. The same seven pixel readbacks failed as
+in [stabilization](windows_stabilization.md), and the 36-window test exceeded
+10 s. Running the executable separately succeeded in 40.46 s Debug and 38.37 s
+Release. A separate 18-window comparison saw similar USER/GDI growth with
+bare Win32 and the SDK. Counts alone cannot establish a library leak.
+
+## Before release
+
+Physical mouse capture, cross-monitor DPI and frame pacing still need a
+display test. [Retained history](observation_retention.md) grows throughout
+a window's lifetime. The next check is bounded reads of the same 200,000
+changes while preserving every revision.
