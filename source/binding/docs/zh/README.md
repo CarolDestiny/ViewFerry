@@ -61,6 +61,15 @@ auto status = link.bind(commands, target);
 
 命令列表不合法时保留上一次有效的菜单。初始化失败会取消订阅。建立绑定后更新失败仍可接收后续快照，下一次合法更新可恢复。模型写入返回值只表示数据提交结果，`last_error()` 可查询投递错误。[安装包接入示例](../../../../toolchain/installed_consumer/custom_model.cpp)将应用模型同时连接到 ListView、Menu 和 ComboBox。
 
+## 从窗口回调停止更新
+
+工作线程调用控件方法时可能正等待窗口线程。如果窗口线程此时又在 `unbind()` 中等待工作线程，两边就会互相等待。`ValueBinding` 和 `ItemBinding` 都支持分两步停止更新。
+
+1. 在窗口回调中调用 `request_unbind()`，随后让回调返回。绑定立即停止接受通知，丢弃待刷新的内容，`active()` 返回 `false`。这个调用不等待投递完成。已经派发的目标回调可能稍后才结束，其结果不再改写 `applied_revision()` 或 `last_error()`。
+2. 在应用线程调用 `unbind()` 或让绑定在该线程析构，释放订阅并等待投递结束。在此之前，模型、目标和控件都要保持存活。仅请求停止后直接重新 `bind()` 会返回 `INVALID_STATE`。
+
+未绑定时请求停止、重复请求停止均成功。在首次投递期间请求停止会使 `bind()` 失败并释放订阅。[回归测试](../../test/request_unbind.cpp)覆盖两类绑定。
+
 ## 更新与生命周期
 
 - `bind(model, target)` 先订阅再读取首次快照并同步应用。失败时释放订阅。已经绑定、仍在更新时再次绑定，或应用首份快照时解除绑定，`bind` 都返回 `INVALID_STATE`。

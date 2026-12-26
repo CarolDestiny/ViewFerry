@@ -31,23 +31,25 @@ namespace view_ferry {
             ModelRevision applied = 0;
             std::thread::id dispatcher;
             bool pending = false;
-            bool stopping = false;
-            bool active = false;
+            enum class Phase { IDLE, ACTIVE, STOP_REQUESTED, STOPPING };
+            Phase phase = Phase::IDLE;
             ErrorCode error = ErrorCode::SUCCESS;
 
             void on_model_change(const ModelChange&) noexcept override;
-            ErrorCode deliver(std::unique_lock<std::mutex>& lock) noexcept;
+            void deliver(std::unique_lock<std::mutex>& lock) noexcept;
             ErrorCode start(Model& source, Target& destination) noexcept;
+            ErrorCode request_stop() noexcept;
             ErrorCode stop() noexcept;
+            bool accepting() const noexcept { return phase == Phase::ACTIVE; }
         };
 
         // Exactly one thread applies snapshots. Concurrent or reentrant writes
         // ask it to read again instead of blocking behind a target's UI
         // request.
         template <class Model, class Target, class Data>
-        ErrorCode SnapshotBinding<Model, Target, Data>::deliver(
+        void SnapshotBinding<Model, Target, Data>::deliver(
             std::unique_lock<std::mutex>& lock) noexcept {
-            while (active && pending) {
+            while (accepting() && pending) {
                 pending = false;
                 Data value;
                 ModelRevision revision = 0;
@@ -55,7 +57,7 @@ namespace view_ferry {
                 lock.unlock();
                 const auto status = source->snapshot(value, revision);
                 lock.lock();
-                if (!active) {
+                if (!accepting()) {
                     break;
                 }
                 if (status != ErrorCode::SUCCESS) {
@@ -69,7 +71,7 @@ namespace view_ferry {
                 lock.unlock();
                 const auto result = apply(*destination, value, revision);
                 lock.lock();
-                if (active) {
+                if (accepting()) {
                     error = result;
                     if (result == ErrorCode::SUCCESS) {
                         applied = revision;
@@ -78,14 +80,13 @@ namespace view_ferry {
             }
             dispatcher = {};
             idle.notify_all();
-            return error;
         }
 
         template <class Model, class Target, class Data>
         void SnapshotBinding<Model, Target, Data>::on_model_change(
             const ModelChange&) noexcept {
             std::unique_lock<std::mutex> lock(mutex);
-            if (!active) {
+            if (!accepting()) {
                 return;
             }
             pending = true;
@@ -96,19 +97,32 @@ namespace view_ferry {
         }
 
         template <class Model, class Target, class Data>
+        ErrorCode
+        SnapshotBinding<Model, Target, Data>::request_stop() noexcept {
+            // The dispatcher may be inside a synchronous window request.
+            // Keep the subscription alive until stop() can drain it.
+            std::lock_guard<std::mutex> lock(mutex);
+            if (accepting()) {
+                phase = Phase::STOP_REQUESTED;
+                pending = false;
+            }
+            return ErrorCode::SUCCESS;
+        }
+
+        template <class Model, class Target, class Data>
         ErrorCode SnapshotBinding<Model, Target, Data>::stop() noexcept {
             std::unique_lock<std::mutex> lock(mutex);
             const bool self = dispatcher == std::this_thread::get_id();
-            if (!active) {
+            if (phase == Phase::IDLE || phase == Phase::STOPPING) {
                 if (!self) {
                     idle.wait(lock, [this] {
-                        return !stopping && dispatcher == std::thread::id{};
+                        return phase != Phase::STOPPING &&
+                               dispatcher == std::thread::id{};
                     });
                 }
                 return ErrorCode::SUCCESS;
             }
-            active = false;
-            stopping = true;
+            phase = Phase::STOPPING;
             auto previous = std::move(subscription);
             model = nullptr;
             target = nullptr;
@@ -119,7 +133,7 @@ namespace view_ferry {
                 idle.wait(lock,
                           [this] { return dispatcher == std::thread::id{}; });
             }
-            stopping = false;
+            phase = Phase::IDLE;
             idle.notify_all();
             return result;
         }
@@ -128,12 +142,12 @@ namespace view_ferry {
         ErrorCode SnapshotBinding<Model, Target, Data>::start(
             Model& source, Target& destination) noexcept {
             std::unique_lock<std::mutex> lock(mutex);
-            if (active || stopping || dispatcher != std::thread::id{}) {
+            if (phase != Phase::IDLE || dispatcher != std::thread::id{}) {
                 return ErrorCode::INVALID_STATE;
             }
             model = &source;
             target = &destination;
-            active = true;
+            phase = Phase::ACTIVE;
             error = ErrorCode::SUCCESS;
             applied = 0;
             pending = true;
@@ -145,8 +159,10 @@ namespace view_ferry {
             lock.unlock();
             const auto result = source.subscribe(*this, next);
             lock.lock();
-            if (!active || result != ErrorCode::SUCCESS) {
-                active = false;
+            if (!accepting() || result != ErrorCode::SUCCESS) {
+                if (phase != Phase::STOPPING) {
+                    phase = Phase::IDLE;
+                }
                 target = nullptr;
                 model = nullptr;
                 error = result == ErrorCode::SUCCESS ? ErrorCode::INVALID_STATE
@@ -157,25 +173,23 @@ namespace view_ferry {
             } else {
                 subscription = std::move(next);
             }
-            const auto initial = deliver(lock);
-            // Cancellation during the first snapshot or apply cannot establish
-            // a link.
-            if (!active) {
-                if (initial == ErrorCode::SUCCESS) {
-                    error = ErrorCode::INVALID_STATE;
-                }
-                return error;
+            deliver(lock);
+            // On cancellation the caller never acquires a live binding.
+            // A concurrent synchronous stop already owns its subscription.
+            if (!accepting() && error == ErrorCode::SUCCESS) {
+                error = ErrorCode::INVALID_STATE;
             }
-            if (initial != ErrorCode::SUCCESS) {
-                active = false;
-                stopping = true;
+            const auto initial = error;
+            if (phase == Phase::STOP_REQUESTED ||
+                (accepting() && initial != ErrorCode::SUCCESS)) {
+                phase = Phase::STOPPING;
                 model = nullptr;
                 target = nullptr;
                 auto failed = std::move(subscription);
                 lock.unlock();
                 failed.reset();
                 lock.lock();
-                stopping = false;
+                phase = Phase::IDLE;
                 idle.notify_all();
             }
             return initial;
@@ -207,6 +221,10 @@ namespace view_ferry {
         return impl_->start(model, target);
     }
 
+    ErrorCode ValueBinding::request_unbind() noexcept {
+        return impl_ ? impl_->request_stop() : ErrorCode::OUT_OF_MEMORY;
+    }
+
     ErrorCode ValueBinding::unbind() noexcept {
         return impl_ ? impl_->stop() : ErrorCode::OUT_OF_MEMORY;
     }
@@ -216,7 +234,7 @@ namespace view_ferry {
             return false;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        return impl_->active;
+        return impl_->accepting();
     }
 
     ErrorCode ValueBinding::last_error() const noexcept {
@@ -252,6 +270,10 @@ namespace view_ferry {
         return impl_->start(model, target);
     }
 
+    ErrorCode ItemBinding::request_unbind() noexcept {
+        return impl_ ? impl_->request_stop() : ErrorCode::OUT_OF_MEMORY;
+    }
+
     ErrorCode ItemBinding::unbind() noexcept {
         return impl_ ? impl_->stop() : ErrorCode::OUT_OF_MEMORY;
     }
@@ -261,7 +283,7 @@ namespace view_ferry {
             return false;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        return impl_->active;
+        return impl_->accepting();
     }
 
     ErrorCode ItemBinding::last_error() const noexcept {

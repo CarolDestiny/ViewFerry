@@ -29,6 +29,9 @@ public:
     ValueBinding& operator=(ValueBinding&&) = delete;
 
     ErrorCode bind(ValueModel& model, ValueBindingTarget& target) noexcept;
+    // Stop accepting updates without waiting for an in-flight delivery.
+    // Call unbind() before releasing the model or target, or binding again.
+    ErrorCode request_unbind() noexcept;
     ErrorCode unbind() noexcept;
     bool active() const noexcept;
     ErrorCode last_error() const noexcept;

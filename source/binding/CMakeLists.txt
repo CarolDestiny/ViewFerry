@@ -22,6 +22,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_binding_behavior_test test/behavior.cpp)
     target_link_libraries(vf_binding_behavior_test PRIVATE ViewFerry::binding)
     add_test(NAME binding.behavior COMMAND vf_binding_behavior_test)
+    add_executable(vf_binding_request_unbind_test test/request_unbind.cpp)
+    target_link_libraries(vf_binding_request_unbind_test PRIVATE
+        ViewFerry::binding Threads::Threads)
+    add_test(NAME binding.request_unbind COMMAND vf_binding_request_unbind_test)
+    set_tests_properties(binding.request_unbind PROPERTIES TIMEOUT 30)
     add_executable(vf_binding_items_test test/items.cpp)
     target_link_libraries(vf_binding_items_test PRIVATE
         ViewFerry::binding ViewFerry::menu)
@@ -37,6 +42,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     set_tests_properties(binding.behavior binding.items binding.combo_box binding.text_edit
         PROPERTIES TIMEOUT 15)
     if(WIN32)
+        target_link_libraries(vf_binding_request_unbind_test PRIVATE
+            ViewFerry::main_windows)
+        add_test(NAME binding.request_unbind_window
+            COMMAND vf_binding_request_unbind_test --window)
+        set_tests_properties(binding.request_unbind_window PROPERTIES TIMEOUT 30)
         add_executable(vf_binding_menu_input_test test/menu_input.cpp)
         target_link_libraries(vf_binding_menu_input_test PRIVATE
             ViewFerry::binding ViewFerry::menu ViewFerry::main_windows)

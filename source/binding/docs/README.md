@@ -94,6 +94,26 @@ their own result. Check `last_error()` on the link for delivery failures.
 The [installed consumer](../../../toolchain/installed_consumer/custom_model.cpp)
 connects one application model to a ListView, a Menu and a ComboBox.
 
+## Stopping updates from a window callback
+
+A worker calling a control setter can be waiting for the window thread.
+If that window waits in `unbind()` at the same time, neither thread can
+finish. `ValueBinding` and `ItemBinding` provide the same two steps.
+
+1. Call `request_unbind()` from the window callback and let it return.
+   The binding stops accepting notifications, drops pending refreshes and
+   reports `active() == false`. The call does not wait for delivery. A target
+   callback already dispatched may finish later, even after the request
+   returns. Its result no longer changes `applied_revision()` or `last_error()`.
+2. Call `unbind()` on the application thread, or let the binding go out of
+   scope there. This releases the subscription and waits for delivery to
+   finish. Keep the model, target and control alive until then. A binding
+   with a stop request pending rejects a new `bind()` with `INVALID_STATE`.
+
+Repeated requests and requests on an idle binding succeed. A request during
+initial delivery makes `bind()` fail and release the subscription. This
+[regression test](../test/request_unbind.cpp) exercises both binding types.
+
 ## Delivery and lifetime
 
 - `bind(model, target)` subscribes before reading the initial snapshot. It
