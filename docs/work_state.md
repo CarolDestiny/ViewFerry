@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — List editing and model delivery
+- **Work unit** — Showing background windows
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `9d93b4b`
-- **Status** — Windows and Linux passed both CI configurations and SDK checks. Private desktop readbacks and activation latency are tracked separately.
+- **Verified implementation** — `58931cd`
+- **Status** — CI and the relocated SDK passed. Physical input, cross-monitor DPI and display pacing remain open.
 - **Owner** — ViewFerry maintainers
+
+## Showing background windows
+
+- [`show_inactive()`](../source/main_windows/docs/README.md#show_inactive) opens a preview without requesting activation. The original `show()` and its 10 s stress test remain unchanged. The [private desktop comparison](measurements/windows_sdk.md#background-windows-and-private-desktop-diagnostics) separates window activation from drawing and readback.
+- Both configurations passed [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/51888265759) 145/145, [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/51888265746) X11 68/68 and portable 58/58. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/51888265801) passed on three systems. WSL ASan and UBSan passed 58/58. On a private desktop each GCC configuration passed 40 focused cases three times and 137/145 overall. Seven pixel readbacks and the regular window stress timeout remain open.
+- Each relocated MSVC build passed 4 consumers, 6 installed demo checks, 6 rebuilt example checks and 12 independent probes. Four additional window cases passed five times per build. All 122 files in the extracted Release archive matched, including 45 public headers and 32 example files. A path with Chinese characters and spaces passed the 4 consumers and 6 rebuilt examples. No release tag was created.
 
 ## List editing and model delivery
 
@@ -1165,7 +1171,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Show a background window without requesting activation. Check focus, first paint and repeated creation. Keep ordinary show behavior and its original timing test.
+Complete the New download form by keyboard. Check initial focus, Tab and Shift+Tab, validation, Enter and Escape during text composition or an open mirror popup, duplicate submission and focus return to the manager.
 
 ## Work unit protocol
 

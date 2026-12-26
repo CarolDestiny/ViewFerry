@@ -104,6 +104,21 @@ Windows 11 构建 26300、MSVC x64 Release 环境下，每版在独立桌面分�
 
 每个范围先预留输出空间。每个进程测 11 批，每批 256 次，表中取三个进程各自中位数的中位数。批次结束后逐条核对内容和顺序。逻辑处理器 0 上的短区间读回也有改善，完整复制 6.4 MB 时不同核心间的耗时波动较大。此处没有计入首次分配、并发写入和绘制。
 
+## 后台窗口与私有桌面诊断
+
+预览窗或进度窗可以用 [`show_inactive()`](../../../source/main_windows/docs/zh/README.md#show_inactive) 显示而不请求激活。原有 `show()` 行为保持不变。[焦点测试](../../../source/main_windows/test/show_inactive.cpp)检查原生标记、原窗口的焦点以及新窗口后续能否接收输入。[首帧测试](../../../source/main_windows/test/show_first_frame.cpp)暂停子控件绘制，检查两种显示请求能否返回。[X11 测试](../../../source/main_windows/test/x11_inactive.cpp)在单独的 Xvfb 显示服务里模拟窗口管理器，检查映射前的初始焦点提示。真实桌面的窗口管理器自行决定是否采纳。
+
+[36 窗口测试](../../../source/main_windows/test/repeated_lifecycle.cpp)每轮创建三个窗口，共 12 轮。下表为 `58931cd` 在 Windows 11 build 26300、GCC 16.2、非活动私有桌面上测得的总耗时，单位为秒。原测试保留 10 秒时限，另行启动相同的程序并计时至结束。新增的 `--inactive` 用例还逐个检查窗口可见状态。
+
+| 配置 | 常规显示 | 不请求激活，连续三次 |
+| --- | ---: | --- |
+| Debug | 48.56 | 0.12、0.10、0.11 |
+| Release | 38.50 | 0.07、0.08、0.07 |
+
+不链接 ViewFerry 的独立 Win32 对照程序使用 `SW_SHOW` 时用时 46.54 秒，其中 `ShowWindow` 占 46.335 秒，`UpdateWindow` 占 2.2 毫秒。原生 `SW_SHOWNOACTIVATE` 对照组在一秒内完成。库中使用 `SetWindowPos` 和 `SWP_NOACTIVATE`。这些数据仅用于分析私有桌面的等待，不能推算日常桌面的显示延迟。
+
+另一组独立对照在四个同级子窗口中绘制两个不透明色块。三轮测试中，GDI 和 Direct2D DC 位图各有 36/36 个样本读到正确颜色。两个保留内容的 Direct2D HWND 目标分别开启和关闭立即呈现，均有 36/36 个样本报告遮挡。创建和 `EndDraw` 成功，但 `GetPixel` 和 `BitBlt` 都读到黑色。处理消息和调用 `DwmFlush` 后结果相同。这个实验可以独立复现读回限制。七项像素测试各自的失败原因仍需在可见桌面上验证。
+
 ## 发布前剩余工作
 
 实体鼠标捕获、跨屏 DPI 和帧间隔仍需在实际显示环境验证。[历史存储](observation_storage.md)随修订数增长。[分页读回](observation_pages.md)限制单批输出并保留完整历史。

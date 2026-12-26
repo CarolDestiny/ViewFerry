@@ -218,6 +218,47 @@ logical processor 0 also favored short suffixes. Full copies of 6.4 MB
 varied across cores. This test excludes allocation of the initial buffer,
 concurrent writers and painting.
 
+## Background windows and private desktop diagnostics
+
+Use [`show_inactive()`](../../source/main_windows/docs/README.md#show_inactive)
+for a preview or a progress window that should open without requesting
+activation. Ordinary `show()` retains its original behavior.
+[The focus test](../../source/main_windows/test/show_inactive.cpp) checks
+the native flags, previous input focus and subsequent interaction.
+The [first paint test](../../source/main_windows/test/show_first_frame.cpp)
+blocks a child painter and checks that both display requests can return.
+[The X11 test](../../source/main_windows/test/x11_inactive.cpp) runs a
+test window manager in a separate Xvfb instance and inspects the initial
+focus hint before mapping. Real window managers decide how to use this hint.
+
+On Windows 11 build 26300 the [36-window test](../../source/main_windows/test/repeated_lifecycle.cpp)
+runs 12 batches of three windows. GCC 16.2 results below are elapsed
+seconds on an inactive private desktop at `58931cd`. The ordinary test
+keeps its 10 s limit. We timed the same executable separately to completion.
+The additional `--inactive` case checks that each window reports visible.
+
+| Configuration | Ordinary display | Inactive display, three runs |
+| --- | ---: | --- |
+| Debug | 48.56 | 0.12, 0.10, 0.11 |
+| Release | 38.50 | 0.07, 0.08, 0.07 |
+
+A standalone Win32 comparison with no ViewFerry dependencies took 46.54 s
+with `SW_SHOW`. Of that, 46.335 s was spent inside `ShowWindow` and 2.2 ms
+inside `UpdateWindow`. The native `SW_SHOWNOACTIVATE` comparison completed
+in under a second. The library uses `SetWindowPos` with `SWP_NOACTIVATE`.
+These are observations on an inactive desktop, unsuitable for estimating
+normal desktop latency.
+
+A second independent comparison painted two opaque swatches in four
+sibling windows. Across three runs the GDI and Direct2D DC bitmap paths
+each returned the expected colors in 36/36 samples. Both retained
+Direct2D HWND targets, with and without immediate presentation, reported
+occlusion in 36/36 samples. Creation and `EndDraw` succeeded, but
+`GetPixel` and `BitBlt` both returned black. Pumping messages and calling
+`DwmFlush` did not change that result. This reproduces the readback
+limitation independently. Individual failures in the seven pixel tests
+still require verification on a visible desktop.
+
 ## Before release
 
 Physical mouse capture, cross-monitor DPI and frame pacing still need a

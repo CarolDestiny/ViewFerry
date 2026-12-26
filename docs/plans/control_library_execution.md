@@ -327,6 +327,6 @@ Phase 1 is complete when all of the following are true:
 
 ## Follow-up order
 
-The [Gallery editor](../../examples/gallery_list.hpp), conditional changes and two-step shutdown passed integration.
+List editing, binding shutdown and [background windows](../../source/main_windows/docs/README.md#show_inactive) passed integration.
 
-Show a background window without requesting activation. Check focus, first paint and repeated creation. Keep ordinary show behavior and its original timing test.
+Complete the New download form by keyboard. Check initial focus, Tab and Shift+Tab, validation, Enter and Escape during text composition or an open mirror popup, duplicate submission and focus return to the manager.

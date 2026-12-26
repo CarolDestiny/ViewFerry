@@ -190,7 +190,8 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] Verify [Gallery restart, pacing and active shutdown](measurements/windows_sdk.md). Publish the [control table](controls.md).
 - [x] [Edit a selected row](../examples/docs/README.md#edit-a-list-while-a-task-is-running) across background changes and protect unsaved drafts.
 - [x] [Stop a binding from a window callback](../source/binding/docs/README.md#stopping-updates-from-a-window-callback) and read model history from a revision offset.
-- [ ] Show background windows without requesting activation. Check focus, first paint and repeated creation.
+- [x] [Show background windows without requesting activation](measurements/windows_sdk.md#background-windows-and-private-desktop-diagnostics). Check focus, first paint and repeated creation.
+- [ ] Add a download by keyboard. Check validation, popup dismissal, focus return and duplicate submission.
 - [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
 
 ## Independent follow-up work
