@@ -332,6 +332,47 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
 
+    ErrorCode ObservationHost::read_page(
+        ObservationCursor after, std::size_t limit, ObservationPage& result,
+        ObservationRevision through) const noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        if (!limit || after.window == OBSERVATION_ROOT) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+
+        ObservationPage page;
+        {
+            std::lock_guard<std::mutex> lock(impl_->mutex);
+            if (after.window != impl_->window_identity) {
+                return ErrorCode::INVALID_STATE;
+            }
+            const auto current = impl_->current_revision;
+            page.through = through ? through : current;
+            if (page.through > current || after.revision > page.through) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+
+            // Revisions start at one. Clamp before adding to handle SIZE_MAX
+            // without wrapping or allocating for a caller-supplied capacity.
+            const auto remaining =
+                static_cast<std::size_t>(page.through - after.revision);
+            const auto count = (std::min)(remaining, limit);
+            const auto first = impl_->changes.begin() +
+                               static_cast<std::size_t>(after.revision);
+            try {
+                page.changes.assign(first, first + count);
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            page.next = {after.window, after.revision + count};
+        }
+        // Release the caller's previous page outside the writer lock.
+        result = std::move(page);
+        return ErrorCode::SUCCESS;
+    }
+
     ErrorCode ObservationHost::snapshot_and_changes_since(
         ObservationRevision after, ObservationSnapshot& snapshot,
         std::vector<ObservationChange>& changes) const noexcept {

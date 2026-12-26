@@ -69,6 +69,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_observation_model_test PRIVATE ViewFerry::observation)
     add_test(NAME observation.model COMMAND vf_observation_model_test)
 
+    add_executable(vf_observation_pages_test test/pages.cpp)
+    target_link_libraries(vf_observation_pages_test PRIVATE
+        ViewFerry::observation Threads::Threads)
+    add_test(NAME observation.pages COMMAND vf_observation_pages_test)
+    set_tests_properties(observation.pages PROPERTIES TIMEOUT 15)
+
     add_executable(vf_observation_payload_sizes_test test/payload_sizes.cpp)
     target_link_libraries(vf_observation_payload_sizes_test
         PRIVATE ViewFerry::observation)

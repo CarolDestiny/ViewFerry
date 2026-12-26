@@ -52,6 +52,57 @@ An attachment receives a host-assigned `ObservationIdentity`. `OBSERVATION_ROOT`
 
 `ObservationHost::subscribe(snapshot, cursor)` copies a snapshot and its exact revision cursor as one operation. The caller can then use `changes_since(cursor, result)` and apply every returned change consecutively. The host keeps this history in memory for its own lifetime, so changes that occur after the baseline remain available while the caller completes the handoff.
 
+### Read a fixed range in pages
+
+```cpp
+ErrorCode ObservationHost::read_page(ObservationCursor after, std::size_t limit,
+                                     ObservationPage& result,
+                                     ObservationRevision through = 0) const noexcept;
+```
+
+Start with the window and revision of a snapshot the reader has already
+applied. The first call captures the current end under the host lock.
+To finish that range even if writers keep appending, reuse `page.through`.
+A subsequent call with `through = 0` starts another pass at `page.next`.
+
+```cpp
+view_ferry::ErrorCode catch_up(const view_ferry::ObservationHost& host,
+                              view_ferry::ObservationReplica& replica,
+                              view_ferry::ObservationCursor& applied) noexcept {
+    using namespace view_ferry;
+    ObservationPage page;
+    do {
+        const auto status = host.read_page(applied, 1000, page, page.through);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        for (const auto& change : page.changes) {
+            const auto result = replica.apply_change(change);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            applied.revision = change.revision;
+        }
+    } while (page.has_more());
+    return ErrorCode::SUCCESS;
+}
+```
+
+- `changes` contains up to `limit` consecutive entries in `(after.revision, through]`.
+  `next` identifies the last returned entry, or equals `after` on an empty
+  read. `has_more()` refers only to this range. Advance the caller's cursor
+  after applying each entry. A retry can reuse the same cursor.
+- Zero limit, a missing window, future revisions or a reversed interval
+  return `INVALID_ARGUMENT`. A cursor from another window returns
+  `INVALID_STATE`. Allocation failure returns `OUT_OF_MEMORY`. Errors leave
+  the output unchanged. A process restart requires a fresh snapshot.
+- The limit counts entries. Large strings still require space. Reads do not
+  trim the host log. The caller owns the page and should use independent
+  result objects for concurrent reads. This is a local, unfiltered history
+  API. Use the transport publisher with a host policy for external viewers.
+
+### Replay and concurrency
+
 `ObservationHost::snapshot_at(revision, result)` reconstructs a historical
 snapshot from the retained change log. It is used by access-filtered publishing
 to evaluate a change batch against the viewer's actual baseline. The operation

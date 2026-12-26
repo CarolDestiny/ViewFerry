@@ -35,6 +35,45 @@ Windows 主机通过 [`MainWindows::observation_prepare`](../../../main_windows/
 
 `ObservationHost::subscribe(snapshot, cursor)` 会在一次操作中复制快照和精确的版本游标。调用方随后可以使用 `changes_since(cursor, result)`，并连续应用返回的每个变化。主机会在自身生命周期内保留这些变化，因此调用方完成交接期间发生的变化仍然可用。
 
+### 分批读回固定范围
+
+```cpp
+ErrorCode ObservationHost::read_page(ObservationCursor after, std::size_t limit,
+                                     ObservationPage& result,
+                                     ObservationRevision through = 0) const noexcept;
+```
+
+以读者已应用的快照中的窗口标识和修订号为起点。首次读取会在主机锁内确定这轮的截止修订。后续传入 `page.through`，即使后台持续写入也能读完这轮。下一轮从 `page.next` 开始，重新传入 `through = 0`。
+
+```cpp
+view_ferry::ErrorCode catch_up(const view_ferry::ObservationHost& host,
+                              view_ferry::ObservationReplica& replica,
+                              view_ferry::ObservationCursor& applied) noexcept {
+    using namespace view_ferry;
+    ObservationPage page;
+    do {
+        const auto status = host.read_page(applied, 1000, page, page.through);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        for (const auto& change : page.changes) {
+            const auto result = replica.apply_change(change);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            applied.revision = change.revision;
+        }
+    } while (page.has_more());
+    return ErrorCode::SUCCESS;
+}
+```
+
+- `changes` 最多包含 `limit` 条连续变化，起点不含 `after.revision`，终点包含 `through`。`next` 指向返回的最后一条记录，空结果时与 `after` 相同。`has_more()` 只描述本轮范围。调用方应在每条记录应用成功后再推进游标，失败时从已应用的位置重试。
+- 数量上限为零、缺少窗口标识、请求未来修订或区间倒置时，返回 `INVALID_ARGUMENT`。其他窗口的游标返回 `INVALID_STATE`，分配失败返回 `OUT_OF_MEMORY`。错误不改变输出。进程重启后需要重新取得快照。
+- 上限按条目计数，长字符串仍会占用相应内存。读取不会裁剪主机历史。结果归调用方所有，并发读取请各用一个结果对象。此接口返回未经过滤的本地历史，向外部查看端提供数据时应使用带主机策略的传输发布者。
+
+### 回放与并发
+
 `ObservationHost::snapshot_at(revision, result)` 会根据保留的变化日志重建历史快照。访问过滤发布需要用它取得观察者真正拥有的基线，再判断一批变化是否可以继续发送。这个操作在主机锁内完成，未来版本返回 `INVALID_ARGUMENT`。
 
 `ObservationHost` 使用内部互斥量串行化公开操作。同一个主机上的并发读写会得到各自一致的结果，

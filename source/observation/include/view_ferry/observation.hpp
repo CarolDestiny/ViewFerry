@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_OBSERVATION_HPP_
 #define VIEW_FERRY_OBSERVATION_HPP_
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -19,6 +20,8 @@ namespace view_ferry {
     struct ObservationControl;
     struct ObservationSnapshot;
     struct ObservationChange;
+    struct ObservationCursor;
+    struct ObservationPage;
     class ObservationHost;
     class ObservationReplica;
 }  // namespace view_ferry
@@ -60,6 +63,24 @@ struct view_ferry::ObservationChange {
     std::string action;
 };
 
+struct view_ferry::ObservationCursor {
+    ObservationCursor() noexcept = default;
+    ObservationCursor(ObservationIdentity source,
+                      ObservationRevision after) noexcept
+        : window(source), revision(after) {}
+
+    ObservationIdentity window = OBSERVATION_ROOT;
+    ObservationRevision revision = 0;
+};
+
+struct view_ferry::ObservationPage {
+    ObservationCursor next;
+    ObservationRevision through = 0;
+    std::vector<ObservationChange> changes;
+
+    bool has_more() const noexcept { return next.revision < through; }
+};
+
 class view_ferry::ObservationHost {
 public:
     ObservationHost() noexcept;
@@ -91,6 +112,11 @@ public:
     ErrorCode changes_since(
         ObservationRevision after,
         std::vector<ObservationChange>& result) const noexcept;
+    // Zero captures the current end. Reuse the first page's through value
+    // to finish that range while new changes continue to arrive.
+    ErrorCode read_page(ObservationCursor after, std::size_t limit,
+                        ObservationPage& result,
+                        ObservationRevision through = 0) const noexcept;
     ErrorCode snapshot_and_changes_since(
         ObservationRevision after, ObservationSnapshot& snapshot,
         std::vector<ObservationChange>& changes) const noexcept;
