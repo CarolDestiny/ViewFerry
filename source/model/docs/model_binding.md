@@ -13,6 +13,11 @@ below the last successful revision are skipped.
 
 ## Item delivery
 
+[ItemBinding](../../binding/docs/README.md) shares the value dispatcher and
+cancellation rules. The menu adapter applies the complete command list
+synchronously. The writer can wait for the owning UI thread. Arrange
+unbinding on the application thread before destroying the model or menu.
+
 [ListView](../../list_view/docs/README.md) subscribes before taking its first
 snapshot. A Win32 writer marks the view dirty and posts a refresh without
 waiting for a UI call. The UI thread or a synchronous query consumes the

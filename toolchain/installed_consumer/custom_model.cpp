@@ -6,6 +6,7 @@
 #include <vector>
 #include <view_ferry/binding.hpp>
 #include <view_ferry/list_view.hpp>
+#include <view_ferry/menu_binding.hpp>
 
 namespace {
     using namespace view_ferry;
@@ -222,6 +223,15 @@ namespace {
     bool check_row() {
         StatusRow model;
         ListView list;
+        Menu menu;
+        MenuBindingTarget commands(menu);
+        ItemBinding menu_link;
+        std::vector<MenuItem> items;
+        if (menu_link.bind(model, commands) != OK || menu.items(items) != OK ||
+            items.size() != 1 || items[0].id != "job" ||
+            items[0].text != "Pending") {
+            return false;
+        }
         ModelItem row;
         if (list.set_model(&model) != OK || list.set_current_index(0) != OK ||
             list.selected_item(row) != OK || row.text != "Pending") {
@@ -234,8 +244,11 @@ namespace {
         std::vector<ModelChange> history;
         return model.update(0, row, change) == OK &&
                list.selected_item(selected) == OK && selected.text == "Done" &&
-               list.model_revision(revision) == OK && revision == 1 &&
-               model.changes_since(0, history) == OK && history.size() == 1 &&
+               menu_link.applied_revision() == 1 && menu.items(items) == OK &&
+               items.size() == 1 && items[0].id == "job" &&
+               items[0].text == "Done" && list.model_revision(revision) == OK &&
+               revision == 1 && model.changes_since(0, history) == OK &&
+               history.size() == 1 &&
                history[0].kind == ModelChangeKind::UPDATE &&
                list.set_model(nullptr) == OK;
     }

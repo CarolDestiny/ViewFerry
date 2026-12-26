@@ -20,7 +20,7 @@ the export set. Each module supplies its own build rules.
 | Control runtime | `control` | Control lifetime, input, focus, state, and drawing callbacks |
 | Top-level window | `main_windows` | UI thread, Win32 window, attachment, and observation ownership |
 | Models | `model` | Editable value and item models with revisioned changes |
-| Binding | `binding` | Apply value-model updates to control adapters |
+| Binding | `binding` | Apply value and item snapshots to control adapters |
 | Built-in controls | `button`, `text_edit`, `progress_bar`, `label`, `separator`, `image`, `check_box`, `toggle_switch`, `radio_button`, `combo_box`, `slider`, `panel`, `scroll_view`, `tab_view`, `toolbar`, `status_bar`, `list_view`, `menu`, `dialog` | Interactive, display, composition, model, and application controls built on `Control` |
 | Observation | `observation` | Snapshots, filtered changes, sessions, codecs and local Windows pipes |
 | Read-only viewer | [`observation_view`](observation_view/docs/README.md) | Reconstruct a state tree with native controls and placeholders |

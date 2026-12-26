@@ -3,6 +3,8 @@
 add_library(view_ferry_binding
     include/view_ferry/binding.hpp
     include/view_ferry/control_binding.hpp
+    include/view_ferry/item_binding.hpp
+    include/view_ferry/menu_binding.hpp
     src/binding.cpp
     docs/README.md
     docs/zh/README.md)
@@ -18,7 +20,17 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_binding_behavior_test test/behavior.cpp)
     target_link_libraries(vf_binding_behavior_test PRIVATE ViewFerry::binding)
     add_test(NAME binding.behavior COMMAND vf_binding_behavior_test)
+    add_executable(vf_binding_items_test test/items.cpp)
+    target_link_libraries(vf_binding_items_test PRIVATE
+        ViewFerry::binding ViewFerry::menu)
+    add_test(NAME binding.items COMMAND vf_binding_items_test)
+    set_tests_properties(binding.behavior binding.items PROPERTIES TIMEOUT 15)
     if(WIN32)
+        add_executable(vf_binding_menu_input_test test/menu_input.cpp)
+        target_link_libraries(vf_binding_menu_input_test PRIVATE
+            ViewFerry::binding ViewFerry::menu ViewFerry::main_windows)
+        add_test(NAME binding.menu_input COMMAND vf_binding_menu_input_test)
+        set_tests_properties(binding.menu_input PROPERTIES TIMEOUT 15)
         add_executable(vf_binding_controls_test test/controls.cpp)
         target_link_libraries(vf_binding_controls_test PRIVATE
             ViewFerry::binding ViewFerry::main_windows ViewFerry::label

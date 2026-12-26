@@ -17,7 +17,7 @@
 | 控件运行时 | `control` | 控件寿命、输入、焦点、状态和绘制回调 |
 | 顶级窗口 | `main_windows` | UI 线程、Win32 窗口、控件挂载和观察所有权 |
 | 模型 | `model` | 可编辑值和项目模型以及带版本的变化 |
-| 绑定 | `binding` | 通过控件适配器应用值模型更新 |
+| 绑定 | `binding` | 通过控件适配器应用值模型和项目模型快照 |
 | 内置控件 | `button`、`text_edit`、`progress_bar`、`label`、`separator`、`image`、`check_box`、`toggle_switch`、`radio_button`、`combo_box`、`slider`、`panel`、`scroll_view`、`tab_view`、`toolbar`、`status_bar`、`list_view`、`menu`、`dialog` | 基于 `Control` 的交互、展示、组合、模型和应用控件 |
 | 观察 | `observation` | 快照、过滤增量、会话、编解码和 Windows 本机管道 |
 | 只读查看端 | [`observation_view`](../observation_view/docs/zh/README.md) | 用原生控件和占位标签重建状态树 |

@@ -61,6 +61,14 @@ namespace {
         }
     };
 
+    struct CancelInitial final : ValueBindingTarget {
+        ValueBinding link;
+        ErrorCode apply_value(const ModelValue&,
+                              ModelRevision) noexcept override {
+            return link.unbind();
+        }
+    };
+
     struct BlockingTarget final : ValueBindingTarget {
         ErrorCode apply_value(const ModelValue&,
                               ModelRevision) noexcept override {
@@ -111,6 +119,14 @@ int main() {
     target.result = ErrorCode::SUCCESS;
     VF_CHECK(binding.bind(model, target) == ErrorCode::SUCCESS);
     VF_CHECK(binding.unbind() == ErrorCode::SUCCESS);
+
+    CancelInitial cancelled;
+    VF_CHECK(cancelled.link.bind(model, cancelled) ==
+                 ErrorCode::INVALID_STATE &&
+             !cancelled.link.active() &&
+             cancelled.link.last_error() == ErrorCode::INVALID_STATE);
+    VF_CHECK(cancelled.link.bind(model, target) == ErrorCode::SUCCESS &&
+             cancelled.link.applied_revision() == model.revision());
 
     ReentrantTarget nested;
     VF_CHECK(nested.binding.bind(nested.model, nested) == ErrorCode::SUCCESS);

@@ -1,4 +1,4 @@
-# Value binding
+# Value and item bindings
 
 **English** · [简体中文](zh/README.md)
 
@@ -37,15 +37,53 @@ view_ferry::ErrorCode example() noexcept {
 }
 ```
 
+## Menu commands from an item model
+
+Link `ViewFerry::binding` and `ViewFerry::menu`. Keep the borrowed objects
+alive for the entire binding. Declare the link last so that it is the first
+object destroyed.
+
+```cpp
+#include <view_ferry/menu_binding.hpp>
+
+using namespace view_ferry;
+MutableItemModel commands;
+Menu menu;
+MenuBindingTarget target(menu);
+ItemBinding link;
+// During setup, insert the initial commands or bind an empty model.
+auto status = link.bind(commands, target);
+```
+
+[ItemBinding](../include/view_ferry/item_binding.hpp) delivers a complete
+ordered snapshot with its revision to `ItemBindingTarget::apply_items`.
+The target can read the vector during the call. Copy data that must outlive
+the callback. [MenuBindingTarget](../include/view_ferry/menu_binding.hpp)
+turns each row into an unchecked command. It uses `key` as the action ID
+and copies `text` and `enabled`. Use nonempty unique UTF-8 keys without
+embedded NUL bytes. Replacing the list cancels a pending click or key press.
+Use `Menu::set_items` directly for separators, checked entries or submenus.
+
+An invalid command list leaves the last valid menu visible. An initial
+failure releases the subscription. After setup a failed update keeps the
+link active so a later valid snapshot can recover. Model writes report
+their own result. Check `last_error()` on the link for delivery failures.
+The [installed consumer](../../../toolchain/installed_consumer/custom_model.cpp)
+connects one application model to both a ListView and a Menu.
+
 ## Delivery and lifetime
 
 - `bind(model, target)` subscribes before reading the initial snapshot. It
   applies that snapshot synchronously. Failure releases the subscription.
-  A second bind during an active delivery returns `INVALID_STATE`.
+  A second bind during active delivery or cancellation of the link during
+  initial delivery makes `bind` return `INVALID_STATE`.
 - A writer can deliver updates on its own thread. Control methods route
   attached changes to the UI thread. Concurrent or reentrant writes can
   share a later delivery. The [model](../../model/docs/README.md) keeps
   ordered change metadata even when display updates coalesce.
+- For both bindings `applied_revision()` reports the last successfully
+  delivered snapshot revision. It starts at zero on each bind and retains
+  the last result after unbinding. A revision-zero model also reports zero.
 - `active()` reports whether the binding accepts changes. `last_error()`
   returns the latest read or delivery error. Successful delivery clears it.
 - `unbind()` and destruction wait for in-flight delivery. Call from the

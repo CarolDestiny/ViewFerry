@@ -32,6 +32,7 @@ public:
     ErrorCode unbind() noexcept;
     bool active() const noexcept;
     ErrorCode last_error() const noexcept;
+    ModelRevision applied_revision() const noexcept;
 
 private:
     struct Impl;
