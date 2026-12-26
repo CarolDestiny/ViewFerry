@@ -197,6 +197,7 @@ namespace view_ferry {
                                               const RECT&);
             NativePaint native_paint = nullptr;
             Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory;
+            Microsoft::WRL::ComPtr<ID2D1DrawingStateBlock> d2d_custom_state;
             Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> d2d_target;
             void paint(HWND hwnd) noexcept;
             ErrorCode render(HWND hwnd, const RECT& dirty) noexcept;

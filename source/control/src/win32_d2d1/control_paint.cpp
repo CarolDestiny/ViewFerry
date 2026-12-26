@@ -89,6 +89,7 @@ namespace view_ferry {
             }
             d2d_reset_pending = false;
             d2d_target.Reset();
+            d2d_custom_state.Reset();
             d2d_factory.Reset();
             d2d_immediate = false;
             d2d_initialized = false;
@@ -244,6 +245,12 @@ namespace view_ferry {
                 }
             }
 
+            // A custom draw may pump theme or validation changes. Use the
+            // same frame's appearance below and let those updates repaint.
+            const bool draw_error =
+                has_error && native_paint && width > 2 && height > 2;
+            const auto error_color = theme.error;
+            const auto error_radius = theme.radius;
             d2d_target->BeginDraw();
             d2d_target->PushAxisAlignedClip(
                 D2D1::RectF(static_cast<float>(clip.left),
@@ -257,15 +264,14 @@ namespace view_ferry {
             } else if (bitmap) {
                 d2d_target->DrawBitmap(bitmap.Get());
             }
-            if (has_error && native_paint && result == ErrorCode::SUCCESS &&
-                width > 2 && height > 2) {
+            if (draw_error && result == ErrorCode::SUCCESS) {
                 Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-                result = solid_brush(D2D1::ColorF(theme.error), brush);
+                result = solid_brush(D2D1::ColorF(error_color), brush);
                 if (result == ErrorCode::SUCCESS) {
                     const auto bounds =
                         D2D1::RectF(1, 1, width - 1.0f, height - 1.0f);
                     d2d_target->DrawRoundedRectangle(
-                        D2D1::RoundedRect(bounds, theme.radius, theme.radius),
+                        D2D1::RoundedRect(bounds, error_radius, error_radius),
                         brush.Get(), 2);
                 }
             }

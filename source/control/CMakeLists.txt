@@ -19,6 +19,8 @@ target_link_libraries(view_ferry_control PUBLIC ViewFerry::error ViewFerry::draw
     PRIVATE Threads::Threads)
 if(WIN32)
     target_sources(view_ferry_control PRIVATE
+        include/view_ferry/d2d1_control.hpp
+        src/win32_d2d1/d2d1_control.cpp
         src/win32_d2d1/control_input.cpp
         src/win32_d2d1/control_lifetime.cpp
         src/win32_d2d1/control_messages.cpp
@@ -42,6 +44,10 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+    add_executable(vf_d2d1_control_test test/d2d1_control.cpp)
+    target_link_libraries(vf_d2d1_control_test PRIVATE ViewFerry::main_windows)
+    add_test(NAME control.d2d1 COMMAND vf_d2d1_control_test)
+    set_tests_properties(control.d2d1 PROPERTIES TIMEOUT 15)
     add_executable(vf_render_recovery_test test/render_recovery.cpp)
     target_link_libraries(vf_render_recovery_test PRIVATE
         ViewFerry::main_windows ViewFerry::image)

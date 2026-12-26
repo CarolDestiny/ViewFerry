@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::Control` is the base class for custom child-window controls. Each attached control owns a Win32 child window and window procedure on the UI thread of its parent `MainWindows`. A control does not own a thread, and the public API does not expose native handles.
+`view_ferry::Control` is the base class for custom child-window controls. Each attached control uses the UI thread of its parent `MainWindows`. On Windows, the backend manages its child window and window procedure.
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
@@ -24,6 +24,7 @@
 | Observation | [`observation_type()`](#observation-type) | Report the logical control type |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
+| Drawing | [`D2D1Control`](d2d1_control.md) | Draw directly with Direct2D in a Windows custom control |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
 | Focus | [`focus()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
 | Callbacks | [`on_draw()`](#callbacks), mouse, key, text and composition callbacks | Handle paint and raw input events |
@@ -90,8 +91,9 @@ from the nearest parent outward.
 
 `theme(Theme&)` copies the window's [theme](theme.md). Detached controls use
 the light defaults. `set_error(bool)` and `has_error(bool&)` manage an
-independent validation flag. Native controls draw the error outline after
-their content. A custom painter decides how to indicate errors.
+independent validation flag. On Windows, built-in painters and `D2D1Control`
+include the themed outline after their content. A portable custom painter
+chooses how to indicate errors.
 
 ### Visibility and enabled state
 
@@ -151,11 +153,11 @@ Tab moves focus forward in each window's attachment order. Shift+Tab moves backw
 
 Callbacks run on the owning UI thread. Event references are valid only for the callback duration.
 
-For a custom Windows control, derive from `Control` and implement `on_draw()`.
-This path draws to a CPU surface and uploads the bitmap for presentation.
-Built-ins such as `Button` draw directly with their platform renderer. Overriding
-`Button::on_draw()` does not replace that renderer. The current SDK exposes
-no public native drawing context.
+For a portable custom control, derive from `Control` and implement `on_draw()`.
+On Windows this path draws to a CPU surface and uploads the bitmap for presentation.
+Derive from [`D2D1Control`](d2d1_control.md) for direct Windows rendering.
+Built-ins such as `Button` always use their platform painters, including in
+subclasses that override `on_draw()`.
 
 | Callback | Behavior |
 | --- | --- |

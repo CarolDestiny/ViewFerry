@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文**
 
-`view_ferry::Control` 是自定义子窗口控件的基类。每个已挂载控件在所属 `MainWindows` 的 UI 线程上拥有一个 Win32 子窗口和窗口过程。控件不创建独立线程，公开接口也不暴露原生句柄。
+`view_ferry::Control` 是自定义子窗口控件的基类。每个已挂载控件使用所属 `MainWindows` 的 UI 线程。Windows 后端负责管理其子窗口和窗口过程。
 
 | 头文件 | 命名空间 | CMake 目标 |
 | --- | --- | --- |
@@ -24,6 +24,7 @@
 | 观察 | [`observation_type()`](#观察类型) | 报告逻辑控件类型 |
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
+| 绘制 | [`D2D1Control`](d2d1_control.md) | 在 Windows 自定义控件中直接使用 Direct2D 绘制 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
 | 焦点 | [`focus()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
 | 回调 | [`on_draw()`](#回调)、鼠标、键盘、文本和组合回调 | 处理重绘和原始输入事件 |
@@ -77,7 +78,7 @@ ErrorCode size(ControlSize& result) const noexcept;
 
 自定义尺寸时重写 `on_measure(int, ControlSize&) const noexcept`，成功时返回正数宽高。未挂载时测量会持有控件互斥锁。直接读取本地数据和 `theme()`，仅对后代控件调用测量。在回调中调用自身其他公开方法可能导致死锁。自定义容器通过 `on_layout()` 在窗口线程排列子控件。自定义内容变化后可调用 `MainWindows::relayout()`。滚轮回调返回 true 表示已处理事件。获得焦点时，祖先按由近到远的顺序收到 `on_descendant_focus`。
 
-`theme(Theme&)` 读出所属窗口的[主题](theme.md)，未挂载时使用浅色默认值。`set_error(bool)` 和 `has_error(bool&)` 管理独立的校验状态。原生控件会在内容上绘制错误边框，自定义绘制可自行选择提示方式。
+`theme(Theme&)` 读出所属窗口的[主题](theme.md)，未挂载时使用浅色默认值。`set_error(bool)` 和 `has_error(bool&)` 管理独立的校验状态。在 Windows 上，内置控件和 `D2D1Control` 都会在内容上绘制主题错误边框。跨平台自绘可自行选择提示方式。
 
 ### 可见性和启用状态
 
@@ -135,7 +136,7 @@ Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历
 
 回调都在所属 UI 线程执行。事件引用只在本次回调期间有效。
 
-在 Windows 上自绘控件时，直接继承 `Control` 并实现 `on_draw()`。这条路径先画到 CPU 表面，再上传位图呈现。`Button` 等内置控件直接使用平台绘制器，在其派生类中重写 `on_draw()` 不会替换默认绘制器。当前 SDK 尚未公开原生绘制上下文。
+编写跨平台自绘控件时，继承 `Control` 并实现 `on_draw()`。Windows 上这条路径先画到 CPU 表面，再上传位图呈现。需要在 Windows 上直接使用 Direct2D 绘制时，继承 [`D2D1Control`](d2d1_control.md)。`Button` 等内置控件始终使用平台绘制器，派生类重写 `on_draw()` 后仍然如此。
 
 | 回调 | 行为 |
 | --- | --- |
