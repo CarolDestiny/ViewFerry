@@ -23,3 +23,13 @@ Programmatic selection can move focus from content in the old page back to
 the tab strip. The application owns the page objects. Remove a page or detach
 TabView before destroying that page, and register the pages again after detach
 if you plan to reattach the TabView.
+
+## User selection
+
+Override the protected `virtual void on_selection_edited(std::size_t index) noexcept`
+to handle local selection changes from a Windows tab click, arrow keys,
+Home or End. It runs on the owning UI thread after the new page is visible
+and the selection has been published. The callback can query or set the
+index again. Programmatic changes, reselecting the current tab, cancelled
+presses and disabled input leave the callback silent. Recompile derived
+controls after updating the virtual interface.

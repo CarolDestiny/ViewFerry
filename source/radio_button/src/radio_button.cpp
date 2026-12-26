@@ -94,9 +94,16 @@ namespace view_ferry {
             if (!valid_utf8(value)) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
+            if (state.group == value) {
+                return ErrorCode::SUCCESS;
+            }
             state.group.swap(value);
-            return state.checked ? state.select_group_member()
-                                 : ErrorCode::SUCCESS;
+            const auto result = state.checked ? state.clear_group_members()
+                                              : ErrorCode::SUCCESS;
+            if (result != ErrorCode::SUCCESS) {
+                state.group.swap(value);
+            }
+            return result;
         }
     };
 
@@ -141,8 +148,13 @@ namespace view_ferry {
         if (text_result != ErrorCode::SUCCESS) {
             return text_result;
         }
-        return impl_->checked ? impl_->select_group_member()
-                              : impl_->publish_checked();
+        if (impl_->checked) {
+            const auto result = impl_->clear_group_members();
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+        }
+        return impl_->publish_checked(impl_->checked);
     }
 
     ErrorCode RadioButton::set_text(const std::string& text) noexcept {
@@ -223,13 +235,21 @@ namespace view_ferry {
         if (checked == value) {
             return ErrorCode::SUCCESS;
         }
-        checked = value;
-        refresh();
-        return checked ? select_group_member() : publish_checked();
+        if (value) {
+            const auto result = clear_group_members();
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+        }
+        const auto result = publish_checked(value);
+        if (result == ErrorCode::SUCCESS) {
+            checked = value;
+            refresh();
+        }
+        return result;
     }
 
-    ErrorCode RadioButton::Impl::select_group_member() noexcept {
-        auto result = ErrorCode::SUCCESS;
+    ErrorCode RadioButton::Impl::clear_group_members() noexcept {
 #ifdef _WIN32
         if (host.window && !group.empty()) {
             for (HWND window = GetWindow(GetParent(host.window), GW_CHILD);
@@ -237,15 +257,20 @@ namespace view_ferry {
                 auto* radio = sibling(window);
                 if (radio && radio->checked) {
                     const auto changed = radio->set_checked(false);
-                    if (result == ErrorCode::SUCCESS) {
-                        result = changed;
+                    if (changed != ErrorCode::SUCCESS) {
+                        return changed;
                     }
                 }
             }
         }
 #endif
-        const auto published = publish_checked();
-        return result == ErrorCode::SUCCESS ? published : result;
+        return ErrorCode::SUCCESS;
+    }
+
+    void RadioButton::Impl::select_from_input() noexcept {
+        if (!checked && active() && set_checked(true) == ErrorCode::SUCCESS) {
+            static_cast<RadioButton&>(host.control).on_selected();
+        }
     }
 
 #ifdef _WIN32
@@ -283,8 +308,9 @@ namespace view_ferry {
             auto* radio = sibling(window);
             if (radio && radio->host.accepts_input()) {
                 SetFocus(window);
-                if (GetFocus() == window && radio->host.accepts_input()) {
-                    (void)radio->set_checked(true);
+                // Focus callbacks can change the eligibility or group.
+                if (auto* focused = sibling(window)) {
+                    focused->select_from_input();
                 }
                 return;
             }
@@ -300,10 +326,12 @@ namespace view_ferry {
 #endif
     }
 
-    RadioButton::Impl::Press RadioButton::Impl::key(unsigned int code) noexcept {
+    RadioButton::Impl::Press RadioButton::Impl::key(
+        unsigned int code) noexcept {
 #ifdef _WIN32
-        return code == VK_SPACE ? Press::SPACE
-                                : code == VK_RETURN ? Press::ENTER : Press::NONE;
+        return code == VK_SPACE    ? Press::SPACE
+               : code == VK_RETURN ? Press::ENTER
+                                   : Press::NONE;
 #else
         (void)code;
         return Press::NONE;
@@ -312,7 +340,8 @@ namespace view_ferry {
 
     void RadioButton::on_mouse_down(const MouseEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.button != MouseButton::LEFT || impl_->press != Impl::Press::NONE ||
+        if (event.button != MouseButton::LEFT ||
+            impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
             return;
         }
@@ -341,8 +370,8 @@ namespace view_ferry {
         const bool released = impl_->host.release_pointer();
         impl_->host.track_pointer(event.position);
         impl_->refresh();
-        if (released && inside && impl_->active()) {
-            (void)impl_->set_checked(true);
+        if (released && inside) {
+            impl_->select_from_input();
         }
 #else
         (void)event;
@@ -389,9 +418,7 @@ namespace view_ferry {
         }
         impl_->press = Impl::Press::NONE;
         impl_->refresh();
-        if (impl_->active()) {
-            (void)impl_->set_checked(true);
-        }
+        impl_->select_from_input();
     }
 
     void RadioButton::on_cancel_interaction() noexcept {
@@ -412,7 +439,7 @@ namespace view_ferry {
         return host.publish_property("text", label);
     }
 
-    ErrorCode RadioButton::Impl::publish_checked() noexcept {
-        return host.publish_property("checked", checked ? "true" : "false");
+    ErrorCode RadioButton::Impl::publish_checked(bool value) noexcept {
+        return host.publish_property("checked", value ? "true" : "false");
     }
 }  // namespace view_ferry

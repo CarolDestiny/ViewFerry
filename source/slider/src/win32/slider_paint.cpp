@@ -44,7 +44,7 @@ namespace view_ferry {
         const auto& style = state.host.theme;
         const auto color =
             state.host.accepts_input()
-                ? (state.dragging
+                ? (state.drag == Drag::ACTIVE
                        ? style.focus
                        : state.host.hover_color(style.accent, style.focus))
                 : style.disabled_text;

@@ -30,9 +30,10 @@ struct view_ferry::RadioButton::Impl {
 
     void refresh() noexcept;
     ErrorCode publish_text() noexcept;
-    ErrorCode publish_checked() noexcept;
+    ErrorCode publish_checked(bool value) noexcept;
     ErrorCode set_checked(bool value) noexcept;
-    ErrorCode select_group_member() noexcept;
+    ErrorCode clear_group_members() noexcept;
+    void select_from_input() noexcept;
     bool active() const noexcept;
     static Press key(unsigned int code) noexcept;
 #ifdef _WIN32

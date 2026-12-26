@@ -21,6 +21,7 @@ public:
     ErrorCode is_checked(bool& checked) const noexcept;
 
 protected:
+    virtual void on_toggled(bool) noexcept {}
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {

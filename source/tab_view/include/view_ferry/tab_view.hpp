@@ -27,6 +27,8 @@ public:
     ErrorCode current_index(std::size_t& result) const noexcept;
 
 protected:
+    virtual void on_selection_edited(std::size_t) noexcept {}
+
     const char* on_observation_type() const noexcept override {
         return "tab_view";
     }

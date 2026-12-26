@@ -29,5 +29,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::radio_button ViewFerry::main_windows)
         add_test(NAME radio_button.lifecycle COMMAND vf_radio_button_lifecycle_test)
         set_tests_properties(radio_button.lifecycle PROPERTIES TIMEOUT 10)
+        add_executable(vf_radio_button_notifications_test test/notifications.cpp)
+        target_link_libraries(vf_radio_button_notifications_test PRIVATE
+            ViewFerry::radio_button ViewFerry::main_windows)
+        add_test(NAME radio_button.notifications
+            COMMAND vf_radio_button_notifications_test)
+        set_tests_properties(radio_button.notifications PROPERTIES TIMEOUT 15)
     endif()
 endif()

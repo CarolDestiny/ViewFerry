@@ -68,9 +68,7 @@ namespace view_ferry {
 
         ErrorCode apply() noexcept override {
             if (write) {
-                state.checked = value;
-                state.refresh();
-                return state.publish_checked();
+                return state.set_checked(value);
             }
             value = state.checked;
             return ErrorCode::SUCCESS;
@@ -115,8 +113,9 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         const auto text_result = impl_->publish_text();
-        return text_result == ErrorCode::SUCCESS ? impl_->publish_checked()
-                                                  : text_result;
+        return text_result == ErrorCode::SUCCESS
+                   ? impl_->publish_checked(impl_->checked)
+                   : text_result;
     }
 
     ErrorCode CheckBox::set_text(const std::string& text) noexcept {
@@ -179,8 +178,9 @@ namespace view_ferry {
 
     CheckBox::Impl::Press CheckBox::Impl::key(unsigned int code) noexcept {
 #ifdef _WIN32
-        return code == VK_SPACE ? Press::SPACE
-                                : code == VK_RETURN ? Press::ENTER : Press::NONE;
+        return code == VK_SPACE    ? Press::SPACE
+               : code == VK_RETURN ? Press::ENTER
+                                   : Press::NONE;
 #elif defined(VIEW_FERRY_X11)
         return code == 32   ? Press::SPACE
                : code == 13 ? Press::ENTER
@@ -193,7 +193,8 @@ namespace view_ferry {
 
     void CheckBox::on_mouse_down(const MouseEvent& event) noexcept {
 #if defined(_WIN32) || defined(VIEW_FERRY_X11)
-        if (event.button != MouseButton::LEFT || impl_->press != Impl::Press::NONE ||
+        if (event.button != MouseButton::LEFT ||
+            impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
             return;
         }
@@ -222,10 +223,8 @@ namespace view_ferry {
         const bool released = impl_->host.release_pointer();
         impl_->host.track_pointer(event.position);
         impl_->refresh();
-        if (released && inside && impl_->active()) {
-            impl_->checked = !impl_->checked;
-            impl_->refresh();
-            (void)impl_->publish_checked();
+        if (released && inside) {
+            impl_->toggle_from_input();
         }
 #else
         (void)event;
@@ -265,11 +264,7 @@ namespace view_ferry {
         }
         impl_->press = Impl::Press::NONE;
         impl_->refresh();
-        if (impl_->active()) {
-            impl_->checked = !impl_->checked;
-            impl_->refresh();
-            (void)impl_->publish_checked();
-        }
+        impl_->toggle_from_input();
     }
 
     void CheckBox::on_cancel_interaction() noexcept {
@@ -292,7 +287,26 @@ namespace view_ferry {
         return host.publish_property("text", label);
     }
 
-    ErrorCode CheckBox::Impl::publish_checked() noexcept {
-        return host.publish_property("checked", checked ? "true" : "false");
+    ErrorCode CheckBox::Impl::publish_checked(bool value) noexcept {
+        return host.publish_property("checked", value ? "true" : "false");
+    }
+
+    ErrorCode CheckBox::Impl::set_checked(bool value) noexcept {
+        if (checked == value) {
+            return ErrorCode::SUCCESS;
+        }
+        const auto result = publish_checked(value);
+        if (result == ErrorCode::SUCCESS) {
+            checked = value;
+            refresh();
+        }
+        return result;
+    }
+
+    void CheckBox::Impl::toggle_from_input() noexcept {
+        const bool value = !checked;
+        if (active() && set_checked(value) == ErrorCode::SUCCESS) {
+            static_cast<CheckBox&>(host.control).on_toggled(value);
+        }
     }
 }  // namespace view_ferry

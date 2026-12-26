@@ -17,6 +17,13 @@ namespace view_ferry {
         return index < pages.size() ? index : NO_SELECTION;
     }
 
+    void TabView::Impl::select_from_input(std::size_t index) noexcept {
+        // select_page releases its update guard before reentrant user code.
+        if (index != current && select_page(index) == ErrorCode::SUCCESS) {
+            owner.on_selection_edited(index);
+        }
+    }
+
     void TabView::on_mouse_down(const MouseEvent& event) noexcept {
         auto& state = *impl_;
         if (event.button != MouseButton::LEFT || state.updating ||
@@ -54,7 +61,7 @@ namespace view_ferry {
             state.header_at(event.position) == index &&
             state.pages[index].control == page && state.host.accepts_input() &&
             GetFocus() == state.host.window) {
-            (void)state.select_page(index);
+            state.select_from_input(index);
         }
     }
 
@@ -96,6 +103,6 @@ namespace view_ferry {
             default:
                 return;
         }
-        (void)state.select_page(index);
+        state.select_from_input(index);
     }
 }  // namespace view_ferry

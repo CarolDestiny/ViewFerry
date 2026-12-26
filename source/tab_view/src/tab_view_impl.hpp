@@ -69,6 +69,7 @@ struct view_ferry::TabView::Impl {
     void refresh() noexcept;
 
 #ifdef _WIN32
+    void select_from_input(std::size_t index) noexcept;
     std::size_t header_at(ControlPosition position) const noexcept;
     ErrorCode prepare_text_format() noexcept;
     ErrorCode prepare_title_layout(Page& page, float width,

@@ -23,7 +23,9 @@ struct view_ferry::ToggleSwitch::Impl {
     Press press = Press::NONE;
 
     void refresh() noexcept;
-    ErrorCode publish_checked() noexcept;
+    ErrorCode publish_checked(bool value) noexcept;
+    ErrorCode set_checked(bool value) noexcept;
+    void toggle_from_input() noexcept;
     bool active() const noexcept;
     static Press key(unsigned int code) noexcept;
 #ifdef _WIN32

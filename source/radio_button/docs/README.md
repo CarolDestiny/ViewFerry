@@ -1,5 +1,7 @@
 # RadioButton
 
+**English** · [简体中文](zh/README.md)
+
 `view_ferry::RadioButton` exposes label text and checked state through
 synchronous, thread-safe requests. Click the control or press Space or Enter
 while focused to select it. The arrow keys move focus and selection within an
@@ -15,3 +17,12 @@ last checked value.
 
 The observation type is `radio_button`. Attached controls publish `text` and
 `checked` properties, including when another member clears a selection.
+
+Override the protected `on_selected() noexcept` to handle a new selection
+from a click, Space, Enter, or group navigation with an arrow key. Only the
+newly selected control gets the callback. It runs on the owning UI thread
+after the previous selection is cleared and the checked observations for the
+affected members are updated. The callback can read and write those states
+through the public API. Selecting an already checked control leaves the
+observation revision unchanged. Programmatic writes, initialization and group
+changes skip the callback, including updates from a model or a remote replica.

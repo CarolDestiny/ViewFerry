@@ -33,5 +33,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::check_box ViewFerry::main_windows)
         add_test(NAME check_box.lifecycle COMMAND vf_check_box_lifecycle_test)
         set_tests_properties(check_box.lifecycle PROPERTIES TIMEOUT 10)
+        add_executable(vf_toggle_notifications_test test/toggle_notifications.cpp)
+        target_link_libraries(vf_toggle_notifications_test PRIVATE
+            ViewFerry::check_box ViewFerry::toggle_switch ViewFerry::main_windows)
+        add_test(NAME check_box.notifications COMMAND vf_toggle_notifications_test)
+        add_test(NAME toggle_switch.notifications
+            COMMAND vf_toggle_notifications_test toggle_switch)
+        set_tests_properties(check_box.notifications toggle_switch.notifications
+            PROPERTIES TIMEOUT 15)
     endif()
 endif()

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <algorithm>
-#include <limits>
 #include <new>
 
 #include "slider_impl.hpp"
@@ -15,6 +14,19 @@ namespace view_ferry {
             } catch (...) {
                 return ErrorCode::OUT_OF_MEMORY;
             }
+        }
+        template <class Integer>
+        ErrorCode update_integer(control_detail::Backend& host,
+                                 const char* name, Integer& field,
+                                 Integer value) noexcept {
+            if (value == field) {
+                return ErrorCode::SUCCESS;
+            }
+            const auto result = publish_integer(host, name, value);
+            if (result == ErrorCode::SUCCESS) {
+                field = value;
+            }
+            return result;
         }
     }  // namespace
 
@@ -30,15 +42,7 @@ namespace view_ferry {
                 maximum = state.maximum;
                 return ErrorCode::SUCCESS;
             }
-            if (minimum >= maximum) {
-                return ErrorCode::INVALID_ARGUMENT;
-            }
-            state.minimum = minimum;
-            state.maximum = maximum;
-            if (state.current < minimum) state.current = minimum;
-            if (state.current > maximum) state.current = maximum;
-            state.refresh();
-            return state.publish_state();
+            return state.set_range(minimum, maximum);
         }
     };
 
@@ -52,9 +56,10 @@ namespace view_ferry {
                 value = state.step_value;
                 return ErrorCode::SUCCESS;
             }
-            if (value == 0) return ErrorCode::INVALID_ARGUMENT;
-            state.step_value = value;
-            return state.publish_state();
+            if (value == 0) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+            return update_integer(state.host, "step", state.step_value, value);
         }
     };
 
@@ -68,11 +73,7 @@ namespace view_ferry {
                 value = state.current;
                 return ErrorCode::SUCCESS;
             }
-            if (value < state.minimum) value = state.minimum;
-            if (value > state.maximum) value = state.maximum;
-            state.current = value;
-            state.refresh();
-            return state.publish_state();
+            return state.set_value(value, ValueSource::SETTER);
         }
     };
 
@@ -91,9 +92,15 @@ namespace view_ferry {
                 value != SliderOrientation::VERTICAL) {
                 return ErrorCode::INVALID_ARGUMENT;
             }
-            state.direction = value;
-            state.refresh();
-            return state.publish_state();
+            if (value == state.direction) {
+                return ErrorCode::SUCCESS;
+            }
+            const auto result = state.publish_orientation(value);
+            if (result == ErrorCode::SUCCESS) {
+                state.direction = value;
+                state.refresh();
+            }
+            return result;
         }
     };
 
@@ -186,13 +193,55 @@ namespace view_ferry {
         return status;
     }
 
-    ErrorCode Slider::Impl::move_by(long long delta) noexcept {
-        long long candidate = static_cast<long long>(current) + delta;
-        if (candidate < minimum) candidate = minimum;
-        if (candidate > maximum) candidate = maximum;
-        current = static_cast<int>(candidate);
+    ErrorCode Slider::Impl::set_range(int lower, int upper) noexcept {
+        if (lower >= upper) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        const auto old_minimum = minimum;
+        const auto old_maximum = maximum;
+        const auto old_value = current;
+        const int clamped = (std::max)(lower, (std::min)(current, upper));
+        // Widen first and narrow after clamping. Each recorded revision keeps
+        // the value in range, including when a later publication fails.
+        auto status = update_integer(host, "minimum", minimum,
+                                     (std::min)(minimum, lower));
+        if (status == ErrorCode::SUCCESS) {
+            status = update_integer(host, "maximum", maximum,
+                                    (std::max)(maximum, upper));
+        }
+        if (status == ErrorCode::SUCCESS) {
+            status = update_integer(host, "value", current, clamped);
+        }
+        if (status == ErrorCode::SUCCESS) {
+            status = update_integer(host, "minimum", minimum, lower);
+        }
+        if (status == ErrorCode::SUCCESS) {
+            status = update_integer(host, "maximum", maximum, upper);
+        }
+        if (minimum != old_minimum || maximum != old_maximum ||
+            current != old_value) {
+            refresh();
+        }
+        return status;
+    }
+
+    ErrorCode Slider::Impl::set_value(long long value,
+                                      ValueSource source) noexcept {
+        const auto clamped = static_cast<int>(
+            (std::max<long long>)(minimum,
+                                  (std::min<long long>)(value, maximum)));
+        if (clamped == current) {
+            return ErrorCode::SUCCESS;
+        }
+        const auto result = update_integer(host, "value", current, clamped);
+        if (result != ErrorCode::SUCCESS) {
+            return result;
+        }
         refresh();
-        return publish_state();
+        if (source == ValueSource::INPUT) {
+            static_cast<Slider&>(host.control).on_value_edited(clamped);
+        }
+        return ErrorCode::SUCCESS;
     }
 
     ErrorCode Slider::Impl::set_from_pointer(ControlPosition point) noexcept {
@@ -202,34 +251,49 @@ namespace view_ferry {
         if (extent <= 0 || maximum <= minimum) {
             return ErrorCode::INVALID_STATE;
         }
-        int coordinate = direction == SliderOrientation::HORIZONTAL
-                             ? point.x
-                             : host.size.height - point.y;
+        long long coordinate =
+            direction == SliderOrientation::HORIZONTAL
+                ? point.x
+                : static_cast<long long>(host.size.height) - point.y;
         const int inset = track_inset(extent);
         const int travel = extent - 2 * inset;
         if (travel <= 0) {
             return ErrorCode::SUCCESS;
         }
-        coordinate = (std::max)(0, (std::min)(coordinate - inset, travel));
+        coordinate =
+            (std::max<long long>)(0, (std::min<long long>)(coordinate - inset,
+                                                           travel));
         const long long value =
             static_cast<long long>(minimum) +
             ((static_cast<long long>(maximum) - minimum) * coordinate +
              travel / 2) /
                 travel;
-        ValueRequest request(*this);
-        request.value = static_cast<int>(value);
-        request.write = true;
-        return request.apply();
+        return set_value(value, ValueSource::INPUT);
     }
 
     void Slider::on_mouse_down(const MouseEvent& event) noexcept {
 #ifdef _WIN32
+        auto& state = *impl_;
         if (event.button != MouseButton::LEFT ||
-            !impl_->host.contains(event.position)) {
+            state.drag != Impl::Drag::NONE ||
+            !state.host.contains(event.position)) {
             return;
         }
-        impl_->dragging = impl_->host.begin_press();
-        (void)impl_->set_from_pointer(event.position);
+        state.drag = Impl::Drag::STARTING;
+        // Changing focus or capture can synchronously cancel this press.
+        const bool captured = state.host.begin_press();
+        if (!state.host.accepts_input() || state.drag != Impl::Drag::STARTING) {
+            if (state.drag != Impl::Drag::ACTIVE) {
+                (void)state.cancel_drag();
+                (void)state.host.release_pointer();
+            }
+            return;
+        }
+        state.drag = captured ? Impl::Drag::ACTIVE : Impl::Drag::NONE;
+        if (captured) {
+            state.refresh();
+        }
+        (void)state.set_from_pointer(event.position);
 #else
         (void)event;
 #endif
@@ -237,8 +301,10 @@ namespace view_ferry {
 
     void Slider::on_mouse_move(const MouseEvent& event) noexcept {
 #ifdef _WIN32
-        if (impl_->dragging) {
-            (void)impl_->set_from_pointer(event.position);
+        auto& state = *impl_;
+        if (state.drag == Impl::Drag::ACTIVE &&
+            GetCapture() == state.host.window && state.host.accepts_input()) {
+            (void)state.set_from_pointer(event.position);
         }
 #else
         (void)event;
@@ -247,10 +313,18 @@ namespace view_ferry {
 
     void Slider::on_mouse_up(const MouseEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.button == MouseButton::LEFT && impl_->dragging) {
-            (void)impl_->set_from_pointer(event.position);
-            impl_->dragging = false;
-            (void)impl_->host.release_pointer();
+        auto& state = *impl_;
+        if (event.button != MouseButton::LEFT ||
+            state.drag == Impl::Drag::NONE) {
+            return;
+        }
+        // Settle the old drag before reporting the edit. The callback can
+        // pump messages and start a new press.
+        const bool active = state.cancel_drag();
+        const bool released = state.host.release_pointer();
+        if (active && released && state.drag == Impl::Drag::NONE &&
+            state.host.accepts_input()) {
+            (void)state.set_from_pointer(event.position);
         }
 #else
         (void)event;
@@ -259,25 +333,30 @@ namespace view_ferry {
 
     void Slider::on_mouse_capture_lost() noexcept {
         if (impl_) {
-            impl_->dragging = false;
+            (void)impl_->cancel_drag();
         }
     }
 
     void Slider::on_cancel_interaction() noexcept {
         if (impl_) {
-            impl_->dragging = false;
+            (void)impl_->cancel_drag();
         }
     }
 
     void Slider::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.repeat) return;
+        if (event.repeat || !impl_->host.accepts_input()) {
+            return;
+        }
         const bool increase = event.key == VK_RIGHT || event.key == VK_UP;
         const bool decrease = event.key == VK_LEFT || event.key == VK_DOWN;
-        if (!increase && !decrease) return;
+        if (!increase && !decrease) {
+            return;
+        }
         const long long delta =
             static_cast<long long>(impl_->step_value) * (increase ? 1 : -1);
-        (void)impl_->move_by(delta);
+        (void)impl_->set_value(static_cast<long long>(impl_->current) + delta,
+                               Impl::ValueSource::INPUT);
 #else
         (void)event;
 #endif
@@ -290,18 +369,44 @@ namespace view_ferry {
 #endif
     }
 
+    bool Slider::Impl::cancel_drag() noexcept {
+        const bool active = drag == Drag::ACTIVE;
+        drag = Drag::NONE;
+        if (active) {
+            refresh();
+        }
+        return active;
+    }
+
+    ErrorCode Slider::Impl::publish_orientation(
+        SliderOrientation value) noexcept {
+        try {
+            return host.publish_property("orientation",
+                                         value == SliderOrientation::HORIZONTAL
+                                             ? "horizontal"
+                                             : "vertical");
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
     ErrorCode Slider::Impl::publish_state() noexcept {
-        const auto a = publish_integer(host, "minimum", minimum);
-        if (a != ErrorCode::SUCCESS) return a;
-        const auto b = publish_integer(host, "maximum", maximum);
-        if (b != ErrorCode::SUCCESS) return b;
-        const auto c = publish_integer(host, "value", current);
-        if (c != ErrorCode::SUCCESS) return c;
-        const auto d = publish_integer(host, "step", step_value);
-        if (d != ErrorCode::SUCCESS) return d;
-        return host.publish_property("orientation",
-                                     direction == SliderOrientation::HORIZONTAL
-                                         ? "horizontal"
-                                         : "vertical");
+        auto status = publish_integer(host, "minimum", minimum);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        status = publish_integer(host, "maximum", maximum);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        status = publish_integer(host, "value", current);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        status = publish_integer(host, "step", step_value);
+        if (status != ErrorCode::SUCCESS) {
+            return status;
+        }
+        return publish_orientation(direction);
     }
 }  // namespace view_ferry

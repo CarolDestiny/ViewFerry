@@ -35,6 +35,9 @@ protected:
     }
     ErrorCode on_observation_attached() noexcept override;
 
+    // Called on the UI thread after an input change and its observation commit.
+    virtual void on_value_edited(int) noexcept {}
+
 private:
     struct Impl;
     Impl* impl_;

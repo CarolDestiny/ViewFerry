@@ -18,6 +18,7 @@ public:
     ErrorCode is_checked(bool& checked) const noexcept;
 
 protected:
+    virtual void on_toggled(bool) noexcept {}
     const char* on_observation_type() const noexcept override {
         return "toggle_switch";
     }

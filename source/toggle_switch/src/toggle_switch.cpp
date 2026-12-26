@@ -14,9 +14,7 @@ namespace view_ferry {
 
         ErrorCode apply() noexcept override {
             if (write) {
-                state.checked = value;
-                state.refresh();
-                return state.publish_checked();
+                return state.set_checked(value);
             }
             value = state.checked;
             return ErrorCode::SUCCESS;
@@ -41,7 +39,8 @@ namespace view_ferry {
     }
 
     ErrorCode ToggleSwitch::on_observation_attached() noexcept {
-        return impl_ ? impl_->publish_checked() : ErrorCode::OUT_OF_MEMORY;
+        return impl_ ? impl_->publish_checked(impl_->checked)
+                     : ErrorCode::OUT_OF_MEMORY;
     }
 
     ErrorCode ToggleSwitch::set_checked(bool checked) noexcept {
@@ -74,10 +73,12 @@ namespace view_ferry {
 #endif
     }
 
-    ToggleSwitch::Impl::Press ToggleSwitch::Impl::key(unsigned int code) noexcept {
+    ToggleSwitch::Impl::Press ToggleSwitch::Impl::key(
+        unsigned int code) noexcept {
 #ifdef _WIN32
-        return code == VK_SPACE ? Press::SPACE
-                                : code == VK_RETURN ? Press::ENTER : Press::NONE;
+        return code == VK_SPACE    ? Press::SPACE
+               : code == VK_RETURN ? Press::ENTER
+                                   : Press::NONE;
 #else
         (void)code;
         return Press::NONE;
@@ -86,7 +87,8 @@ namespace view_ferry {
 
     void ToggleSwitch::on_mouse_down(const MouseEvent& event) noexcept {
 #ifdef _WIN32
-        if (event.button != MouseButton::LEFT || impl_->press != Impl::Press::NONE ||
+        if (event.button != MouseButton::LEFT ||
+            impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
             return;
         }
@@ -115,10 +117,8 @@ namespace view_ferry {
         const bool released = impl_->host.release_pointer();
         impl_->host.track_pointer(event.position);
         impl_->refresh();
-        if (released && inside && impl_->active()) {
-            impl_->checked = !impl_->checked;
-            impl_->refresh();
-            (void)impl_->publish_checked();
+        if (released && inside) {
+            impl_->toggle_from_input();
         }
 #else
         (void)event;
@@ -158,11 +158,7 @@ namespace view_ferry {
         }
         impl_->press = Impl::Press::NONE;
         impl_->refresh();
-        if (impl_->active()) {
-            impl_->checked = !impl_->checked;
-            impl_->refresh();
-            (void)impl_->publish_checked();
-        }
+        impl_->toggle_from_input();
     }
 
     void ToggleSwitch::on_cancel_interaction() noexcept {
@@ -179,7 +175,26 @@ namespace view_ferry {
 #endif
     }
 
-    ErrorCode ToggleSwitch::Impl::publish_checked() noexcept {
-        return host.publish_property("checked", checked ? "true" : "false");
+    ErrorCode ToggleSwitch::Impl::publish_checked(bool value) noexcept {
+        return host.publish_property("checked", value ? "true" : "false");
+    }
+
+    ErrorCode ToggleSwitch::Impl::set_checked(bool value) noexcept {
+        if (checked == value) {
+            return ErrorCode::SUCCESS;
+        }
+        const auto result = publish_checked(value);
+        if (result == ErrorCode::SUCCESS) {
+            checked = value;
+            refresh();
+        }
+        return result;
+    }
+
+    void ToggleSwitch::Impl::toggle_from_input() noexcept {
+        const bool value = !checked;
+        if (active() && set_checked(value) == ErrorCode::SUCCESS) {
+            static_cast<ToggleSwitch&>(host.control).on_toggled(value);
+        }
     }
 }  // namespace view_ferry

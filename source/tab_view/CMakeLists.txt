@@ -26,6 +26,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_tab_view_value_test PRIVATE ViewFerry::tab_view)
     add_test(NAME tab_view.value COMMAND vf_tab_view_value_test)
     if(WIN32)
+        add_executable(vf_tab_view_selection_test test/selection.cpp)
+        target_link_libraries(vf_tab_view_selection_test PRIVATE
+            ViewFerry::tab_view ViewFerry::main_windows ViewFerry::label)
+        add_test(NAME tab_view.selection COMMAND vf_tab_view_selection_test)
+        set_tests_properties(tab_view.selection PROPERTIES TIMEOUT 15)
+
         add_executable(vf_tab_view_lifecycle_test test/lifecycle.cpp)
         target_link_libraries(vf_tab_view_lifecycle_test PRIVATE
             ViewFerry::tab_view ViewFerry::main_windows ViewFerry::label gdi32)

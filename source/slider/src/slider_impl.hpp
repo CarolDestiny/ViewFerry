@@ -20,6 +20,8 @@ struct view_ferry::Slider::Impl {
     struct StepRequest;
     struct ValueRequest;
     struct OrientationRequest;
+    enum class ValueSource { SETTER, INPUT };
+    enum class Drag { NONE, STARTING, ACTIVE };
 
     explicit Impl(control_detail::Backend& backend) noexcept : host(backend) {}
 
@@ -29,11 +31,14 @@ struct view_ferry::Slider::Impl {
     unsigned int step_value = 1;
     int current = 0;
     SliderOrientation direction = SliderOrientation::HORIZONTAL;
-    bool dragging = false;
+    Drag drag = Drag::NONE;
 
     void refresh() noexcept;
+    bool cancel_drag() noexcept;
     ErrorCode publish_state() noexcept;
-    ErrorCode move_by(long long delta) noexcept;
+    ErrorCode publish_orientation(SliderOrientation value) noexcept;
+    ErrorCode set_range(int lower, int upper) noexcept;
+    ErrorCode set_value(long long value, ValueSource source) noexcept;
     ErrorCode set_from_pointer(ControlPosition point) noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,

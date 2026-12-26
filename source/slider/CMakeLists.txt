@@ -32,7 +32,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 
         add_executable(vf_slider_interaction_test test/interaction.cpp)
         target_link_libraries(vf_slider_interaction_test PRIVATE
-            ViewFerry::slider ViewFerry::main_windows)
+            ViewFerry::slider ViewFerry::main_windows ViewFerry::binding)
         add_test(NAME slider.interaction COMMAND vf_slider_interaction_test)
         set_tests_properties(slider.interaction PROPERTIES TIMEOUT 10)
     endif()
