@@ -102,6 +102,15 @@ namespace view_ferry {
         notification.ready = changed;
     }
 
+    void TextEdit::Impl::move_caret(std::size_t caret, bool extend) noexcept {
+        const auto anchor =
+            extend ? (selection_extending ? selection_anchor : selection_start)
+                   : caret;
+        set_selection_range(anchor, caret, extend);
+        discard_composition();
+        refresh();
+    }
+
     void TextEdit::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
         if (impl_->cancelling_native_preedit) {
@@ -120,8 +129,29 @@ namespace view_ferry {
             }
             return;
         }
-        const bool undo = event.key == 'Z' || event.key == 'z';
-        const bool redo = event.key == 'Y' || event.key == 'y';
+        const bool select_all_key = event.control && event.key == 'A';
+        const bool boundary_key = event.key == VK_HOME || event.key == VK_END;
+        if (select_all_key || boundary_key) {
+            if (select_all_key && (event.shift || event.repeat)) {
+                return;
+            }
+            const auto window = impl_->host.window;
+            // Let the input method keep the selection while it composes.
+            if (!window || window != GetFocus() || system_modifier_down() ||
+                impl_->composition_active || impl_->has_native_preedit()) {
+                return;
+            }
+            if (select_all_key) {
+                impl_->select_all();
+            } else {
+                const auto caret =
+                    event.key == VK_HOME ? 0 : impl_->text_length();
+                impl_->move_caret(caret, event.shift);
+            }
+            return;
+        }
+        const bool undo = event.key == 'Z';
+        const bool redo = event.key == 'Y';
         if (event.control && !event.repeat && (undo || redo)) {
             Impl::EditNotification notification;
             (void)impl_->move_history(redo, &notification);
@@ -135,64 +165,24 @@ namespace view_ferry {
         if (event.repeat && event.key != VK_LEFT && event.key != VK_RIGHT) {
             return;
         }
-        impl_->discard_composition();
         if (event.key == VK_LEFT || event.key == VK_RIGHT) {
-            if (event.shift) {
-                if (!impl_->selection_extending) {
-                    impl_->selection_anchor = impl_->selection_start;
-                    impl_->selection_extending = true;
-                    impl_->selection_reversed = false;
+            const bool left = event.key == VK_LEFT;
+            auto caret = impl_->selection_reversed ? impl_->selection_start
+                                                   : impl_->selection_end;
+            if (!event.shift &&
+                impl_->selection_start != impl_->selection_end) {
+                caret = left ? impl_->selection_start : impl_->selection_end;
+            } else if (left) {
+                if (caret > 0) {
+                    --caret;
                 }
-                std::size_t caret = impl_->selection_reversed
-                                        ? impl_->selection_start
-                                        : impl_->selection_end;
-                if (event.key == VK_LEFT) {
-                    if (caret > 0) {
-                        --caret;
-                    }
-                } else {
-                    const auto current = impl_->value_byte_offset(caret);
-                    const auto next = impl_->value_byte_offset(caret + 1);
-                    if (next != current) {
-                        ++caret;
-                    }
-                }
-                if (caret < impl_->selection_anchor) {
-                    impl_->selection_start = caret;
-                    impl_->selection_end = impl_->selection_anchor;
-                    impl_->selection_reversed = true;
-                } else {
-                    impl_->selection_start = impl_->selection_anchor;
-                    impl_->selection_end = caret;
-                    impl_->selection_reversed = false;
-                }
-            } else {
-                if (event.key == VK_LEFT) {
-                    if (impl_->selection_start != impl_->selection_end) {
-                        impl_->selection_end = impl_->selection_start;
-                    } else if (impl_->selection_start > 0) {
-                        --impl_->selection_start;
-                        impl_->selection_end = impl_->selection_start;
-                    }
-                } else if (impl_->selection_start != impl_->selection_end) {
-                    impl_->selection_start = impl_->selection_end;
-                } else {
-                    const auto caret =
-                        impl_->value_byte_offset(impl_->selection_start);
-                    const auto next =
-                        impl_->value_byte_offset(impl_->selection_start + 1);
-                    if (next != caret) {
-                        ++impl_->selection_start;
-                        impl_->selection_end = impl_->selection_start;
-                    }
-                }
-                impl_->selection_anchor = impl_->selection_start;
-                impl_->selection_extending = false;
-                impl_->selection_reversed = false;
+            } else if (impl_->value_byte_offset(caret) < impl_->value.size()) {
+                ++caret;
             }
-            impl_->refresh();
+            impl_->move_caret(caret, event.shift);
             return;
         }
+        impl_->discard_composition();
         auto caret = impl_->selection_start;
         auto start = impl_->value_byte_offset(caret);
         auto end = impl_->value_byte_offset(impl_->selection_end);

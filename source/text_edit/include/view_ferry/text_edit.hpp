@@ -23,6 +23,7 @@ public:
     ErrorCode reset_text(const std::string& text) noexcept;
     ErrorCode text(std::string& result) const noexcept;
     ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+    ErrorCode select_all() noexcept;
     ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
     ErrorCode copy_selection() noexcept;
     ErrorCode cut_selection() noexcept;

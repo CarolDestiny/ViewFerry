@@ -26,6 +26,7 @@ namespace view_ferry {
         ErrorCode reset_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+        ErrorCode select_all() noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
         ErrorCode copy_selection() noexcept;
         ErrorCode cut_selection() noexcept;
@@ -79,6 +80,20 @@ On Windows, an attached `TextEdit` draws its value with DirectWrite inside the e
 
 `set_text()` always places the insertion point at the end of the value, even when the text is unchanged. Left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input inserts one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
 
+`select_all()` selects the complete committed value in one request. It puts the
+anchor at the beginning and the active end at the end of the text. Empty text
+has an empty selection. Like an explicit range selection, this call discards
+the local composition preview and keeps the value and its undo and redo
+history. It can also be used before attachment.
+
+On Windows, Ctrl+A selects all text in the focused field. Home and End move
+the caret to the start or end of the value. Control with Home or End uses
+the same boundaries in this single-line field. Shift with either key
+extends or shrinks the selection from its existing anchor, including when
+the direction reverses. A pending composition keeps control of these
+keyboard shortcuts. Navigation does not publish a text revision or call
+the text edit, submit or cancel hooks.
+
 Mouse dragging uses DirectWrite hit testing to map client pixels to Unicode code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
 On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
@@ -87,6 +102,7 @@ Successful value changes create local history entries. `undo()` and `redo()` syn
 
 ## Verification
 
+- On Windows, [`test/navigation.cpp`](../test/navigation.cpp) covers whole-value selection, Unicode boundaries, reverse extension, function and keypad key separation, and selection during IME composition without clipboard access.
 - On Windows, [`test/actions.cpp`](../test/actions.cpp) covers focused Enter and Escape, modifiers, repeats, composition phases and silent resets without native clipboard access.
 - On Windows, [`test/edited.cpp`](../test/edited.cpp) covers notification count and order, text returned from a callback or worker thread, active and pending composition previews, and unchanged writes. It runs without accessing the native clipboard.
 - [`test/text.cpp`](../test/text.cpp) covers detached writes, UTF-8 validation, selection, unchanged history, and resetting both history stacks between records.

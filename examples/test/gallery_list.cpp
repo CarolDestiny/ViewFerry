@@ -131,6 +131,17 @@ int main() {
              menu.field.redo() == STALE &&
              menu.field.selection(first, last) == OK && first == 0 &&
              last == 2);
+    press(field, VK_HOME);
+    VF_CHECK(menu.field.selection(first, last) == OK && first == 0 &&
+             last == 0);
+    press(field, VK_END);
+    VF_CHECK(menu.field.selection(first, last) == OK && first == 2 &&
+             last == 2);
+    SendMessageW(field, WM_KEYDOWN, VK_CONTROL, 1);
+    press(field, 'A');
+    SendMessageW(field, WM_KEYUP, VK_CONTROL, 0xc0000001u);
+    VF_CHECK(menu.field.selection(first, last) == OK && first == 0 &&
+             last == 2);
     type(field, L"   ");
     press(field, VK_RETURN);
     expect_draft("   ");

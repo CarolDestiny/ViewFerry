@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <cstddef>
 
 #include "text_edit_impl.hpp"
@@ -41,6 +42,27 @@ namespace view_ferry {
             return count;
         }
     }  // namespace
+
+    std::size_t TextEdit::Impl::text_length() const noexcept {
+        return code_point_count(value);
+    }
+
+    void TextEdit::Impl::set_selection_range(std::size_t anchor,
+                                             std::size_t caret,
+                                             bool extending) noexcept {
+        selection_start = (std::min)(anchor, caret);
+        selection_end = (std::max)(anchor, caret);
+        selection_anchor = anchor;
+        selection_extending = extending;
+        selection_reversed = caret < anchor;
+    }
+
+    void TextEdit::Impl::select_all() noexcept {
+        const auto end = text_length();
+        set_selection_range(0, end, end != 0);
+        discard_composition();
+        refresh();
+    }
 
     struct TextEdit::Impl::TextRequest final
         : control_detail::ExtensionRequest {
@@ -101,11 +123,8 @@ namespace view_ferry {
                     state.value.swap(value);
                 }
                 state.discard_composition();
-                state.selection_start = state.selection_end =
-                    code_point_count(state.value);
-                state.selection_anchor = state.selection_start;
-                state.selection_extending = false;
-                state.selection_reversed = false;
+                const auto end = state.text_length();
+                state.set_selection_range(end, end, false);
                 state.refresh();
                 return changed && !reset ? state.publish_text()
                                          : ErrorCode::SUCCESS;
@@ -148,24 +167,27 @@ namespace view_ferry {
 
     struct TextEdit::Impl::SelectionRequest final
         : control_detail::ExtensionRequest {
-        explicit SelectionRequest(Impl& state) noexcept : state(state) {}
+        enum class Operation { READ, SET, ALL };
+
+        explicit SelectionRequest(
+            Impl& state, Operation operation = Operation::READ) noexcept
+            : state(state), operation(operation) {}
 
         Impl& state;
+        const Operation operation;
         std::size_t start = 0;
         std::size_t end = 0;
-        bool write = false;
 
         ErrorCode apply() noexcept override {
-            const auto count = code_point_count(state.value);
-            if (write) {
-                if (start > end || end > count) {
+            if (operation == Operation::ALL) {
+                state.select_all();
+                return ErrorCode::SUCCESS;
+            }
+            if (operation == Operation::SET) {
+                if (start > end || end > state.text_length()) {
                     return ErrorCode::INVALID_ARGUMENT;
                 }
-                state.selection_start = start;
-                state.selection_end = end;
-                state.selection_anchor = start;
-                state.selection_extending = start != end;
-                state.selection_reversed = false;
+                state.set_selection_range(start, end, start != end);
                 state.discard_composition();
                 state.refresh();
                 return ErrorCode::SUCCESS;
@@ -181,10 +203,19 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        Impl::SelectionRequest request(*impl_);
-        request.write = true;
+        using Request = Impl::SelectionRequest;
+        Request request(*impl_, Request::Operation::SET);
         request.start = start;
         request.end = end;
+        return control_detail::Backend::run(&impl_->host, request);
+    }
+
+    ErrorCode TextEdit::select_all() noexcept {
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        using Request = Impl::SelectionRequest;
+        Request request(*impl_, Request::Operation::ALL);
         return control_detail::Backend::run(&impl_->host, request);
     }
 

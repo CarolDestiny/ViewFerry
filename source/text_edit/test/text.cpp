@@ -77,9 +77,18 @@ int main() {
         end != 2) {
         return 5;
     }
+    if (edit.select_all() != ErrorCode::SUCCESS ||
+        query.selection(start, end) != ErrorCode::SUCCESS || start != 0 ||
+        end != 2 || query.text(result) != ErrorCode::SUCCESS ||
+        result != replacement) {
+        return 6;
+    }
     return edit.set_text_if_changed("") == ErrorCode::SUCCESS &&
+                   edit.select_all() == ErrorCode::SUCCESS &&
+                   query.selection(start, end) == ErrorCode::SUCCESS &&
+                   start == 0 && end == 0 &&
                    query.text(result) == ErrorCode::SUCCESS && result.empty() &&
                    reset_between_records()
                ? 0
-               : 6;
+               : 7;
 }

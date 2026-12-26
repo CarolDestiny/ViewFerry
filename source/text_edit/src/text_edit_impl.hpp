@@ -43,6 +43,11 @@ struct view_ferry::TextEdit::Impl {
     std::vector<HistoryEntry> undo_stack;
     std::vector<HistoryEntry> redo_stack;
     void refresh() noexcept;
+    std::size_t text_length() const noexcept;
+    void set_selection_range(std::size_t anchor, std::size_t caret,
+                             bool extending) noexcept;
+    void move_caret(std::size_t caret, bool extend) noexcept;
+    void select_all() noexcept;
     void discard_composition() noexcept;
     ErrorCode publish_text() noexcept;
     ErrorCode publish_text(const std::string& committed) noexcept;

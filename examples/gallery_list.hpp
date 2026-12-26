@@ -188,10 +188,8 @@ namespace demo {
 
         void begin(ListSelection row) {
             original_ = std::move(row);
-            std::size_t start = 0, end = 0;
             if (field.reset_text(original_.item.text) != OK ||
-                field.selection(start, end) != OK ||
-                field.set_selection(0, end) != OK || field.enable() != OK ||
+                field.select_all() != OK || field.enable() != OK ||
                 save_button.enable() != OK || cancel_button.enable() != OK ||
                 disable() != OK || list_.disable() != OK) {
                 finish();

@@ -32,6 +32,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_test(NAME text_edit.text COMMAND vf_text_edit_text_test)
 
     if(WIN32)
+        add_executable(vf_text_edit_navigation_test test/navigation.cpp)
+        target_include_directories(vf_text_edit_navigation_test PRIVATE ../control/src)
+        target_link_libraries(vf_text_edit_navigation_test PRIVATE
+            ViewFerry::text_edit ViewFerry::main_windows Threads::Threads)
+        add_test(NAME text_edit.navigation COMMAND vf_text_edit_navigation_test)
+        set_tests_properties(text_edit.navigation PROPERTIES TIMEOUT 15)
+
         add_executable(vf_text_edit_actions_test test/actions.cpp)
         target_include_directories(vf_text_edit_actions_test PRIVATE ../control/src)
         target_link_libraries(vf_text_edit_actions_test PRIVATE

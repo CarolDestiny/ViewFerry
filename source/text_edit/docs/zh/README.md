@@ -26,6 +26,7 @@ namespace view_ferry {
         ErrorCode reset_text(const std::string& text) noexcept;
         ErrorCode text(std::string& result) const noexcept;
         ErrorCode set_selection(std::size_t start, std::size_t end) noexcept;
+        ErrorCode select_all() noexcept;
         ErrorCode selection(std::size_t& start, std::size_t& end) const noexcept;
         ErrorCode copy_selection() noexcept;
         ErrorCode cut_selection() noexcept;
@@ -70,6 +71,16 @@ Windows 下，已挂载的 `TextEdit` 使用现有 Direct2D 子窗口目标和 D
 
 `set_text()` 始终把插入点放到末尾，同值写入也一样。左右方向键按 Unicode 码点移动插入点，Shift 加方向键按码点扩展选区，可打印 Unicode 输入在插入点插入一个码点，第一次非重复 Backspace 会删除一个 UTF-8 码点，Delete 会删除下一个码点或当前选区。选区使用 Unicode 码点索引，范围是左闭右开。输入会替换选中范围，Backspace 会删除选中范围。非法范围返回 `INVALID_ARGUMENT` 并保持原选区。获得焦点的控件会绘制选区高亮。
 
+`select_all()` 在一次请求内选中整个已提交文本，将锚点放在开头，活动端放在
+末尾。空文本的选区为空。与显式设置范围一样，它会丢弃本地输入法预览，
+保留文本及撤销和重做历史。未挂载时也可调用。
+
+在 Windows 上，控件获得焦点后，Ctrl+A 全选，Home 和 End 分别移到开头和
+末尾。单行控件中的 Ctrl+Home 和 Ctrl+End 使用相同的边界。按住 Shift 时，
+Home 和 End 会从原锚点扩展或收缩选区，活动端可以越过锚点反向选择。
+组合输入期间，这些键盘快捷键交给输入法。导航不会发布文本修订，也不会调用
+文本编辑、提交或取消回调。
+
 鼠标拖动会使用 DirectWrite 命中测试把客户区像素映射到 Unicode 码点边界。按下左键后拖动会选中锚点和当前位置之间的范围，即使指针移出文字本身也会继续更新。Windows 输入法组合更新会以临时文字显示，并替换当前选区。组合进行期间，`text()` 仍返回已提交值。结果字符串按照键盘输入的替换规则提交，然后移动插入点。组合更新不会修改已提交值。失去焦点、系统取消、`set_text()` 或 `set_selection()` 会丢弃未提交组合。如果一次消息同时包含输入法结果和新的组合预览，后端先处理结果，再处理预览。
 
 Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`，`paste()` 读取同一格式并替换当前选区。剪贴板访问在所属 UI 线程执行。空选区复制和剪切会成功且不改变值。剪贴板被占用或格式不可用时返回 `WINDOW_OPERATION_FAILED`。
@@ -78,6 +89,7 @@ Windows 下，`copy_selection()` 和 `cut_selection()` 使用 `CF_UNICODETEXT`�
 
 ## 验证
 
+- Windows 下的 [`test/navigation.cpp`](../../test/navigation.cpp) 覆盖全选、Unicode 边界、反向扩选、功能键与小键盘排除，以及组合输入期间的选区行为，不访问剪贴板。
 - Windows 下的 [`test/actions.cpp`](../../test/actions.cpp) 覆盖有焦点时的 Enter 与 Esc、修饰键、重复键、输入法阶段和静默重置，不访问原生剪贴板。
 - Windows 下的 [`test/edited.cpp`](../../test/edited.cpp) 检查通知次数与顺序、回调内及工作线程中的文本回送、正在显示和等待显示的输入法预览，以及同值写入。此用例不访问原生剪贴板。
 - [`test/text.cpp`](../../test/text.cpp) 覆盖未挂载时写入、UTF-8 校验、选区、同值写入保留历史，以及切换记录时清空两套历史。

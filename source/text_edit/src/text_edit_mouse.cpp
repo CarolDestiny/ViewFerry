@@ -131,16 +131,7 @@ namespace view_ferry {
         if (!point_to_code_point(state, point, caret)) {
             return;
         }
-        state.selection_extending = true;
-        if (caret < state.drag_anchor) {
-            state.selection_start = caret;
-            state.selection_end = state.drag_anchor;
-            state.selection_reversed = true;
-        } else {
-            state.selection_start = state.drag_anchor;
-            state.selection_end = caret;
-            state.selection_reversed = false;
-        }
+        state.set_selection_range(state.drag_anchor, caret, true);
         Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
         const auto height =
             static_cast<float>(state.host.size.height - 2 * VERTICAL_INSET);
@@ -175,11 +166,7 @@ namespace view_ferry {
         }
         impl_->dragging = true;
         impl_->drag_anchor = caret;
-        impl_->selection_start = caret;
-        impl_->selection_end = caret;
-        impl_->selection_anchor = caret;
-        impl_->selection_extending = true;
-        impl_->selection_reversed = false;
+        impl_->set_selection_range(caret, caret, true);
         impl_->refresh();
     }
 
