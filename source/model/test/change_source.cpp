@@ -136,6 +136,41 @@ namespace {
         return queued && waiting && cancel.get() == OK && gate.calls == 1;
     }
 
+    bool delayed_first_writer() {
+        struct Reader final : ModelObserver {
+            ModelChangeSource source;
+            ModelRevision last = 0;
+            bool valid = true;
+
+            void on_model_change(const ModelChange& change) noexcept override {
+                std::vector<ModelChange> records;
+                valid = valid && change.revision == last + 1 &&
+                        source.revision() == 2 &&
+                        source.changes_since(last, records) == OK &&
+                        records.size() == 2 - last &&
+                        records.front().revision == change.revision;
+                last = change.revision;
+            }
+        } reader;
+        ModelSubscription token;
+        auto first = value_change();
+        if (reader.source.subscribe(reader, token) != OK ||
+            reader.source.record(first) != OK) {
+            return false;
+        }
+        // The first writer has unlocked but hasn't sent the notification.
+        bool published = false;
+        std::thread second([&] {
+            auto next = value_change();
+            published = reader.source.record(next) == OK &&
+                        reader.source.notify_through(next.revision) == OK;
+        });
+        second.join();
+        return published && reader.last == 2 &&
+               reader.source.notify_through(first.revision) == OK &&
+               reader.last == 2 && reader.valid;
+    }
+
     bool concurrent_delivery() {
         Sequence sequence;
         ModelSubscription token;
@@ -175,5 +210,8 @@ int main() {
     if (!cancel_during_delivery()) {
         return 2;
     }
-    return concurrent_delivery() ? 0 : 3;
+    if (!delayed_first_writer()) {
+        return 3;
+    }
+    return concurrent_delivery() ? 0 : 4;
 }

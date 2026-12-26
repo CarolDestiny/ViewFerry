@@ -123,9 +123,11 @@ cmake --build build/consumer
 ctest --test-dir build/consumer --no-tests=error --output-on-failure
 ```
 
-The tests link only `ViewFerry::main_windows` and `ViewFerry::button`. On
-Windows they attach a button to a hidden window, update its text and tear
-down the window. The header option compiles every installed header separately
+The window consumer links `ViewFerry::main_windows` and `ViewFerry::button`.
+On Windows it attaches a button to a hidden window, updates its text and tears
+down the window. The [custom model consumer](../toolchain/installed_consumer/custom_model.cpp)
+links `ViewFerry::binding` and `ViewFerry::list_view`. It tests ordered delivery,
+self-cancellation and an editable row. The header option compiles every installed header separately
 in both language modes. The [Windows package job](../.github/workflows/package.yml)
 also moves the prefix and rebuilds the installed examples.
 

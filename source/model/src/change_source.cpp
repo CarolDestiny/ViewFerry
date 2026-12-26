@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -19,7 +20,7 @@ namespace view_ferry {
 
         std::mutex mutex;
         std::vector<ModelChange> history;
-        std::shared_ptr<const Listeners> listeners;
+        std::shared_ptr<Listeners> listeners;
         ModelRevision ready = 0;
         ModelRevision delivered = 0;
         bool dispatching = false;
@@ -127,12 +128,28 @@ namespace view_ferry {
                 impl_->history[static_cast<std::size_t>(impl_->delivered)];
             ++impl_->delivered;
             lock.unlock();
+            bool cancelled = false;
             for (const auto& listener : *listeners) {
-                if (change.revision > listener.after) {
+                if (!listener.state->active.load()) {
+                    cancelled = true;
+                } else if (change.revision > listener.after) {
                     listener.state->notify(change);
                 }
             }
             lock.lock();
+            // Only this dispatcher visits a snapshot outside the lock.
+            // A concurrent subscribe already pruned the replacement list.
+            if (cancelled && listeners == impl_->listeners) {
+                listeners->erase(
+                    std::remove_if(listeners->begin(), listeners->end(),
+                                   [](const Impl::Listener& entry) {
+                                       return !entry.state->active.load();
+                                   }),
+                    listeners->end());
+                if (listeners->empty()) {
+                    impl_->listeners.reset();
+                }
+            }
         }
         impl_->dispatching = false;
         return ErrorCode::SUCCESS;

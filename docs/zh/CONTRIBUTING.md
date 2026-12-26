@@ -114,7 +114,7 @@ cmake --build build/consumer
 ctest --test-dir build/consumer --no-tests=error --output-on-failure
 ```
 
-测试只链接 `ViewFerry::main_windows` 和 `ViewFerry::button`。Windows 下会挂载按钮到隐藏窗口、更新文字并释放窗口。启用头文件检查后，会在两种语言模式下分别单独编译安装的每个头文件。[Windows 安装包检查](../../.github/workflows/package.yml)还会移动安装目录，并重新编译安装的示例。
+窗口接入程序链接 `ViewFerry::main_windows` 和 `ViewFerry::button`。Windows 下会挂载按钮到隐藏窗口、更新文字并释放窗口。[自定义模型程序](../../toolchain/installed_consumer/custom_model.cpp)链接 `ViewFerry::binding` 和 `ViewFerry::list_view`，检查有序通知、回调内取消和可编辑列表行。启用头文件检查后，会在两种语言模式下分别单独编译安装的每个头文件。[Windows 安装包检查](../../.github/workflows/package.yml)还会移动安装目录，并重新编译安装的示例。
 
 ### 以子目录接入源码
 
