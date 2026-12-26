@@ -35,7 +35,7 @@ window receipts.
 
 ## Read-only viewing across processes
 
-The Windows host calls [`MainWindows::observation_prepare`](../../main_windows/docs/README.md)
+The Windows host calls [`MainWindows::observation_prepare_page`](../../main_windows/docs/README.md)
 to filter batches. A separate process uses [ObservationView](../../observation_view/docs/README.md)
 to reconstruct the controls. The control record codec is portable. The pipe
 endpoint is available on Windows. See the [version 1 protocol](../../../docs/protocol/observation_read_only.md)
@@ -104,9 +104,8 @@ view_ferry::ErrorCode catch_up(const view_ferry::ObservationHost& host,
 ### Replay and concurrency
 
 `ObservationHost::snapshot_at(revision, result)` reconstructs a historical
-snapshot from the retained change log. It is used by access-filtered publishing
-to evaluate a change batch against the viewer's actual baseline. The operation
-is host-locked and returns `INVALID_ARGUMENT` for a future revision.
+snapshot from the retained change log. This explicit historical query
+holds the host lock and returns `INVALID_ARGUMENT` for a future revision.
 
 `ObservationHost` serializes its public operations with an internal mutex. Concurrent readers and writers on the same host receive consistent individual results, and accepted changes still receive one consecutive revision in host lock order. `ObservationReplica` applies the same protection to `apply_snapshot()`, `apply_change()`, `snapshot()`, and `revision()`. Both objects must remain alive until all callers finish. Concurrent replica changes still have to arrive in consecutive revision order because the model rejects gaps.
 
@@ -145,14 +144,51 @@ connection's pending storage without a policy.
 retry attempts, and rejected batches. They describe this connection object
 only. They do not claim network throughput or include transport overhead.
 
-`ObservationTransportPublisher` chooses a snapshot, consecutive changes or
-rejection from the viewer hello. It obtains history and current state under
-one host lock. Pass an explicit sharing policy. Disabled sharing sends an
-empty snapshot. Selected-control filtering uses `snapshot_at(last_revision)`
-when attachments change. Property and action batches reuse the current
-ancestry. Hidden fields remain filtered even when sharing all controls.
-A hidden revision triggers a new filtered snapshot. Clear the resume cursor
-when changing policy or switching viewers.
+### Prepare one transport page
+
+```cpp
+ErrorCode ObservationTransportPublisher::prepare_page(
+    const ObservationSessionHello& hello,
+    const ObservationSessionAccessPolicy& policy,
+    ObservationTransportPage& result,
+    ObservationRevision through = 0) const noexcept;
+```
+
+Use `prepare_page` for a viewer that may have fallen behind. Pass the
+host's sharing policy and the last confirmed window and revision. With
+`through = 0`, the host captures the end of the current range. A change
+page contains at most 1,024 complete frames and 64 MiB. Selection, size
+checks and copying the accepted prefix use one host lock. Encoding the
+payload runs after unlocking. The publisher never runs an action.
+
+- Announce `page.decision`, then send `page.batch`. The announced revision
+  ends this batch. Wait for its matching acknowledgement before advancing
+  the cursor. Keep `page.through` locally for the next call while
+  `page.has_more()` is true. Even a short page can have a successor.
+- The publisher filters properties even when all controls are shared.
+  Sharing off returns an empty snapshot. A hidden change or a structural
+  change under a positive selection replaces the page with a current
+  filtered snapshot. This resets the end to that snapshot's revision,
+  which may be newer than the original range.
+- Clear the confirmed cursor and end on a policy or viewer change. A
+  missing or duplicate selected control returns `INVALID_ARGUMENT`.
+  An empty selection with sharing on means **all** controls.
+- Future or reversed range ends, invalid visible payloads and oversized
+  single frames return `INVALID_ARGUMENT`. Allocation failures return
+  `OUT_OF_MEMORY`. Errors preserve the entire output. A successful call can
+  carry a `REJECTED` decision with no frames.
+- `prepare` retains its single-batch contract, returning `INVALID_ARGUMENT`
+  when the complete visible delta exceeds a limit. It checks for hidden
+  changes across the range without first copying all retained values.
+  Its overload without a policy grants full visibility. Use the explicit
+  policy for external viewers.
+
+See the [VFRO v1 handshake](../../../docs/protocol/observation_read_only.md)
+and the [transport tests](../test/transport_pages.cpp). The optional
+`--byte-limits` test allocates large property values and runs separately
+from the default CTest suite.
+
+### Payloads and wire frames
 
 The reproducible size baseline is recorded in the [observation payload measurements](../../../docs/measurements/observation_payloads.md). It keeps logical model accounting, encoded payload bytes, complete wire-frame bytes, and future transport overhead as separate measurements.
 

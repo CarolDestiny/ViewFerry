@@ -8,6 +8,7 @@
 #include <utility>
 #include <view_ferry/observation.hpp>
 
+#include "observation_host_impl.hpp"
 #include "observation_tree.hpp"
 
 namespace view_ferry {
@@ -96,19 +97,8 @@ namespace view_ferry {
         }
     }  // namespace
 
-    struct ObservationHost::Impl {
-        Impl() noexcept : window_identity(allocate_window_identity()) {}
-
-        ObservationIdentity window_identity = OBSERVATION_ROOT;
-        ObservationIdentity next_identity = 1;
-        ObservationRevision current_revision = 0;
-        std::vector<ObservationControl> controls;
-        std::vector<ObservationChange> changes;
-        std::mutex mutex;
-    };
-
     ObservationHost::ObservationHost() noexcept
-        : impl_(new (std::nothrow) Impl) {}
+        : impl_(new (std::nothrow) Impl(allocate_window_identity())) {}
 
     ObservationHost::~ObservationHost() noexcept { delete impl_; }
 
@@ -122,7 +112,7 @@ namespace view_ferry {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         if (type.empty() ||
             (parent != OBSERVATION_ROOT &&
-             !has_control(impl_->controls, parent)) ||
+             !has_control(impl_->state.controls, parent)) ||
             impl_->next_identity == OBSERVATION_ROOT) {
             return ErrorCode::INVALID_ARGUMENT;
         }
@@ -133,15 +123,15 @@ namespace view_ferry {
             control.parent = parent;
             control.type = type;
             next.kind = ObservationChangeKind::ADD;
-            next.window = impl_->window_identity;
+            next.window = impl_->state.window;
             next.identity = control.identity;
             next.parent = parent;
             next.type = type;
-            if (!next_revision(impl_->current_revision, next.revision)) {
+            if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
             impl_->changes.push_back(next);
-            impl_->controls.push_back(std::move(control));
+            impl_->state.controls.push_back(std::move(control));
         } catch (...) {
             if (!impl_->changes.empty() &&
                 impl_->changes.back().revision == next.revision) {
@@ -151,7 +141,7 @@ namespace view_ferry {
         }
         identity = next.identity;
         change = std::move(next);
-        impl_->current_revision = change.revision;
+        impl_->state.revision = change.revision;
         ++impl_->next_identity;
         return ErrorCode::SUCCESS;
     }
@@ -163,14 +153,14 @@ namespace view_ferry {
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
         if (identity == OBSERVATION_ROOT ||
-            !has_control(impl_->controls, identity)) {
+            !has_control(impl_->state.controls, identity)) {
             return ErrorCode::INVALID_STATE;
         }
         ObservationChange next;
         next.kind = ObservationChangeKind::REMOVE;
-        next.window = impl_->window_identity;
+        next.window = impl_->state.window;
         next.identity = identity;
-        if (!next_revision(impl_->current_revision, next.revision)) {
+        if (!next_revision(impl_->state.revision, next.revision)) {
             return ErrorCode::INVALID_STATE;
         }
         try {
@@ -178,8 +168,8 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        erase_subtree(impl_->controls, identity);
-        impl_->current_revision = next.revision;
+        erase_subtree(impl_->state.controls, identity);
+        impl_->state.revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -191,18 +181,18 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        auto* control = find_control(impl_->controls, identity);
+        auto* control = find_control(impl_->state.controls, identity);
         if (!control || name.empty()) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationChange next;
         try {
             next.kind = ObservationChangeKind::PROPERTY;
-            next.window = impl_->window_identity;
+            next.window = impl_->state.window;
             next.identity = identity;
             next.property_name = name;
             next.property_value = value;
-            if (!next_revision(impl_->current_revision, next.revision)) {
+            if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
             impl_->changes.push_back(next);
@@ -225,7 +215,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
     committed:
-        impl_->current_revision = next.revision;
+        impl_->state.revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -237,23 +227,23 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (action.empty() || !has_control(impl_->controls, identity)) {
+        if (action.empty() || !has_control(impl_->state.controls, identity)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationChange next;
         try {
             next.kind = ObservationChangeKind::ACTION;
-            next.window = impl_->window_identity;
+            next.window = impl_->state.window;
             next.identity = identity;
             next.action = action;
-            if (!next_revision(impl_->current_revision, next.revision)) {
+            if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
             impl_->changes.push_back(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        impl_->current_revision = next.revision;
+        impl_->state.revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -266,26 +256,26 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->current_revision != expected_revision) {
+        if (impl_->state.revision != expected_revision) {
             return ErrorCode::INVALID_STATE;
         }
-        if (action.empty() || !has_control(impl_->controls, identity)) {
+        if (action.empty() || !has_control(impl_->state.controls, identity)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationChange next;
         try {
             next.kind = ObservationChangeKind::ACTION;
-            next.window = impl_->window_identity;
+            next.window = impl_->state.window;
             next.identity = identity;
             next.action = action;
-            if (!next_revision(impl_->current_revision, next.revision)) {
+            if (!next_revision(impl_->state.revision, next.revision)) {
                 return ErrorCode::INVALID_STATE;
             }
             impl_->changes.push_back(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-        impl_->current_revision = next.revision;
+        impl_->state.revision = next.revision;
         change = std::move(next);
         return ErrorCode::SUCCESS;
     }
@@ -298,9 +288,7 @@ namespace view_ferry {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         ObservationSnapshot next;
         try {
-            next.window = impl_->window_identity;
-            next.revision = impl_->current_revision;
-            next.controls = impl_->controls;
+            next = impl_->state;
             result = std::move(next);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
@@ -316,7 +304,7 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (after > impl_->current_revision) {
+        if (after > impl_->state.revision) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         std::vector<ObservationChange> next;
@@ -345,10 +333,10 @@ namespace view_ferry {
         ObservationPage page;
         {
             std::lock_guard<std::mutex> lock(impl_->mutex);
-            if (after.window != impl_->window_identity) {
+            if (after.window != impl_->state.window) {
                 return ErrorCode::INVALID_STATE;
             }
-            const auto current = impl_->current_revision;
+            const auto current = impl_->state.revision;
             page.through = through ? through : current;
             if (page.through > current || after.revision > page.through) {
                 return ErrorCode::INVALID_ARGUMENT;
@@ -380,15 +368,13 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (after > impl_->current_revision) {
+        if (after > impl_->state.revision) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationSnapshot next_snapshot;
         std::vector<ObservationChange> next_changes;
         try {
-            next_snapshot.window = impl_->window_identity;
-            next_snapshot.revision = impl_->current_revision;
-            next_snapshot.controls = impl_->controls;
+            next_snapshot = impl_->state;
             next_changes.assign(
                 impl_->changes.begin() + static_cast<std::size_t>(after),
                 impl_->changes.end());
@@ -407,11 +393,11 @@ namespace view_ferry {
             return ErrorCode::OUT_OF_MEMORY;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (revision > impl_->current_revision) {
+        if (revision > impl_->state.revision) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         ObservationSnapshot initial;
-        initial.window = impl_->window_identity;
+        initial.window = impl_->state.window;
         initial.revision = 0;
         ObservationReplica replica;
         if (replica.apply_snapshot(initial) != ErrorCode::SUCCESS) {
@@ -443,9 +429,7 @@ namespace view_ferry {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         ObservationSnapshot next;
         try {
-            next.window = impl_->window_identity;
-            next.revision = impl_->current_revision;
-            next.controls = impl_->controls;
+            next = impl_->state;
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
@@ -458,7 +442,7 @@ namespace view_ferry {
             return 0;
         }
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        return impl_->current_revision;
+        return impl_->state.revision;
     }
 
     struct ObservationReplica::Impl {

@@ -13,6 +13,10 @@ add_library(view_ferry_observation
     src/observation_read_only.cpp
     src/observation_interaction.cpp
     src/observation_interaction_wire.cpp
+    src/observation_host_impl.hpp
+    src/observation_publisher.cpp
+    src/observation_wire_size.hpp
+    src/observation_visibility.hpp
     src/observation_tree.hpp
     src/observation_utf8.hpp
     src/observation.cpp
@@ -99,6 +103,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_observation_transport_test
         PRIVATE ViewFerry::observation Threads::Threads)
     add_test(NAME observation.transport COMMAND vf_observation_transport_test)
+
+    add_executable(vf_observation_transport_pages_test test/transport_pages.cpp)
+    target_link_libraries(vf_observation_transport_pages_test PRIVATE
+        ViewFerry::observation Threads::Threads)
+    add_test(NAME observation.transport_pages COMMAND vf_observation_transport_pages_test)
+    set_tests_properties(observation.transport_pages PROPERTIES TIMEOUT 30)
 
     add_executable(vf_observation_session_replay_test test/session_replay.cpp)
     target_link_libraries(vf_observation_session_replay_test

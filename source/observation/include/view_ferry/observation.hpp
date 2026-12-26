@@ -24,6 +24,7 @@ namespace view_ferry {
     struct ObservationPage;
     class ObservationHost;
     class ObservationReplica;
+    class ObservationTransportPublisher;
 }  // namespace view_ferry
 
 enum class view_ferry::ObservationChangeKind {
@@ -125,6 +126,7 @@ public:
     ObservationRevision revision() const noexcept;
 
 private:
+    friend class ObservationTransportPublisher;
     struct Impl;
     Impl* impl_;
 };

@@ -169,24 +169,22 @@ means the connection is new or closed. The result includes the pending frame
 count and preserves the existing `ErrorCode` return for callers that only need
 the error contract.
 
-`ObservationTransportPublisher` is the current in-memory host adapter. It takes
-an `ObservationHost` and a viewer hello, captures a host snapshot, applies the
-session decision, and encodes the selected snapshot or retained changes into a
-batch. When preparing changes it uses one host-locked operation to obtain the
-current snapshot and history together. The resulting batch therefore remains
-internally consistent while the host continues to accept changes. The publisher
-does not apply access filtering or execute actions. Those decisions remain
-explicit session-layer steps around the publisher.
+### Publisher limits and recovery
 
-Publisher failures leave the caller's batch and decision objects unchanged.
-This includes an invalid host handoff, a failed change collection, an encoding
-failure, and allocation failure. A structured `REJECTED` session decision is a
-successful preparation with a replacement diagnostic batch, so it is distinct
-from an error return.
+The [publisher](../../source/observation/docs/README.md#prepare-one-transport-page)
+takes a host and a viewer hello. Pass an explicit host policy to filter
+snapshots and changes. The overload without a policy shares the entire tree.
+The publisher calls no application handlers. Selection and copying of the
+requested records run together under the host lock. Encoding follows after
+unlocking. Failure leaves the caller's output unchanged. A structured
+`REJECTED` decision is a successful response with no frames.
 
-The publisher rejects a change batch larger than 1,024 frames or 64 MiB of
-complete frame bytes before returning it. This keeps the publisher's pending
-batch within the same bound enforced by `ObservationTransportConnection`.
+`prepare` requires one complete batch. `prepare_page` can return successive
+batches of up to 1,024 frames and 64 MiB each. Use only the revision of
+the last frame in the current offer. Retain the end of the range locally
+and request the next page after acknowledgement. A hidden revision or a
+structural change in a selected tree causes a fresh filtered snapshot.
+See [reconnect behavior](observation_read_only.md).
 
 `observation_transport_summarize_batch()` reports the frame count, complete
 frame bytes, and whether both limits are satisfied. It does not decode frames

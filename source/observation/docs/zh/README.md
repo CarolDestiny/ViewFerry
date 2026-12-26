@@ -23,7 +23,7 @@
 
 ## 跨进程只读查看
 
-Windows 主机通过 [`MainWindows::observation_prepare`](../../../main_windows/docs/zh/README.md) 准备过滤后的批次，第二个进程用 [ObservationView](../../../observation_view/docs/zh/README.md) 重建控件。`observation_read_only.hpp` 是可移植的控制消息接口。`observation_pipe.hpp` 只在 Windows 提供端点。握手、能力、权限、错误码、重连和超时见[版本 1 协议](../../../../docs/protocol/zh/observation_read_only.md)。[双进程示例](../../../../examples/docs/zh/README.md)支持按实际收发记录[测量字节数](../../../../docs/measurements/zh/r7_read_only.md)。
+Windows 主机通过 [`MainWindows::observation_prepare_page`](../../../main_windows/docs/zh/README.md) 准备过滤后的批次，第二个进程用 [ObservationView](../../../observation_view/docs/zh/README.md) 重建控件。`observation_read_only.hpp` 是可移植的控制消息接口。`observation_pipe.hpp` 只在 Windows 提供端点。握手、能力、权限、错误码、重连和超时见[版本 1 协议](../../../../docs/protocol/zh/observation_read_only.md)。[双进程示例](../../../../examples/docs/zh/README.md)支持按实际收发记录[测量字节数](../../../../docs/measurements/zh/r7_read_only.md)。
 
 ## 模型
 
@@ -74,7 +74,7 @@ view_ferry::ErrorCode catch_up(const view_ferry::ObservationHost& host,
 
 ### 回放与并发
 
-`ObservationHost::snapshot_at(revision, result)` 会根据保留的变化日志重建历史快照。访问过滤发布需要用它取得观察者真正拥有的基线，再判断一批变化是否可以继续发送。这个操作在主机锁内完成，未来版本返回 `INVALID_ARGUMENT`。
+`ObservationHost::snapshot_at(revision, result)` 会根据保留的变化日志重建历史快照。这个操作在主机锁内完成，未来版本返回 `INVALID_ARGUMENT`。
 
 `ObservationHost` 使用内部互斥量串行化公开操作。同一个主机上的并发读写会得到各自一致的结果，
 获准变化仍按主机加锁顺序获得连续版本。`ObservationReplica` 也为 `apply_snapshot()`、`apply_change()`、
@@ -97,7 +97,27 @@ view_ferry::ErrorCode catch_up(const view_ferry::ObservationHost& host,
 
 `metrics()` 返回与传输方式无关的统计，包括已交付帧和字节、重试次数以及被拒绝的批次数。它只描述当前连接对象，不代表网络吞吐率，也不包含传输开销。
 
-`ObservationTransportPublisher` 根据查看端的 HELLO 选择快照、连续增量或拒绝。读取增量时在同一把主机锁下获取快照和历史。共享策略必须由主机明确提供。禁用共享时只发送空快照。选择特定控件且挂载关系发生变化时，用 `snapshot_at(last_revision)` 恢复基线。属性和动作更新可复用当前的父子关系。即使共享全部控件，隐藏字段仍会被过滤。遇到隐藏修订时发送新过滤快照。改变策略或更换查看端时必须清空续传游标。
+### 准备一页传输数据
+
+```cpp
+ErrorCode ObservationTransportPublisher::prepare_page(
+    const ObservationSessionHello& hello,
+    const ObservationSessionAccessPolicy& policy,
+    ObservationTransportPage& result,
+    ObservationRevision through = 0) const noexcept;
+```
+
+查看端可能落后时，使用 `prepare_page`，传入主机共享策略以及上次确认的窗口标识和修订号。`through = 0` 时主机固定当前追赶终点。每批增量最多包含 1,024 个完整帧和 64 MiB 数据。主机在同一把锁下决定范围、检查大小、复制本批记录。释放锁后再编码。发布者不会执行业务动作。
+
+- 通过 `page.decision` 通告本批，再发送 `page.batch`。通告的修订号是本批终点。收到匹配的确认后才推进游标。只要 `page.has_more()` 为真，下一次继续传入本地保存的 `page.through`。帧数未满也可能有下一批。
+- 即使共享全部控件，发布者也会过滤隐藏字段。关闭共享时返回空快照。遇到隐藏变化，或指定了可见控件且控件树发生变化时，改发当前过滤快照。此时追赶终点重设为快照修订号，可能超过最初的截止修订。
+- 更换查看端或分享策略时，清空确认游标和截止修订。选择的控件已不存在或标识重复时，返回 `INVALID_ARGUMENT`。开启共享后，空选择表示**全部**控件。
+- 截止修订在未来或早于起点、可见载荷无效、单个帧超限时，返回 `INVALID_ARGUMENT`。分配失败返回 `OUT_OF_MEMORY`。失败不改变原输出。成功时也要检查是否为 `REJECTED`，此决定没有状态帧。
+- `prepare` 保留单批约定。完整可见增量超过上限时返回 `INVALID_ARGUMENT`。它检查整个区间有无隐藏变化，无需先复制全部历史值。未指定策略的重载授予全部可见性。外部查看端应使用显式主机策略。
+
+参见 [VFRO v1 握手](../../../../docs/protocol/zh/observation_read_only.md)和[传输测试](../../test/transport_pages.cpp)。`--byte-limits` 会分配大块属性值，单独执行，不加入默认 CTest。
+
+### 载荷与线路帧
 
 可复现的尺寸基线记录在[观察载荷测量](../../../../docs/measurements/zh/observation_payloads.md)中。文档把逻辑模型统计、编码载荷字节数、完整线路帧字节数和未来的传输开销分开记录。
 

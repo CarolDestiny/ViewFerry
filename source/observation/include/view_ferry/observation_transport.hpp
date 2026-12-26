@@ -20,6 +20,7 @@ namespace view_ferry {
 
     enum class ObservationTransportConnectionState : std::uint8_t;
     struct ObservationTransportBatch;
+    struct ObservationTransportPage;
     struct ObservationTransportBatchSummary;
     enum class ObservationTransportBatchValidationReason : std::uint8_t;
     struct ObservationTransportBatchValidationResult;
@@ -55,6 +56,17 @@ struct view_ferry::ObservationTransportBatch {
     ObservationSessionRejection rejection = ObservationSessionRejection::NONE;
     ObservationIdentity window = OBSERVATION_ROOT;
     std::vector<std::vector<std::uint8_t>> frames;
+};
+
+struct view_ferry::ObservationTransportPage {
+    ObservationTransportBatch batch;
+    ObservationSessionDecisionResult decision;
+    ObservationRevision through = 0;
+
+    bool has_more() const noexcept {
+        return decision.decision == ObservationSessionDecision::CHANGES &&
+               decision.revision < through;
+    }
 };
 
 struct view_ferry::ObservationTransportBatchSummary {
@@ -182,7 +194,18 @@ public:
         ObservationTransportBatch& batch,
         ObservationSessionDecisionResult& decision) const noexcept;
 
+    // Announce only the revisions encoded in this page. Keep through local.
+    ErrorCode prepare_page(const ObservationSessionHello& hello,
+                           const ObservationSessionAccessPolicy& policy,
+                           ObservationTransportPage& result,
+                           ObservationRevision through = 0) const noexcept;
+
 private:
+    ErrorCode prepare_impl(const ObservationSessionHello& hello,
+                           const ObservationSessionAccessPolicy& policy,
+                           ObservationTransportPage& result,
+                           ObservationRevision through,
+                           bool allow_partial) const noexcept;
     const ObservationHost* host_;
 };
 

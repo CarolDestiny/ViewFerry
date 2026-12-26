@@ -8,6 +8,7 @@
 
 #include "observation_tree.hpp"
 #include "observation_utf8.hpp"
+#include "observation_wire_size.hpp"
 
 namespace view_ferry {
     namespace {
@@ -400,8 +401,13 @@ namespace view_ferry {
             (change.window != OBSERVATION_ROOT && change.window != window)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
+        std::size_t frame_size = 0;
+        if (!observation_detail::change_frame_size(change, frame_size)) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
         std::vector<std::uint8_t> payload;
         try {
+            payload.reserve(frame_size - OBSERVATION_WIRE_HEADER_SIZE);
             payload.push_back(static_cast<std::uint8_t>(change.kind));
             append_u64(payload, change.identity);
             switch (change.kind) {

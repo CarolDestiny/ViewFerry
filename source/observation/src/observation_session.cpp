@@ -5,6 +5,7 @@
 #include <view_ferry/observation_session.hpp>
 
 #include "observation_tree.hpp"
+#include "observation_visibility.hpp"
 
 namespace view_ferry {
     namespace {
@@ -39,41 +40,10 @@ namespace view_ferry {
             return false;
         }
 
-        bool policy_requires(
-            const ObservationSnapshot& snapshot,
-            const ObservationSessionAccessPolicy& policy,
-            ObservationIdentity identity) noexcept {
-            for (const auto selected : policy.visible_controls) {
-                const ObservationControl* control =
-                    find_session_control(snapshot, selected);
-                while (control) {
-                    if (control->identity == identity) {
-                        return true;
-                    }
-                    if (control->parent == OBSERVATION_ROOT) {
-                        break;
-                    }
-                    control = find_session_control(snapshot, control->parent);
-                }
-            }
-            return false;
-        }
-
         bool has_session_identity(
             const ObservationSnapshot& snapshot,
             ObservationIdentity identity) noexcept {
             return find_session_control(snapshot, identity) != nullptr;
-        }
-
-        bool policy_hides_property(
-            const ObservationSessionAccessPolicy& policy,
-            const std::string& name) noexcept {
-            for (const auto& hidden : policy.hidden_properties) {
-                if (hidden == name) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         bool policy_forbids_action(
@@ -432,17 +402,10 @@ namespace view_ferry {
         if (!valid_session_snapshot(snapshot)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
-        for (std::size_t i = 0; i < policy.visible_controls.size(); ++i) {
-            const auto identity = policy.visible_controls[i];
-            if (identity == OBSERVATION_ROOT ||
-                !find_session_control(snapshot, identity)) {
-                return ErrorCode::INVALID_ARGUMENT;
-            }
-            for (std::size_t j = 0; j < i; ++j) {
-                if (policy.visible_controls[j] == identity) {
-                    return ErrorCode::INVALID_ARGUMENT;
-                }
-            }
+        observation_detail::Visibility visibility;
+        const auto resolved = visibility.resolve(snapshot, policy);
+        if (resolved != ErrorCode::SUCCESS) {
+            return resolved;
         }
 
         ObservationSnapshot next;
@@ -451,12 +414,14 @@ namespace view_ferry {
             next.revision = snapshot.revision;
             if (policy.sharing_enabled) {
                 for (const auto& control : snapshot.controls) {
-                    if (policy_selects(policy, control.identity) ||
-                        policy_requires(snapshot, policy, control.identity)) {
-                        ObservationControl visible_control = control;
-                        visible_control.properties.clear();
+                    if (visibility.includes(control.identity)) {
+                        ObservationControl visible_control;
+                        visible_control.identity = control.identity;
+                        visible_control.parent = control.parent;
+                        visible_control.type = control.type;
                         for (const auto& property : control.properties) {
-                            if (!policy_hides_property(policy, property.name)) {
+                            if (!observation_detail::policy_hides_property(
+                                    policy, property.name)) {
                                 visible_control.properties.push_back(property);
                             }
                         }
@@ -549,7 +514,8 @@ namespace view_ferry {
                     return ErrorCode::INVALID_STATE;
                 }
                 if (change.kind == ObservationChangeKind::PROPERTY &&
-                    policy_hides_property(policy, change.property_name)) {
+                    observation_detail::policy_hides_property(
+                        policy, change.property_name)) {
                     return ErrorCode::INVALID_STATE;
                 }
                 next.push_back(change);
