@@ -185,6 +185,10 @@ During a reentrant control callback, explicit teardown can return `INVALID_STATE
 
 `attach(Control&)` creates a custom child directly under the top-level window on the window's UI thread and waits for [Control](../../control/docs/README.md) to finish `on_create()`. `attach(Control&, Control&)` creates the child under an already attached parent control. The parent must be attached to the same MainWindows instance before the call. The application retains ownership. Duplicate attachment returns `INVALID_STATE`. If the callback fails, the framework destroys the child and returns the callback error.
 
+If the window cannot allocate the initial observation data, `attach()` returns
+`OUT_OF_MEMORY` and releases the native child. The application can retry
+attachment with the same control.
+
 ### `detach()`
 
 `detach(Control&)` destroys and unbinds the child on its owner UI thread. A control with attached children cannot be detached until those children are detached. After success the same control can be attached to another window. Closing the top-level parent also detaches its children. Wait for all callers and callbacks to finish before destroying the control object.

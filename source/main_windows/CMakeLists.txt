@@ -48,6 +48,14 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_main_windows_header_test PRIVATE ViewFerry::main_windows)
 
     if(WIN32 OR VIEW_FERRY_X11)
+        add_executable(vf_main_windows_observation_allocation_test
+            test/observation_allocation.cpp)
+        target_link_libraries(vf_main_windows_observation_allocation_test PRIVATE
+            ViewFerry::main_windows Threads::Threads)
+        add_test(NAME main_windows.observation_allocation
+            COMMAND vf_main_windows_observation_allocation_test)
+        set_tests_properties(main_windows.observation_allocation PROPERTIES TIMEOUT 15)
+
         add_executable(vf_main_windows_observation_page_test
             test/observation_page.cpp)
         target_link_libraries(vf_main_windows_observation_page_test PRIVATE

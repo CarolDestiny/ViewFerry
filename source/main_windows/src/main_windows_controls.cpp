@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <string>
+
 #include "control_layout.hpp"
 #include "main_windows_impl.hpp"
 
@@ -26,7 +28,12 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
         ObservationChange change;
-        return observation.set_property(binding->identity, name, value, change);
+        try {
+            return observation.set_property(binding->identity,
+                                            std::string(name), value, change);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
     }
 
     ErrorCode MainWindows::Impl::publish_action(
@@ -39,7 +46,12 @@ namespace view_ferry {
             return ErrorCode::SUCCESS;
         }
         ObservationChange change;
-        return observation.record_action(binding->identity, action, change);
+        try {
+            return observation.record_action(binding->identity,
+                                             std::string(action), change);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
     }
 
     ErrorCode MainWindows::Impl::apply_layout(
@@ -387,9 +399,15 @@ namespace view_ferry {
             }
             ObservationIdentity identity = OBSERVATION_ROOT;
             ObservationChange change;
-            const auto observed = observation.attach(
-                observation_parent, command.control->control.observation_type(),
-                identity, change);
+            ErrorCode observed;
+            try {
+                const std::string type(
+                    command.control->control.observation_type());
+                observed = observation.attach(observation_parent, type,
+                                              identity, change);
+            } catch (...) {
+                observed = ErrorCode::OUT_OF_MEMORY;
+            }
             if (observed != ErrorCode::SUCCESS) {
                 command.control->detach(*this, command.control->generation);
                 return observed;

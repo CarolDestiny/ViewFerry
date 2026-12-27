@@ -182,6 +182,9 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 
 `attach(Control&)` 会在窗口 UI 线程把自定义子窗口直接创建到顶级窗口下，并等待 [Control](../../../control/docs/zh/README.md) 的 `on_create()` 成功后返回。`attach(Control&, Control&)` 会把控件创建到已挂载的父控件下。调用前父控件必须已经挂载到同一个 MainWindows 实例。应用保留控件所有权。重复挂载返回 `INVALID_STATE`。创建回调失败时框架销毁子窗口并返回回调错误。
 
+如果窗口无法分配初始观察数据，`attach()` 返回 `OUT_OF_MEMORY` 并释放原生子控件。
+应用可以用同一个控件重试挂载。
+
 ### `detach()`
 
 `detach(Control&)` 在所属 UI 线程销毁子窗口并解除关联。存在已挂载子控件时不能直接卸载父控件，必须先卸载子控件。成功后可以把同一个控件挂载到其他窗口。关闭顶级父窗口也会卸载子窗口。应用必须等所有调用和回调结束才能析构控件。
