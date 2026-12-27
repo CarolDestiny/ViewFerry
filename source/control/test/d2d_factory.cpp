@@ -2,7 +2,10 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <thread>
 #include <view_ferry/d2d1_control.hpp>
+#include <view_ferry/d2d1_window_resources.hpp>
 #include <view_ferry/main_windows.hpp>
 
 #include "../src/control_backend.hpp"
@@ -99,9 +102,70 @@ namespace {
         Request request(canvas, action, sample);
         return Backend::run(Backend::get(canvas), request);
     }
+
+    int check_window_resources() {
+        Canvas first, second, replacement;
+        MainWindows left, right, newer;
+        PaintSample a{}, b{}, c{};
+        VF_CHECK(first.set_size({80, 40}) == OK &&
+                 second.set_size({80, 40}) == OK &&
+                 replacement.set_size({80, 40}) == OK);
+        {
+            D2D1WindowResources resources;
+            resources.reset();
+            auto result = ErrorCode::INVALID_STATE;
+            std::thread start(
+                [&] { result = resources.construct_window(left); });
+            const auto other = resources.construct_window(right);
+            start.join();
+            VF_CHECK(result == OK && other == OK);
+            VF_CHECK(resources.construct_window(left) ==
+                     ErrorCode::ALREADY_CONSTRUCTED);
+            VF_CHECK(left.attach(first) == OK && right.attach(second) == OK &&
+                     left.show_inactive() == OK && right.show_inactive() == OK);
+            VF_CHECK(inspect(first, a) == OK && inspect(second, b) == OK);
+            VF_CHECK(a.thread != b.thread && a.factory == b.factory &&
+                     a.target != b.target);
+            VF_CHECK(right.destruct() == OK && left.destruct() == OK);
+
+            // Only the group now owns a reference. A newly started UI
+            // thread should be able to reuse it without a live sibling.
+            VF_CHECK(resources.construct_window(left) == OK &&
+                     left.attach(first) == OK && left.show_inactive() == OK);
+            VF_CHECK(inspect(first, c) == OK && c.factory == a.factory);
+
+            resources.reset();
+            VF_CHECK(resources.construct_window(newer) == OK &&
+                     newer.attach(replacement) == OK &&
+                     newer.show_inactive() == OK);
+            VF_CHECK(inspect(replacement, b) == OK && b.factory != a.factory);
+            VF_CHECK(inspect(first, c, Action::RECREATE_TARGET) == OK &&
+                     c.factory == a.factory);
+
+            // An independent group must not be silently merged with either.
+            D2D1WindowResources independent;
+            VF_CHECK(independent.construct_window(right) == OK &&
+                     right.attach(second) == OK && right.show_inactive() == OK);
+            VF_CHECK(inspect(second, c) == OK && c.factory != a.factory &&
+                     c.factory != b.factory);
+        }
+
+        PaintSample after{};
+        VF_CHECK(inspect(replacement, after, Action::RECREATE_TARGET) == OK &&
+                 after.factory == b.factory && after.generation > b.generation);
+        VF_CHECK(newer.destruct() == OK && left.destruct() == OK);
+        VF_CHECK(inspect(second, after, Action::DPI_RESET) == OK &&
+                 after.factory == c.factory && after.generation > c.generation);
+        VF_CHECK(right.destruct() == OK);
+        return 0;
+    }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--shared") == 0) {
+        return check_window_resources();
+    }
+    VF_CHECK(argc == 1);
     Canvas first, sibling, separate;
     MainWindows left, right;
     VF_CHECK(first.set_size({80, 40}) == OK &&

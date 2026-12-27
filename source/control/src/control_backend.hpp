@@ -65,8 +65,8 @@ namespace view_ferry {
             // UI thread only. Hwnd render targets use immediate presentation
             // during the native move/size loop to avoid serial present waits.
             bool interactive_move = false;
-            // The top-level runtime creates and releases this factory on its
-            // UI thread. Child render targets belong to separate backends.
+            // A UI thread creates its own factory on demand unless the
+            // caller supplied a multithreaded one before thread startup.
             Microsoft::WRL::ComPtr<ID2D1Factory> d2d_factory;
             // DefWindowProc forwards unconsumed wheel input to each parent.
             bool routing_wheel = false;

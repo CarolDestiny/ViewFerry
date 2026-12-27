@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 
+#include <view_ferry/d2d1_window_resources.hpp>
 #include <view_ferry/main_windows.hpp>
 
 namespace {
@@ -58,7 +59,16 @@ int main() {
     VF_CHECK(window.construct() == ErrorCode::WINDOW_CLASS_REGISTRATION_FAILED);
     VF_CHECK(window.state() == MainWindowsState::EMPTY);
     VF_CHECK(current_windows().empty());
+    view_ferry::D2D1WindowResources resources;
+    VF_CHECK(resources.construct_window(window) ==
+             ErrorCode::WINDOW_CLASS_REGISTRATION_FAILED);
+    VF_CHECK(window.state() == MainWindowsState::EMPTY);
+    VF_CHECK(current_windows().empty());
     VF_CHECK(UnregisterClassW(WINDOW_CLASS_NAME, instance) != FALSE);
+
+    VF_CHECK(resources.construct_window(window) == ErrorCode::SUCCESS);
+    VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
+    VF_CHECK(current_windows().empty());
 
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
     VF_CHECK(window.close() == ErrorCode::SUCCESS);

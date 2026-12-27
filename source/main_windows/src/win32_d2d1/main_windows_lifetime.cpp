@@ -26,6 +26,11 @@ namespace view_ferry {
     }  // namespace
 
     ErrorCode MainWindows::construct() noexcept {
+        return construct_with_factory(nullptr);
+    }
+
+    ErrorCode MainWindows::construct_with_factory(
+        ID2D1Factory* factory) noexcept {
         if (impl_) {
             return ErrorCode::ALREADY_CONSTRUCTED;
         }
@@ -33,6 +38,7 @@ namespace view_ferry {
         if (!impl) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        impl->d2d_factory = factory;
         const auto started = impl->start_thread();
         if (started != ErrorCode::SUCCESS) {
             return started;

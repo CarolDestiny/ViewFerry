@@ -17,6 +17,7 @@
 | State | [`MainWindowsState`](#mainwindowsstate) | Lifecycle values |
 | State | [`state()`](#state) | Query the current lifecycle state |
 | Lifecycle | [`construct()`](#construct) | Create the UI thread and top-level window |
+| Windows | [`D2D1WindowResources`](#d2d1windowresources) | Reuse a Direct2D factory when opening many windows |
 | Lifecycle | [`destruct()`](#destruct) | Close the window and release the runtime |
 | Controls | [`attach(Control&)`](#attach) | Create a custom child window |
 | Controls | [`attach(Control&, Control&)`](#attach) | Create a child under an attached control |
@@ -174,6 +175,39 @@ Returns `EMPTY` without a runtime. Otherwise this synchronous query returns the 
 ### `construct()`
 
 Starts the UI thread and waits for it to create the native window and its dispatcher. The startup result is delivered on success and failure. A successful window starts hidden in `READY`.
+
+### `D2D1WindowResources`
+
+Ordinary `construct()` creates a private single-threaded factory on first
+paint. For a process that repeatedly opens and closes short-lived windows,
+keep one [resource group](../include/view_ferry/d2d1_window_resources.hpp)
+for the batch. Call `construct_window` in place of `window.construct()`.
+
+```cpp
+#include <view_ferry/d2d1_window_resources.hpp>
+
+view_ferry::ErrorCode open_window(
+    view_ferry::D2D1WindowResources& resources,
+    view_ferry::MainWindows& window) noexcept {
+    return resources.construct_window(window);
+}
+```
+
+A group creates a multithreaded factory on the first construction request.
+Different windows may start concurrently. Each keeps its UI thread and
+its own reference until native teardown. Controls retain separate render
+targets. A failed window creation can be retried with the same group. The
+usual lifecycle rules still apply to each individual window.
+
+`reset()` drops the cached reference, including after a failed startup.
+It can run concurrently with construction. A construction that already
+acquired a reference can finish with the previous factory. Destruction
+releases the cache too. Finish calls on the group before destroying it.
+Existing windows can outlive the group and can still recreate their targets.
+
+A group keeps graphics resources alive between windows. Direct2D
+[serializes calls to a shared factory and its resources](https://learn.microsoft.com/en-us/windows/win32/direct2d/multi-threaded-direct2d-apps).
+Keep independent factories for windows that need concurrent drawing throughput.
 
 ### `destruct()`
 

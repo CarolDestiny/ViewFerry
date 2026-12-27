@@ -17,6 +17,7 @@
 | 状态 | [`MainWindowsState`](#mainwindowsstate) | 生命周期取值 |
 | 状态 | [`state()`](#state) | 查询当前生命周期状态 |
 | 生命周期 | [`construct()`](#construct) | 创建 UI 线程和顶级窗口 |
+| Windows | [`D2D1WindowResources`](#d2d1windowresources) | 频繁开关窗口时复用 Direct2D 工厂 |
 | 生命周期 | [`destruct()`](#destruct) | 关闭窗口并释放运行时 |
 | 控件 | [`attach(Control&)`](#attach) | 创建自定义子窗口 |
 | 控件 | [`attach(Control&, Control&)`](#attach) | 在已挂载控件下创建子控件 |
@@ -171,6 +172,33 @@ EMPTY -> CONSTRUCTING -> READY -> CLOSING -> DESTRUCTING -> STOPPED
 ### `construct()`
 
 启动 UI 线程并等待它创建原生窗口和调度机制。无论成功或失败都会通知调用方。成功后窗口处于 `READY`，初始隐藏。
+
+### `D2D1WindowResources`
+
+普通的 `construct()` 在首次绘制时创建窗口独享的单线程工厂。如果应用频繁开关短生命周期
+窗口，可以为这一批窗口保留一个[资源组](../../include/view_ferry/d2d1_window_resources.hpp)，
+用 `construct_window` 代替 `window.construct()`。
+
+```cpp
+#include <view_ferry/d2d1_window_resources.hpp>
+
+view_ferry::ErrorCode open_window(
+    view_ferry::D2D1WindowResources& resources,
+    view_ferry::MainWindows& window) noexcept {
+    return resources.construct_window(window);
+}
+```
+
+资源组在首次请求时创建多线程工厂。不同窗口可以并发创建。每个窗口保留独立的 UI 线程，
+并持有一份工厂引用直到原生窗口销毁。每个控件都有单独的渲染目标。窗口创建失败后可以
+继续使用该资源组重试。同一窗口的生命周期操作仍需串行执行。
+
+`reset()` 释放缓存中的引用，启动失败后也可以使用。它可以和创建操作并发执行。
+已经取得工厂引用的创建操作可以继续使用原来的工厂。析构也会释放缓存。析构前应等待
+对资源组的调用结束。已经创建的窗口可以继续使用，也可以在渲染目标失效后重建目标。
+
+窗口全部关闭后，资源组仍保留图形资源。Direct2D 会[串行处理对共享工厂及其资源的调用](https://learn.microsoft.com/en-us/windows/win32/direct2d/multi-threaded-direct2d-apps)。
+多个窗口需要并行绘制时，优先保留各自的独立工厂。
 
 ### `destruct()`
 

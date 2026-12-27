@@ -13,6 +13,8 @@ if(WIN32 OR VIEW_FERRY_X11)
 endif()
 if(WIN32)
     target_sources(view_ferry_main_windows PRIVATE
+        include/view_ferry/d2d1_window_resources.hpp
+        src/win32_d2d1/d2d1_window_resources.cpp
         src/win32_d2d1/win32_message_ids.hpp
         src/win32_d2d1/main_windows_messages.cpp
         src/win32_d2d1/main_windows_controls.cpp
