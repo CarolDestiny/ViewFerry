@@ -140,11 +140,29 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-The six Windows tests cover Task Tally, the Gallery, the manager, the
-read-only pair and the interaction demo. The manager has an additional
-shutdown test that opens a real popup. Run it on a test desktop.
+The eight default Windows tests cover Task Tally, the field reader, the Gallery, the manager, the
+read-only pair and the interaction demo. The manager checks keyboard-only
+task entry and shutdown with a real popup. Run them on a test desktop.
 The default install places headers in `include/view_ferry`, package files in
 `lib/cmake/ViewFerry` and example sources in `share/ViewFerry/examples`.
 You can move the entire directory. Update `$sdk` and configure in a new build
 directory to avoid reusing a cached `ViewFerry_DIR`. For a custom library
 directory, set `ViewFerry_DIR` to the folder containing `ViewFerryConfig.cmake`.
+
+## Optional task station
+
+If the SDK includes `bin/view_ferry_remote.exe` or `bin/view_ferry_remote`,
+run this command in the extracted directory. Use Python 3.9+ and the OpenSSL 3
+command line tool. On Linux, use `python3`. The host, read-only viewer and
+controller connect through loopback. An Agent completes a task. Close the host
+to finish. The launcher separates credentials in temporary directories.
+
+```text
+python share/ViewFerry/examples/remote/demo.py
+```
+
+To build this example, set `-DVIEW_FERRY_BUILD_REMOTE_DEMO=ON` and supply
+OpenSSL 3 development files. Local GUI applications have no OpenSSL dependency.
+On Windows, run `bin/view_ferry_display_check.exe` to record pointer capture,
+paint intervals and DPI transitions. See `display_check/README.md` beside
+this guide in the installed SDK.

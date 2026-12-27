@@ -2,6 +2,17 @@
 
 [English](../README.md) · **简体中文**
 
+## Windows 和 Linux 任务站
+
+使用包含远程示例的 SDK [启动主机、查看端、控制端和 Agent](remote_station.md)。
+主机按共享策略过滤状态。查看端在本地绘制新采样点，遇到未知类型时显示占位符。
+
+## 在 Windows 读取输入框
+
+运行 `view_ferry_text_edit_button_demo.exe`，输入“你好世界”后点击 **Read field**。
+[派生按钮](../../text_edit_button_demo.cpp)通过有类型的引用读取编辑框并更新结果标签。
+内容不变时连续点击两次，控制台也会输出两行。
+
 ## Windows 和 Linux 共用的任务计数器
 
 [Task Tally](../../button_demo.cpp) 只调用 C++11 公共接口。点击 **Mark task complete**，

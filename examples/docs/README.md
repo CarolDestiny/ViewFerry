@@ -2,6 +2,19 @@
 
 **English** · [简体中文](zh/README.md)
 
+## Task station on Windows and Linux
+
+[Start a host, viewer, controller and Agent](remote_station.md) from an SDK
+with the remote example enabled. The host filters the state. A local painter
+draws each new sample and unknown types fall back to a placeholder.
+
+## Read a field on Windows
+
+Run `view_ferry_text_edit_button_demo.exe`, type a value and activate
+**Read field**. The [derived button](../text_edit_button_demo.cpp) uses
+typed references to read the editor and update the result label. Activating
+twice with unchanged text produces two console lines.
+
 ## Task Tally on Windows and Linux
 
 [Task Tally](../button_demo.cpp) uses only public C++11 APIs. Click **Mark

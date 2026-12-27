@@ -116,4 +116,20 @@ cmake --build build/apps
 ctest --test-dir build/apps --no-tests=error --output-on-failure
 ```
 
-Windows 的六项测试覆盖任务计数器、Gallery、下载管理器、双进程只读示例和交互示例。下载管理器额外检查了菜单展开时的关闭行为，运行时会显示真实菜单，建议在测试桌面上执行。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
+Windows 默认的八项测试覆盖任务计数器、读取输入框、Gallery、下载管理器、双进程只读示例和交互示例。下载管理器额外检查了键盘新增任务与菜单展开时的关闭行为，运行时会显示真实窗口和菜单，建议在测试桌面上执行。默认安装的头文件位于 `include/view_ferry`，CMake 配置位于 `lib/cmake/ViewFerry`，示例源码位于 `share/ViewFerry/examples`。移动整个安装目录后，更新 `$sdk`，用新构建目录重新配置，避免沿用缓存的 `ViewFerry_DIR`。如果自定义了库目录，也可以直接将 `ViewFerry_DIR` 指向 `ViewFerryConfig.cmake` 所在目录。
+
+## 可选的远程任务站
+
+如果 SDK 的 `bin` 下有 `view_ferry_remote.exe` 或 `view_ferry_remote`，
+请在解压目录运行以下命令。需要 Python 3.9 以上版本和 OpenSSL 3 命令行工具。
+Linux 上使用 `python3`。演示会在本机回环地址启动主机、只读端和控制端，
+并让 Agent 完成一次任务。关闭主机结束演示。启动器用临时目录分隔各端凭据。
+
+```text
+python share/ViewFerry/examples/remote/demo.py
+```
+
+构建时指定 `-DVIEW_FERRY_BUILD_REMOTE_DEMO=ON`，需要 OpenSSL 3 开发库。
+普通 GUI 应用不链接 OpenSSL。Windows SDK 还提供 `bin/view_ferry_display_check.exe`，
+记录鼠标捕获、绘制间隔和 DPI 切换。实机操作步骤见本指南旁的
+`display_check/zh/README.md`。

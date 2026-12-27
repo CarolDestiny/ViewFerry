@@ -56,7 +56,7 @@ target_link_libraries(view_ferry_two_windows_demo PRIVATE ViewFerry::main_window
 add_executable(view_ferry_text_edit_button_demo
     text_edit_button_demo.cpp)
 target_link_libraries(view_ferry_text_edit_button_demo PRIVATE
-    ViewFerry::button ViewFerry::main_windows ViewFerry::text_edit)
+    ViewFerry::button ViewFerry::label ViewFerry::main_windows ViewFerry::text_edit user32)
 
 add_executable(view_ferry_download_demo download_demo.cpp)
 target_link_libraries(view_ferry_download_demo PRIVATE
@@ -132,6 +132,8 @@ if(BUILD_TESTING)
         set_tests_properties(examples.gallery_inputs examples.gallery_task
             examples.gallery_list PROPERTIES TIMEOUT 20)
     endif()
+    add_test(NAME examples.read_field COMMAND view_ferry_text_edit_button_demo --smoke)
+    set_tests_properties(examples.read_field PROPERTIES TIMEOUT 20)
     add_test(NAME examples.interaction
         COMMAND view_ferry_interaction_demo --smoke)
     set_tests_properties(examples.interaction PROPERTIES TIMEOUT 30)
