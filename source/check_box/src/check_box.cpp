@@ -4,7 +4,6 @@
 #include <new>
 
 #include "check_box_impl.hpp"
-#include "control_keys.hpp"
 
 namespace view_ferry {
     namespace {
@@ -251,15 +250,9 @@ namespace view_ferry {
 
     void CheckBox::on_key_down(const KeyEvent& event) noexcept {
 #if defined(_WIN32) || defined(VIEW_FERRY_X11)
-        if (control_detail::cancel_key(event) && impl_->active()) {
-            if (impl_->press != Impl::Press::NONE) {
-                const bool mouse = impl_->press == Impl::Press::MOUSE;
-                impl_->press = Impl::Press::NONE;
-                if (mouse) {
-                    (void)impl_->host.release_pointer();
-                }
-                impl_->refresh();
-            }
+        if (impl_->host.is_escape_shortcut(event) && impl_->active()) {
+            impl_->host.cancel_press(impl_->press,
+                                     [this]() noexcept { impl_->refresh(); });
             on_cancel();
             return;
         }

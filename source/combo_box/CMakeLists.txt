@@ -32,8 +32,6 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_test(NAME combo_box.options COMMAND vf_combo_box_options_test)
     if(WIN32)
         add_executable(vf_combo_box_options_input_test test/options_input.cpp)
-        target_include_directories(vf_combo_box_options_input_test PRIVATE
-            ../control/src)
         target_link_libraries(vf_combo_box_options_input_test PRIVATE
             ViewFerry::combo_box ViewFerry::main_windows)
         add_test(NAME combo_box.options_input COMMAND vf_combo_box_options_input_test)

@@ -13,6 +13,8 @@
 #include <windows.h>
 #include <wrl/client.h>
 #elif defined(VIEW_FERRY_X11)
+#include <X11/keysym.h>
+
 typedef struct _cairo cairo_t;
 #endif
 
@@ -160,6 +162,34 @@ namespace view_ferry {
             void cancel_interaction() noexcept;
             bool begin_press() noexcept;
             bool release_pointer() noexcept;
+            static bool is_escape_shortcut(const KeyEvent& event) noexcept {
+                if (event.repeat || event.shift || event.control) {
+                    return false;
+                }
+#ifdef _WIN32
+                return event.key == VK_ESCAPE &&
+                       !(GetKeyState(VK_MENU) & 0x8000) &&
+                       !(GetKeyState(VK_LWIN) & 0x8000) &&
+                       !(GetKeyState(VK_RWIN) & 0x8000);
+#else
+                return event.key == XK_Escape;
+#endif
+            }
+
+            // Escape ends the press while retaining the current hover state.
+            template <typename Press, typename Refresh>
+            void cancel_press(Press& press, Refresh refresh) noexcept {
+                if (press == Press::NONE) {
+                    return;
+                }
+                const bool mouse = press == Press::MOUSE;
+                press = Press::NONE;
+                if (mouse) {
+                    (void)release_pointer();
+                }
+                refresh();
+            }
+
             // Only an actual button registers the semantic click hook.
             // The host records its action before entering this callback.
             enum class ClickOrigin { CONTROLLER, AGENT };

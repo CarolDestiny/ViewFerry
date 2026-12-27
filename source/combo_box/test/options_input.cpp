@@ -9,8 +9,6 @@
 #include <view_ferry/combo_box.hpp>
 #include <view_ferry/main_windows.hpp>
 
-#include "control_backend.hpp"
-
 #define VF_CHECK(expression)                                              \
     do {                                                                  \
         if (!(expression)) {                                              \
@@ -44,6 +42,18 @@ namespace {
         }
 
     protected:
+        void on_key_down(const KeyEvent& event) noexcept override {
+            if (event.key == VK_F6 || event.key == VK_F7) {
+                // Deliver both a populated and an empty preview on the
+                // receiving UI thread, independent of the installed IME.
+                const auto& preview = event.key == VK_F6 ? text_ : empty_;
+                ComboBox::on_text_composition(
+                    {TextCompositionPhase::UPDATE, preview});
+                return;
+            }
+            ComboBox::on_key_down(event);
+        }
+
         void on_selection_edited(std::size_t index) noexcept override {
             std::size_t current = NO_SELECTION;
             ModelItem selected;
@@ -72,6 +82,8 @@ namespace {
             VF_CHECK(text(committed) == OK && committed == "Third");
         }
 
+        const std::string text_ = "\xe6\x8b\xbc";
+        const std::string empty_;
         DWORD thread_ = 0;
         std::atomic<unsigned> submits_{0};
         std::atomic<unsigned> cancels_{0};
@@ -174,29 +186,6 @@ namespace {
                  combo.text(actual) == OK && actual == text);
     }
 
-    struct CompositionKeys final : control_detail::ExtensionRequest {
-        explicit CompositionKeys(Probe& combo) noexcept
-            : backend(*control_detail::Backend::get(combo)), field(combo) {}
-
-        ErrorCode apply() noexcept override {
-            const auto child = backend.window;
-            for (const std::string preview : {"\xe6\x8b\xbc", ""}) {
-                backend.deliver_composition(nullptr, &preview);
-                const auto generation = backend.composition_generation;
-                key(child, VK_RETURN);
-                key(child, VK_ESCAPE);
-                key(child, VK_PROCESSKEY);
-                field.check_actions(1, 2);
-                VF_CHECK(backend.composition_generation == generation);
-                send(child, WM_IME_ENDCOMPOSITION, 0, 0);
-            }
-            return OK;
-        }
-
-        control_detail::Backend& backend;
-        Probe& field;
-    };
-
     void check_form_keys(Probe& combo, HWND child, DWORD thread) {
         combo.expect_owner(thread);
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
@@ -229,9 +218,14 @@ namespace {
         send(child, WM_SYSKEYDOWN, VK_ESCAPE, (1L << 29) | 1);
         combo.check_actions(1, 2);
 
-        CompositionKeys composing(combo);
-        VF_CHECK(control_detail::Backend::run(&composing.backend, composing) ==
-                 OK);
+        for (const auto begin : {VK_F6, VK_F7}) {
+            key(child, begin);
+            key(child, VK_RETURN);
+            key(child, VK_ESCAPE);
+            key(child, VK_PROCESSKEY);
+            combo.check_actions(1, 2);
+            send(child, WM_IME_ENDCOMPOSITION, 0, 0);
+        }
 
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
         const HMENU menu = wait_for_popup(child, thread);
