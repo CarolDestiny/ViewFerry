@@ -48,7 +48,8 @@ set(view_ferry_modules
     menu
     dialog
     observation
-    observation_view)
+    observation_view
+    remote)
 
 foreach(module IN LISTS view_ferry_modules)
     add_subdirectory("${module}")

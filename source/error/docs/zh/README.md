@@ -25,6 +25,8 @@ namespace view_ferry {
 | 通用 | `0x00000000`–`0x0000ffff` | `INVALID_ARGUMENT`、`INVALID_STATE` |
 | 线程与同步 | `0x00010000`–`0x0001ffff` | `THREAD_START_FAILED`、`SELF_JOIN` |
 | 窗口 | `0x00020000`–`0x0002ffff` | `WINDOW_CREATION_FAILED`、`WINDOW_CLOSING` |
+| 模型 | `0x00030000`–`0x0003ffff` | `MODEL_READ_ONLY`, `MODEL_HISTORY_UNAVAILABLE` |
+| 远程会话 | `0x00040000`–`0x0004ffff` | `TRANSPORT_FAILED`, `TRANSPORT_TIMEOUT`, `PEER_REJECTED`, `PROTOCOL_ERROR` |
 
 每个操作都返回自己的 `ErrorCode`。库不提供共享的最近错误变量，因此并发调用不会覆盖彼此的结果。
 
