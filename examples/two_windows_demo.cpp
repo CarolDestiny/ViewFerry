@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <windows.h>
-
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <thread>
 
@@ -63,7 +62,7 @@ int main() {
     unsigned int counter = 0;
     while (!constructed.load()) {
         std::printf("caller counter %u while windows are starting\n", counter++);
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     creator.join();
 
@@ -87,7 +86,7 @@ int main() {
     for (unsigned int tick = 0; tick < 50; ++tick) {
         std::printf("caller counter %u, first=%s, second=%s\n", counter++,
                     state_name(first.state()), state_name(second.state()));
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
     std::puts("requesting the first window to close");
@@ -95,7 +94,7 @@ int main() {
     for (unsigned int tick = 0; tick < 50; ++tick) {
         std::printf("caller counter %u, second=%s\n", counter++,
                     state_name(second.state()));
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
     std::puts("requesting the second window to close");

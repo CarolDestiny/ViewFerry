@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "x11_test_window.hpp"
+#endif
 
 #include <atomic>
 #include <cstdio>
@@ -69,6 +73,7 @@ namespace {
                window.show() == OK && field.focus_if_unset() == OK;
     }
 
+#ifdef _WIN32
     // The example uses ordinary references. Only this test subclass observes
     // the child HWND, so directed input never touches another process.
     class TestButton final : public ReadButton {
@@ -89,6 +94,24 @@ namespace {
         void on_focus_gained() noexcept override { handle_.store(GetFocus()); }
         std::atomic<HWND> handle_{nullptr};
     };
+#else
+    class TestButton final : public ReadButton {
+    public:
+        using ReadButton::ReadButton;
+
+        bool press() const {
+            using view_ferry_test::wait_until;
+            view_ferry_test::NativeWindow native;
+            const auto before = reads();
+            return native.ready() && wait_until([&] {
+                       return native.find("ViewFerry | Read a field") &&
+                              native.is_mapped(true);
+                   }) &&
+                   native.stroke(XK_Return) &&
+                   wait_until([&] { return reads() > before; });
+        }
+    };
+#endif
 
     bool smoke() {
         TextEdit field;

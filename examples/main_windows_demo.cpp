@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <windows.h>
-
 #include <view_ferry/main_windows.hpp>
 
 int main() {
@@ -14,8 +12,8 @@ int main() {
         return 1;
     }
 
-    while (window.state() == view_ferry::MainWindowsState::READY) {
-        Sleep(50);
+    if (window.wait_closed() != view_ferry::ErrorCode::SUCCESS) {
+        return 1;
     }
 
     return window.destruct() == view_ferry::ErrorCode::SUCCESS ? 0 : 1;

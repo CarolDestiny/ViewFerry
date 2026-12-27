@@ -324,6 +324,57 @@ namespace downloads {
         return impl_ && impl_->mirror.focus() == OK;
     }
 
+#ifndef _WIN32
+    bool AddDialog::title_for_smoke(const std::string& title) noexcept {
+        return impl_ && impl_->window.set_title(title) == OK;
+    }
+
+    bool AddDialog::field_focused_for_smoke(std::size_t index) const noexcept {
+        if (!impl_) {
+            return false;
+        }
+        const Control* fields[] = {&impl_->destination, &impl_->mirror,
+                                   &impl_->priority,    &impl_->failure,
+                                   &impl_->retry,       &impl_->cancel,
+                                   &impl_->add};
+        bool focused = false;
+        return index < sizeof(fields) / sizeof(fields[0]) &&
+               fields[index]->is_focused(focused) == OK && focused;
+    }
+
+    bool AddDialog::mirror_popup_probe_for_smoke(
+        ControlPosition& result) const noexcept {
+        if (!impl_) {
+            return false;
+        }
+        ControlSize size{};
+        if (impl_->mirror.size(size) != OK || size.width < 50) {
+            return false;
+        }
+        // Probe near the trailing edge of the first selected popup row,
+        // away from the option text, border and check mark.
+        ControlPosition position{size.width - 16, size.height + 12};
+        Control* control = &impl_->mirror;
+        while (control) {
+            ControlPosition current{};
+            if (control->position(current) != OK) {
+                return false;
+            }
+            position.x += current.x;
+            position.y += current.y;
+            if (control->parent(control) != OK) {
+                return false;
+            }
+        }
+        result = position;
+        return true;
+    }
+
+    bool AddDialog::mirror_text_for_smoke(std::string& result) const noexcept {
+        return impl_ && impl_->mirror.text(result) == OK;
+    }
+#endif
+
     bool AddDialog::smoke() noexcept {
         if (!impl_ || !impl_->hidden || state() != DialogState::OPEN ||
             !impl_->check_columns(320, true) ||

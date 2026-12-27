@@ -2,12 +2,20 @@
 
 #include "manager.hpp"
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-#include <chrono>
-#include <cstdio>
 #include <cwchar>
+#else
+#include <unistd.h>
+
+#include "x11_test_window.hpp"
+#endif
+
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <thread>
 
 namespace downloads {
@@ -34,6 +42,7 @@ namespace downloads {
             return false;
         }
 
+#ifdef _WIN32
         struct WindowSearch {
             const wchar_t* title;
             HWND result;
@@ -101,6 +110,11 @@ namespace downloads {
             }
             return after;
         }
+#else
+        std::string probe_title(const char* title) {
+            return std::string(title) + " - smoke " + std::to_string(getpid());
+        }
+#endif
     }  // namespace
 
     bool smoke() {
@@ -250,6 +264,7 @@ namespace downloads {
         return true;
     }
 
+#ifdef _WIN32
     bool smoke_keyboard() {
         Session session;
         CHECK(session.queue.start(60000, SUBSTEPS) == OK);
@@ -373,4 +388,147 @@ namespace downloads {
         CHECK(!manager.dialog_ && !IsWindow(form));
         return true;
     }
+#else
+    bool smoke_keyboard() {
+        using view_ferry_test::NativeWindow;
+        Session session;
+        CHECK(session.queue.start(60000, SUBSTEPS) == OK);
+        Manager manager(session);
+        CHECK(manager.open(false));
+        const auto owner_title = probe_title("ViewFerry Download Manager");
+        const auto form_title = probe_title("New download - ViewFerry");
+        CHECK(manager.window_.set_title(owner_title) == OK);
+        NativeWindow owner, form;
+        CHECK(owner.ready() && form.ready() &&
+              eventually([&] { return owner.find(owner_title); }));
+
+        const auto launcher_focused = [&] {
+            bool focused = false;
+            return manager.add_.is_focused(focused) == OK && focused;
+        };
+        CHECK(eventually(launcher_focused));
+
+        const auto open_form = [&] {
+            return owner.stroke(XK_Return) && eventually([&] {
+                       return manager.dispatch(false) == Screen::MANAGER &&
+                              manager.dialog_;
+                   }) &&
+                   manager.dialog_->title_for_smoke(form_title) &&
+                   eventually([&] {
+                       return form.find(form_title) && form.is_mapped(true) &&
+                              manager.dialog_->field_focused_for_smoke(0);
+                   });
+        };
+        const auto closed = [&] {
+            return manager.dispatch(false) == Screen::MANAGER &&
+                   !manager.dialog_ && !form.exists() && launcher_focused();
+        };
+        const auto focused = [&](std::size_t field) {
+            return eventually([&] {
+                return manager.dialog_->field_focused_for_smoke(field);
+            });
+        };
+        const auto tab = [&](std::size_t field, bool reverse = false) {
+            return form.stroke(XK_Tab, reverse ? XCB_MOD_MASK_SHIFT : 0) &&
+                   focused(field);
+        };
+        CHECK(open_form());
+        for (std::size_t field = 1; field < 7; ++field) {
+            CHECK(tab(field));
+        }
+        CHECK(tab(0));
+        for (std::size_t field = 7; field > 0; --field) {
+            CHECK(tab(field - 1, true));
+        }
+
+        // Only the focused field can handle the synthetic native keys.
+        CHECK(form.stroke(XK_Delete) && tab(1));
+        CHECK(form.stroke(XK_Return) && focused(0) &&
+              !manager.dialog_->closing());
+        CHECK(form.stroke(XK_n) && form.stroke(XK_1) && tab(1));
+        CHECK(form.stroke(XK_a, XCB_MOD_MASK_CONTROL) &&
+              form.stroke(XK_Delete) && tab(0, true));
+        CHECK(form.stroke(XK_Return) && focused(1) &&
+              !manager.dialog_->closing());
+        CHECK(form.stroke(XK_x, XCB_MOD_MASK_SHIFT) && tab(2) &&
+              form.stroke(XK_Down) && tab(3) && form.stroke(XK_space) &&
+              tab(2, true) && tab(1, true));
+
+        // Keep the form alive while more presses enter its native queue.
+        CHECK(form.stroke(XK_Return) &&
+              eventually([&] { return manager.dialog_->closing(); }) &&
+              form.stroke(XK_Return) && eventually(closed));
+        CHECK(manager.shown_.tasks.size() == 1);
+        const auto& options = manager.shown_.tasks.front().options;
+        CHECK(options.destination == "n1" && options.mirror == "X" &&
+              options.priority == 4 && options.fail_once &&
+              !options.auto_retry);
+
+        CHECK(open_form() && tab(1));
+        view_ferry::ControlPosition sample{};
+        CHECK(manager.dialog_->mirror_popup_probe_for_smoke(sample));
+        const auto pixel = [&](std::uint32_t color) {
+            return form.has_color(static_cast<std::int16_t>(sample.x),
+                                  static_cast<std::int16_t>(sample.y), color);
+        };
+        const auto theme = session.theme();
+        CHECK(form.stroke(XK_F4) &&
+              eventually([&] { return pixel(theme.selection); }));
+        CHECK(form.stroke(XK_Down) && form.stroke(XK_Return) && eventually([&] {
+                  std::string text;
+                  return manager.dialog_->mirror_text_for_smoke(text) &&
+                         text == "Mirror A" && !pixel(theme.selection);
+              }) &&
+              !manager.dialog_->closing());
+        // Reopen from a checked second row, move to the first and cancel it.
+        CHECK(form.stroke(XK_F4) && form.stroke(XK_Up) &&
+              eventually([&] { return pixel(theme.selection); }));
+        CHECK(form.stroke(XK_Escape) &&
+              eventually([&] { return !pixel(theme.selection); }) &&
+              !manager.dialog_->closing());
+        std::string mirror;
+        CHECK(manager.dialog_->mirror_text_for_smoke(mirror) &&
+              mirror == "Mirror A" && focused(1));
+        CHECK(form.stroke(XK_Escape) && eventually(closed) &&
+              manager.shown_.tasks.size() == 1);
+
+        CHECK(open_form() && form.stroke(XK_Return) && eventually(closed));
+        CHECK(manager.shown_.tasks.size() == 2 &&
+              manager.shown_.tasks[1].options.destination ==
+                  "downloads/file-2.bin");
+        return true;
+    }
+
+    bool smoke_popup_close() {
+        using view_ferry_test::NativeWindow;
+        Session session;
+        CHECK(session.queue.start(60000, SUBSTEPS) == OK);
+        Manager manager(session);
+        CHECK(manager.open(false));
+        manager.add_.request();
+        CHECK(manager.dispatch(false) == Screen::MANAGER && manager.dialog_);
+        const auto owner_title = probe_title("ViewFerry Download Manager");
+        const auto form_title = probe_title("New download - ViewFerry");
+        CHECK(manager.window_.set_title(owner_title) == OK &&
+              manager.dialog_->title_for_smoke(form_title));
+        NativeWindow owner, form;
+        CHECK(owner.ready() && form.ready() && eventually([&] {
+                  return owner.find(owner_title) && form.find(form_title);
+              }));
+        CHECK(manager.dialog_->focus_mirror_for_smoke());
+        view_ferry::ControlPosition sample{};
+        CHECK(manager.dialog_->mirror_popup_probe_for_smoke(sample));
+        CHECK(form.stroke(XK_F4) && eventually([&] {
+                  return form.has_color(static_cast<std::int16_t>(sample.x),
+                                        static_cast<std::int16_t>(sample.y),
+                                        session.theme().selection);
+              }));
+        CHECK(owner.request_close());
+        CHECK(eventually([&] { return manager.add_.closed(); }));
+        CHECK(manager.dispatch(false) == Screen::QUIT);
+        CHECK(!manager.dialog_ &&
+              eventually([&] { return !form.exists() && !owner.exists(); }));
+        return true;
+    }
+#endif
 }  // namespace downloads

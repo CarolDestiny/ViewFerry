@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-#include <windows.h>
-
 #include <atomic>
+#include <chrono>
 #include <thread>
 #include <view_ferry/button.hpp>
 #include <view_ferry/main_windows.hpp>
@@ -52,7 +51,7 @@ namespace {
                     return;
                 }
                 progress_.set_value(value);
-                Sleep(80);
+                std::this_thread::sleep_for(std::chrono::milliseconds(80));
             }
             if (!cancelled_.load()) {
                 status_.set_text("Download complete");
@@ -105,9 +104,7 @@ int main() {
         return 1;
     }
 
-    while (window.state() == MainWindowsState::READY) {
-        Sleep(50);
-    }
+    const auto closed = window.wait_closed();
     job.join();
-    return window.destruct() == OK ? 0 : 1;
+    return closed == OK && window.destruct() == OK ? 0 : 1;
 }

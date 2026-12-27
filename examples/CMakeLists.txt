@@ -43,10 +43,6 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
         PATTERN "demo_certs.py" PATTERN "check_cli.py" PATTERN "demo.py")
 endif()
 
-if(NOT WIN32)
-    return()
-endif()
-
 add_executable(view_ferry_main_windows_demo main_windows_demo.cpp)
 target_link_libraries(view_ferry_main_windows_demo PRIVATE ViewFerry::main_windows)
 
@@ -56,7 +52,7 @@ target_link_libraries(view_ferry_two_windows_demo PRIVATE ViewFerry::main_window
 add_executable(view_ferry_text_edit_button_demo
     text_edit_button_demo.cpp)
 target_link_libraries(view_ferry_text_edit_button_demo PRIVATE
-    ViewFerry::button ViewFerry::label ViewFerry::main_windows ViewFerry::text_edit user32)
+    ViewFerry::button ViewFerry::label ViewFerry::main_windows ViewFerry::text_edit)
 
 add_executable(view_ferry_download_demo download_demo.cpp)
 target_link_libraries(view_ferry_download_demo PRIVATE
@@ -75,7 +71,7 @@ target_link_libraries(view_ferry_settings_download_demo PRIVATE
     ViewFerry::model ViewFerry::panel ViewFerry::progress_bar
     ViewFerry::radio_button ViewFerry::scroll_view ViewFerry::separator
     ViewFerry::slider ViewFerry::status_bar ViewFerry::tab_view
-    ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar user32)
+    ViewFerry::text_edit ViewFerry::toggle_switch ViewFerry::toolbar)
 
 add_executable(view_ferry_control_gallery_demo
     control_gallery_demo.cpp gallery_chart.hpp gallery_inputs.hpp gallery_list.hpp gallery_task.hpp)
@@ -88,26 +84,47 @@ target_link_libraries(view_ferry_control_gallery_demo PRIVATE
     ViewFerry::tab_view ViewFerry::text_edit ViewFerry::toggle_switch
     ViewFerry::toolbar ViewFerry::model)
 
-add_executable(view_ferry_read_only_viewer read_only/viewer.cpp)
-target_link_libraries(view_ferry_read_only_viewer PRIVATE
-    ViewFerry::observation_view ViewFerry::observation)
+if(WIN32)
+    target_link_libraries(view_ferry_text_edit_button_demo PRIVATE user32)
+    target_link_libraries(view_ferry_settings_download_demo PRIVATE user32)
+elseif(VIEW_FERRY_X11)
+    # Native smoke input uses a separate XCB connection. The installed
+    # examples carry the same self-contained test helper as the source build.
+    if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+        configure_file(../source/main_windows/test/x11_test_window.hpp
+            x11_test_window.hpp COPYONLY)
+    endif()
+    foreach(sample IN ITEMS view_ferry_control_gallery_demo
+                            view_ferry_text_edit_button_demo
+                            view_ferry_settings_download_demo)
+        target_include_directories(${sample} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+        target_link_libraries(${sample} PRIVATE PkgConfig::ViewFerryX11)
+    endforeach()
+endif()
 
-add_executable(view_ferry_read_only_demo
-    read_only/host.cpp read_only/process_win32.cpp read_only/smoke.cpp)
-target_link_libraries(view_ferry_read_only_demo PRIVATE
-    ViewFerry::main_windows ViewFerry::observation ViewFerry::label
-    ViewFerry::button ViewFerry::check_box ViewFerry::progress_bar user32)
-add_dependencies(view_ferry_read_only_demo view_ferry_read_only_viewer)
+if(WIN32)
+    add_executable(view_ferry_read_only_viewer read_only/viewer.cpp)
+    target_link_libraries(view_ferry_read_only_viewer PRIVATE
+        ViewFerry::observation_view ViewFerry::observation)
 
-add_executable(view_ferry_interaction_demo
-    interaction/host.cpp interaction/client.cpp interaction/observer.cpp
-    interaction/process_win32.cpp)
-target_link_libraries(view_ferry_interaction_demo PRIVATE
-    ViewFerry::main_windows ViewFerry::observation ViewFerry::observation_view
-    ViewFerry::label ViewFerry::button user32)
+    add_executable(view_ferry_read_only_demo
+        read_only/host.cpp read_only/process_win32.cpp read_only/smoke.cpp)
+    target_link_libraries(view_ferry_read_only_demo PRIVATE
+        ViewFerry::main_windows ViewFerry::observation ViewFerry::label
+        ViewFerry::button ViewFerry::check_box ViewFerry::progress_bar user32)
+    add_dependencies(view_ferry_read_only_demo view_ferry_read_only_viewer)
+
+    add_executable(view_ferry_interaction_demo
+        interaction/host.cpp interaction/client.cpp interaction/observer.cpp
+        interaction/process_win32.cpp)
+    target_link_libraries(view_ferry_interaction_demo PRIVATE
+        ViewFerry::main_windows ViewFerry::observation ViewFerry::observation_view
+        ViewFerry::label ViewFerry::button user32)
+endif()
 
 if(BUILD_TESTING)
-    if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    if(WIN32 AND NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
         add_executable(vf_gallery_inputs_test test/gallery_inputs.cpp)
         target_link_libraries(vf_gallery_inputs_test PRIVATE
             ViewFerry::binding ViewFerry::main_windows ViewFerry::label ViewFerry::text_edit
@@ -134,17 +151,30 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME examples.read_field COMMAND view_ferry_text_edit_button_demo --smoke)
     set_tests_properties(examples.read_field PROPERTIES TIMEOUT 20)
-    add_test(NAME examples.interaction
-        COMMAND view_ferry_interaction_demo --smoke)
-    set_tests_properties(examples.interaction PROPERTIES TIMEOUT 30)
-    add_test(NAME examples.read_only COMMAND view_ferry_read_only_demo --smoke)
-    set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
+    if(WIN32)
+        add_test(NAME examples.interaction
+            COMMAND view_ferry_interaction_demo --smoke)
+        set_tests_properties(examples.interaction PROPERTIES TIMEOUT 30)
+        add_test(NAME examples.read_only COMMAND view_ferry_read_only_demo --smoke)
+        set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
+    endif()
+
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
     add_test(NAME examples.settings_download_keyboard
         COMMAND view_ferry_settings_download_demo --smoke-keyboard)
     add_test(NAME examples.settings_download_popup_close
         COMMAND view_ferry_settings_download_demo --smoke-popup-close)
+    if(VIEW_FERRY_X11)
+        find_program(VIEW_FERRY_XVFB_RUN xvfb-run)
+        if(VIEW_FERRY_XVFB_RUN)
+            add_test(NAME examples.gallery_x11
+                COMMAND "${VIEW_FERRY_XVFB_RUN}" -a
+                    -s "-screen 0 1280x960x24 -nolisten tcp -noreset"
+                    "$<TARGET_FILE:view_ferry_control_gallery_demo>" --smoke-x11)
+            set_tests_properties(examples.gallery_x11 PROPERTIES TIMEOUT 25)
+        endif()
+    endif()
     add_test(NAME examples.responsive_gallery
         COMMAND view_ferry_control_gallery_demo --smoke)
     set_tests_properties(examples.settings_download
@@ -160,15 +190,23 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
         view_ferry_text_edit_button_demo
         view_ferry_download_demo view_ferry_settings_download_demo
         view_ferry_control_gallery_demo
-        view_ferry_read_only_demo view_ferry_read_only_viewer
-        view_ferry_interaction_demo
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
     install(FILES main_windows_demo.cpp two_windows_demo.cpp
         text_edit_button_demo.cpp download_demo.cpp
         settings_download_demo.cpp control_gallery_demo.cpp gallery_chart.hpp
         gallery_inputs.hpp gallery_list.hpp gallery_task.hpp responsive.hpp
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
-    install(DIRECTORY download_manager read_only interaction
+    if(WIN32)
+        install(TARGETS view_ferry_read_only_demo view_ferry_read_only_viewer
+            view_ferry_interaction_demo RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+        install(DIRECTORY read_only interaction
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
+            FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp")
+    elseif(VIEW_FERRY_X11)
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/x11_test_window.hpp" gallery_x11_smoke.hpp
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
+    endif()
+    install(DIRECTORY download_manager
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
         FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "*_test.cpp" EXCLUDE)
 endif()

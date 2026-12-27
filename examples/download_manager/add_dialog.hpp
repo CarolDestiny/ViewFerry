@@ -3,7 +3,10 @@
 #ifndef VIEW_FERRY_EXAMPLES_DOWNLOAD_MANAGER_ADD_DIALOG_HPP_
 #define VIEW_FERRY_EXAMPLES_DOWNLOAD_MANAGER_ADD_DIALOG_HPP_
 
+#include <cstddef>
 #include <memory>
+#include <string>
+#include <view_ferry/control.hpp>
 #include <view_ferry/dialog.hpp>
 #include <view_ferry/theme.hpp>
 
@@ -34,6 +37,14 @@ namespace downloads {
     private:
         friend bool smoke_popup_close();
         bool focus_mirror_for_smoke() noexcept;
+#ifndef _WIN32
+        friend bool smoke_keyboard();
+        bool title_for_smoke(const std::string& title) noexcept;
+        bool field_focused_for_smoke(std::size_t index) const noexcept;
+        bool mirror_popup_probe_for_smoke(
+            view_ferry::ControlPosition& result) const noexcept;
+        bool mirror_text_for_smoke(std::string& result) const noexcept;
+#endif
 
         struct Impl;
         std::unique_ptr<Impl> impl_;

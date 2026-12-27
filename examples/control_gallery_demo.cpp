@@ -32,6 +32,9 @@
 #include "gallery_list.hpp"
 #include "gallery_task.hpp"
 #include "responsive.hpp"
+#ifdef VIEW_FERRY_HAS_CAIRO
+#include "gallery_x11_smoke.hpp"
+#endif
 
 namespace {
     using namespace view_ferry;
@@ -319,6 +322,17 @@ int main(int argc, char** argv) {
         !mount(window, viewport, canvas)) {
         return 1;
     }
+
+#ifdef VIEW_FERRY_HAS_CAIRO
+    if (argc == 2 && std::strcmp(argv[1], "--smoke-x11") == 0) {
+        const bool passed = gallery_test::run(
+            window, combo_box, slider, start_button, progress_bar,
+            progress_driver, navigation_model, viewport, chart);
+        progress_driver.join();
+        const auto status = window.destruct();
+        return passed && status == OK ? 0 : 1;
+    }
+#endif
 
     if (smoke) {
         for (unsigned width : {844u, 320u, 575u, 643u, 644u, 944u}) {
