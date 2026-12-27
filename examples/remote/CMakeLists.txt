@@ -30,7 +30,10 @@ if(BUILD_TESTING)
     add_test(NAME remote.cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py"
         "$<TARGET_FILE:view_ferry_remote_demo>")
-    set_tests_properties(remote.cli PROPERTIES TIMEOUT 60)
+    add_test(NAME remote.demo COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/demo.py" --smoke
+        --exe "$<TARGET_FILE:view_ferry_remote_demo>")
+    set_tests_properties(remote.cli remote.demo PROPERTIES TIMEOUT 60)
 endif()
 
 if(BUILD_TESTING AND NOT PROJECT_NAME STREQUAL "ViewFerryExamples")

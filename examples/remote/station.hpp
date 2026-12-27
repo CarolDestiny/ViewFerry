@@ -23,6 +23,9 @@ namespace remote {
         std::string directory;
         std::string address = "127.0.0.1";
         std::uint16_t port = 45401;
+        // Leave placement to the native window system by default.
+        int x = -1;
+        int y = -1;
     };
 
     Credentials credentials(const Endpoint& endpoint, const std::string& name);

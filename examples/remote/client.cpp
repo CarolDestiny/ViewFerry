@@ -387,6 +387,10 @@ namespace remote {
                                     : view.construct()) != OK) {
             return 1;
         }
+        if (display && client.endpoint.x >= 0 &&
+            view.set_position(client.endpoint.x, client.endpoint.y) != OK) {
+            return 1;
+        }
         if (display && view.register_painter(ACTIVITY_TYPE, painter) != OK) {
             return 1;
         }

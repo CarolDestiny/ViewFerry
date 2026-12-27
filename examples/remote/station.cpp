@@ -180,7 +180,7 @@ namespace remote {
             }
         }
 
-        bool build(bool initial) {
+        bool build(const Endpoint& endpoint, bool initial) {
             for (unsigned i = 0; i < SAMPLES; ++i) {
                 if (counter.activity.sample() != OK) {
                     return false;
@@ -188,6 +188,8 @@ namespace remote {
             }
             if (window.construct() != OK ||
                 window.set_title(HOST_TITLE) != OK ||
+                (endpoint.x >= 0 &&
+                 window.set_position(endpoint.x, endpoint.y) != OK) ||
                 window.set_size(452, 370) != OK ||
                 title.set_text("Task station") != OK ||
                 title.set_style(LabelStyle::TITLE) != OK ||
@@ -437,7 +439,7 @@ namespace remote {
             std::unique_ptr<Impl> next(new Impl);
             if (RAND_bytes(reinterpret_cast<unsigned char*>(&next->incarnation),
                            sizeof(next->incarnation)) != 1 ||
-                !next->incarnation || !next->build(allow_actions)) {
+                !next->incarnation || !next->build(endpoint, allow_actions)) {
                 return ErrorCode::WINDOW_CREATION_FAILED;
             }
             next->next_session = next->incarnation;

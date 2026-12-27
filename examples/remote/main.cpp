@@ -14,6 +14,7 @@ namespace {
             "host|view|control|watch|query|click|session\n"
             "  --dir CERTIFICATE_DIRECTORY [--address IPv4] [--port PORT]\n"
             "  host    [--allow-actions] [--seconds N] [--headless]\n"
+            "  host, view, control    [--at X Y]\n"
             "  watch   [--pages N]\n"
             "  session Read query, complete, reset or quit from stdin.\n"
             "  click   --button \"Complete task\"|\"Reset counter\"\n"
@@ -87,6 +88,14 @@ namespace {
                     return usage();
                 }
                 endpoint.port = static_cast<std::uint16_t>(port);
+            } else if ((host || view || control) && option == "--at") {
+                unsigned x = 0, y = 0;
+                if (++i == argc || !number(value, 32767, x) ||
+                    !number(argv[i], 32767, y)) {
+                    return usage();
+                }
+                endpoint.x = static_cast<int>(x);
+                endpoint.y = static_cast<int>(y);
             } else if (host && option == "--seconds") {
                 if (!number(value, 86400, duration) || !duration) {
                     return usage();
