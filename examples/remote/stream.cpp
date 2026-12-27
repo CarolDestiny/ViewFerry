@@ -127,6 +127,12 @@ namespace remote {
                 status = prepare(window, policy, request, session, cursor, page,
                                  offer);
                 if (status != OK) {
+                    // A title-bar close may beat the listener's stop flag.
+                    // A confirmed subscriber still needs a terminal record.
+                    if (cursor.confirmed.session == session &&
+                        window.state() != MainWindowsState::READY) {
+                        break;
+                    }
                     return status;
                 }
                 if (page.decision.decision ==

@@ -248,6 +248,7 @@ namespace {
         std::vector<std::size_t> frames;
         bool force_resync = false;
         Control* mutate = nullptr;
+        MainWindows* owner_close = nullptr;
 
         ErrorCode send(const Bytes& bytes,
                        unsigned timeout_ms) noexcept override {
@@ -280,6 +281,10 @@ namespace {
                 const auto kind = force_resync ? Kind::RESYNC : Kind::APPLIED;
                 if (offers.size() == stop_after) {
                     stopping = true;
+                }
+                if (owner_close && offers.size() == 1) {
+                    CHECK(owner_close->close() == OK &&
+                          owner_close->wait_closed() == OK);
                 }
                 if (mutate && offers.size() == 1) {
                     CHECK(mutate->set_position({3200, 0}) == OK);
@@ -362,6 +367,16 @@ namespace {
                idle.offers[0].revision, listing.window);
         expect(idle.offers[2], Kind::FINISH, SECOND + 2,
                idle.offers[0].revision, listing.window);
+        // The native title bar can close before the accept loop has set
+        // stopping. End the live stream at its last acknowledged cursor.
+        HostChannel closing;
+        closing.stop_after = 3;
+        closing.owner_close = &window;
+        CHECK(remote::publish(closing, window, policy, Message{}, SECOND + 3,
+                              cursor, closing.stopping) == OK);
+        CHECK(!closing.stopping && closing.offers.size() == 2);
+        expect(closing.offers[1], Kind::FINISH, SECOND + 3,
+               closing.offers[0].revision, listing.window);
         CHECK(window.destruct() == OK);
     }
 }  // namespace
