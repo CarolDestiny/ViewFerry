@@ -40,7 +40,7 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
     install(DIRECTORY remote
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
         FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "CMakeLists.txt"
-        PATTERN "demo_certs.py")
+        PATTERN "demo_certs.py" PATTERN "check_cli.py")
 endif()
 
 if(NOT WIN32)

@@ -7,3 +7,6 @@
 /.vscode/
 /.cache/clangd/
 /.claude/settings.local.json
+# Local credentials for the optional remote demo
+*.pem
+*.key

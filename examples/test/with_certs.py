@@ -13,7 +13,7 @@ def main():
         second = Path(tmp) / "mismatch"
         for path, ip in ((first, "127.0.0.1"), (second, "127.0.0.2")):
             subprocess.run(
-                [sys.executable, script, path, "--address", ip],
+                [sys.executable, script, path, "--address", ip, "--test-fixtures"],
                 check=True, timeout=15,
             )
         return subprocess.run([sys.argv[1], first, second], timeout=40).returncode

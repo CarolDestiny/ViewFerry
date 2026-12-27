@@ -25,6 +25,14 @@ if(VIEW_FERRY_INSTALL AND NOT PROJECT_NAME STREQUAL "ViewFerryExamples")
     install(TARGETS view_ferry_remote_demo RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 
+if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME remote.cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py"
+        "$<TARGET_FILE:view_ferry_remote_demo>")
+    set_tests_properties(remote.cli PROPERTIES TIMEOUT 60)
+endif()
+
 if(BUILD_TESTING AND NOT PROJECT_NAME STREQUAL "ViewFerryExamples")
     foreach(probe IN ITEMS tls stream station)
         add_executable(vf_remote_${probe}_test ../test/remote_${probe}.cpp)
@@ -36,7 +44,6 @@ if(BUILD_TESTING AND NOT PROJECT_NAME STREQUAL "ViewFerryExamples")
     endif()
     add_test(NAME remote.stream COMMAND vf_remote_stream_test)
     add_test(NAME remote.publisher COMMAND vf_remote_stream_test --host)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     foreach(probe IN ITEMS tls station)
         add_test(NAME remote.${probe}
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../test/with_certs.py"
