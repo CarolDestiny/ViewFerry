@@ -27,11 +27,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
             libxcb1-dev libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev \
-            fonts-dejavu-core xvfb xauth
+            fonts-dejavu-core xvfb xauth libssl-dev openssl python3
       - name: Build the Linux backend and tests in C++11
         run: |
           cmake -S . -B build -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE="$CONFIG" \
-            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF -DVIEW_FERRY_BUILD_REMOTE_DEMO=ON
           cmake --build build
           xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
             ctest --test-dir build --output-on-failure --no-tests=error --timeout 30
@@ -46,7 +46,7 @@ jobs:
           cmake --build consumer
           cmake -S "$sdk/share/ViewFerry/examples" -B examples-build \
             -DCMAKE_BUILD_TYPE="$CONFIG" -DCMAKE_PREFIX_PATH="$sdk" \
-            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
+            -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF -DVIEW_FERRY_BUILD_REMOTE_DEMO=ON
           cmake --build examples-build
           xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
           for dir in consumer examples-build; do
