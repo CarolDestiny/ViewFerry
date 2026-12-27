@@ -31,9 +31,11 @@ Use an [ObservationReplica](../../observation/docs/README.md) to manage
 revision continuity and pass it the transport's filtered snapshots and
 changes. The viewer accepts finished snapshots and does not use revision
 numbers to order them. Invalid control trees are rejected before changing
-the visible controls. A native apply error can leave a partial update.
-The caller can retry with a fresh snapshot. `rendered_snapshot()`
-inspects the viewer's own state and returns viewer-local identities.
+the visible controls. If memory allocation fails, construction and snapshot
+updates return `OUT_OF_MEMORY`. Once native updates begin, a failure can
+leave a partial update. The caller can retry with a fresh snapshot.
+`rendered_snapshot()` inspects the viewer's own state and returns viewer-local
+identities.
 
 On platforms without a native backend, `construct()` reports
 `WINDOW_CREATION_FAILED`.

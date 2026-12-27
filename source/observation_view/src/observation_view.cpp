@@ -117,6 +117,18 @@ namespace view_ferry {
         using TreeIndex = std::map<ObservationIdentity, std::size_t>;
         using Entries = std::map<ObservationIdentity, Entry>;
 
+        struct ControlTree {
+            Entries entries;
+            std::vector<ObservationIdentity> attached;
+        };
+
+        struct UpdatePlan {
+            std::vector<PlannedControl> controls;
+            TreeIndex lookup;
+            std::vector<std::size_t> order;
+            Entries replacements;
+        };
+
         Kind control_kind(const std::string& type) noexcept {
             for (const auto& supported : SUPPORTED_CONTROLS) {
                 if (type == supported.type) {
@@ -193,10 +205,10 @@ namespace view_ferry {
                        : fallback;
         }
 
-        Visual parse_visual(const ObservationControl& source, Kind kind) {
-            Visual visual;
+        ErrorCode parse_visual(const ObservationControl& source, Kind kind,
+                               Visual& visual) noexcept {
+            const std::string* text = nullptr;
             if (kind == Kind::PLACEHOLDER) {
-                visual.text = "Unsupported control (" + source.type + ")";
                 visual.size = {220, 24};
             }
             for (const auto& property : source.properties) {
@@ -221,7 +233,7 @@ namespace view_ferry {
                 } else if (name == "error") {
                     visual.has_error = value == "true";
                 } else if (name == "text" && kind != Kind::PLACEHOLDER) {
-                    visual.text = value;
+                    text = &value;
                 } else if (name == "checked" && kind == Kind::CHECK_BOX) {
                     visual.checked = value == "true";
                 } else if (kind == Kind::PROGRESS_BAR) {
@@ -241,7 +253,16 @@ namespace view_ferry {
             }
             visual.value = (std::min)(visual.maximum,
                                       (std::max)(visual.minimum, visual.value));
-            return visual;
+            try {
+                if (kind == Kind::PLACEHOLDER) {
+                    visual.text = "Unsupported control (" + source.type + ")";
+                } else if (text) {
+                    visual.text = *text;
+                }
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            return ErrorCode::SUCCESS;
         }
 
         ErrorCode apply_specialized(Entry& entry, const Visual& next,
@@ -285,7 +306,7 @@ namespace view_ferry {
                        : ErrorCode::SUCCESS;
         }
 
-        ErrorCode apply_visual(Entry& entry, Visual&& next) {
+        ErrorCode apply_visual(Entry& entry, Visual&& next) noexcept {
             auto& control = *entry.control;
             const auto* previous = entry.applied ? &entry.visual : nullptr;
             entry.applied = false;
@@ -321,58 +342,106 @@ namespace view_ferry {
                 result = control.show();
             }
             if (result == ErrorCode::SUCCESS) {
-                entry.visual = std::move(next);
+                try {
+                    entry.visual = std::move(next);
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
                 entry.applied = true;
             }
             return result;
         }
 
         ErrorCode prepare_tree(const ObservationSnapshot& snapshot,
-                               std::vector<PlannedControl>& plan,
-                               TreeIndex& lookup,
-                               std::vector<std::size_t>& order) {
-            plan.resize(snapshot.controls.size());
-            order.reserve(plan.size());
-            for (std::size_t i = 0; i < plan.size(); ++i) {
-                const auto& node = snapshot.controls[i];
-                if (node.identity == OBSERVATION_ROOT || node.type.empty() ||
-                    !lookup.emplace(node.identity, i).second) {
-                    return ErrorCode::INVALID_ARGUMENT;
-                }
-                plan[i].source = &node;
-            }
-            for (std::size_t i = 0; i < plan.size(); ++i) {
-                const auto parent = plan[i].source->parent;
-                if (parent == OBSERVATION_ROOT) {
-                    order.push_back(i);
-                } else {
-                    const auto it = lookup.find(parent);
-                    if (it == lookup.end()) {
+                               UpdatePlan& update) noexcept {
+            auto& plan = update.controls;
+            auto& lookup = update.lookup;
+            auto& order = update.order;
+            try {
+                plan.resize(snapshot.controls.size());
+                order.reserve(plan.size());
+                for (std::size_t i = 0; i < plan.size(); ++i) {
+                    const auto& node = snapshot.controls[i];
+                    if (node.identity == OBSERVATION_ROOT ||
+                        node.type.empty() ||
+                        !lookup.emplace(node.identity, i).second) {
                         return ErrorCode::INVALID_ARGUMENT;
                     }
-                    plan[it->second].children.push_back(i);
+                    plan[i].source = &node;
                 }
+                for (std::size_t i = 0; i < plan.size(); ++i) {
+                    const auto parent = plan[i].source->parent;
+                    if (parent == OBSERVATION_ROOT) {
+                        order.push_back(i);
+                    } else {
+                        const auto it = lookup.find(parent);
+                        if (it == lookup.end()) {
+                            return ErrorCode::INVALID_ARGUMENT;
+                        }
+                        plan[it->second].children.push_back(i);
+                    }
+                }
+                for (std::size_t i = 0; i < order.size(); ++i) {
+                    const auto& children = plan[order[i]].children;
+                    order.insert(order.end(), children.begin(), children.end());
+                }
+                return order.size() == plan.size()
+                           ? ErrorCode::SUCCESS
+                           : ErrorCode::INVALID_ARGUMENT;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
             }
-            for (std::size_t i = 0; i < order.size(); ++i) {
-                const auto& children = plan[order[i]].children;
-                order.insert(order.end(), children.begin(), children.end());
+        }
+
+        ErrorCode prepare_replacement(const ObservationControl& source,
+                                      Kind kind, Clicks& clicks,
+                                      Visual&& visual,
+                                      Entries& replacements) noexcept {
+            try {
+                Entry replacement;
+                replacement.parent = source.parent;
+                replacement.type = source.type;
+                replacement.kind = kind;
+                replacement.control =
+                    new_control(kind, clicks, source.identity);
+                if (!replacement.control) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+                if (kind == Kind::CHECK_BOX) {
+                    const auto result = replacement.control->disable();
+                    if (result != ErrorCode::SUCCESS) {
+                        return result;
+                    }
+                }
+                const auto result =
+                    apply_visual(replacement, std::move(visual));
+                if (result != ErrorCode::SUCCESS) {
+                    return result;
+                }
+                replacements.emplace(source.identity, std::move(replacement));
+                return ErrorCode::SUCCESS;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
             }
-            return order.size() == plan.size() ? ErrorCode::SUCCESS
-                                               : ErrorCode::INVALID_ARGUMENT;
         }
     }  // namespace
 
     struct ObservationView::Impl {
-        explicit Impl(ObservationClickHandler* handler) : clicks(handler) {}
-        ErrorCode apply(const ObservationSnapshot& snapshot,
-                        const std::vector<ObservationIdentity>* targets);
+        Impl(ObservationClickHandler* handler,
+             std::unique_ptr<ControlTree> control_tree) noexcept
+            : clicks(handler), tree(std::move(control_tree)) {}
+        ErrorCode apply(
+            const ObservationSnapshot& snapshot,
+            const std::vector<ObservationIdentity>* targets) noexcept;
+        ErrorCode apply_plan(const ObservationSnapshot& snapshot,
+                             const std::vector<ObservationIdentity>* targets,
+                             UpdatePlan& update) noexcept;
         ErrorCode remove_replaced(const std::vector<PlannedControl>& plan,
                                   const TreeIndex& lookup) noexcept;
 
         ObservationIdentity source_window = OBSERVATION_ROOT;
         Clicks clicks;
-        Entries entries;
-        std::vector<ObservationIdentity> attached;
+        std::unique_ptr<ControlTree> tree;
         // Destroy the HWND tree before releasing its C++ controls.
         MainWindows window;
     };
@@ -380,6 +449,8 @@ namespace view_ferry {
     ErrorCode ObservationView::Impl::remove_replaced(
         const std::vector<PlannedControl>& plan,
         const TreeIndex& lookup) noexcept {
+        auto& entries = tree->entries;
+        auto& attached = tree->attached;
         auto result = ErrorCode::SUCCESS;
         for (auto it = attached.rbegin(); it != attached.rend(); ++it) {
             const auto wanted = lookup.find(*it);
@@ -402,11 +473,25 @@ namespace view_ferry {
 
     ErrorCode ObservationView::Impl::apply(
         const ObservationSnapshot& snapshot,
-        const std::vector<ObservationIdentity>* targets) {
-        std::vector<PlannedControl> plan;
-        TreeIndex lookup;
-        std::vector<std::size_t> order;
-        auto result = prepare_tree(snapshot, plan, lookup, order);
+        const std::vector<ObservationIdentity>* targets) noexcept {
+        try {
+            UpdatePlan update;
+            return apply_plan(snapshot, targets, update);
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
+    ErrorCode ObservationView::Impl::apply_plan(
+        const ObservationSnapshot& snapshot,
+        const std::vector<ObservationIdentity>* targets,
+        UpdatePlan& update) noexcept {
+        auto& plan = update.controls;
+        const auto& lookup = update.lookup;
+        const auto& order = update.order;
+        auto& entries = tree->entries;
+        auto& attached = tree->attached;
+        auto result = prepare_tree(snapshot, update);
         if (result != ErrorCode::SUCCESS) {
             return result;
         }
@@ -425,12 +510,14 @@ namespace view_ferry {
             }
         }
 
-        Entries replacements;
         for (const auto index : order) {
             auto& node = plan[index];
             const auto& source = *node.source;
             const auto kind = control_kind(source.type);
-            node.visual = parse_visual(source, kind);
+            result = parse_visual(source, kind, node.visual);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
             if (source.parent != OBSERVATION_ROOT) {
                 const auto& parent = plan[lookup.find(source.parent)->second];
                 node.visual.enabled = node.visual.enabled &&
@@ -450,28 +537,19 @@ namespace view_ferry {
                 continue;
             }
 
-            Entry replacement;
-            replacement.parent = source.parent;
-            replacement.type = source.type;
-            replacement.kind = kind;
-            replacement.control = new_control(kind, clicks, source.identity);
-            if (!replacement.control) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
-            if (kind == Kind::CHECK_BOX) {
-                result = replacement.control->disable();
-                if (result != ErrorCode::SUCCESS) {
-                    return result;
-                }
-            }
-            result = apply_visual(replacement, std::move(node.visual));
+            result = prepare_replacement(source, kind, clicks,
+                                         std::move(node.visual),
+                                         update.replacements);
             if (result != ErrorCode::SUCCESS) {
                 return result;
             }
-            replacements.emplace(source.identity, std::move(replacement));
         }
 
-        attached.reserve(plan.size());
+        try {
+            attached.reserve(plan.size());
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
         // While native updates are in flight, a click must never mix the
         // previous revision with a partially applied replacement.
         clicks.set_source();
@@ -488,10 +566,15 @@ namespace view_ferry {
                 result = apply_visual(entries.find(id)->second,
                                       std::move(node.visual));
             } else {
-                auto& entry =
-                    entries
-                        .emplace(id, std::move(replacements.find(id)->second))
-                        .first->second;
+                auto& replacement = update.replacements.find(id)->second;
+                Entry* inserted = nullptr;
+                try {
+                    inserted = &entries.emplace(id, std::move(replacement))
+                                    .first->second;
+                } catch (...) {
+                    return ErrorCode::OUT_OF_MEMORY;
+                }
+                auto& entry = *inserted;
                 attached.push_back(id);
                 result = entry.parent == OBSERVATION_ROOT
                              ? window.attach(*entry.control)
@@ -534,24 +617,31 @@ namespace view_ferry {
         if (impl_) {
             return ErrorCode::ALREADY_CONSTRUCTED;
         }
+        std::unique_ptr<ControlTree> tree;
         try {
-            std::unique_ptr<Impl> candidate(new (std::nothrow) Impl(handler));
-            if (!candidate) {
-                return ErrorCode::OUT_OF_MEMORY;
-            }
-            auto result = candidate->window.construct();
-            if (result == ErrorCode::SUCCESS) {
-                result = candidate->window.set_title(
-                    handler ? "ViewFerry | Remote control"
-                            : "ViewFerry | Read-only viewer");
-            }
-            if (result == ErrorCode::SUCCESS) {
-                impl_ = candidate.release();
-            }
-            return result;
+            tree.reset(new ControlTree);
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+        std::unique_ptr<Impl> candidate(new (std::nothrow)
+                                            Impl(handler, std::move(tree)));
+        if (!candidate) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        auto result = candidate->window.construct();
+        if (result == ErrorCode::SUCCESS) {
+            try {
+                result = candidate->window.set_title(
+                    handler ? "ViewFerry | Remote control"
+                            : "ViewFerry | Read-only viewer");
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        }
+        if (result == ErrorCode::SUCCESS) {
+            impl_ = candidate.release();
+        }
+        return result;
     }
 
     ErrorCode ObservationView::show() noexcept {
@@ -602,14 +692,10 @@ namespace view_ferry {
         if (!is_open()) {
             return ErrorCode::WINDOW_CLOSING;
         }
-        try {
-            if (targets && !impl_->clicks.interactive()) {
-                return ErrorCode::INVALID_STATE;
-            }
-            return impl_->apply(snapshot, targets);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
+        if (targets && !impl_->clicks.interactive()) {
+            return ErrorCode::INVALID_STATE;
         }
+        return impl_->apply(snapshot, targets);
     }
 
     ErrorCode ObservationView::capabilities(
@@ -630,8 +716,9 @@ namespace view_ferry {
         if (!impl_) {
             return 0;
         }
+        const auto& entries = impl_->tree->entries;
         return static_cast<std::size_t>(
-            std::count_if(impl_->entries.begin(), impl_->entries.end(),
+            std::count_if(entries.begin(), entries.end(),
                           [](const Entries::value_type& entry) {
                               return entry.second.kind == Kind::PLACEHOLDER;
                           }));

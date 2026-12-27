@@ -25,7 +25,8 @@ Windows 后端使用平台默认主题创建原生 ViewFerry 控件。调用
 请用 [ObservationReplica](../../../observation/docs/zh/README.md) 接收
 过滤后的快照与增量并校验修订号连续性，再向查看器提交完整快照。
 查看器接收快照，不根据修订号排序。无效的控件树会在修改界面之前被拒绝。
-如果平台调用在应用快照中途失败，可以用新快照重试。`rendered_snapshot()`
+构造窗口或更新快照时，如果内存分配失败，接口返回 `OUT_OF_MEMORY`。
+原生控件开始更新后，失败可能留下部分结果，可以用新快照重试。`rendered_snapshot()`
 返回查看器实际维护的控件树，使用查看器本地标识。
 
 在缺少原生后端的平台，`construct()` 返回 `WINDOW_CREATION_FAILED`。
