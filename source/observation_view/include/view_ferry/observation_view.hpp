@@ -8,12 +8,13 @@
 #include <vector>
 #include <view_ferry/error.hpp>
 #include <view_ferry/observation.hpp>
+#include <view_ferry/observation_painter.hpp>
 
 namespace view_ferry {
     struct ObservationClick;
     class ObservationClickHandler;
     class ObservationView;
-}
+}  // namespace view_ferry
 
 struct view_ferry::ObservationClick {
     ObservationIdentity window;
@@ -43,6 +44,11 @@ public:
     ErrorCode construct() noexcept;
     // The handler is borrowed until the viewer has been destroyed.
     ErrorCode construct_interactive(ObservationClickHandler& handler) noexcept;
+    // Register local painters after construction, before mounting controls.
+    // Each painter is borrowed through destruction of this viewer.
+    ErrorCode register_painter(const std::string& type,
+                               ObservationPainter& painter) noexcept;
+    ErrorCode available_types(std::vector<std::string>& types) const noexcept;
     ErrorCode show() noexcept;
     ErrorCode set_position(int x, int y) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;

@@ -65,3 +65,50 @@ The list controls local input only. The host checks the authenticated
 principal, grants, target and revision on each request.
 [Tests](../test/click.cpp) cover passive fallback, source changes,
 disabled ancestors and local clicks.
+
+## Register a local painter
+
+Call `register_painter(const std::string& type, ObservationPainter& painter) noexcept`
+after construction with an empty tree. The viewer borrows the painter through
+destruction. Its `draw(const ControlDrawEvent&, const SharedFields&) noexcept`
+runs on the viewer UI thread. Both arguments are valid for this call only.
+The painter receives only the control's `data.` fields with the prefix stripped.
+The host publishes fields through [SharedControl](../../control/docs/shared_control.md).
+Unknown types still use a placeholder. All executable drawing code comes from
+the viewer. The host supplies data only.
+
+`available_types(std::vector<std::string>& types) const noexcept` returns the
+built-in and registered types for this viewer, preserving the output on failure.
+`capabilities()` lists only built-ins. Both instance methods return `ErrorCode`.
+They report `NOT_CONSTRUCTED` before construction or `OUT_OF_MEMORY` on allocation
+failure. Registration reports `WINDOW_CLOSING` after closure and `INVALID_STATE`
+with mounted controls. Type names use 1 to 63 printable ASCII characters excluding
+spaces. The limit is 64 types including the built-ins. Invalid names, duplicates
+and excess entries return `INVALID_ARGUMENT`. A registered type's malformed
+or duplicate fields are rejected before the view is updated. Validate numeric
+ranges in the painter and handle fields omitted by the sharing policy.
+
+```cpp
+#include <view_ferry/observation_view.hpp>
+
+class Lamp final : public view_ferry::ObservationPainter {
+public:
+    void draw(const view_ferry::ControlDrawEvent& event,
+              const view_ferry::SharedFields& fields) noexcept override {
+        for (const auto& field : fields) {
+            if (field.first == "power" && field.second == "on") {
+                (void)event.context.fill_rect({0, 0, 12, 12}, {25, 145, 88, 255});
+            }
+        }
+    }
+};
+
+int main() {
+    Lamp lamp;
+    view_ferry::ObservationView view;
+    constexpr auto OK = view_ferry::ErrorCode::SUCCESS;
+    return view.construct() == OK && view.register_painter("lamp", lamp) == OK
+               ? 0
+               : 1;
+}
+```

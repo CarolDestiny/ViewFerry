@@ -14,9 +14,20 @@
 #include <view_ferry/observation_view.hpp>
 #include <view_ferry/progress_bar.hpp>
 
+#include "painted_replica.hpp"
+
 namespace view_ferry {
     namespace {
-        enum class Kind { LABEL, PROGRESS_BAR, BUTTON, CHECK_BOX, PLACEHOLDER };
+        using Painters = std::map<std::string, ObservationPainter*>;
+        using observation_view_detail::PaintedReplica;
+        enum class Kind {
+            LABEL,
+            PROGRESS_BAR,
+            BUTTON,
+            CHECK_BOX,
+            CUSTOM,
+            PLACEHOLDER
+        };
 
         struct SupportedControl {
             const char* type;
@@ -87,6 +98,8 @@ namespace view_ferry {
             ControlPosition position = {0, 0};
             ControlSize size = {1, 1};
             std::string text;
+            const Painters::value_type* painter = nullptr;
+            observation_view_detail::Frame frame;
             LabelStyle label_style = LabelStyle::BODY;
             unsigned int minimum = 0;
             unsigned int maximum = 100;
@@ -119,6 +132,7 @@ namespace view_ferry {
         using Entries = std::map<ObservationIdentity, Entry>;
 
         struct ControlTree {
+            Painters painters;
             Entries entries;
             std::vector<ObservationIdentity> attached;
         };
@@ -140,8 +154,13 @@ namespace view_ferry {
         }
 
         std::unique_ptr<Control> new_control(Kind kind, Clicks& clicks,
-                                             ObservationIdentity id) noexcept {
+                                             ObservationIdentity id,
+                                             const Visual& visual) noexcept {
             switch (kind) {
+                case Kind::CUSTOM:
+                    return std::unique_ptr<Control>(
+                        new (std::nothrow) PaintedReplica(
+                            visual.painter->first, *visual.painter->second));
                 case Kind::LABEL:
                 case Kind::PLACEHOLDER:
                     return std::unique_ptr<Control>(new (std::nothrow) Label);
@@ -283,6 +302,13 @@ namespace view_ferry {
 
         ErrorCode apply_specialized(Entry& entry, const Visual& next,
                                     const Visual* previous) noexcept {
+            if (entry.kind == Kind::CUSTOM) {
+                if (previous && *previous->frame == *next.frame) {
+                    return ErrorCode::SUCCESS;
+                }
+                return static_cast<PaintedReplica&>(*entry.control)
+                    .update(next.frame);
+            }
             if (entry.kind == Kind::PROGRESS_BAR) {
                 auto& progress = static_cast<ProgressBar&>(*entry.control);
                 const bool range_changed = !previous ||
@@ -426,7 +452,7 @@ namespace view_ferry {
                 replacement.type = source.type;
                 replacement.kind = kind;
                 replacement.control =
-                    new_control(kind, clicks, source.identity);
+                    new_control(kind, clicks, source.identity, visual);
                 if (!replacement.control) {
                     return ErrorCode::OUT_OF_MEMORY;
                 }
@@ -536,7 +562,19 @@ namespace view_ferry {
         for (const auto index : order) {
             auto& node = plan[index];
             const auto& source = *node.source;
-            const auto kind = control_kind(source.type);
+            auto kind = control_kind(source.type);
+            if (kind == Kind::PLACEHOLDER) {
+                const auto found = tree->painters.find(source.type);
+                if (found != tree->painters.end()) {
+                    kind = Kind::CUSTOM;
+                    node.visual.painter = &*found;
+                    result = observation_view_detail::read_fields(
+                        source, node.visual.frame);
+                    if (result != ErrorCode::SUCCESS) {
+                        return result;
+                    }
+                }
+            }
             result = parse_visual(source, kind, node.visual);
             if (result != ErrorCode::SUCCESS) {
                 return result;
@@ -665,6 +703,63 @@ namespace view_ferry {
             impl_ = candidate.release();
         }
         return result;
+    }
+
+    ErrorCode ObservationView::register_painter(
+        const std::string& type, ObservationPainter& painter) noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        if (!is_open()) {
+            return ErrorCode::WINDOW_CLOSING;
+        }
+        if (!impl_->tree->entries.empty()) {
+            return ErrorCode::INVALID_STATE;
+        }
+        if (type.empty() || type.size() > 63 ||
+            control_kind(type) != Kind::PLACEHOLDER) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        for (const unsigned char byte : type) {
+            if (byte < 33 || byte > 126) {
+                return ErrorCode::INVALID_ARGUMENT;
+            }
+        }
+        // VFRO v1 advertises at most 64 types in a single HELLO.
+        auto& painters = impl_->tree->painters;
+        const auto builtins =
+            sizeof(SUPPORTED_CONTROLS) / sizeof(SupportedControl);
+        if (painters.size() + builtins >= 64) {
+            return ErrorCode::INVALID_ARGUMENT;
+        }
+        try {
+            return painters.emplace(type, &painter).second
+                       ? ErrorCode::SUCCESS
+                       : ErrorCode::INVALID_ARGUMENT;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+    }
+
+    ErrorCode ObservationView::available_types(
+        std::vector<std::string>& types) const noexcept {
+        if (!impl_) {
+            return ErrorCode::NOT_CONSTRUCTED;
+        }
+        try {
+            std::vector<std::string> next;
+            const auto result = capabilities(next);
+            if (result != ErrorCode::SUCCESS) {
+                return result;
+            }
+            for (const auto& entry : impl_->tree->painters) {
+                next.push_back(entry.first);
+            }
+            types.swap(next);
+            return ErrorCode::SUCCESS;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
     }
 
     ErrorCode ObservationView::show() noexcept {

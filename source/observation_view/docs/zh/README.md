@@ -50,3 +50,45 @@ Windows 和 Linux X11 后端使用平台默认主题创建原生 ViewFerry 控�
 
 列表只影响本地交互。每次调用仍由主机检查当前身份、授权、控件和版本。
 [测试](../../test/click.cpp)覆盖只读回退、切换源窗口、禁用祖先和本地点击。
+
+## 为自绘类型注册本地画法
+
+`register_painter(const std::string& type, ObservationPainter& painter) noexcept`
+在窗口构造后、控件树为空时注册。查看器借用本地绘制器直到自身销毁。
+`draw(const ControlDrawEvent&, const SharedFields&) noexcept` 在查看器 UI 线程上运行，
+参数仅在本次绘制内有效。它只接收该控件中以 `data.` 开头的共享字段，名称已去掉前缀。
+主机使用 [SharedControl](../../../control/docs/zh/shared_control.md) 发布字段。
+未注册的类型仍显示占位符。远端只能发送数据，绘制代码完全由查看端提供。
+
+`available_types(std::vector<std::string>& types) const noexcept` 返回当前实例的
+内置和已注册类型，失败保留原输出。`capabilities()` 只列内置类型。两项实例操作返回
+`ErrorCode`。未构造返回 `NOT_CONSTRUCTED`，分配失败返回 `OUT_OF_MEMORY`。
+在已关闭的窗口注册返回 `WINDOW_CLOSING`，有已挂载控件时返回 `INVALID_STATE`。
+类型名限 1 至 63 个可见 ASCII 字符，不含空格。含内置类型共 64 个名额。
+无效名、重复名或超限返回 `INVALID_ARGUMENT`。已注册类型的不合法字段和同名重复字段
+会在窗口更新前被拒绝。绘制器需要自己校验数值范围，并处理共享策略过滤掉的字段。
+
+```cpp
+#include <view_ferry/observation_view.hpp>
+
+class Lamp final : public view_ferry::ObservationPainter {
+public:
+    void draw(const view_ferry::ControlDrawEvent& event,
+              const view_ferry::SharedFields& fields) noexcept override {
+        for (const auto& field : fields) {
+            if (field.first == "power" && field.second == "on") {
+                (void)event.context.fill_rect({0, 0, 12, 12}, {25, 145, 88, 255});
+            }
+        }
+    }
+};
+
+int main() {
+    Lamp lamp;
+    view_ferry::ObservationView view;
+    constexpr auto OK = view_ferry::ErrorCode::SUCCESS;
+    return view.construct() == OK && view.register_painter("lamp", lamp) == OK
+               ? 0
+               : 1;
+}
+```

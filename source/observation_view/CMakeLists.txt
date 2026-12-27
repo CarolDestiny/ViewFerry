@@ -2,6 +2,9 @@
 
 add_library(view_ferry_observation_view
     include/view_ferry/observation_view.hpp
+    include/view_ferry/observation_painter.hpp
+    src/painted_replica.cpp
+    src/painted_replica.hpp
     docs/README.md
     docs/zh/README.md
     src/observation_view.cpp)
@@ -10,7 +13,7 @@ target_include_directories(view_ferry_observation_view PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(view_ferry_observation_view PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_observation_view
-    PUBLIC ViewFerry::observation
+    PUBLIC ViewFerry::observation ViewFerry::control
     PRIVATE ViewFerry::main_windows ViewFerry::label ViewFerry::progress_bar
         ViewFerry::button ViewFerry::check_box)
 
@@ -19,6 +22,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     target_link_libraries(vf_observation_view_header_test PRIVATE
         ViewFerry::observation_view)
     if(WIN32 OR VIEW_FERRY_X11)
+        add_executable(vf_observation_view_painter_test test/painter.cpp)
+        target_link_libraries(vf_observation_view_painter_test PRIVATE
+            ViewFerry::observation_view)
+        add_test(NAME observation_view.painter COMMAND vf_observation_view_painter_test)
+        set_tests_properties(observation_view.painter PROPERTIES TIMEOUT 15)
         add_executable(vf_observation_view_click_test test/click.cpp)
         target_link_libraries(vf_observation_view_click_test PRIVATE
             ViewFerry::observation_view)
