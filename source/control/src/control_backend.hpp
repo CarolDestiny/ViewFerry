@@ -75,6 +75,8 @@ namespace view_ferry {
             virtual ErrorCode focus(Backend* backend,
                                     bool if_unset = false) noexcept = 0;
             virtual bool focused(const Backend& backend) const noexcept = 0;
+            virtual bool inside_clip(const Backend& backend,
+                                     ControlPosition point) const noexcept = 0;
             // A hidden or disabled ancestor also interrupts descendant input.
             virtual void cancel_subtree_input(Backend& backend) noexcept = 0;
 #endif
@@ -263,8 +265,10 @@ namespace view_ferry {
             ErrorCode attach(Host& host, Backend* logical_parent) noexcept;
             ErrorCode paint(cairo_t* target) noexcept;
             void repaint() noexcept;
-            void mouse_down(ControlPosition point) noexcept;
-            void mouse_up(ControlPosition point) noexcept;
+            void mouse_down(const MouseEvent& event) noexcept;
+            void mouse_up(const MouseEvent& event) noexcept;
+            void mouse_wheel(int delta) noexcept;
+            bool offer_context_menu(const ContextMenuEvent& event) noexcept;
             void mouse_move(ControlPosition point) noexcept;
             void key_down(const KeyEvent& event) noexcept;
             void key_up(const KeyEvent& event) noexcept;

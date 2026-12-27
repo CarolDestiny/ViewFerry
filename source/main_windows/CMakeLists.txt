@@ -226,7 +226,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
                 "${VIEW_FERRY_XVFB_RUN}" -a $<TARGET_FILE:vf_main_windows_x11_inactive_test>)
             set_tests_properties(main_windows.x11_inactive PROPERTIES TIMEOUT 20)
         endif()
-        target_link_libraries(vf_main_windows_x11_lifecycle_test PRIVATE ViewFerry::text_edit)
+        target_include_directories(vf_main_windows_x11_lifecycle_test PRIVATE
+            ../control/src)
         target_link_libraries(vf_main_windows_x11_native_test PRIVATE
             ViewFerry::check_box ViewFerry::progress_bar)
     else()

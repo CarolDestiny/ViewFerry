@@ -16,7 +16,8 @@ namespace view_ferry {
 
         bool Backend::contains(ControlPosition point) const noexcept {
             return point.x >= 0 && point.y >= 0 && point.x < size.width &&
-                   point.y < size.height;
+                   point.y < size.height && owner &&
+                   owner->inside_clip(*this, point);
         }
 
         void Backend::track_pointer(ControlPosition point) noexcept {
@@ -67,24 +68,50 @@ namespace view_ferry {
             track_pointer({-1, -1});
         }
 
-        void Backend::mouse_down(ControlPosition point) noexcept {
-            if (accepts_input() && contains(point)) {
+        void Backend::mouse_down(const MouseEvent& event) noexcept {
+            if (accepts_input() && contains(event.position)) {
                 Host::Activity guard(*owner);
-                track_pointer(point);
+                track_pointer(event.position);
                 if (accepts_input()) {
-                    control.on_mouse_down({point, MouseButton::LEFT});
+                    control.on_mouse_down(event);
                 }
             }
         }
 
-        void Backend::mouse_up(ControlPosition point) noexcept {
+        void Backend::mouse_up(const MouseEvent& event) noexcept {
             if (accepts_input()) {
                 Host::Activity guard(*owner);
-                track_pointer(point);
+                track_pointer(event.position);
                 if (accepts_input()) {
-                    control.on_mouse_up({point, MouseButton::LEFT});
+                    control.on_mouse_up(event);
+                    if (event.button == MouseButton::RIGHT &&
+                        contains(event.position)) {
+                        offer_context_menu({event.position, false});
+                    }
                 }
             }
+        }
+
+        void Backend::mouse_wheel(int delta) noexcept {
+            if (!owner) {
+                return;
+            }
+            Host::Activity guard(*owner);
+            for (auto* node = this; node; node = node->parent) {
+                if (node->accepts_input() &&
+                    node->control.on_mouse_wheel(delta)) {
+                    return;
+                }
+            }
+        }
+
+        bool Backend::offer_context_menu(
+            const ContextMenuEvent& event) noexcept {
+            if (!accepts_input()) {
+                return false;
+            }
+            Host::Activity guard(*owner);
+            return control.on_context_menu(event);
         }
 
         void Backend::mouse_move(ControlPosition point) noexcept {

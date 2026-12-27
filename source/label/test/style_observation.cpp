@@ -71,6 +71,9 @@ namespace {
             return ErrorCode::INVALID_STATE;
         }
         bool focused(const Backend&) const noexcept override { return false; }
+        bool inside_clip(const Backend&, ControlPosition) const noexcept override {
+            return false;
+        }
         void cancel_subtree_input(Backend&) noexcept override {}
 #endif
 

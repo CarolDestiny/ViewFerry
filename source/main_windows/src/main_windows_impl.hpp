@@ -142,7 +142,11 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode focus(Backend* target, bool if_unset = false) noexcept override;
     bool focused(const Backend& target) const noexcept override;
     void move_tab_focus(bool reverse) noexcept;
-    void pointer(int x, int y, int type) noexcept;
+    bool inside_clip(const Backend& target,
+                     ControlPosition point) const noexcept override;
+    Backend* hit_test(int x, int y) noexcept;
+    void pointer(int x, int y, int type,
+                 MouseButton button = MouseButton::NONE) noexcept;
     void keyboard(const xcb_key_press_event_t& event, bool down) noexcept;
 #endif
     ErrorCode post_and_wait(

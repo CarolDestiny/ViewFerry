@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 
 #include "main_windows_impl.hpp"
 #include "x11_cairo/control_paint.hpp"
@@ -53,15 +54,20 @@ namespace view_ferry {
                 }
             }
 
-            bool contains(int px, int py) const noexcept {
+            bool contains(std::int64_t px, std::int64_t py) const noexcept {
                 return px >= left && px < right && py >= top && py < bottom;
             }
 
             ControlPosition relative(int px, int py) const noexcept {
-                if (!contains(px, py)) {
-                    return {-1, -1};
-                }
-                return {static_cast<int>(px - x), static_cast<int>(py - y)};
+                // Keep real drag coordinates beyond the clip. A callback
+                // can move its control before the next event arrives.
+                const auto coordinate = [](std::int64_t value) {
+                    return static_cast<int>(std::max<std::int64_t>(
+                        std::numeric_limits<int>::min(),
+                        std::min<std::int64_t>(
+                            value, std::numeric_limits<int>::max())));
+                };
+                return {coordinate(px - x), coordinate(py - y)};
             }
         };
     }  // namespace
@@ -173,18 +179,29 @@ namespace view_ferry {
         focus(nullptr);
     }
 
-    void MainWindows::Impl::pointer(int x, int y, int type) noexcept {
-        auto* target = pressed;
-        if (!target) {
-            for (auto it = observation_bindings.rbegin();
-                 it != observation_bindings.rend(); ++it) {
-                if (Bounds(*it->control, width, height).contains(x, y)) {
-                    if (it->control->accepts_input()) {
-                        target = it->control;
-                    }
-                    break;
-                }
+    bool MainWindows::Impl::inside_clip(const Backend& target,
+                                        ControlPosition point) const noexcept {
+        const Bounds bounds(target, width, height);
+        return bounds.contains(bounds.x + point.x, bounds.y + point.y);
+    }
+
+    MainWindows::Impl::Backend* MainWindows::Impl::hit_test(int x,
+                                                            int y) noexcept {
+        for (auto it = observation_bindings.rbegin();
+             it != observation_bindings.rend(); ++it) {
+            auto* target = it->control;
+            if (Bounds(*target, width, height).contains(x, y)) {
+                return target;
             }
+        }
+        return nullptr;
+    }
+
+    void MainWindows::Impl::pointer(int x, int y, int type,
+                                    MouseButton button) noexcept {
+        auto* target = pressed ? pressed : hit_test(x, y);
+        if (type == XCB_LEAVE_NOTIFY && !pressed) {
+            target = nullptr;
         }
         if (hovered != target && hovered) {
             auto* previous = hovered;
@@ -195,14 +212,25 @@ namespace view_ferry {
             return;
         }
         hovered = target;
-        const auto point = Bounds(*target, width, height).relative(x, y);
-        if (type == XCB_BUTTON_PRESS && !pressed) {
-            pressed = target;
-            target->mouse_down(point);
-        } else if (type == XCB_BUTTON_RELEASE && pressed) {
-            pressed = nullptr;
-            target->mouse_up(point);
-            if (point.x < 0) {
+        const Bounds bounds(*target, width, height);
+        const auto point = bounds.relative(x, y);
+        if (type == XCB_BUTTON_PRESS) {
+            if (button == MouseButton::LEFT) {
+                if (pressed) {
+                    return;
+                }
+                pressed = target;
+            }
+            target->mouse_down({point, button});
+        } else if (type == XCB_BUTTON_RELEASE) {
+            if (button == MouseButton::LEFT) {
+                if (!pressed) {
+                    return;
+                }
+                pressed = nullptr;
+            }
+            target->mouse_up({point, button});
+            if (!bounds.contains(x, y)) {
                 hovered = nullptr;
             }
         } else {
@@ -218,6 +246,14 @@ namespace view_ferry {
             if (down) {
                 move_tab_focus(shift);
             }
+            return;
+        }
+        if (!focus_target || !focus_target->accepts_input()) {
+            return;
+        }
+        if (down && (symbol == XK_Menu || (shift && symbol == XK_F10)) &&
+            !(event.state & XCB_MOD_MASK_1) &&
+            focus_target->offer_context_menu({{0, 0}, true})) {
             return;
         }
         if (!focus_target || !focus_target->accepts_input()) {
@@ -275,15 +311,33 @@ namespace view_ferry {
             if (type == XCB_BUTTON_PRESS || type == XCB_BUTTON_RELEASE) {
                 const auto& button =
                     reinterpret_cast<const xcb_button_press_event_t&>(event);
-                if (button.detail == XCB_BUTTON_INDEX_1) {
-                    pointer(button.event_x, button.event_y, type);
+                if (button.detail == XCB_BUTTON_INDEX_4 ||
+                    button.detail == XCB_BUTTON_INDEX_5) {
+                    if (type == XCB_BUTTON_PRESS) {
+                        if (auto* target =
+                                hit_test(button.event_x, button.event_y)) {
+                            target->mouse_wheel(
+                                button.detail == XCB_BUTTON_INDEX_4 ? 120
+                                                                    : -120);
+                        }
+                    }
+                } else if (button.detail >= XCB_BUTTON_INDEX_1 &&
+                           button.detail <= XCB_BUTTON_INDEX_3) {
+                    const auto which = button.detail == XCB_BUTTON_INDEX_1
+                                           ? MouseButton::LEFT
+                                       : button.detail == XCB_BUTTON_INDEX_2
+                                           ? MouseButton::MIDDLE
+                                           : MouseButton::RIGHT;
+                    pointer(button.event_x, button.event_y, type, which);
                 }
             } else if (type == XCB_MOTION_NOTIFY) {
                 const auto& motion =
                     reinterpret_cast<const xcb_motion_notify_event_t&>(event);
                 pointer(motion.event_x, motion.event_y, type);
             } else if (type == XCB_LEAVE_NOTIFY) {
-                pointer(-1, -1, type);
+                const auto& leave =
+                    reinterpret_cast<const xcb_leave_notify_event_t&>(event);
+                pointer(leave.event_x, leave.event_y, type);
             } else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
                 keyboard(reinterpret_cast<const xcb_key_press_event_t&>(event),
                          type == XCB_KEY_PRESS);

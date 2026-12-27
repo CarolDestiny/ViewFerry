@@ -7,7 +7,8 @@
 #include <thread>
 #include <view_ferry/button.hpp>
 #include <view_ferry/main_windows.hpp>
-#include <view_ferry/text_edit.hpp>
+
+#include "control_backend.hpp"
 
 namespace {
     using namespace view_ferry;
@@ -21,8 +22,16 @@ namespace {
         }                                                                 \
     } while (false)
 
+    // Exercise the absent-painter path independently of which stock
+    // controls happen to have gained a native painter.
+    struct MissingPainter final : Control {
+        MissingPainter() noexcept {
+            control_detail::Backend::for_builtin(*this);
+        }
+    };
+
     bool retry_construction() {
-        TextEdit unsupported;
+        MissingPainter unsupported;
         MainWindows window;
         const auto* display_name = std::getenv("DISPLAY");
         VF_CHECK(display_name && display_name[0]);
