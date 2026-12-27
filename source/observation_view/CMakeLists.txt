@@ -18,6 +18,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_library(vf_observation_view_header_test OBJECT test/public_header.cpp)
     target_link_libraries(vf_observation_view_header_test PRIVATE
         ViewFerry::observation_view)
+    if(WIN32 OR VIEW_FERRY_X11)
+        add_executable(vf_observation_view_click_test test/click.cpp)
+        target_link_libraries(vf_observation_view_click_test PRIVATE
+            ViewFerry::observation_view)
+        add_test(NAME observation_view.click COMMAND vf_observation_view_click_test)
+        set_tests_properties(observation_view.click PROPERTIES TIMEOUT 15)
+    endif()
     add_executable(vf_observation_view_reconstruction_test test/reconstruction.cpp)
     target_link_libraries(vf_observation_view_reconstruction_test PRIVATE
         ViewFerry::observation_view)

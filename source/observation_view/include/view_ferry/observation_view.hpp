@@ -10,8 +10,24 @@
 #include <view_ferry/observation.hpp>
 
 namespace view_ferry {
+    struct ObservationClick;
+    class ObservationClickHandler;
     class ObservationView;
 }
+
+struct view_ferry::ObservationClick {
+    ObservationIdentity window;
+    ObservationRevision revision;
+    ObservationIdentity identity;
+};
+
+// Called on the local viewer UI thread. Queue a request and return without
+// doing I/O. The host must authorize the request against its current state.
+class view_ferry::ObservationClickHandler {
+public:
+    virtual ~ObservationClickHandler() noexcept = default;
+    virtual void on_click(const ObservationClick& click) noexcept = 0;
+};
 
 // A viewer and its snapshots are managed by a single caller.
 class view_ferry::ObservationView {
@@ -25,6 +41,8 @@ public:
     ObservationView& operator=(ObservationView&&) = delete;
 
     ErrorCode construct() noexcept;
+    // The handler is borrowed until the viewer has been destroyed.
+    ErrorCode construct_interactive(ObservationClickHandler& handler) noexcept;
     ErrorCode show() noexcept;
     ErrorCode set_position(int x, int y) noexcept;
     ErrorCode set_size(unsigned int width, unsigned int height) noexcept;
@@ -32,12 +50,20 @@ public:
     bool is_open() const noexcept;
 
     ErrorCode apply(const ObservationSnapshot& snapshot) noexcept;
+    // Only the listed source buttons may request a click for this snapshot.
+    // A subsequent apply() always restores the read-only policy.
+    ErrorCode apply_interactive(
+        const ObservationSnapshot& snapshot,
+        const std::vector<ObservationIdentity>& click_targets) noexcept;
     static ErrorCode capabilities(std::vector<std::string>& types) noexcept;
     std::size_t placeholder_count() const noexcept;
     // These identities refer to the viewer's native control tree.
     ErrorCode rendered_snapshot(ObservationSnapshot& result) const noexcept;
 
 private:
+    ErrorCode create(ObservationClickHandler* handler) noexcept;
+    ErrorCode update(const ObservationSnapshot& snapshot,
+                     const std::vector<ObservationIdentity>* targets) noexcept;
     struct Impl;
     Impl* impl_;
 };

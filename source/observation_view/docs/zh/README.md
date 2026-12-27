@@ -1,4 +1,4 @@
-# 只读观察窗口
+# 观察窗口
 
 [English](../README.md) · **简体中文**
 
@@ -12,7 +12,7 @@ Windows 后端使用平台默认主题创建原生 ViewFerry 控件。调用
 参见[查看端程序](../../../../examples/read_only/viewer.cpp)和[公共头文件](../../include/view_ferry/observation_view.hpp)。
 
 `capabilities()` 返回支持的类型，包括 `label`、`progress_bar`、
-`button` 和 `check_box`。按钮与复选框禁用输入。未知类型显示为标有
+`button` 和 `check_box`。默认禁用按钮与复选框的输入。未知类型显示为标有
 类型名的占位标签，保留原有父子关系。查看器按观察数据还原控件位置、
 尺寸、显隐状态和支持的属性值。顶层窗口有独立的标题和初始尺寸。
 自定义绘制、来源窗口的主题和应用回调不在本模块的绘制范围内。
@@ -29,3 +29,20 @@ Windows 后端使用平台默认主题创建原生 ViewFerry 控件。调用
 返回查看器实际维护的控件树，使用查看器本地标识。
 
 在缺少原生后端的平台，`construct()` 返回 `WINDOW_CREATION_FAILED`。
+
+## 主机授权的按钮请求
+
+使用 `construct_interactive(handler)` 构造可操作副本，再调用
+`apply_interactive(snapshot, click_targets)`。列表使用主机控件身份，只能列出快照中
+存在且不重复的按钮。根身份、重复、缺失或其他类型返回 `INVALID_ARGUMENT`。
+只读构造的窗口返回 `INVALID_STATE`。每次应用都需重新指定操作范围，传空列表
+或调用 `apply(snapshot)` 会恢复只读。按钮或其祖先被隐藏或禁用时无法操作。
+应用快照或动作记录不会触发点击回调。
+
+`ObservationClickHandler::on_click` 在副本 UI 线程上收到 `ObservationClick`，
+其中 `window`、`revision` 和 `identity` 来自成功应用的主机快照。复制这三个值，
+交给工作线程发出请求。回调只负责投递，处理器的寿命必须覆盖查看器的析构。
+原生更新期间会暂停投递。若应用失败，重新获取快照，确认成功后再继续。
+
+列表只影响本地交互。每次调用仍由主机检查当前身份、授权、控件和版本。
+[测试](../../test/click.cpp)覆盖只读回退、切换源窗口、禁用祖先和本地点击。

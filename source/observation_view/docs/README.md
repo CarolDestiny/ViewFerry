@@ -1,4 +1,4 @@
-# Read-only observation viewer
+# Observation viewer
 
 **English** · [简体中文](zh/README.md)
 
@@ -14,7 +14,7 @@ snapshot offer. See the [viewer program](../../../examples/read_only/viewer.cpp)
 and [public header](../include/view_ferry/observation_view.hpp).
 
 `capabilities()` reports support for `label`, `progress_bar`, `button`,
-and `check_box`. Buttons and checkboxes have input disabled. An unknown
+and `check_box`. By default buttons and checkboxes have input disabled. An unknown
 type appears as a label with its type name and preserves the attachment
 tree. The viewer uses the observed control position, size, visibility,
 and supported value properties. The top-level window has its own title
@@ -37,3 +37,25 @@ inspects the viewer's own state and returns viewer-local identities.
 
 On platforms without a native backend, `construct()` reports
 `WINDOW_CREATION_FAILED`.
+
+## Host-authorized button requests
+
+Construct a viewer with `construct_interactive(handler)` and call
+`apply_interactive(snapshot, click_targets)`. Use unique source button IDs
+from the snapshot. A root, duplicate, missing or non-button ID returns
+`INVALID_ARGUMENT`. A viewer built with `construct()` returns `INVALID_STATE`.
+Supply grants on each apply. An empty list or `apply(snapshot)` restores
+read-only behavior. Hidden or disabled buttons and buttons with hidden or
+disabled ancestors cannot be activated. Replaying state never calls the handler.
+
+`ObservationClickHandler::on_click` receives an `ObservationClick` on the
+viewer's UI thread. Copy `window`, `revision` and `identity` from that event
+and queue the request to a worker. The fields identify the last applied
+source snapshot. Keep the handler alive through destruction of the viewer.
+Delivery pauses during native updates. Recover from a failed update by
+applying a fresh snapshot successfully before continuing.
+
+The list controls local input only. The host checks the authenticated
+principal, grants, target and revision on each request.
+[Tests](../test/click.cpp) cover passive fallback, source changes,
+disabled ancestors and local clicks.
