@@ -62,8 +62,9 @@ namespace remote {
                 if (would_block(error) || interrupted(error)) {
                     BIO_set_retry_read(bio);
                 }
+                return -1;
             }
-            return 0;
+            return 0;  // Orderly EOF.
         }
 
         int socket_write(BIO* bio, const char* data, std::size_t size,
@@ -90,7 +91,11 @@ namespace remote {
                     BIO_set_retry_write(bio);
                 }
             }
-            return 0;
+            // The TLS record layer also calls BIO_write. A zero return
+            // there can denote a successful empty fragment. Propagate a
+            // socket error as a negative result so a partial record cannot
+            // be acknowledged or reused during close_notify.
+            return -1;
         }
 
         long socket_control(BIO*, int command, long, void*) noexcept {

@@ -169,6 +169,51 @@ namespace {
         return bio;
     }
 
+    void lost_reply(TlsListener& listener, const Credentials& client) {
+        // A client may leave after its request has arrived but before it
+        // reads a receipt. Keep the peer alive until the request is read.
+        const auto port = listener.port();
+        std::promise<void> accepted;
+        const auto read = accepted.get_future();
+        std::thread sender([&] {
+            TlsChannel channel;
+            VF_CHECK(channel.connect(client, LOOPBACK, port, WAIT) == OK);
+            VF_CHECK(channel.send({0x10}, WAIT) == OK);
+            read.wait();
+            channel.close();
+        });
+        TlsChannel peer;
+        Bytes request;
+        VF_CHECK(listener.accept(peer, WAIT) == OK &&
+                 peer.authenticate(WAIT) == OK &&
+                 peer.receive(request, WAIT) == OK && request == Bytes{0x10});
+        accepted.set_value();
+        sender.join();
+        VF_CHECK(peer.wait_readable(WAIT) == OK);
+
+        // TCP can accept a few writes before reporting a reset. A failed
+        // socket write can never count as a successful application record.
+        const Bytes response(64, 0x20);
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        for (;;) {
+            const auto before = peer.statistics();
+            const auto status = peer.send(response, WAIT);
+            const auto after = peer.statistics();
+            if (status != OK) {
+                VF_CHECK(status == FAILED && after.sent == before.sent);
+                VF_CHECK(peer.send(response, WAIT) == STATE);
+                break;
+            }
+            VF_CHECK(after.sent ==
+                         before.sent + response.size() + PREFIX_SIZE &&
+                     after.written >=
+                         before.written + response.size() + PREFIX_SIZE);
+            VF_CHECK(std::chrono::steady_clock::now() < deadline);
+            std::this_thread::yield();
+        }
+    }
+
     void wait_readable(TlsListener& listener, const Credentials& client) {
         const auto port = listener.port();
         std::promise<void> checked_idle;
@@ -366,6 +411,7 @@ int main(int argc, char** argv) {
     VF_CHECK(listener.listen(server, LOOPBACK, 0) == STATE);
     VF_CHECK(listener.accept(unused, 25) == TIMEOUT);
 
+    lost_reply(listener, client);
     exchange(listener, server, client);
     wait_readable(listener, client);
     missing_certificate(listener, client);
