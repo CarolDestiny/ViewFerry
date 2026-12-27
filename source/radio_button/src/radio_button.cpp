@@ -116,6 +116,10 @@ namespace view_ferry {
                 host->native_paint = &Impl::paint;
                 host->animate_on_hover = true;
             }
+#elif defined(VIEW_FERRY_X11)
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+            }
 #endif
         }
     }
@@ -263,6 +267,21 @@ namespace view_ferry {
                 }
             }
         }
+#elif defined(VIEW_FERRY_X11)
+        if (host.owner && !group.empty()) {
+            auto& owner = *host.owner;
+            for (auto* candidate = owner.adjacent_sibling(host, false);
+                 candidate && candidate != &host;
+                 candidate = owner.adjacent_sibling(*candidate, false)) {
+                auto* radio = sibling(*candidate);
+                if (radio && radio->checked) {
+                    const auto changed = radio->set_checked(false);
+                    if (changed != ErrorCode::SUCCESS) {
+                        return changed;
+                    }
+                }
+            }
+        }
 #endif
         return ErrorCode::SUCCESS;
     }
@@ -316,11 +335,57 @@ namespace view_ferry {
             }
         }
     }
+#elif defined(VIEW_FERRY_X11)
+    RadioButton::Impl* RadioButton::Impl::sibling(
+        control_detail::Backend& candidate) noexcept {
+        if (&candidate == &host || candidate.owner != host.owner ||
+            candidate.parent != host.parent || !candidate.ready ||
+            candidate.destroying) {
+            return nullptr;
+        }
+        auto* radio = dynamic_cast<RadioButton*>(&candidate.control);
+        return radio && radio->impl_ && radio->impl_->group == group
+                   ? radio->impl_
+                   : nullptr;
+    }
+
+    void RadioButton::Impl::select_adjacent(bool reverse) noexcept {
+        if (group.empty() || !active()) {
+            return;
+        }
+        auto* owner = host.owner;
+        for (auto* candidate = owner->adjacent_sibling(host, reverse);
+             candidate && candidate != &host;
+             candidate = owner->adjacent_sibling(*candidate, reverse)) {
+            if (!sibling(*candidate) || !candidate->accepts_input()) {
+                continue;
+            }
+            if (owner->focus(candidate) != ErrorCode::SUCCESS ||
+                host.owner != owner || group.empty()) {
+                return;
+            }
+            // Focus hooks can mutate the group or detach its members. Find the
+            // new focus again in the attached siblings before using it.
+            for (auto* current = owner->adjacent_sibling(host, reverse);
+                 current && current != &host;
+                 current = owner->adjacent_sibling(*current, reverse)) {
+                if (current == candidate) {
+                    if (auto* radio = sibling(*current)) {
+                        radio->select_from_input();
+                    }
+                    return;
+                }
+            }
+            return;
+        }
+    }
 #endif
 
     bool RadioButton::Impl::active() const noexcept {
 #ifdef _WIN32
         return host.accepts_input() && GetFocus() == host.window;
+#elif defined(VIEW_FERRY_X11)
+        return host.accepts_input() && host.owner->focused(host);
 #else
         return false;
 #endif
@@ -332,6 +397,11 @@ namespace view_ferry {
         return code == VK_SPACE    ? Press::SPACE
                : code == VK_RETURN ? Press::ENTER
                                    : Press::NONE;
+#elif defined(VIEW_FERRY_X11)
+        // The window dispatcher normalizes Return and keypad Enter to 13.
+        return code == XK_space ? Press::SPACE
+               : code == 13     ? Press::ENTER
+                                : Press::NONE;
 #else
         (void)code;
         return Press::NONE;
@@ -339,7 +409,7 @@ namespace view_ferry {
     }
 
     void RadioButton::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
@@ -360,7 +430,7 @@ namespace view_ferry {
     }
 
     void RadioButton::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::MOUSE) {
             return;
@@ -402,6 +472,12 @@ namespace view_ferry {
             impl_->select_adjacent(event.key == VK_LEFT || event.key == VK_UP);
             return;
         }
+#elif defined(VIEW_FERRY_X11)
+        if (event.key == XK_Left || event.key == XK_Up ||
+            event.key == XK_Right || event.key == XK_Down) {
+            impl_->select_adjacent(event.key == XK_Left || event.key == XK_Up);
+            return;
+        }
 #endif
         const auto key = Impl::key(event.key);
         if (!event.repeat && key != Impl::Press::NONE && impl_->active() &&
@@ -432,6 +508,8 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 

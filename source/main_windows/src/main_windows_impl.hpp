@@ -144,6 +144,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     void move_tab_focus(bool reverse) noexcept;
     bool inside_clip(const Backend& target,
                      ControlPosition point) const noexcept override;
+    Backend* adjacent_sibling(const Backend& target,
+                              bool reverse) const noexcept override;
     Backend* hit_test(int x, int y) noexcept;
     void pointer(int x, int y, int type,
                  MouseButton button = MouseButton::NONE) noexcept;

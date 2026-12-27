@@ -44,6 +44,10 @@ struct view_ferry::RadioButton::Impl {
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
     std::uint64_t text_format_revision = 0;
+#elif defined(VIEW_FERRY_X11)
+    Impl* sibling(control_detail::Backend& candidate) noexcept;
+    void select_adjacent(bool reverse) noexcept;
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

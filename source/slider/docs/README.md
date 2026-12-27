@@ -21,11 +21,13 @@ attachment. A successful setter commits its logical state before returning.
 
 ## User edits
 
-On Windows, a left-button press on the track maps the pointer position to the
-range. After acquiring capture, the slider updates while the pointer moves
-and uses the release position to finish the drag. Loss of capture cancels the
-drag. A focused slider uses the configured step for each arrow-key press.
-Home jumps to the minimum and End to the maximum. Key repeats are ignored.
+On Windows and Linux X11, a left-button press on the track maps the pointer
+position to the range. The slider updates during the drag and uses the
+release position to finish it. Dragging past either end clamps to the nearest
+endpoint. Loss of capture or focus, hiding and disabling cancel a drag.
+A focused slider uses the configured step for each arrow-key press. Home jumps
+to the minimum and End to the maximum. Windows ignores repeated key-down
+events.
 
 Derived controls can override this protected hook.
 
@@ -56,3 +58,5 @@ Retrying the setter applies any remaining changes.
 
 The [Win32 interaction test](../test/interaction.cpp) covers repeated
 movement, capture release, keyboard input and reentrant model writeback.
+The [X11 interaction test](../test/x11_interaction.cpp) covers horizontal and
+vertical drags, overshoot, keyboard input, cancellation and native pixels.

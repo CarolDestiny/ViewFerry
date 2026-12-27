@@ -111,6 +111,8 @@ namespace view_ferry {
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
             host->animate_on_hover = true;
+#elif defined(VIEW_FERRY_X11)
+            host->native_paint = &Impl::paint;
 #endif
         }
     }
@@ -272,7 +274,7 @@ namespace view_ferry {
     }
 
     void Slider::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         auto& state = *impl_;
         if (event.button != MouseButton::LEFT ||
             state.drag != Impl::Drag::NONE ||
@@ -300,10 +302,15 @@ namespace view_ferry {
     }
 
     void Slider::on_mouse_move(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         auto& state = *impl_;
-        if (state.drag == Impl::Drag::ACTIVE &&
-            GetCapture() == state.host.window && state.host.accepts_input()) {
+#ifdef _WIN32
+        const bool captured = GetCapture() == state.host.window;
+#else
+        const bool captured = state.host.pointer_pressed;
+#endif
+        if (state.drag == Impl::Drag::ACTIVE && captured &&
+            state.host.accepts_input()) {
             (void)state.set_from_pointer(event.position);
         }
 #else
@@ -312,7 +319,7 @@ namespace view_ferry {
     }
 
     void Slider::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         auto& state = *impl_;
         if (event.button != MouseButton::LEFT ||
             state.drag == Impl::Drag::NONE) {
@@ -344,18 +351,26 @@ namespace view_ferry {
     }
 
     void Slider::on_key_down(const KeyEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.repeat || !impl_->host.accepts_input()) {
             return;
         }
-        if (event.key == VK_HOME || event.key == VK_END) {
-            (void)impl_->set_value(
-                event.key == VK_HOME ? impl_->minimum : impl_->maximum,
-                Impl::ValueSource::INPUT);
-            return;
-        }
+#ifdef _WIN32
+        const bool first = event.key == VK_HOME;
+        const bool last = event.key == VK_END;
         const bool increase = event.key == VK_RIGHT || event.key == VK_UP;
         const bool decrease = event.key == VK_LEFT || event.key == VK_DOWN;
+#else
+        const bool first = event.key == XK_Home;
+        const bool last = event.key == XK_End;
+        const bool increase = event.key == XK_Right || event.key == XK_Up;
+        const bool decrease = event.key == XK_Left || event.key == XK_Down;
+#endif
+        if (first || last) {
+            (void)impl_->set_value(first ? impl_->minimum : impl_->maximum,
+                                   Impl::ValueSource::INPUT);
+            return;
+        }
         if (!increase && !decrease) {
             return;
         }
@@ -372,6 +387,8 @@ namespace view_ferry {
 #ifdef _WIN32
         if (host.ready && !host.destroying)
             InvalidateRect(host.window, nullptr, FALSE);
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 

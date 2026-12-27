@@ -8,8 +8,8 @@ while focused to select it. The arrow keys move focus and selection within an
 attached group, skipping hidden and disabled members.
 
 Assign a shared UTF-8 ID with `set_group(id)` and read it with `group(out)`.
-An empty ID gives the control independent selection. On Win32, controls with
-the same ID and direct parent form one group while attached. Selecting one
+An empty ID gives the control independent selection. On Windows and Linux
+X11, attached controls with the same ID and direct parent form one group. Selecting one
 member clears the previous selection. Attaching an already checked member or
 moving a checked member into a group also selects it. Explicitly clearing the
 selection is allowed. Detaching preserves the group's ID and the member's
@@ -26,3 +26,6 @@ affected members are updated. The callback can read and write those states
 through the public API. Selecting an already checked control leaves the
 observation revision unchanged. Programmatic writes, initialization and group
 changes skip the callback, including updates from a model or a remote replica.
+
+The [X11 interaction test](../test/x11_interaction.cpp) covers mouse and
+keyboard selection, group isolation, skipped members and native rendering.

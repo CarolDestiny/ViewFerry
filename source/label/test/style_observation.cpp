@@ -74,6 +74,9 @@ namespace {
         bool inside_clip(const Backend&, ControlPosition) const noexcept override {
             return false;
         }
+        Backend* adjacent_sibling(const Backend&, bool) const noexcept override {
+            return nullptr;
+        }
         void cancel_subtree_input(Backend&) noexcept override {}
 #endif
 

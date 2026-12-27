@@ -28,6 +28,8 @@ namespace view_ferry {
 #ifdef _WIN32
             host->native_paint = &Impl::paint;
             host->animate_on_hover = true;
+#elif defined(VIEW_FERRY_X11)
+            host->native_paint = &Impl::paint;
 #endif
         }
     }
@@ -68,6 +70,8 @@ namespace view_ferry {
     bool ToggleSwitch::Impl::active() const noexcept {
 #ifdef _WIN32
         return host.accepts_input() && GetFocus() == host.window;
+#elif defined(VIEW_FERRY_X11)
+        return host.accepts_input() && host.owner->focused(host);
 #else
         return false;
 #endif
@@ -79,6 +83,11 @@ namespace view_ferry {
         return code == VK_SPACE    ? Press::SPACE
                : code == VK_RETURN ? Press::ENTER
                                    : Press::NONE;
+#elif defined(VIEW_FERRY_X11)
+        // The window dispatcher normalizes Return and keypad Enter to 13.
+        return code == XK_space ? Press::SPACE
+               : code == 13     ? Press::ENTER
+                                : Press::NONE;
 #else
         (void)code;
         return Press::NONE;
@@ -86,7 +95,7 @@ namespace view_ferry {
     }
 
     void ToggleSwitch::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::NONE ||
             !impl_->host.contains(event.position)) {
@@ -107,7 +116,7 @@ namespace view_ferry {
     }
 
     void ToggleSwitch::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::MOUSE) {
             return;
@@ -172,6 +181,8 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 

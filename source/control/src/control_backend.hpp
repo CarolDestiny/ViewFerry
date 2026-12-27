@@ -77,6 +77,8 @@ namespace view_ferry {
             virtual bool focused(const Backend& backend) const noexcept = 0;
             virtual bool inside_clip(const Backend& backend,
                                      ControlPosition point) const noexcept = 0;
+            virtual Backend* adjacent_sibling(const Backend& target,
+                                              bool reverse) const noexcept = 0;
             // A hidden or disabled ancestor also interrupts descendant input.
             virtual void cancel_subtree_input(Backend& backend) noexcept = 0;
 #endif

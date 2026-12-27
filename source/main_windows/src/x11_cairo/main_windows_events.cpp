@@ -131,6 +131,31 @@ namespace view_ferry {
                                       : ErrorCode::INVALID_STATE;
     }
 
+    MainWindows::Impl::Backend* MainWindows::Impl::adjacent_sibling(
+        const Backend& target, bool reverse) const noexcept {
+        if (target.owner != this) {
+            return nullptr;
+        }
+        const auto count = observation_bindings.size();
+        std::size_t index = 0;
+        while (index < count && observation_bindings[index].control != &target) {
+            ++index;
+        }
+        if (index == count) {
+            return nullptr;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            index = reverse ? (index ? index - 1 : count - 1)
+                            : (index + 1 == count ? 0 : index + 1);
+            auto* candidate = observation_bindings[index].control;
+            if (candidate->owner == this && candidate->parent == target.parent &&
+                candidate->ready && !candidate->destroying) {
+                return candidate;
+            }
+        }
+        return nullptr;
+    }
+
     void MainWindows::Impl::move_tab_focus(bool reverse) noexcept {
         const auto count = observation_bindings.size();
         std::size_t index = reverse ? 0 : count;
