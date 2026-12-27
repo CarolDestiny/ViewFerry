@@ -10,12 +10,12 @@ with the window.
 
 | Control | Native backend | Purpose and callback | Data input |
 | --- | --- | --- | --- |
-| [Button](../source/button/docs/README.md) | Windows, X11 | Mouse or keyboard activation, `on_click` with its source | Label text |
+| [Button](../source/button/docs/README.md) | Windows, X11 | Mouse and keyboard clicks with source, `on_cancel` on Escape | Label text |
 | [Label](../source/label/docs/README.md) | Windows, X11 | Title, heading, body and muted text | Text |
-| [CheckBox](../source/check_box/docs/README.md) | Windows, X11 | Boolean state and `on_toggled` | Checked state |
+| [CheckBox](../source/check_box/docs/README.md) | Windows, X11 | Boolean state, `on_toggled` and `on_cancel` | Checked state |
 | [ProgressBar](../source/progress_bar/docs/README.md) | Windows, X11 | Bounded progress | Integer value |
 | [TextEdit](../source/text_edit/docs/README.md) | Windows | Single-line UTF-8, IME, undo, `on_text_edited`, `on_submit` and `on_cancel` | `select_all`, `reset_text` and caret-preserving feedback |
-| [ComboBox](../source/combo_box/docs/README.md) | Windows | Editable text, drop-down, `on_selection_edited` and `on_text_edited` | Keyed options and availability |
+| [ComboBox](../source/combo_box/docs/README.md) | Windows | Editable text, drop-down, `on_selection_edited`, `on_text_edited`, `on_submit` and `on_cancel` | Keyed options and availability |
 | [RadioButton](../source/radio_button/docs/README.md) | Windows | Group selection and `on_selected` | Checked state |
 | [ToggleSwitch](../source/toggle_switch/docs/README.md) | Windows | Binary switch and `on_toggled` | Checked state |
 | [Slider](../source/slider/docs/README.md) | Windows | Pointer drag, arrows, Home, End and `on_value_edited` | Integer value |
@@ -42,10 +42,12 @@ with the window.
   selection callback also covers changes caused by an explicit selection
   or a model refresh. The [Gallery](../examples/docs/README.md#control-gallery)
   uses this callback to update the available menu commands.
-- The [read-only viewer](../source/observation_view/docs/README.md) can
-  reconstruct the first four controls on both platforms. Viewer buttons and
-  checkboxes have input disabled. Other types use placeholders. Hosts accept
-  button clicks through a separate [authorization path](protocol/observation_interaction.md).
+- The [viewer](../source/observation_view/docs/README.md) reconstructs the first
+  four controls on both platforms. Input is disabled by default. An interactive
+  viewer requests clicks only for listed buttons. The [host](protocol/observation_interaction.md)
+  rechecks every request. A registered painter can display
+  [shared custom data](../source/control/docs/shared_control.md). Other types
+  use placeholders.
 
 ## Windows, popups and custom drawing
 

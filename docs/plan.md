@@ -49,7 +49,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 - [x] Connect the derived button to the field through a typed reference. Verify the public API needs no untyped application pointer.
 - [x] Test reads and writes from a callback in the same window, worker updates, control detachment, and messages arriving during shutdown.
 
-**Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely. The first Button and its tested mouse/keyboard activation path are implemented; text editing and the typed field connection remain open.
+**Pass criteria.** One click invokes one callback. Two clicks produce two outputs even when the text stays the same. Detached controls ignore stale events. Both window-first and control-first teardown complete safely. The [typed button example](../examples/text_edit_button_demo.cpp) connects a button to a UTF-8 editor and a result label.
 
 ## Stage 3 · Reconstruct the UI within one process
 
@@ -73,7 +73,7 @@ Keep records of the environment, thread IDs, shutdown order, and failure paths. 
 ## Stage 4 · Observe from a second machine
 
 R7 and R8 exercise the session and action contracts between local Windows
-processes. Connecting two machines remains a future transport milestone.
+processes. The [optional task station](../examples/docs/remote_station.md) carries the same requests across a mutually authenticated connection. Windows and Linux have exchanged live pages on one computer. A physical two-machine trial remains open.
 
 **Demo.** Connect a second machine while the host runs. The client draws the window locally. The host keeps working through a disconnect, and the client displays current state after reconnecting.
 
@@ -173,7 +173,7 @@ Release suites pass with the C++11 and C++17 public-header checks.
 ## Windows release review
 
 - [x] Complete the [first review and capability matrix](measurements/windows_release_review.md).
-  The release remains on hold.
+  The initial review identified blocking issues. The following checks cover the fixes.
 - [x] [Verify the Windows fixes](measurements/windows_stabilization.md) for synchronous dispatch, child teardown, documentation, nested scrolling and embedded builds. Repeat the installed manager shutdown test.
 - [x] Verify application-owned model subscriptions and cancellation using only the installed SDK.
 - [x] [Verify native menus, Direct2D custom drawing, package version checks and first paint](measurements/windows_sdk.md).
@@ -192,7 +192,11 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] [Stop a binding from a window callback](../source/binding/docs/README.md#stopping-updates-from-a-window-callback) and read model history from a revision offset.
 - [x] [Show background windows without requesting activation](measurements/windows_sdk.md#background-windows-and-private-desktop-diagnostics). Check focus, first paint and repeated creation.
 - [x] [Add a download by keyboard](../examples/docs/settings_download_demo.md#add-a-task-from-the-keyboard). Check validation, popup dismissal, focus return and duplicate submission.
-- [ ] Check mouse capture, frame pacing and cross-monitor DPI on physical displays.
+- [x] [Share the Direct2D factory per window thread](measurements/remote_station.md#direct2d-and-process-resources), keep independent targets and preserve early input during startup.
+- [x] Check the optional [task station](../examples/docs/remote_station.md) over mutual TLS on Windows and Linux X11. Verify local, controller and Agent actions, chart updates, revocation and reconnects.
+- [x] Reuse a [Windows resource group](../source/main_windows/docs/README.md#d2d1windowresources) for short-lived windows. Measure factory costs and verify independent teardown.
+- [ ] Run the Gallery and settings examples on X11. Cover keyboard input, clipping, capture, model updates and shutdown under Xvfb.
+- [ ] Verify the [display measurements](../toolchain/display_check/README.md) with physical input and different display scales. Repeat the remote example between physical computers.
 
 ## Independent follow-up work
 

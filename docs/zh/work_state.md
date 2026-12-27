@@ -8,11 +8,22 @@
 
 ## 当前工作单元
 
-- **工作单元** — 键盘新增下载任务
+- **工作单元** — Direct2D 生命周期和 SDK 交付
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `e129b3a`
-- **状态** — 键盘操作和安装包验证通过，实机检查待完成。
+- **已验证实现** — `2770762` 和 `6e4af64`（专项检查）
+- **状态** — 两个平台的基础包已通过流水线。可选资源组完成专项检查，正在把同一批桌面示例接到 X11。
 - **维护者** — ViewFerry 维护者
+
+## Direct2D 生命周期和 SDK 交付
+
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348232) 两种配置各通过 158 项默认测试、7 项远程检查、4 个消费者、8 项重建示例和显示检查。[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348246) 各通过 81 项 X11、60 项可移植测试、4 个消费者和 3 项重建示例。[绘制检查](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348280)在三个平台通过。
+- 两个解压包在同一台电脑的 Windows 和 WSL 互换主机与客户端。[测量记录](../measurements/zh/remote_station.md)包括菜单时序、中文链接路径和可选资源组的内存代价。工厂和注册失败三项检查用 MSVC 通过 15 轮，用 GCC 通过 12 轮。重复 Windows GUI 测试交给独立 CI 执行机，避免系统提示音干扰用户。
+
+## 任务站与 Windows SDK 验收
+
+- [任务站](../../examples/docs/zh/remote_station.md)连接 Windows 和 Linux X11。[测量记录](../measurements/zh/remote_station.md)区分应用记录、TLS 流量、主机资源和已知限制。客户端用本地绘制器还原 32 点活动曲线。默认构建不监听端口，也不要求 TLS。
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097733) 两种配置各通过 157 项默认测试、7 项单独的远程检查、4 个独立消费者、8 项重建示例和 1 项重建显示检查。[Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097694) 各通过 X11 81 项、无原生后端 60 项、4 个消费者与 3 项重建示例。[三平台绘制](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097695)通过。独立 SDK 审查两种配置均通过 12/12。新类型和回调布局需要使用方重新编译。
+- [显示检查](../../toolchain/display_check/zh/README.md)已在隔离桌面确认滑块越界移动、释放和调整窗口大小时持续绘制。两屏均为 120 DPI。[读取输入框](../../examples/text_edit_button_demo.cpp)每次激活都会把 Unicode 内容显示在标签并输出到控制台。
 
 ## 键盘新增下载任务
 
@@ -745,7 +756,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-通过可选的双向认证通道连接过滤后的窗口副本和主机授权点击。复验重连、权限拒绝，以及每个获准操作只触发一次主机回调。
+在 X11 后端运行展示厅和设置示例。用 Xvfb 检查鼠标捕获、选择、编辑、布局和关闭。正式发布还需实机输入、不同缩放屏幕和两台物理设备间的网络验收。
 
 ## 工作单元流程
 

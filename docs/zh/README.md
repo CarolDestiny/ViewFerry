@@ -2,15 +2,26 @@
 
 [English](../../README.md) · **简体中文**
 
-一个面向本地与远程交互的 C++ GUI 库。应用掌握自己的主线程，窗口可以随时打开、独立运行和关闭。
+**一个让应用保留主线程的 C++11 GUI 库。** 每个顶级窗口独立运行 UI 线程。
+可以在工作线程创建窗口，从应用线程直接操作控件，关闭窗口后程序继续运行。
 
-假设一个计算任务已经在跑。工作线程打开监控窗口，更新进度和状态。用户关闭监控窗口，计算照常继续。目前可授权本机另一个进程或脚本 Agent 查询状态、点击按钮。跨机器访问仍在规划中。
+[从一个按钮开始](quick_start.md) · [查看 18 种控件](controls.md) · [运行任务站](../../examples/docs/zh/remote_station.md) · [验收记录](work_state.md)
 
-**当前进度**　已支持 Win32 顶级窗口和自定义子窗口、Direct2D 呈现器、布局约束、[本机跨进程只读同步](../protocol/zh/observation_read_only.md)、[可编辑模型](../../source/model/docs/zh/README.md)、[值和项目绑定](../../source/binding/docs/zh/README.md)及 [18 种内置控件](controls.md)。可运行[控件展示厅](../../examples/docs/zh/README.md)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。任务队列可以跨窗口持续运行。安装发布、只读同步与[主机授权交互](../protocol/zh/observation_interaction.md)的进度见[执行计划](../plans/zh/control_library_execution.md)。
+![任务站、只读查看端和获准操作的控制端](../media/task_station.png)
+
+这三个窗口共享同一份任务状态，只有主机执行业务回调。
+可选的[远程示例](../../examples/docs/zh/remote_station.md)使用双向认证的 TLS 连接。
+主机发送过滤后的字段，每次操作只更新一个图表采样点。客户端在本地绘制，
+Agent 也能查询相同状态并请求获准的点击。普通本地应用无需 OpenSSL，也不打开监听端口。
+
+**Windows** 使用 Win32 子窗口、Direct2D 和 DirectWrite。可以直接试用
+[控件展示厅](../../examples/docs/zh/README.md#控件展示厅)、[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)
+和[显示检查](../../toolchain/display_check/zh/README.md)。按需使用[约束布局](../../source/layout/docs/zh/README.md)、
+[可编辑模型](../../source/model/docs/zh/README.md)和[绑定](../../source/binding/docs/zh/README.md)。
 
 **Windows 开发版 SDK 0.1.0**　[自定义模型](../../source/model/docs/zh/README.md#自定义模型订阅)可直接使用应用自己的数据。右击[展示厅](../../examples/docs/zh/README.md#控件展示厅)底部的示例图表，试用[上下文菜单](../../source/menu/docs/zh/context_menu.md)和 [Direct2D 原生自绘](../../source/control/docs/zh/d2d1_control.md)。
 
-**Linux X11**　[第二后端](../../source/main_windows/docs/zh/linux_x11.md)和 Windows 运行同一份[任务计数器](../../examples/button_demo.cpp)。目前支持 Button、Label、CheckBox、ProgressBar、自绘 Control 和只读查看器。完整控件展示厅和下载管理器仍需 Windows。
+**Linux X11**　[第二后端](../../source/main_windows/docs/zh/linux_x11.md)和 Windows 运行同一份[任务计数器](../../examples/button_demo.cpp)。目前支持 Button、Label、CheckBox、ProgressBar、自绘控件和两种查看模式。完整控件展示厅和下载管理器仍需 Windows。
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -36,7 +47,7 @@ target_link_libraries(app PRIVATE ViewFerry::main_windows ViewFerry::button)
 
 ## 源码模块
 
-代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[model](../../source/model/docs/zh/README.md) 定义可编辑值和项目模型，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[progress_bar](../../source/progress_bar/docs/zh/README.md) 提供有范围的进度展示，[observation](../../source/observation/docs/zh/README.md) 提供过滤后的状态与本机管道，[observation_view](../../source/observation_view/docs/zh/README.md) 重建只读控件，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
+代码按功能放在 [source/](../../source/)。[模块索引](../../source/zh/README.md)记录依赖方向。[error](../../source/error/docs/zh/README.md) 定义共享错误码，[drawing](../../source/drawing/docs/zh/README.md) 定义绘制接口与一致性要求，[layout](../../source/layout/docs/zh/README.md) 定义与平台无关的几何约束，[control](../../source/control/docs/zh/README.md) 定义控件基类，[model](../../source/model/docs/zh/README.md) 定义可编辑值和项目模型，[button](../../source/button/docs/zh/README.md) 提供语义点击控件，[text_edit](../../source/text_edit/docs/zh/README.md) 提供逻辑 UTF-8 文本值，[progress_bar](../../source/progress_bar/docs/zh/README.md) 提供有范围的进度展示，[observation](../../source/observation/docs/zh/README.md) 提供过滤后的状态与本机管道，[observation_view](../../source/observation_view/docs/zh/README.md) 重建查看窗口，[remote](../../source/remote/docs/zh/README.md) 传输有上限的状态页，[main_windows](../../source/main_windows/docs/zh/README.md) 定义顶级窗口接口。使用者通过以下路径包含它们。
 
 ```cpp
 #include <view_ferry/button.hpp>

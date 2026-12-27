@@ -23,7 +23,8 @@ the export set. Each module supplies its own build rules.
 | Binding | `binding` | Apply value and item snapshots to control adapters |
 | Built-in controls | `button`, `text_edit`, `progress_bar`, `label`, `separator`, `image`, `check_box`, `toggle_switch`, `radio_button`, `combo_box`, `slider`, `panel`, `scroll_view`, `tab_view`, `toolbar`, `status_bar`, `list_view`, `menu`, `dialog` | Interactive, display, composition, model, and application controls built on `Control` |
 | Observation | `observation` | Snapshots, filtered changes, sessions, codecs and local Windows pipes |
-| Read-only viewer | [`observation_view`](observation_view/docs/README.md) | Reconstruct a state tree with native controls and placeholders |
+| Viewer | [`observation_view`](observation_view/docs/README.md) | Reconstruct controls, request clicks and use local painters for shared fields |
+| Remote pages | [`remote`](remote/docs/README.md) | Send and receive bounded pages over a caller-provided channel |
 
 ## Model seam
 
@@ -44,7 +45,8 @@ error
       button  text_edit  progress_bar  label  separator  image  check_box  toggle_switch  radio_button  combo_box  slider  panel  scroll_view  tab_view  toolbar  status_bar  list_view  menu  dialog  future controls
 
 main_windows depends on error, control, layout, and observation.
-observation_view depends on observation, main_windows, label, button, progress_bar and check_box.
+observation_view depends on observation, control, main_windows, label, button, progress_bar and check_box.
+remote depends on observation.
 ```
 
 The model depends on `error` and the system thread library. Controls can

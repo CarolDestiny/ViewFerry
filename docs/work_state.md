@@ -8,11 +8,22 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Adding downloads from the keyboard
+- **Work unit** — Direct2D lifetime and SDK handoff
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `e129b3a`
-- **Status** — Keyboard workflow and installed SDK checks passed. Hardware checks remain open.
+- **Verified implementation** — `2770762` + `6e4af64` (focused checks)
+- **Status** — The packaged baseline passed both pipelines. Resource reuse is opt-in. X11 coverage is expanding for the same desktop examples.
 - **Owner** — ViewFerry maintainers
+
+## Direct2D lifetime and SDK handoff
+
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348232) passed 158 default tests, 7 remote checks, 4 consumers, 8 rebuilt examples and the display check in each configuration. [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348246) passed 81 X11 and 60 portable tests, 4 consumers and 3 rebuilt examples each. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/52053348280) passed on three platforms.
+- The extracted packages exchanged roles between Windows and WSL on one computer. [Measurements](measurements/remote_station.md) include menu timing, Unicode linker paths, the optional Windows resource group and its memory tradeoff. All three factory and registration tests passed 15 times with MSVC and 12 times with GCC. Repeated Windows GUI runs now go to CI to keep notification sounds off the user's desktop.
+
+## Task station and Windows SDK acceptance
+
+- The [task station](../examples/docs/remote_station.md) connects Windows and Linux X11. The [measurement log](measurements/remote_station.md) separates application records, TLS traffic, host costs and known limitations. The example uses a local painter for the 32-sample chart. The default build has no network listener or TLS requirement.
+- [Windows CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097733) passed 157 default tests, seven separate remote checks, four installed consumers, eight rebuilt example checks and one rebuilt display tool per configuration. [Linux CI](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097694) passed 81 X11 and 60 portable tests, four consumers and three rebuilt example checks per configuration. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/52052097695) passed on all three systems. External SDK review passed 12/12 in both modes. Recompile consumers for the new public types and callback layout.
+- The [display probe](../toolchain/display_check/README.md) captured out-of-bounds slider motion and release and continued painting during resize on an isolated desktop. Both screens were 120 DPI. The [field reader](../examples/text_edit_button_demo.cpp) echoes Unicode text in a label and the console on each activation.
 
 ## Adding downloads from the keyboard
 
@@ -1176,7 +1187,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Connect the filtered replica and host-authorized clicks over an optional, mutually authenticated stream. Verify reconnects, denied calls and one host callback per accepted request.
+Run the Gallery and settings samples on the X11 backend. Check pointer capture, selection, editing, layout and shutdown on Xvfb. Keep physical input, mixed-scale display measurements and two-computer networking as release checks.
 
 ## Work unit protocol
 

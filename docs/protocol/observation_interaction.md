@@ -30,8 +30,15 @@ Only the requester receives a receipt.
    Refresh selection IDs after tree changes. Retire disconnected sessions
    before accepting more work. A dispatched callback may finish after a drop.
 
-This is a local Windows IPC example. The library supplies no login, encrypted
-network channel, durable client store or external model integration.
+`InteractionAccess::clicks_enabled` can point to a host-owned
+`std::atomic<bool>`. Keep the pointer fixed and its target alive until
+the call returns. The window thread reads the switch at admission, so a
+queued request observes revocation. When false, queries still return the
+filtered tree with no click targets. Invocations and receipt lookups return
+`DENIED`. A null pointer keeps the existing static grants. Revocation leaves
+a callback already admitted to execution alone. The switch stays off the wire.
+
+The local example uses Windows pipes. The [task station](../../examples/docs/remote_station.md) carries the same VFIA requests over optional mutual TLS. The host supplies the identity mapping and permissions.
 
 ## Query and invoke
 

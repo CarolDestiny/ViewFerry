@@ -331,4 +331,8 @@ List editing, binding shutdown and [background windows](../../source/main_window
 
 Keyboard-only task entry passed on the installed Windows examples.
 
-Connect the filtered replica and host-authorized clicks over an optional, mutually authenticated stream. Verify reconnects, denied calls and one host callback per accepted request.
+The optional task station passed cross-backend, receipt recovery and access tests.
+
+Desktop SDK and station packages passed the two-way WSL check.
+
+Run the Gallery and settings samples on the X11 backend. Check pointer capture, selection, editing, layout and shutdown on Xvfb. Keep physical input, mixed-scale display measurements and two-computer networking as release checks.
