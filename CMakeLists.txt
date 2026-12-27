@@ -39,6 +39,9 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
     target_link_libraries(view_ferry_download_queue_test PRIVATE ViewFerry::error)
     add_test(NAME examples.download_queue COMMAND view_ferry_download_queue_test)
     set_tests_properties(examples.download_queue PROPERTIES TIMEOUT 30)
+endif()
+
+if(PROJECT_IS_TOP_LEVEL AND WIN32)
     add_subdirectory(toolchain)
 endif()
 

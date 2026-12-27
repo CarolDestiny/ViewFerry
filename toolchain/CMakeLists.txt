@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
+add_subdirectory(display_check)
+
+if(NOT BUILD_TESTING)
+    return()
+endif()
+
 # A throwaway dependency to exercise mixed language modes, not the GUI library.
 add_library(vf_probe STATIC backend.cpp)
 target_compile_features(vf_probe PRIVATE cxx_std_20 INTERFACE cxx_std_11)
