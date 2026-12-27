@@ -8,11 +8,16 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Showing background windows
+- **Work unit** — Adding downloads from the keyboard
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `58931cd`
-- **Status** — CI and the relocated SDK passed. Physical input, cross-monitor DPI and display pacing remain open.
+- **Verified implementation** — `e129b3a`
+- **Status** — Keyboard workflow and installed SDK checks passed. Hardware checks remain open.
 - **Owner** — ViewFerry maintainers
+
+## Adding downloads from the keyboard
+
+- [The form](../examples/docs/settings_download_demo.md#add-a-task-from-the-keyboard) supports bidirectional Tab traversal, field validation, Enter and Escape. The tests distinguish menu input and composition from submission. Button, CheckBox and ComboBox gained virtual hooks. Rebuild derived controls with the SDK.
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914435) passed 147/147, four installed consumers and seven rebuilt examples per configuration. [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914424) passed 68 X11 and 58 portable tests per configuration. [Drawing](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914409) passed on all three systems. Independent Windows probes passed 38 checks in each of five runs per configuration on a private desktop. Composition used synthetic events.
 
 ## Showing background windows
 
@@ -1171,7 +1176,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Complete the New download form by keyboard. Check initial focus, Tab and Shift+Tab, validation, Enter and Escape during text composition or an open mirror popup, duplicate submission and focus return to the manager.
+Connect the filtered replica and host-authorized clicks over an optional, mutually authenticated stream. Verify reconnects, denied calls and one host callback per accepted request.
 
 ## Work unit protocol
 

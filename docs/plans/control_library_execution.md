@@ -329,4 +329,6 @@ Phase 1 is complete when all of the following are true:
 
 List editing, binding shutdown and [background windows](../../source/main_windows/docs/README.md#show_inactive) passed integration.
 
-Complete the New download form by keyboard. Check initial focus, Tab and Shift+Tab, validation, Enter and Escape during text composition or an open mirror popup, duplicate submission and focus return to the manager.
+Keyboard-only task entry passed on the installed Windows examples.
+
+Connect the filtered replica and host-authorized clicks over an optional, mutually authenticated stream. Verify reconnects, denied calls and one host callback per accepted request.

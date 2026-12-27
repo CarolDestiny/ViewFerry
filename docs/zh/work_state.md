@@ -8,11 +8,16 @@
 
 ## 当前工作单元
 
-- **工作单元** — 后台窗口显示
+- **工作单元** — 键盘新增下载任务
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `58931cd`
-- **状态** — CI 与可迁移 SDK 验收通过。实体输入、跨屏 DPI 和实屏帧间隔仍待验证。
+- **已验证实现** — `e129b3a`
+- **状态** — 键盘操作和安装包验证通过，实机检查待完成。
 - **维护者** — ViewFerry 维护者
+
+## 键盘新增下载任务
+
+- [新增任务表单](../../examples/docs/zh/settings_download_demo.md#用键盘新增任务)支持双向 Tab 遍历、字段校验、回车和 Esc。测试区分菜单、组合输入和提交。Button、CheckBox 和 ComboBox 增加了虚函数，派生控件需要随 SDK 重新编译。
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914435) 两种配置各通过 147/147、4 个独立消费者与 7 个重建示例。[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914424) 各通过 X11 68 项和可移植测试 58 项。[三平台绘制](https://github.com/CarolDestiny/ViewFerry/actions/runs/52043914409)通过。隔离桌面独立进程探针两种配置各运行五次，每次通过 38 项检查。组合输入用合成事件验证。
 
 ## 后台窗口显示
 
@@ -740,7 +745,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-用键盘完成新增模拟下载。检查初始焦点、Tab 和 Shift+Tab 顺序、校验失败定位、输入法组合或镜像下拉菜单展开时的 Enter 和 Esc、防重复提交，以及关闭后焦点返回管理器。
+通过可选的双向认证通道连接过滤后的窗口副本和主机授权点击。复验重连、权限拒绝，以及每个获准操作只触发一次主机回调。
 
 ## 工作单元流程
 
