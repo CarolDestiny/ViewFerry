@@ -56,7 +56,7 @@ namespace {
                 ObservationRevision revision,
                 ObservationIdentity window = WINDOW) {
         VF_CHECK(actual.kind == kind && actual.session == session &&
-              actual.revision == revision && actual.window == window);
+                 actual.revision == revision && actual.window == window);
     }
 
     class Script final : public RemoteChannel {
@@ -123,7 +123,8 @@ namespace {
             change.property_name = "text";
             change.property_value = text;
             Bytes bytes;
-            VF_CHECK(observation_wire_encode_change(WINDOW, change, bytes) == OK);
+            VF_CHECK(observation_wire_encode_change(WINDOW, change, bytes) ==
+                     OK);
             in.push_back(std::move(bytes));
         }
     };
@@ -133,8 +134,8 @@ namespace {
         const auto& state = replica.snapshot();
         VF_CHECK(state.window == WINDOW && state.revision == revision);
         VF_CHECK(state.controls.size() == 1 &&
-              state.controls.front().properties.size() == 1 &&
-              state.controls.front().properties.front().value == text);
+                 state.controls.front().properties.size() == 1 &&
+                 state.controls.front().properties.front().value == text);
     }
 
     void first_page(remote::Replica& replica, Script& channel) {
@@ -224,7 +225,7 @@ namespace {
         expect_view(replica, 3, "third");
         replica.reset();
         VF_CHECK(replica.snapshot().window == OBSERVATION_ROOT &&
-              replica.snapshot().controls.empty());
+                 replica.snapshot().controls.empty());
     }
 
     void old_session() {
@@ -263,7 +264,8 @@ namespace {
                     if (offers.back().kind == Kind::SNAPSHOT) {
                         ObservationSnapshot filtered;
                         VF_CHECK(observation_wire_decode_snapshot(
-                                  bytes.data(), bytes.size(), filtered) == OK);
+                                     bytes.data(), bytes.size(), filtered) ==
+                                 OK);
                         VF_CHECK(filtered.controls.size() == 1);
                     }
                     ++frames.back();
@@ -284,7 +286,7 @@ namespace {
                 }
                 if (owner_close && offers.size() == 1) {
                     VF_CHECK(owner_close->close() == OK &&
-                          owner_close->wait_closed() == OK);
+                             owner_close->wait_closed() == OK);
                 }
                 if (mutate && offers.size() == 1) {
                     VF_CHECK(mutate->set_position({3200, 0}) == OK);
@@ -311,7 +313,8 @@ namespace {
         ObservedControl shared, local;
         MainWindows window;
         VF_CHECK(window.construct() == OK);
-        VF_CHECK(window.set_size(630, 400) == OK && window.attach(shared) == OK);
+        VF_CHECK(window.set_size(630, 400) == OK &&
+                 window.attach(shared) == OK);
         ObservationSnapshot listing;
         VF_CHECK(window.observation_snapshot(listing) == OK);
         VF_CHECK(listing.controls.size() == 1);
@@ -321,11 +324,11 @@ namespace {
         VF_CHECK(window.attach(local) == OK);
 
         HostChannel first;
-        VF_CHECK(remote::publish(first, window, policy, Message{}, FIRST, cursor,
-                              first.stopping) == OK);
+        VF_CHECK(remote::publish(first, window, policy, Message{}, FIRST,
+                                 cursor, first.stopping) == OK);
         VF_CHECK(first.offers.size() == 2 && first.frames[0] == 1);
         VF_CHECK(first.offers[0].kind == Kind::SNAPSHOT &&
-              first.offers[0].width == 630 && first.offers[0].height == 400);
+                 first.offers[0].width == 630 && first.offers[0].height == 400);
         expect(first.offers[1], Kind::FINISH, FIRST, first.offers[0].revision,
                listing.window);
 
@@ -339,30 +342,30 @@ namespace {
         HostChannel next;
         next.stop_after = 3;
         next.mutate = &shared;
-        VF_CHECK(remote::publish(next, window, policy, hello_for(cursor), SECOND,
-                              cursor, next.stopping) == OK);
+        VF_CHECK(remote::publish(next, window, policy, hello_for(cursor),
+                                 SECOND, cursor, next.stopping) == OK);
         VF_CHECK(next.offers.size() == 4);
         VF_CHECK(next.offers[0].kind == Kind::CHANGES &&
-              next.offers[0].revision < through);
+                 next.offers[0].revision < through);
         expect(next.offers[1], Kind::CHANGES, SECOND, through, listing.window);
         VF_CHECK(next.offers[2].kind == Kind::CHANGES &&
-              next.offers[2].revision > through);
+                 next.offers[2].revision > through);
         expect(next.offers[3], Kind::FINISH, SECOND, next.offers[2].revision,
                listing.window);
 
         HostChannel recovering;
         recovering.force_resync = true;
         VF_CHECK(remote::publish(recovering, window, policy, hello_for(cursor),
-                              SECOND + 1, cursor,
-                              recovering.stopping) == INVALID_STATE);
+                                 SECOND + 1, cursor,
+                                 recovering.stopping) == INVALID_STATE);
         VF_CHECK(cursor.confirmed.session == 0 && cursor.through == 0);
 
         HostChannel idle;
         idle.stop_after = 2;
         VF_CHECK(remote::publish(idle, window, policy, Message{}, SECOND + 2,
-                              cursor, idle.stopping) == OK);
+                                 cursor, idle.stopping) == OK);
         VF_CHECK(idle.offers.size() == 3 && idle.frames[0] == 1 &&
-              idle.frames[1] == 0);
+                 idle.frames[1] == 0);
         expect(idle.offers[1], Kind::CHANGES, SECOND + 2,
                idle.offers[0].revision, listing.window);
         expect(idle.offers[2], Kind::FINISH, SECOND + 2,
@@ -373,7 +376,7 @@ namespace {
         closing.stop_after = 3;
         closing.owner_close = &window;
         VF_CHECK(remote::publish(closing, window, policy, Message{}, SECOND + 3,
-                              cursor, closing.stopping) == OK);
+                                 cursor, closing.stopping) == OK);
         VF_CHECK(!closing.stopping && closing.offers.size() == 2);
         expect(closing.offers[1], Kind::FINISH, SECOND + 3,
                closing.offers[0].revision, listing.window);

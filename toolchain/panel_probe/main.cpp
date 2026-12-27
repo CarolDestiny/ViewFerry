@@ -49,7 +49,8 @@ namespace {
 
     // Older VF_SOURCE checkouts keep one factory on each painted panel.
     template <typename Node>
-    int count_factories(const std::array<Node*, PANELS>& panels, long) noexcept {
+    int count_factories(const std::array<Node*, PANELS>& panels,
+                        long) noexcept {
         int result = 0;
         for (const auto* panel : panels) {
             result += !!panel->d2d_factory;
