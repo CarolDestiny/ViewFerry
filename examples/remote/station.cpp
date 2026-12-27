@@ -6,6 +6,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <mutex>
 #include <new>
@@ -274,7 +275,7 @@ namespace remote {
             return true;
         }
 
-        void respond(TlsChannel& channel, const Peer& peer,
+        bool respond(TlsChannel& channel, const Peer& peer,
                      InteractionRequest& request) {
             InteractionResult result;
             if (request.kind != InteractionKind::QUERY &&
@@ -286,16 +287,55 @@ namespace remote {
                     request.window = local_window;
                 }
                 if (window.interact(peer.access, request, result) != OK) {
-                    return;
+                    return false;
                 }
                 if (result.status == InteractionStatus::SNAPSHOT) {
                     result.snapshot.window = incarnation;
                 }
             }
             std::vector<std::uint8_t> reply;
-            if (interaction_encode_result(result, reply) == OK) {
-                (void)channel.send(reply, TIMEOUT_MS);
+            return interaction_encode_result(result, reply) == OK &&
+                   channel.send(reply, TIMEOUT_MS) == OK;
+        }
+
+        bool wait_for_command(TlsChannel& channel) const noexcept {
+            using Clock = std::chrono::steady_clock;
+            const auto until = Clock::now() + std::chrono::seconds(30);
+            while (!stopping && Clock::now() < until) {
+                const auto status = channel.wait_readable(100);
+                if (status != ErrorCode::TRANSPORT_TIMEOUT) {
+                    return status == OK;
+                }
             }
+            return false;
+        }
+
+        bool command(TlsChannel& channel, Peer& peer,
+                     std::vector<std::uint8_t>& input) {
+            std::uint64_t reserved = 0;
+            if (input == number_request()) {
+                reserved = peer.numbers.reserve();
+                if (!reserved ||
+                    channel.send(number_reply(reserved), TIMEOUT_MS) != OK ||
+                    channel.receive(input, TIMEOUT_MS) != OK || stopping) {
+                    return false;
+                }
+            }
+            InteractionRequest request;
+            if (interaction_decode_request(input.data(), input.size(),
+                                           request) != OK) {
+                return false;
+            }
+            if (reserved && (request.kind != InteractionKind::INVOKE ||
+                             request.sequence != reserved)) {
+                return false;
+            }
+            if (!reserved && request.kind == InteractionKind::INVOKE) {
+                // Peers that supply their own VFIA numbers also contribute
+                // to this principal's high-water mark.
+                peer.numbers.observe(request.sequence);
+            }
+            return respond(channel, peer, request);
         }
 
         void serve(TlsChannel& channel, std::uint64_t session) {
@@ -325,30 +365,14 @@ namespace remote {
                 }
                 return;
             }
-            std::uint64_t reserved = 0;
-            if (input == number_request()) {
-                reserved = peer->numbers.reserve();
-                if (!reserved ||
-                    channel.send(number_reply(reserved), TIMEOUT_MS) != OK ||
-                    channel.receive(input, TIMEOUT_MS) != OK || stopping) {
+            // Reuse the authenticated connection for any number of serial
+            // VFIA requests. Resolve the live grant on every operation.
+            while (!stopping && command(channel, *peer, input) &&
+                   wait_for_command(channel)) {
+                if (channel.receive(input, TIMEOUT_MS) != OK) {
                     return;
                 }
             }
-            InteractionRequest request;
-            if (interaction_decode_request(input.data(), input.size(),
-                                           request) != OK) {
-                return;
-            }
-            if (reserved && (request.kind != InteractionKind::INVOKE ||
-                             request.sequence != reserved)) {
-                return;
-            }
-            if (!reserved && request.kind == InteractionKind::INVOKE) {
-                // Peers that supply their own VFIA numbers also contribute
-                // to this principal's high-water mark.
-                peer->numbers.observe(request.sequence);
-            }
-            respond(channel, *peer, request);
         }
 
         void process(Worker* worker, std::unique_ptr<TlsChannel> channel,

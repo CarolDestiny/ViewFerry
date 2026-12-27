@@ -13,6 +13,7 @@ namespace remote {
 
     // One JSON result per request. A lost invocation result is resolved
     // only by its receipt, never by issuing the action a second time.
+    int session(const Client& client);
     int command(const Client& client, const std::string& button);
     int observe(const Client& client, bool display, bool interactive,
                 unsigned max_pages);

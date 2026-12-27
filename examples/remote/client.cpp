@@ -6,6 +6,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <iostream>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -145,40 +146,120 @@ namespace remote {
             return OK;
         }
 
-        ErrorCode exchange(const Client& client,
-                           const InteractionRequest& request,
-                           InteractionResult& result) {
-            TlsChannel channel;
-            const auto status = connect(client, channel);
-            return status == OK ? transact(channel, request, result) : status;
-        }
+        // One caller owns the connection. Only a query or a reservation
+        // can be retried without checking for a previous effect.
+        class CommandLink {
+        public:
+            explicit CommandLink(const Client& client) noexcept
+                : client_(client) {}
 
-        bool invoke(const Client& client, ObservationIdentity window,
-                    ObservationRevision revision, ObservationIdentity button) {
-            TlsChannel channel;
-            InteractionRequest request;
-            if (!window || !button || connect(client, channel) != OK ||
-                !(request.sequence = reserve_number(channel, TIMEOUT_MS))) {
+            ErrorCode query(InteractionResult& state) {
+                const bool reused = active_;
+                auto result = read(InteractionRequest{}, state);
+                if (reused && result == ErrorCode::TRANSPORT_FAILED) {
+                    result = read(InteractionRequest{}, state);
+                }
+                return result;
+            }
+
+            bool invoke(ObservationIdentity window,
+                        ObservationRevision revision,
+                        ObservationIdentity button, InteractionResult& result) {
+                if (!window || !button) {
+                    return false;
+                }
+                InteractionRequest request;
+                request.kind = InteractionKind::INVOKE;
+                request.window = window;
+                request.identity = button;
+                request.expected_revision = revision;
+                request.action = "click";
+                request.sequence = next_number();
+                if (!request.sequence) {
+                    return false;
+                }
+                if (transact(channel_, request, result) != OK) {
+                    reset();
+                    request.kind = InteractionKind::RECEIPT;
+                    if (read(request, result) != OK) {
+                        result = InteractionResult{};
+                        result.sequence = request.sequence;
+                    }
+                }
+                return true;
+            }
+
+        private:
+            ErrorCode open() {
+                if (active_) {
+                    return OK;
+                }
+                const auto result = connect(client_, channel_);
+                active_ = result == OK;
+                return result;
+            }
+
+            void reset() noexcept {
+                channel_.close();
+                active_ = false;
+            }
+
+            std::uint64_t next_number() {
+                const bool reused = active_;
+                if (open() != OK) {
+                    return 0;
+                }
+                auto number = reserve_number(channel_, TIMEOUT_MS);
+                if (!number) {
+                    reset();
+                    if (reused && open() == OK) {
+                        number = reserve_number(channel_, TIMEOUT_MS);
+                        if (!number) {
+                            reset();
+                        }
+                    }
+                }
+                return number;
+            }
+
+            ErrorCode read(const InteractionRequest& request,
+                           InteractionResult& result) {
+                auto status = open();
+                if (status == OK) {
+                    status = transact(channel_, request, result);
+                    if (status != OK) {
+                        reset();
+                    }
+                }
+                return status;
+            }
+
+            const Client& client_;
+            TlsChannel channel_;
+            bool active_ = false;
+        };
+
+        int perform(CommandLink& link, const std::string& button) {
+            InteractionResult state;
+            if (link.query(state) != OK) {
                 std::puts("{\"status\":\"unavailable\"}");
                 std::fflush(stdout);
-                return false;
+                return 2;
             }
-            request.kind = InteractionKind::INVOKE;
-            request.window = window;
-            request.identity = button;
-            request.expected_revision = revision;
-            request.action = "click";
+            if (button.empty() || state.status != Status::SNAPSHOT) {
+                report(state);
+                return state.status == Status::SNAPSHOT ? 0 : 3;
+            }
+            const auto target = state.find_unique("button", button);
             InteractionResult result;
-            if (transact(channel, request, result) != OK) {
-                channel.close();
-                request.kind = InteractionKind::RECEIPT;
-                if (exchange(client, request, result) != OK) {
-                    result = InteractionResult{};
-                    result.sequence = request.sequence;
-                }
+            if (!target || !state.can_click(target)) {
+                result.status = Status::DENIED;
+            } else if (!link.invoke(state.snapshot.window,
+                                    state.snapshot.revision, target, result)) {
+                result.status = Status::UNAVAILABLE;
             }
             report(result);
-            return result.status == Status::APPLIED;
+            return result.status == Status::APPLIED ? 0 : 3;
         }
 
         class Actions final : public ObservationClickHandler {
@@ -221,6 +302,7 @@ namespace remote {
 
         private:
             void work() noexcept {
+                CommandLink link(client_);
                 for (;;) {
                     std::unique_lock<std::mutex> lock(mutex_);
                     ready_.wait(lock, [this] { return stop_ || count_; });
@@ -233,8 +315,12 @@ namespace remote {
                     --count_;
                     lock.unlock();
                     try {
-                        (void)invoke(client_, window, next.revision,
-                                     next.identity);
+                        InteractionResult result;
+                        if (!link.invoke(window, next.revision, next.identity,
+                                         result)) {
+                            result.status = Status::UNAVAILABLE;
+                        }
+                        report(result);
                     } catch (...) {
                         std::fputs("Could not dispatch this click.\n", stderr);
                     }
@@ -251,18 +337,6 @@ namespace remote {
             std::thread worker_;
         };
 
-        bool permits_actions(const ObservationSnapshot& state) {
-            for (const auto& node : state.controls) {
-                for (const auto& field : node.properties) {
-                    if (node.type == "label" && field.name == "text" &&
-                        field.value == ALLOWED) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         void print_page(const ObservationSnapshot& state, Kind kind,
                         const TlsStatistics& stats) {
             auto line = std::string("{\"status\":\"") +
@@ -278,24 +352,30 @@ namespace remote {
     }  // namespace
 
     int command(const Client& client, const std::string& button) {
-        InteractionResult state;
-        if (exchange(client, InteractionRequest{}, state) != OK) {
-            std::fputs("Could not query the task station.\n", stderr);
-            return 2;
+        CommandLink link(client);
+        return perform(link, button);
+    }
+
+    int session(const Client& client) {
+        CommandLink link(client);
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            if (line == "quit") {
+                return 0;
+            }
+            if (line == "query") {
+                (void)perform(link, "");
+            } else if (line == "complete" || line == "reset") {
+                (void)perform(link, line == "complete" ? ADVANCE : RESET);
+            } else {
+                std::puts("{\"status\":\"invalid\"}");
+                std::fflush(stdout);
+            }
         }
-        if (button.empty() || state.status != Status::SNAPSHOT) {
-            report(state);
-            return state.status == Status::SNAPSHOT ? 0 : 3;
-        }
-        const auto target = state.find_unique("button", button);
-        if (!target || !state.can_click(target)) {
-            std::puts("{\"status\":\"denied\"}");
-            return 3;
-        }
-        return invoke(client, state.snapshot.window, state.snapshot.revision,
-                      target)
-                   ? 0
-                   : 3;
+        return std::cin.eof() ? 0 : 1;
     }
 
     int observe(const Client& client, bool display, bool interactive,
@@ -322,7 +402,7 @@ namespace remote {
             if (status == OK) {
                 status = replica.begin(channel, display ? &view : nullptr);
             }
-            bool first = true, enabled = false;
+            bool first = true;
             InteractionResult grants;
             while (status == OK && (!display || view.is_open())) {
                 ObservationReadOnlyMessage offer;
@@ -339,21 +419,20 @@ namespace remote {
                         view.set_size(offer.width, offer.height) != OK) {
                         return view.is_open() ? 1 : 0;
                     }
-                    if (interactive) {
-                        const bool allowed = permits_actions(state);
-                        if (first || enabled != allowed) {
-                            enabled = allowed;
-                            grants = InteractionResult{};
-                            if (enabled &&
-                                (exchange(client, InteractionRequest{},
-                                          grants) != OK ||
-                                 grants.status != Status::SNAPSHOT)) {
-                                status = ErrorCode::TRANSPORT_FAILED;
-                                break;
-                            }
-                            actions.authorize(enabled ? grants.snapshot.window
-                                                      : OBSERVATION_ROOT);
+                    if (interactive &&
+                        (first || offer.kind == Kind::SNAPSHOT)) {
+                        // The permission switch is host-only. Changing it
+                        // causes a gap and a filtered snapshot. Ask the host
+                        // for the current grants instead of reading UI text.
+                        CommandLink query(client);
+                        if (query.query(grants) != OK ||
+                            grants.status != Status::SNAPSHOT) {
+                            status = ErrorCode::TRANSPORT_FAILED;
+                            break;
                         }
+                        actions.authorize(grants.click_targets.empty()
+                                              ? OBSERVATION_ROOT
+                                              : grants.snapshot.window);
                     }
                     const auto updated = interactive
                                              ? view.apply_interactive(

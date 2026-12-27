@@ -10,10 +10,12 @@
 namespace {
     int usage() {
         std::fputs(
-            "Usage: view_ferry_remote host|view|control|watch|query|click\n"
+            "Usage: view_ferry_remote "
+            "host|view|control|watch|query|click|session\n"
             "  --dir CERTIFICATE_DIRECTORY [--address IPv4] [--port PORT]\n"
             "  host    [--allow-actions] [--seconds N] [--headless]\n"
             "  watch   [--pages N]\n"
+            "  session Read query, complete, reset or quit from stdin.\n"
             "  click   --button \"Complete task\"|\"Reset counter\"\n"
             "  clients [--identity viewer|controller|agent]\n"
             "Defaults: 127.0.0.1, port 45401. Only host opens a listener.\n",
@@ -52,7 +54,7 @@ namespace {
         const bool watch = operation == "watch";
         const bool click = operation == "click";
         if (!host && !control && !view && !watch && !click &&
-            operation != "query") {
+            operation != "query" && operation != "session") {
             return usage();
         }
         Client client;
@@ -128,7 +130,8 @@ namespace {
         if (view || control || watch) {
             return observe(client, !watch, control, pages);
         }
-        return command(client, button);
+        return operation == "session" ? session(client)
+                                      : command(client, button);
     }
 }  // namespace
 
