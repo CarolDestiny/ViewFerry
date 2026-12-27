@@ -26,13 +26,8 @@ namespace view_ferry {
     namespace control_detail {
         ErrorCode Backend::create_d2d_target(HWND hwnd, int width,
                                              int height) noexcept {
-            if (!d2d_factory) {
-                const auto result =
-                    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
-                                      IID_PPV_ARGS(&d2d_factory));
-                if (FAILED(result)) {
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
-                }
+            if (!owner) {
+                return ErrorCode::INVALID_STATE;
             }
             if (d2d_target) {
                 const auto current = d2d_target->GetPixelSize();
@@ -52,6 +47,20 @@ namespace view_ferry {
                 d2d_brushes.clear();
                 d2d_initialized = false;
             }
+            auto& factory = owner->d2d_factory;
+            if (!factory) {
+                Microsoft::WRL::ComPtr<ID2D1Factory> created;
+                const auto result =
+                    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                                      IID_PPV_ARGS(created.GetAddressOf()));
+                if (FAILED(result)) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                // Preserve a factory already published by a nested paint.
+                if (!factory) {
+                    factory.Swap(created);
+                }
+            }
             // Coordinates already come from the HWND client space. One D2D
             // unit must map to one input unit, including in DPI-aware hosts.
             const auto properties = D2D1::RenderTargetProperties(
@@ -69,11 +78,13 @@ namespace view_ferry {
                     D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS |
                     (immediate ? D2D1_PRESENT_OPTIONS_IMMEDIATELY
                                : D2D1_PRESENT_OPTIONS_NONE)));
-            const auto result = d2d_factory->CreateHwndRenderTarget(
-                properties, hwnd_properties, d2d_target.GetAddressOf());
+            Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> target;
+            const auto result = factory->CreateHwndRenderTarget(
+                properties, hwnd_properties, target.GetAddressOf());
             if (FAILED(result)) {
                 return ErrorCode::WINDOW_OPERATION_FAILED;
             }
+            d2d_target.Swap(target);
             d2d_immediate = immediate;
             d2d_initialized = false;
             d2d_brushes.clear();
@@ -89,12 +100,11 @@ namespace view_ferry {
                 return;
             }
             d2d_reset_pending = false;
-            d2d_target.Reset();
+            d2d_brushes.clear();
             d2d_custom_state.Reset();
-            d2d_factory.Reset();
+            d2d_target.Reset();
             d2d_immediate = false;
             d2d_initialized = false;
-            d2d_brushes.clear();
             ++d2d_generation;
         }
 

@@ -59,8 +59,11 @@ then submits 48 rounds of either full damage or a 30 × 12 damage rectangle.
 The two modes set the same flag used by normal presentation and the Win32
 move and size loop. Timing starts immediately before invalidation and ends
 after processing the eight paint messages. The probe reports the nearest-rank
-p50 and p95 in milliseconds and counts the Direct2D targets and factories
-retained by the panels. Each case processes 384 measured paints.
+p50 and p95 in milliseconds and counts the Direct2D targets retained by
+the panels and the factories used by the case. The current window-owned
+factory counts once if it exists. With an older checkout that owns factories
+per control, the probe counts the factories retained by the measured panels.
+Each case processes 384 measured paints.
 
 The first comparison used Windows 11 build 26300, Intel Core i9-14900HX,
 MinGW-w64 GCC 16.2.0, CMake 4.4.2 and Ninja 1.13.2, with a Release C++11

@@ -31,6 +31,14 @@ APIs of [Control](README.md).
   calling the painter. With validation enabled by `set_error(true)`, it draws
   the themed outline after successful custom content.
 
+The first Direct2D paint lazily creates a single-threaded factory for the
+top-level window's UI thread. Descendant controls use that factory and
+keep separate HWND render targets and cached drawing resources. Resize,
+DPI changes and target recovery preserve the factory for subsequent
+draws. Native window closure releases the factory on its UI thread after
+the descendants release their targets. Reattaching a control in another
+window uses that window's factory and a new target generation.
+
 ## API reference
 
 ### D2D1Control

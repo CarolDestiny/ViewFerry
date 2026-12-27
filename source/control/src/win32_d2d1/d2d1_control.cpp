@@ -12,9 +12,13 @@ namespace view_ferry {
                                        const RECT& client) noexcept {
                 auto& owner = *control_detail::Backend::get(control);
                 auto& state = owner.d2d_custom_state;
-                if (!state && FAILED(owner.d2d_factory->CreateDrawingStateBlock(
-                                  state.GetAddressOf()))) {
-                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                if (!state) {
+                    Microsoft::WRL::ComPtr<ID2D1Factory> factory;
+                    target.GetFactory(factory.GetAddressOf());
+                    if (!factory || FAILED(factory->CreateDrawingStateBlock(
+                                        state.GetAddressOf()))) {
+                        return ErrorCode::WINDOW_OPERATION_FAILED;
+                    }
                 }
                 target.SaveDrawingState(state.Get());
                 float dpi_x = 0;

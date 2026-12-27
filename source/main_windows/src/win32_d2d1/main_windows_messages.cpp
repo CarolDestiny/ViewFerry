@@ -128,6 +128,7 @@ namespace view_ferry {
                 if (impl) {
                     // WM_DESTROY runs parent first. Only now have all child
                     // callbacks returned and the native bindings gone away.
+                    impl->d2d_factory.Reset();
                     std::lock_guard<std::mutex> lock(impl->mutex);
                     impl->window_closed = true;
                     impl->closed_condition.notify_all();
@@ -325,6 +326,7 @@ namespace view_ferry {
         if (impl.window) {
             DestroyWindow(impl.window);
         }
+        impl.d2d_factory.Reset();
         {
             std::lock_guard<std::mutex> lock(impl.mutex);
             impl.state = MainWindowsState::STOPPED;

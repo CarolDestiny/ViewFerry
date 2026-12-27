@@ -162,8 +162,10 @@ namespace {
                   native.background == background);
             CHECK(portable.d2d_initialized && custom.d2d_initialized &&
                   scroll.d2d_initialized);
-            CHECK(!flat.d2d_factory && !flat.d2d_target);
-            CHECK(!content.d2d_factory && !content.d2d_target);
+            CHECK(!flat.d2d_target && !flat.d2d_initialized &&
+                  flat.d2d_brushes.empty());
+            CHECK(!content.d2d_target && !content.d2d_initialized &&
+                  content.d2d_brushes.empty());
             const auto error = custom.theme.error;
             const auto brush_key = 0xff000000u | ((error >> 16) & 0xffu) |
                                    (error & 0xff00u) | ((error & 0xffu) << 16);
@@ -209,7 +211,8 @@ namespace {
             CHECK(custom.d2d_target && custom.d2d_initialized &&
                   custom.d2d_generation != old && scroll.d2d_target &&
                   scroll.d2d_initialized);
-            CHECK(!flat.d2d_target && !flat.d2d_factory);
+            CHECK(!flat.d2d_target && !flat.d2d_initialized &&
+                  flat.d2d_brushes.empty());
 
             CHECK(custom.finish_draw(D2DERR_RECREATE_TARGET, OK) ==
                   ErrorCode::WINDOW_OPERATION_FAILED);
@@ -227,6 +230,31 @@ namespace {
         std::uint32_t background = light_theme().background;
         bool after_theme = false;
     };
+
+    void check_flat_window() {
+        struct FlatPaint final : control_detail::ExtensionRequest {
+            explicit FlatPaint(Panel& panel) noexcept
+                : backend(*Backend::get(panel)) {}
+
+            ErrorCode apply() noexcept override {
+                CHECK(backend.background_only && !backend.native_paint &&
+                      !backend.owner->d2d_factory);
+                paint(backend.window);
+                CHECK(!backend.owner->d2d_factory && !backend.d2d_target);
+                return OK;
+            }
+
+            Backend& backend;
+        };
+
+        Panel panel;
+        MainWindows window;
+        CHECK(window.construct() == OK && panel.set_size({180, 70}) == OK &&
+              window.attach(panel) == OK && window.show_inactive() == OK);
+        FlatPaint request(panel);
+        CHECK(Backend::run(Backend::get(panel), request) == OK);
+        CHECK(window.destruct() == OK);
+    }
 
     void check_window() {
         Canvas inner;
@@ -277,5 +305,6 @@ namespace {
 
 int main() {
     check_pixels_offscreen();
+    check_flat_window();
     check_window();
 }

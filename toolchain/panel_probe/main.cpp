@@ -41,6 +41,22 @@ namespace {
         return DefSubclassProc(hwnd, message, w, l);
     }
 
+    template <typename Node>
+    auto count_factories(const std::array<Node*, PANELS>& panels, int) noexcept
+        -> decltype(!!panels[0]->owner->d2d_factory, 0) {
+        return panels[0]->owner->d2d_factory ? 1 : 0;
+    }
+
+    // Older VF_SOURCE checkouts keep one factory on each painted panel.
+    template <typename Node>
+    int count_factories(const std::array<Node*, PANELS>& panels, long) noexcept {
+        int result = 0;
+        for (const auto* panel : panels) {
+            result += !!panel->d2d_factory;
+        }
+        return result;
+    }
+
     struct Trial : control_detail::ExtensionRequest {
         Trial(bool immediate, const RECT* region) noexcept
             : immediate(immediate), region(region) {}
@@ -48,7 +64,8 @@ namespace {
         ErrorCode apply() noexcept override {
             panels[0]->owner->interactive_move = immediate;
             for (auto* panel : panels) {
-                CHECK(panel->background_only && !panel->native_paint);
+                CHECK(panel->owner == panels[0]->owner &&
+                      panel->background_only && !panel->native_paint);
                 CHECK(SetWindowSubclass(panel->window, count_paints, 1,
                                         reinterpret_cast<DWORD_PTR>(&draws)));
             }
@@ -71,12 +88,12 @@ namespace {
                 }
             }
 
-            int targets = 0, factories = 0;
+            int targets = 0;
             for (auto* panel : panels) {
                 targets += !!panel->d2d_target;
-                factories += !!panel->d2d_factory;
                 CHECK(RemoveWindowSubclass(panel->window, count_paints, 1));
             }
+            const auto factories = count_factories(panels, 0);
             CHECK(draws == PANELS * SAMPLES);
             std::sort(times.begin(), times.end());
             std::printf("%s,%s,%d,%d,%d,%.3f,%.3f\n",

@@ -71,6 +71,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
     target_link_libraries(vf_d2d1_control_test PRIVATE ViewFerry::main_windows)
     add_test(NAME control.d2d1 COMMAND vf_d2d1_control_test)
     set_tests_properties(control.d2d1 PROPERTIES TIMEOUT 15)
+    add_executable(vf_d2d_factory_test test/d2d_factory.cpp)
+    target_link_libraries(vf_d2d_factory_test PRIVATE ViewFerry::main_windows)
+    add_test(NAME control.d2d_factory COMMAND vf_d2d_factory_test)
+    set_tests_properties(control.d2d_factory PROPERTIES TIMEOUT 15)
+
     add_executable(vf_render_recovery_test test/render_recovery.cpp)
     target_link_libraries(vf_render_recovery_test PRIVATE
         ViewFerry::main_windows ViewFerry::image)
