@@ -14,11 +14,7 @@ namespace view_ferry {
                                  ID2D1HwndRenderTarget& target,
                                  const RECT& client) noexcept {
         auto& state = *static_cast<Label&>(control).impl_;
-        const auto background_result = state.host.fill_background(
-            client, D2D1::ColorF(state.host.theme.background));
-        if (background_result != ErrorCode::SUCCESS) {
-            return background_result;
-        }
+        // The control renderer clears the clipped background before painting.
         const int inset = state.host.theme.spacing;
         if (state.value.empty() || client.right <= 2 * inset ||
             client.bottom <= 4) {
