@@ -18,8 +18,9 @@ and `check_box`. By default buttons and checkboxes have input disabled. An unkno
 type appears as a label with its type name and preserves the attachment
 tree. The viewer uses the observed control position, size, visibility,
 and supported value properties. The top-level window has its own title
-and initial size. Custom painting, source-window themes, and application
-callbacks are outside the rendering contract.
+and initial size. A registered [local painter](#register-a-local-painter)
+can render shared fields. The viewer uses its own theme and never runs
+the host application's callbacks.
 
 `apply()` updates existing controls when their remote identity, type, and
 parent remain stable. A change of source window or parent type replaces
