@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
@@ -42,6 +43,32 @@ namespace {
     constexpr auto DENIED = InteractionStatus::DENIED;
     constexpr unsigned IO_MS = 4000;
     constexpr unsigned PHASE_MS = 6500;
+
+    void partial_chart_paint() {
+        remote::Activity chart;
+        for (unsigned i = 0; i < remote::SAMPLES + 8; ++i) {
+            VF_CHECK(chart.sample() == OK);
+        }
+        SharedFields samples;
+        VF_CHECK(chart.fields(samples) == OK &&
+                 samples.size() == remote::SAMPLES);
+        remote::ActivityPainter paint;
+        DrawingSurface full, tiles;
+        constexpr int WIDTH = 404;
+        constexpr int HEIGHT = 82;
+        constexpr Color PAPER{255, 255, 255, 255};
+        VF_CHECK(full.reset({WIDTH, HEIGHT}, PAPER) == OK &&
+                 tiles.reset({WIDTH, HEIGHT}, PAPER) == OK);
+        paint.draw({{0, 0}, {WIDTH, HEIGHT}, full.context()}, samples);
+        // Strips may be much narrower than the chart or a single segment.
+        for (int x = 0; x < WIDTH; x += 17) {
+            const auto width = x + 17 <= WIDTH ? 17 : WIDTH - x;
+            VF_CHECK(tiles.context().set_clip({x, 0, width, HEIGHT}) == OK);
+            paint.draw({{x, 0}, {width, HEIGHT}, tiles.context()}, samples);
+        }
+        VF_CHECK(std::memcmp(full.pixels(), tiles.pixels(),
+                             WIDTH * HEIGHT * 4) == 0);
+    }
 
     struct Measurement {
         TlsStatistics previous;
@@ -340,6 +367,7 @@ namespace {
 
 int main(int argc, char** argv) {
     VF_CHECK(argc >= 2);
+    partial_chart_paint();
     Endpoint endpoint;
     endpoint.directory = argv[1];
     endpoint.port = 0;

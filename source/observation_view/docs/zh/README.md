@@ -56,7 +56,7 @@ Windows 和 Linux X11 后端使用平台默认主题创建原生 ViewFerry 控�
 `register_painter(const std::string& type, ObservationPainter& painter) noexcept`
 在窗口构造后、控件树为空时注册。查看器借用本地绘制器直到自身销毁。
 `draw(const ControlDrawEvent&, const SharedFields&) noexcept` 在查看器 UI 线程上运行，
-参数仅在本次绘制内有效。它只接收该控件中以 `data.` 开头的共享字段，名称已去掉前缀。
+参数仅在本次绘制内有效。`event.origin` 和 `event.size` 表示失效矩形。即使只重绘一条窄区域，仍应按 `event.context.bounds()` 给出的完整控件尺寸布局。绘制器只接收该控件中以 `data.` 开头的共享字段，名称已去掉前缀。
 主机使用 [SharedControl](../../../control/docs/zh/shared_control.md) 发布字段。
 未注册的类型仍显示占位符。远端只能发送数据，绘制代码完全由查看端提供。
 

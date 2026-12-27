@@ -25,7 +25,11 @@ namespace {
 
         void draw(const ControlDrawEvent& event,
                   const SharedFields& fields) noexcept override {
-            VF_CHECK(event.size.width == 124 && event.size.height == 60);
+            const auto bounds = event.context.bounds();
+            VF_CHECK(bounds.width == 124 && bounds.height == 60 &&
+                     event.origin.x >= 0 && event.origin.y >= 0 &&
+                     event.origin.x + event.size.width <= bounds.width &&
+                     event.origin.y + event.size.height <= bounds.height);
             VF_CHECK(fields.size() == 1 && fields.begin()->first == "level");
             const auto& sample = fields.begin()->second;
             VF_CHECK(sample.size() == 1 && sample[0] >= '0' &&

@@ -73,6 +73,8 @@ Call `register_painter(const std::string& type, ObservationPainter& painter) noe
 after construction with an empty tree. The viewer borrows the painter through
 destruction. Its `draw(const ControlDrawEvent&, const SharedFields&) noexcept`
 runs on the viewer UI thread. Both arguments are valid for this call only.
+`event.origin` and `event.size` mark the damaged rectangle. Lay out
+the full scene against `event.context.bounds()` even for a narrow repaint.
 The painter receives only the control's `data.` fields with the prefix stripped.
 The host publishes fields through [SharedControl](../../control/docs/shared_control.md).
 Unknown types still use a placeholder. All executable drawing code comes from

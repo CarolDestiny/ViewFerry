@@ -77,8 +77,11 @@ namespace remote {
 
     void ActivityPainter::draw(const ControlDrawEvent& event,
                                const SharedFields& fields) noexcept {
-        const int width = event.size.width;
-        const int height = event.size.height;
+        // The damage rectangle can cover just one strip. Project each
+        // sample onto the same full control coordinates for every paint.
+        const auto bounds = event.context.bounds();
+        const int width = bounds.width;
+        const int height = bounds.height;
         if (width < 32 || height < 28 || width > MAX_DRAWING_EXTENT ||
             height > MAX_DRAWING_EXTENT) {
             return;
