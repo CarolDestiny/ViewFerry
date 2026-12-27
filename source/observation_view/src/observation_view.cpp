@@ -8,26 +8,18 @@
 #include <new>
 #include <utility>
 #include <view_ferry/button.hpp>
-#include <view_ferry/check_box.hpp>
 #include <view_ferry/label.hpp>
 #include <view_ferry/main_windows.hpp>
 #include <view_ferry/observation_view.hpp>
-#include <view_ferry/progress_bar.hpp>
 
 #include "painted_replica.hpp"
+#include "replica_values.hpp"
 
 namespace view_ferry {
     namespace {
         using Painters = std::map<std::string, ObservationPainter*>;
+        using observation_view_detail::Kind;
         using observation_view_detail::PaintedReplica;
-        enum class Kind {
-            LABEL,
-            PROGRESS_BAR,
-            BUTTON,
-            CHECK_BOX,
-            CUSTOM,
-            PLACEHOLDER
-        };
 
         struct SupportedControl {
             const char* type;
@@ -39,6 +31,15 @@ namespace view_ferry {
             {"progress_bar", Kind::PROGRESS_BAR},
             {"button", Kind::BUTTON},
             {"check_box", Kind::CHECK_BOX},
+            {"text_edit", Kind::TEXT_EDIT},
+            {"combo_box", Kind::COMBO_BOX},
+            {"toggle_switch", Kind::TOGGLE_SWITCH},
+            {"radio_button", Kind::RADIO_BUTTON},
+            {"slider", Kind::SLIDER},
+            {"separator", Kind::SEPARATOR},
+            {"status_bar", Kind::STATUS_BAR},
+            {"panel", Kind::PANEL},
+            {"toolbar", Kind::TOOLBAR},
         };
 
         // Keep callbacks independent of the viewer owner's mutable tree.
@@ -94,20 +95,14 @@ namespace view_ferry {
             ObservationIdentity identity_;
         };
 
-        struct Visual {
+        struct Visual : observation_view_detail::Values {
             ControlPosition position = {0, 0};
             ControlSize size = {1, 1};
-            std::string text;
             const Painters::value_type* painter = nullptr;
             observation_view_detail::Frame frame;
-            LabelStyle label_style = LabelStyle::BODY;
-            unsigned int minimum = 0;
-            unsigned int maximum = 100;
-            unsigned int value = 0;
             bool visible = true;
             bool enabled = true;
             bool clickable = false;
-            bool checked = false;
             bool has_error = false;
         };
 
@@ -156,25 +151,16 @@ namespace view_ferry {
         std::unique_ptr<Control> new_control(Kind kind, Clicks& clicks,
                                              ObservationIdentity id,
                                              const Visual& visual) noexcept {
-            switch (kind) {
-                case Kind::CUSTOM:
-                    return std::unique_ptr<Control>(
-                        new (std::nothrow) PaintedReplica(
-                            visual.painter->first, *visual.painter->second));
-                case Kind::LABEL:
-                case Kind::PLACEHOLDER:
-                    return std::unique_ptr<Control>(new (std::nothrow) Label);
-                case Kind::BUTTON:
-                    return std::unique_ptr<Control>(
-                        new (std::nothrow) ReplicaButton(clicks, id));
-                case Kind::CHECK_BOX:
-                    return std::unique_ptr<Control>(new (std::nothrow)
-                                                        CheckBox);
-                case Kind::PROGRESS_BAR:
-                    return std::unique_ptr<Control>(new (std::nothrow)
-                                                        ProgressBar);
+            if (kind == Kind::CUSTOM) {
+                return std::unique_ptr<Control>(
+                    new (std::nothrow) PaintedReplica(visual.painter->first,
+                                                      *visual.painter->second));
             }
-            return nullptr;
+            if (kind == Kind::BUTTON) {
+                return std::unique_ptr<Control>(new (std::nothrow)
+                                                    ReplicaButton(clicks, id));
+            }
+            return observation_view_detail::make_passive(kind);
         }
 
         bool read_decimal(const std::string& text, std::size_t offset,
@@ -269,8 +255,31 @@ namespace view_ferry {
                     text = &value;
                 } else if (name == "style" && kind == Kind::LABEL) {
                     visual.label_style = read_label_style(value);
-                } else if (name == "checked" && kind == Kind::CHECK_BOX) {
+                } else if (name == "checked" && (kind == Kind::CHECK_BOX ||
+                                                 kind == Kind::RADIO_BUTTON ||
+                                                 kind == Kind::TOGGLE_SWITCH)) {
                     visual.checked = value == "true";
+                } else if (name == "orientation" &&
+                           (kind == Kind::SEPARATOR || kind == Kind::SLIDER)) {
+                    visual.vertical = value == "vertical";
+                } else if (name == "editable" && kind == Kind::COMBO_BOX) {
+                    visual.editable = value == "true";
+                } else if (kind == Kind::STATUS_BAR) {
+                    if (name == "progress") {
+                        visual.value = read_unsigned(value, 0);
+                    } else if (name == "progress_visible") {
+                        visual.progress_visible = value == "true";
+                    }
+                } else if (kind == Kind::SLIDER) {
+                    if (name == "minimum") {
+                        visual.minimum = read_coordinate(value, 0);
+                    } else if (name == "maximum") {
+                        visual.maximum = read_coordinate(value, 100);
+                    } else if (name == "value") {
+                        visual.value = read_coordinate(value, 0);
+                    } else if (name == "step") {
+                        visual.step = (std::max)(1u, read_unsigned(value, 1));
+                    }
                 } else if (kind == Kind::PROGRESS_BAR) {
                     if (name == "minimum") {
                         visual.minimum = read_unsigned(value, 0);
@@ -309,50 +318,8 @@ namespace view_ferry {
                 return static_cast<PaintedReplica&>(*entry.control)
                     .update(next.frame);
             }
-            if (entry.kind == Kind::PROGRESS_BAR) {
-                auto& progress = static_cast<ProgressBar&>(*entry.control);
-                const bool range_changed = !previous ||
-                                           previous->minimum != next.minimum ||
-                                           previous->maximum != next.maximum;
-                if (range_changed) {
-                    const auto result =
-                        progress.set_range(next.minimum, next.maximum);
-                    if (result != ErrorCode::SUCCESS) {
-                        return result;
-                    }
-                }
-                return range_changed || previous->value != next.value
-                           ? progress.set_value(next.value)
-                           : ErrorCode::SUCCESS;
-            }
-            const bool text_changed = !previous || previous->text != next.text;
-            if (entry.kind == Kind::BUTTON) {
-                return text_changed ? static_cast<Button&>(*entry.control)
-                                          .set_text(next.text)
-                                    : ErrorCode::SUCCESS;
-            }
-            if (entry.kind == Kind::CHECK_BOX) {
-                auto& box = static_cast<CheckBox&>(*entry.control);
-                if (text_changed) {
-                    const auto result = box.set_text(next.text);
-                    if (result != ErrorCode::SUCCESS) {
-                        return result;
-                    }
-                }
-                return !previous || previous->checked != next.checked
-                           ? box.set_checked(next.checked)
-                           : ErrorCode::SUCCESS;
-            }
-            auto& label = static_cast<Label&>(*entry.control);
-            if (text_changed) {
-                const auto result = label.set_text(next.text);
-                if (result != ErrorCode::SUCCESS) {
-                    return result;
-                }
-            }
-            return !previous || previous->label_style != next.label_style
-                       ? label.set_style(next.label_style)
-                       : ErrorCode::SUCCESS;
+            return observation_view_detail::apply_values(
+                *entry.control, entry.kind, next, previous);
         }
 
         ErrorCode apply_visual(Entry& entry, Visual&& next) noexcept {
@@ -456,7 +423,7 @@ namespace view_ferry {
                 if (!replacement.control) {
                     return ErrorCode::OUT_OF_MEMORY;
                 }
-                if (kind == Kind::CHECK_BOX) {
+                if (observation_view_detail::requires_disable(kind)) {
                     const auto result = replacement.control->disable();
                     if (result != ErrorCode::SUCCESS) {
                         return result;

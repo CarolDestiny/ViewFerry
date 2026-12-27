@@ -110,5 +110,15 @@ int main() {
     snapshot.controls.clear();
     VF_CHECK(view.apply(snapshot) == OK);
     VF_CHECK(view.register_painter("another", renderer) == OK);
+    VF_CHECK(view.register_painter("slider", renderer) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(view.available_types(types) == OK);
+    for (std::size_t i = types.size(); i < 64; ++i) {
+        VF_CHECK(view.register_painter("extra-" + std::to_string(i),
+                                       renderer) == OK);
+    }
+    VF_CHECK(view.register_painter("overflow", renderer) ==
+             ErrorCode::INVALID_ARGUMENT);
+    VF_CHECK(view.available_types(types) == OK && types.size() == 64);
     return 0;
 }

@@ -13,10 +13,24 @@ read the client dimensions. The host can include these dimensions in a
 snapshot offer. See the [viewer program](../../../examples/read_only/viewer.cpp)
 and [public header](../include/view_ferry/observation_view.hpp).
 
-`capabilities()` reports support for `label`, `progress_bar`, `button`,
-and `check_box`. By default buttons and checkboxes have input disabled. An unknown
-type appears as a label with its type name and preserves the attachment
-tree. The viewer uses the observed control position, size, visibility,
+`capabilities()` reports 13 built-in types. Input remains disabled on all
+form controls. Only explicitly authorized buttons can request a host action.
+
+| Control types | Fields shown by the viewer |
+| --- | --- |
+| `label`, `button`, `text_edit` | Published text and label style. No editing history is kept. |
+| `check_box`, `radio_button`, `toggle_switch` | Checked state and text where present. The host decides radio group behavior. |
+| `combo_box` | Visible text and the editable flag. The viewer does not recreate the list from the reported count and index. |
+| `progress_bar`, `slider` | Range and value. Sliders also support signed endpoints, orientation and step. |
+| `status_bar`, `separator` | Text, progress and its visibility, or separator orientation. |
+| `panel`, `toolbar` | Native container and its children at host-resolved coordinates. |
+
+The [form test](../test/forms.cpp) uses a real filtered snapshot and checks
+replay, redaction and rejected click requests. A viewer only knows the
+published fields. A host should omit private controls or filter their text
+before transmission. A hidden control can still carry published data.
+A type without a built-in or registered renderer appears as a label with
+its type name and preserves the attachment tree. The viewer uses the observed control position, size, visibility,
 and supported value properties. The top-level window has its own title
 and initial size. A registered [local painter](#register-a-local-painter)
 can render shared fields. The viewer uses its own theme and never runs
@@ -29,7 +43,7 @@ viewer restores `title`, `heading`, `muted`, and `body`
 from the `style` property using its local theme. Missing and unknown
 style values resolve to the normal body style. A style-only change keeps
 the label and its attached controls in place.
-During a progress range transition that temporarily inverts the endpoints,
+During a progress or slider range transition that temporarily inverts the endpoints,
 the viewer uses the default range until both endpoints are valid.
 
 Use an [ObservationReplica](../../observation/docs/README.md) to manage

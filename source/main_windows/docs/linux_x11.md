@@ -59,8 +59,7 @@ disconnecting XCB, including on a subsequent construction of the same object.
 - Both backends share layout constraints, themes, control identities, revision
   history, [filtered publication](../../../docs/protocol/observation_read_only.md)
   and [host-authorized Button clicks](../../../docs/protocol/observation_interaction.md).
-  `ObservationView` reconstructs Button, CheckBox, Label and ProgressBar on both
-  platforms. Custom data needs a registered painter. The local control set
+  [`ObservationView`](../../observation_view/docs/README.md) reconstructs 13 built-in types on both platforms. Custom data needs a registered painter. The local control set
   is larger than the viewer’s built-in vocabulary.
 - [Gallery](../../../examples/docs/README.md#control-gallery), [download manager](../../../examples/docs/settings_download_demo.md)
   and [field reader](../../../examples/text_edit_button_demo.cpp) run on X11.

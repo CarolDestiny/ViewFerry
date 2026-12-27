@@ -62,8 +62,10 @@ int main() {
     VF_CHECK(viewer.show() == ErrorCode::NOT_CONSTRUCTED);
     std::vector<std::string> capabilities;
     VF_CHECK(ObservationView::capabilities(capabilities) == OK);
-    const std::vector<std::string> expected = {"label", "progress_bar",
-                                               "button", "check_box"};
+    const std::vector<std::string> expected = {
+        "label",      "progress_bar",  "button",       "check_box", "text_edit",
+        "combo_box",  "toggle_switch", "radio_button", "slider",    "separator",
+        "status_bar", "panel",         "toolbar"};
     VF_CHECK(capabilities == expected);
 #if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     VF_CHECK(viewer.construct() == ErrorCode::WINDOW_CREATION_FAILED);

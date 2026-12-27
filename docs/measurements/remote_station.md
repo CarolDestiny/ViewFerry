@@ -64,6 +64,17 @@ The host checks for new state approximately every 33 ms. At rest it sends
 a cursor and no image or data frame. The Agent's `watch` output expands the
 local replica to JSON after each page.
 
+### Capability list cost
+
+The table above used the original four built-ins. After adding nine
+[form and container types](../../source/observation_view/docs/README.md), the
+Ubuntu x86-64 Release station probe under Xvfb measured 206 framed bytes
+to the host on connection and resumption, up from 117. The observer still
+received 2,024 bytes on first sync and 280 on resumption. The single-task
+update stayed at 285 / 36 framed bytes and 505 / 80 TLS bytes. The idle
+heartbeat stayed at 36 / 36 framed bytes and 80 / 80 TLS bytes. The larger
+list is sent only when negotiating a connection.
+
 ## Command traffic
 
 Three paired trials ran 20 actions each, alternating the order of the two

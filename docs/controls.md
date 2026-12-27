@@ -41,8 +41,9 @@ with the window.
   selection callback also covers changes caused by an explicit selection
   or a model refresh. The [Gallery](../examples/docs/README.md#control-gallery)
   uses this callback to update the available menu commands.
-- The [viewer](../source/observation_view/docs/README.md) reconstructs the first
-  four controls on both platforms. Input is disabled by default. An interactive
+- The [viewer](../source/observation_view/docs/README.md) reconstructs 13
+  built-in types. ListView, Menu, Image, TabView and ScrollView need a local
+  painter or use the placeholder. Input is disabled by default. An interactive
   viewer requests clicks only for listed buttons. The [host](protocol/observation_interaction.md)
   rechecks every request. A registered painter can display
   [shared custom data](../source/control/docs/shared_control.md). Other types

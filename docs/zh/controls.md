@@ -29,7 +29,7 @@ Windows 和 [Linux X11](../../source/main_windows/docs/zh/linux_x11.md) 均可�
 
 - [模型与绑定](../../source/binding/docs/zh/README.md)可以把同一个项目模型接到 ListView、Menu 和 ComboBox。使用唯一、非空且不含 NUL 的 UTF-8 键。将同一份 `ListSelection` 的行号和版本传给 [`update_if_revision` 或 `remove_if_revision`](../../source/model/docs/zh/README.md)，避免重排后改错或删错行。窗口回调中可调用 `request_unbind()` 停止接受更新，之后在应用线程调用 `unbind()`，等它返回再释放借用的对象。
 - 程序设置值不会触发表单的本地编辑回调。`ListView::on_selection_changed` 也会在应用修改选择或刷新模型导致选择变化时执行。[展示厅](../../examples/docs/zh/README.md#控件展示厅)用它更新菜单的启用状态。
-- [查看器](../../source/observation_view/docs/zh/README.md)在两个后端均可重建前四种控件。默认禁用输入。交互模式下只对明确列出的按钮请求点击，[主机](../protocol/zh/observation_interaction.md)逐次核对授权。注册的绘制器可以显示[自绘控件共享的数据](../../source/control/docs/zh/shared_control.md)，其余类型显示为占位符。
+- [查看器](../../source/observation_view/docs/zh/README.md)在两个后端均可重建 13 种内置控件。ListView、Menu、Image、TabView 和 ScrollView 需要额外的本地绘制器，否则显示占位符。默认禁用输入。交互模式下只对明确列出的按钮请求点击，[主机](../protocol/zh/observation_interaction.md)逐次核对授权。注册的绘制器可以显示[自绘控件共享的数据](../../source/control/docs/zh/shared_control.md)，其余类型显示为占位符。
 
 ## 窗口、弹出菜单和自绘
 

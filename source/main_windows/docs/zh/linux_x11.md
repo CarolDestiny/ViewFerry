@@ -50,7 +50,7 @@ Linux 先结束 Cairo 设备再断开 XCB 连接，同一对象可以再次构�
 
 - 两个后端共用布局约束、主题、控件身份、修订历史、[过滤发布](../../../../docs/protocol/zh/observation_read_only.md)
   和[主机授权的按钮点击](../../../../docs/protocol/zh/observation_interaction.md)。
-  `ObservationView` 在两端都能重建 Button、CheckBox、Label 和 ProgressBar。
+  [`ObservationView`](../../../observation_view/docs/zh/README.md) 在两端都能重建 13 种内置控件。
   自定义数据需要注册绘制器。查看器内置的类型少于本地控件集。
 - [展示厅](../../../../examples/docs/zh/README.md#控件展示厅)、[模拟下载管理器](../../../../examples/docs/zh/settings_download_demo.md)
   和[读取输入框](../../../../examples/text_edit_button_demo.cpp)可直接在 X11 运行。
