@@ -76,3 +76,22 @@ jobs:
 
       - name: Run the complete Windows suite
         run: ctest --test-dir build -C $env:CONFIG --no-tests=error --output-on-failure --timeout 30
+
+  remote:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSSL for the optional station
+        run: |
+          vcpkg install openssl:x64-windows-static-md
+      - name: Build and test the remote station in both runtime modes
+        run: |
+          cmake -S . -B remote-build -A x64 -DBUILD_TESTING=ON -DVIEW_FERRY_BUILD_REMOTE_DEMO=ON -DOPENSSL_USE_STATIC_LIBS=ON -DVCPKG_TARGET_TRIPLET=x64-windows-static-md "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($mode in 'Debug','Release') {
+            cmake --build remote-build --config $mode --parallel 4 --target view_ferry_remote_demo vf_remote_header_test vf_remote_view_test vf_remote_stream_test vf_remote_tls_test vf_remote_station_test
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ctest --test-dir remote-build -C $mode -R '^remote[.]' --no-tests=error --output-on-failure
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }

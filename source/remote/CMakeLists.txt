@@ -13,6 +13,8 @@ target_compile_features(view_ferry_remote PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_remote PUBLIC ViewFerry::observation)
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
+    add_library(vf_remote_header_test OBJECT test/public_header.cpp)
+    target_link_libraries(vf_remote_header_test PRIVATE ViewFerry::remote)
     add_executable(vf_remote_view_test test/remote_view.cpp)
     target_link_libraries(vf_remote_view_test PRIVATE ViewFerry::remote)
     add_test(NAME remote.view COMMAND vf_remote_view_test)
