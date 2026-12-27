@@ -21,6 +21,7 @@
 namespace {
     using namespace view_ferry;
     constexpr auto OK = ErrorCode::SUCCESS;
+    constexpr unsigned TIMEOUT_MS = 1800;
 
     ModelItem item(const char* key, const char* text, bool enabled = true) {
         ModelItem result;
@@ -107,17 +108,21 @@ namespace {
     }
 
     template <class Condition>
-    void wait_until(Condition condition) noexcept {
+    void wait_until(const char* step, Condition condition) noexcept {
         const auto start = GetTickCount();
         while (!condition()) {
-            VF_CHECK(GetTickCount() - start < 1800);
+            if (GetTickCount() - start >= TIMEOUT_MS) {
+                std::fprintf(stderr, "Timed out waiting for %s\n", step);
+                std::fflush(stderr);
+                std::_Exit(1);
+            }
             Sleep(5);
         }
     }
 
     HMENU wait_for_popup(HWND owner, DWORD thread) noexcept {
         HMENU menu = nullptr;
-        wait_until([&] {
+        wait_until("the native popup to appear", [&] {
             const auto info = current_gui(thread);
             if (!(info.flags & GUI_POPUPMENUMODE) ||
                 info.hwndMenuOwner != owner || info.hwndFocus != owner) {
@@ -158,7 +163,7 @@ namespace {
             const UINT key = backwards ? VK_UP : VK_DOWN;
             const LPARAM scan = backwards ? 0x01480001 : 0x01500001;
             VF_CHECK(PostMessageW(owner, WM_KEYDOWN, key, scan));
-            wait_until([&] {
+            wait_until("the highlighted menu row to change", [&] {
                 row = highlighted(menu);
                 return row >= 0 && row != previous;
             });
@@ -169,7 +174,7 @@ namespace {
     void send(HWND target, UINT message, WPARAM w, LPARAM l) noexcept {
         DWORD_PTR ignored = 0;
         VF_CHECK(SendMessageTimeoutW(target, message, w, l,
-                                     SMTO_ABORTIFHUNG | SMTO_BLOCK, 1800,
+                                     SMTO_ABORTIFHUNG | SMTO_BLOCK, TIMEOUT_MS,
                                      &ignored));
     }
 
@@ -191,8 +196,9 @@ namespace {
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
         VF_CHECK(wait_for_popup(child, thread));
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_ESCAPE, 0x00010001));
-        wait_until(
-            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        wait_until("Escape to close the read-only menu", [&] {
+            return !(current_gui(thread).flags & GUI_INMENUMODE);
+        });
         // Flush the UI queue after the nested popup loop returns.
         expect_value(combo, 2, "Third");
         combo.check_actions(0, 0);
@@ -231,8 +237,9 @@ namespace {
         const HMENU menu = wait_for_popup(child, thread);
         navigate_popup(child, menu, 2);
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
-        wait_until(
-            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        wait_until("Enter to close the editable menu", [&] {
+            return !(current_gui(thread).flags & GUI_INMENUMODE);
+        });
         expect_value(combo, 2, "Third");
         combo.check_actions(1, 2);
 
@@ -246,8 +253,9 @@ namespace {
                                   static_cast<LPARAM>(0xc0000001u)));
         }
         VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_ESCAPE, 0x00010001));
-        wait_until(
-            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        wait_until("Escape to close the editable menu", [&] {
+            return !(current_gui(thread).flags & GUI_INMENUMODE);
+        });
         expect_value(combo, 2, "Third");
         combo.check_actions(1, 2);
 
@@ -309,7 +317,7 @@ int main() {
              !(available & (MF_GRAYED | MF_DISABLED)));
     navigate_popup(child, menu, 2);
     VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
-    wait_until([&] {
+    wait_until("Enter to apply the selected choice", [&] {
         return !(current_gui(thread).flags & GUI_INMENUMODE) &&
                combo.choices == 5;
     });
@@ -325,7 +333,8 @@ int main() {
     VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
     VF_CHECK(wait_for_popup(child, thread));
     VF_CHECK(combo.set_options({blocked, third, renamed, last}) == OK);
-    wait_until([&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+    wait_until("the replaced menu to close",
+               [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
     send(child, WM_KEYUP, VK_F4, static_cast<LPARAM>(0xc0000001u));
     expect_value(combo, 2, "Renamed first");
     VF_CHECK(combo.choices == 5 && combo.edits == 0);
