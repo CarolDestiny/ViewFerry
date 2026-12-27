@@ -212,7 +212,7 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     elseif(VIEW_FERRY_X11)
         foreach(probe IN ITEMS lifecycle nested_controls observation_attachment
                 observation_prepare interaction x11_lifecycle x11_native x11_display
-                x11_popup_lifetime)
+                x11_popup_lifetime x11_input_routing)
             add_executable(vf_main_windows_${probe}_test test/${probe}.cpp)
             target_link_libraries(vf_main_windows_${probe}_test PRIVATE
                 ViewFerry::main_windows ViewFerry::button ViewFerry::label
@@ -234,6 +234,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ../control/src)
         target_link_libraries(vf_main_windows_x11_popup_lifetime_test PRIVATE
             ViewFerry::menu)
+        target_link_libraries(vf_main_windows_x11_input_routing_test PRIVATE
+            ViewFerry::menu ViewFerry::panel)
         target_link_libraries(vf_main_windows_x11_display_test PRIVATE
             ViewFerry::image ViewFerry::separator ViewFerry::status_bar)
         target_link_libraries(vf_main_windows_x11_native_test PRIVATE

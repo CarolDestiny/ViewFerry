@@ -16,6 +16,9 @@
 #include <cairo-xcb.h>
 #include <xcb/xcb_keysyms.h>
 
+#include <bitset>
+#include <cstdlib>
+#include <memory>
 #include <thread>
 #endif
 
@@ -140,14 +143,17 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
         std::size_t initial, std::size_t& selection) noexcept override;
     void dismiss_popup(Backend& owner) noexcept override;
     void paint_popup(cairo_t* canvas) noexcept;
-    bool popup_event(const xcb_generic_event_t& event) noexcept;
-    void handle_event(const xcb_generic_event_t& event) noexcept;
+    bool popup_event(const xcb_generic_event_t& event, bool repeat) noexcept;
+    bool dispatch_native_event(bool queued_only) noexcept;
+    void handle_event(const xcb_generic_event_t& event, bool repeat) noexcept;
     bool prepare_clipboard() noexcept;
     bool clipboard_event(const xcb_generic_event_t& event) noexcept;
     ErrorCode set_clipboard(const std::string& text) noexcept override;
     ErrorCode get_clipboard(std::string& text) noexcept override;
     void release_native() noexcept;
     ErrorCode write_title(const std::string& title) noexcept;
+    ErrorCode native_visibility(bool& mapped) const noexcept;
+    void apply_visibility(bool mapped) noexcept;
     void resize(int width, int height) noexcept;
     void repaint() noexcept override;
     std::uint64_t model_refresh_identity(Backend& backend) noexcept override;
@@ -155,6 +161,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     void process_control_refresh(std::uint64_t identity) noexcept;
     void paint() noexcept;
     void reset_input() noexcept;
+    void cancel_popup_input(Backend& owner) noexcept;
     void cancel_subtree_input(Backend& target) noexcept override;
     ErrorCode focus(Backend* target, bool if_unset = false) noexcept override;
     bool focused(const Backend& target) const noexcept override;
@@ -167,7 +174,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     Backend* hit_test(int x, int y) noexcept;
     void pointer(int x, int y, int type,
                  MouseButton button = MouseButton::NONE) noexcept;
-    void keyboard(const xcb_key_press_event_t& event, bool down) noexcept;
+    void keyboard(const xcb_key_press_event_t& event, bool down,
+                  bool repeat) noexcept;
 #endif
     ErrorCode post_and_wait(
         Command& command,
@@ -290,7 +298,15 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     int width = 640;
     int height = 480;
     bool visible = false;
+    std::uint32_t visibility_sequence = 0;
     bool dirty = false;
+    struct FreeEvent {
+        void operator()(xcb_generic_event_t* event) const noexcept {
+            std::free(event);
+        }
+    };
+    std::unique_ptr<xcb_generic_event_t, FreeEvent> next_event;
+    std::bitset<256> pressed_keys;
     Backend* focus_target = nullptr;
     Backend* hovered = nullptr;
     Backend* pressed = nullptr;

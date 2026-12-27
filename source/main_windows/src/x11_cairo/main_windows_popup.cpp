@@ -107,7 +107,7 @@ namespace view_ferry {
             }
         }
 
-        void key(xcb_keysym_t symbol) noexcept {
+        void key(xcb_keysym_t symbol, bool repeat) noexcept {
             switch (symbol) {
                 case XK_Home:
                 case XK_End:
@@ -120,7 +120,7 @@ namespace view_ferry {
                 case XK_Return:
                 case XK_KP_Enter:
                 case XK_space:
-                    if (selectable(cursor)) {
+                    if (!repeat && selectable(cursor)) {
                         selection = cursor;
                         done = true;
                     }
@@ -129,7 +129,9 @@ namespace view_ferry {
                 case XK_F4:
                 case XK_Tab:
                 case XK_ISO_Left_Tab:
-                    done = true;
+                    if (!repeat) {
+                        done = true;
+                    }
                     break;
             }
         }
@@ -246,6 +248,7 @@ namespace view_ferry {
         }
         current.layout(width, height);
         popup = &current;
+        cancel_popup_input(owner);
         repaint();
         run_loop();
         popup = nullptr;
@@ -283,8 +286,8 @@ namespace view_ferry {
         }
     }
 
-    bool MainWindows::Impl::popup_event(
-        const xcb_generic_event_t& event) noexcept {
+    bool MainWindows::Impl::popup_event(const xcb_generic_event_t& event,
+                                        bool repeat) noexcept {
         const auto type = event.response_type & 0x7f;
         popup->layout(width, height);
         switch (type) {
@@ -294,7 +297,8 @@ namespace view_ferry {
             case XCB_KEY_PRESS: {
                 const auto& key =
                     reinterpret_cast<const xcb_key_press_event_t&>(event);
-                popup->key(xcb_key_symbols_get_keysym(keys, key.detail, 0));
+                popup->key(xcb_key_symbols_get_keysym(keys, key.detail, 0),
+                           repeat);
                 break;
             }
             case XCB_BUTTON_PRESS:

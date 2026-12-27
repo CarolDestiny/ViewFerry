@@ -82,18 +82,19 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 
         find_program(VIEW_FERRY_XVFB_RUN xvfb-run)
         if(VIEW_FERRY_XVFB_RUN)
-            add_executable(vf_text_edit_x11_clipboard_test
-                test/x11_clipboard.cpp)
-            target_include_directories(vf_text_edit_x11_clipboard_test PRIVATE
-                ../main_windows/test)
-            target_link_libraries(vf_text_edit_x11_clipboard_test PRIVATE
-                ViewFerry::text_edit ViewFerry::main_windows PkgConfig::ViewFerryX11
-                Threads::Threads)
-            add_test(NAME text_edit.x11_clipboard
-                COMMAND "${VIEW_FERRY_XVFB_RUN}" -a
-                    -s "-screen 0 1280x960x24 -nolisten tcp -noreset"
-                    "$<TARGET_FILE:vf_text_edit_x11_clipboard_test>")
-            set_tests_properties(text_edit.x11_clipboard PROPERTIES TIMEOUT 18)
+            foreach(probe IN ITEMS x11_clipboard x11_clipboard_owner)
+                set(target "vf_text_edit_${probe}_test")
+                add_executable(${target} "test/${probe}.cpp")
+                target_include_directories(${target} PRIVATE ../main_windows/test)
+                target_link_libraries(${target} PRIVATE
+                    ViewFerry::text_edit ViewFerry::main_windows
+                    PkgConfig::ViewFerryX11 Threads::Threads)
+                add_test(NAME "text_edit.${probe}"
+                    COMMAND "${VIEW_FERRY_XVFB_RUN}" -a
+                        -s "-screen 0 1280x960x24 -nolisten tcp -noreset"
+                        "$<TARGET_FILE:${target}>")
+                set_tests_properties("text_edit.${probe}" PROPERTIES TIMEOUT 18)
+            endforeach()
         endif()
     endif()
 endif()

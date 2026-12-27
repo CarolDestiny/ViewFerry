@@ -153,7 +153,8 @@ namespace view_ferry {
             if (focused) {
                 {
                     Host::LayoutScope scope(*owner);
-                    for (auto* ancestor = parent; ancestor;
+                    for (auto* ancestor = parent;
+                         ancestor && owner->focused(*this) && accepts_input();
                          ancestor = ancestor->parent) {
                         ancestor->control.on_descendant_focus(control);
                     }

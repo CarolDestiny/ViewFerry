@@ -171,6 +171,7 @@ namespace view_ferry {
         if (focus_target != target) {
             auto* previous = focus_target;
             focus_target = target;
+            pressed_keys.reset();
             if (previous) {
                 previous->focus_changed(false);
             }
@@ -251,6 +252,7 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::reset_input() noexcept {
+        pressed_keys.reset();
         if (hovered) {
             cancel_subtree_input(*hovered);
         }
@@ -258,6 +260,26 @@ namespace view_ferry {
             cancel_subtree_input(*pressed);
         }
         focus(nullptr);
+    }
+
+    void MainWindows::Impl::cancel_popup_input(Backend& owner) noexcept {
+        auto* pointer_target = pressed;
+        auto* keyboard_target = pressed_keys.any() && focus_target != &owner
+                                    ? focus_target
+                                    : nullptr;
+        pressed = nullptr;
+        pressed_keys.reset();
+        // The owner is already entering its popup. Its cancellation callback
+        // may dismiss that popup (for example, an opening ComboBox).
+        if (pointer_target == &owner) {
+            (void)owner.release_pointer();
+        } else if (pointer_target) {
+            pointer_target->cancel_interaction();
+        }
+        if (keyboard_target && keyboard_target != pointer_target &&
+            keyboard_target == focus_target) {
+            keyboard_target->cancel_interaction();
+        }
     }
 
     bool MainWindows::Impl::inside_clip(const Backend& target,
@@ -320,10 +342,17 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::keyboard(const xcb_key_press_event_t& event,
-                                     bool down) noexcept {
+                                     bool down, bool repeat) noexcept {
         const auto symbol = xcb_key_symbols_get_keysym(keys, event.detail, 0);
         const bool shift = (event.state & XCB_MOD_MASK_SHIFT) != 0;
         if (event.state & (XCB_MOD_MASK_1 | XCB_MOD_MASK_4)) {
+            if (!down && focus_target && pressed_keys.test(event.detail)) {
+                pressed_keys.reset();
+                if (pressed == focus_target) {
+                    pressed = nullptr;
+                }
+                focus_target->cancel_interaction();
+            }
             return;
         }
         if (symbol == XK_Tab || symbol == XK_ISO_Left_Tab) {
@@ -336,6 +365,9 @@ namespace view_ferry {
             return;
         }
         auto* target = focus_target;
+        if ((repeat || !down) && !pressed_keys.test(event.detail)) {
+            return;
+        }
         if (down && (symbol == XK_Menu || (shift && symbol == XK_F10))) {
             if (target->offer_context_menu({{0, 0}, true}) ||
                 target != focus_target || !target->accepts_input()) {
@@ -344,14 +376,16 @@ namespace view_ferry {
         }
         const unsigned int key =
             symbol == XK_Return || symbol == XK_KP_Enter ? 13u : symbol;
-        const KeyEvent input = {key, false, shift,
+        const KeyEvent input = {key, repeat, shift,
                                 (event.state & XCB_MOD_MASK_CONTROL) != 0};
+        pressed_keys.set(event.detail, down);
         if (down) {
             const auto code_point = text_code_point(keys, event);
             target->key_down(input);
             // A callback may move focus, hide its subtree or open a popup.
             // Never type a character into a different editor.
-            if (code_point && target == focus_target) {
+            if (code_point && target == focus_target &&
+                pressed_keys.test(event.detail)) {
                 target->text_input(code_point);
             }
         } else {
@@ -359,10 +393,10 @@ namespace view_ferry {
         }
     }
 
-    void MainWindows::Impl::handle_event(
-        const xcb_generic_event_t& event) noexcept {
+    void MainWindows::Impl::handle_event(const xcb_generic_event_t& event,
+                                         bool repeat) noexcept {
         const int type = event.response_type & 0x7f;
-        if (clipboard_event(event) || (popup && popup_event(event))) {
+        if (clipboard_event(event) || (popup && popup_event(event, repeat))) {
             return;
         }
         if (type == XCB_CLIENT_MESSAGE) {
@@ -384,6 +418,25 @@ namespace view_ferry {
             return;
         }
         Activity guard(*this);
+        if (type == XCB_MAP_NOTIFY || type == XCB_UNMAP_NOTIFY) {
+            const auto affected =
+                type == XCB_MAP_NOTIFY
+                    ? reinterpret_cast<const xcb_map_notify_event_t&>(event)
+                          .window
+                    : reinterpret_cast<const xcb_unmap_notify_event_t&>(event)
+                          .window;
+            // Ignore older notifications after a synchronous hide/show.
+            // Keep real unmap/map transitions in order even if both have
+            // happened by the time the UI processes the first notification.
+            const auto current =
+                !visibility_sequence ||
+                event.full_sequence - visibility_sequence < 0x80000000u;
+            if (affected == window && current &&
+                !(event.response_type & 0x80)) {
+                apply_visibility(type == XCB_MAP_NOTIFY);
+            }
+            return;
+        }
         if (type == XCB_CONFIGURE_NOTIFY) {
             const auto& notice =
                 reinterpret_cast<const xcb_configure_notify_event_t&>(event);
@@ -431,7 +484,7 @@ namespace view_ferry {
                 pointer(leave.event_x, leave.event_y, type);
             } else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
                 keyboard(reinterpret_cast<const xcb_key_press_event_t&>(event),
-                         type == XCB_KEY_PRESS);
+                         type == XCB_KEY_PRESS, repeat);
             }
         }
     }

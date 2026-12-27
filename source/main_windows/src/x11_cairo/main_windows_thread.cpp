@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <utility>
 
 #include "main_windows_impl.hpp"
 
@@ -208,6 +209,44 @@ namespace view_ferry {
         on_window_destroyed();
     }
 
+    bool MainWindows::Impl::dispatch_native_event(bool queued_only) noexcept {
+        auto event = std::move(next_event);
+        if (!event) {
+            event.reset(queued_only ? xcb_poll_for_queued_event(connection)
+                                    : xcb_poll_for_event(connection));
+        }
+        if (!event) {
+            return false;
+        }
+        bool repeat = false;
+        if ((event->response_type & 0x7f) == XCB_KEY_RELEASE) {
+            const auto& release =
+                reinterpret_cast<const xcb_key_release_event_t&>(*event);
+            if (release.time != XCB_CURRENT_TIME) {
+                // Classic X11 repeat is an adjacent release/press pair. Keep
+                // the lookahead shared with any modal pump entered by a
+                // callback.
+                next_event.reset(xcb_poll_for_event(connection));
+                if (next_event &&
+                    (next_event->response_type & 0x7f) == XCB_KEY_PRESS) {
+                    const auto& press =
+                        reinterpret_cast<const xcb_key_press_event_t&>(
+                            *next_event);
+                    repeat = release.time == press.time &&
+                             release.detail == press.detail &&
+                             release.event == press.event &&
+                             (release.response_type & 0x80) ==
+                                 (press.response_type & 0x80);
+                    if (repeat) {
+                        event = std::move(next_event);
+                    }
+                }
+            }
+        }
+        handle_event(*event, repeat);
+        return true;
+    }
+
     void MainWindows::Impl::run_loop() noexcept {
         for (;;) {
             // A modal control may enter this same pump. Keep all unstarted
@@ -271,13 +310,7 @@ namespace view_ferry {
             }
 
             unsigned budget = 64;
-            while (window && budget) {
-                auto* event = xcb_poll_for_event(connection);
-                if (!event) {
-                    break;
-                }
-                handle_event(*event);
-                std::free(event);
+            while (window && budget && dispatch_native_event(false)) {
                 --budget;
                 if (close_pending || (popup && finish_modal())) {
                     break;
@@ -312,9 +345,7 @@ namespace view_ferry {
             // libxcb without leaving the socket readable.
             if (window) {
                 xcb_flush(connection);
-                if (auto* event = xcb_poll_for_queued_event(connection)) {
-                    handle_event(*event);
-                    std::free(event);
+                if (dispatch_native_event(true)) {
                     continue;
                 }
                 if (xcb_connection_has_error(connection)) {

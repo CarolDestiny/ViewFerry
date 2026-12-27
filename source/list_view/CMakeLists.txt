@@ -63,5 +63,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::list_view ViewFerry::main_windows PkgConfig::ViewFerryX11)
         add_test(NAME list_view.x11_interaction COMMAND vf_list_view_x11_test)
         set_tests_properties(list_view.x11_interaction PROPERTIES TIMEOUT 15)
+        add_executable(vf_list_view_x11_notifications_test
+            test/x11_notifications.cpp)
+        target_link_libraries(vf_list_view_x11_notifications_test PRIVATE
+            ViewFerry::list_view ViewFerry::main_windows PkgConfig::ViewFerryX11)
+        add_test(NAME list_view.x11_notifications
+            COMMAND vf_list_view_x11_notifications_test)
+        set_tests_properties(list_view.x11_notifications PROPERTIES TIMEOUT 15)
     endif()
 endif()

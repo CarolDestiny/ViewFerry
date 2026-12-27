@@ -3,10 +3,10 @@
 **English** · [简体中文](zh/README.md)
 
 `view_ferry::ListView` presents an [ItemModel](../../model/docs/README.md).
-Bind a borrowed model with `set_model(&model)` and keep it alive until
-`set_model(nullptr)` returns or the list is destroyed. Attaching and detaching
-the list preserves the binding. Detach the list from its window before
-destroying it.
+Bind a borrowed model with `set_model(&model)`. Keep it alive while it is
+bound. After a successful replacement or `set_model(nullptr)` returns, the
+list no longer uses the previous model. Detaching the list or closing its
+window preserves the binding. Complete detachment before destroying the list.
 
 ## Updates and threading
 
@@ -14,6 +14,10 @@ destroying it.
   refresh on the owning UI thread and return without waiting for it. Several
   revisions can share a refresh. The model keeps the full change history
   available through `ItemModel::changes_since()`.
+- A queued refresh reads the model currently bound to the list. Replacing a
+  model clears selection and ends its old subscription. On X11, detachment
+  invalidates queued notifications from that attachment. Updates while detached
+  are read on the next synchronized list call or when attaching again.
 - `item_count()`, `current_index()`, `selected_item()`, `selection()`, and
   `model_revision()` synchronize pending changes before reading the snapshot.
   `refresh()` forces a reread. These calls use the window thread when attached
@@ -90,4 +94,6 @@ insertion and removal, model replacement, preserved outputs on failure, and
 reentrant callbacks on detached and attached lists. The
 [X11 interaction test](../test/x11_interaction.cpp) covers native rendering,
 row scrolling, mouse and keyboard selection, F2, context requests and
-window closure.
+window closure. The [X11 notification tests](../test/x11_notifications.cpp)
+cover background writes during model replacement, detachment, reattachment
+and window shutdown.

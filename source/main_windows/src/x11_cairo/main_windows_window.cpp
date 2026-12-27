@@ -148,6 +148,7 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::release_native() noexcept {
+        next_event.reset();
         if (surface) {
             // This connection belongs to one window. Finish Cairo's cached
             // device before XCB can recycle the connection address on reopen.
@@ -228,16 +229,16 @@ namespace view_ferry {
                              inactive_time_hint)) {
             return FAILED;
         }
-        if (!checked(connection,
-                     show ? xcb_map_window_checked(connection, window)
-                          : xcb_unmap_window_checked(connection, window))) {
+        const auto request = show
+                                 ? xcb_map_window_checked(connection, window)
+                                 : xcb_unmap_window_checked(connection, window);
+        if (!checked(connection, request)) {
             return FAILED;
         }
-        visible = show;
+        visibility_sequence = request.sequence;
+        apply_visibility(show);
         if (show) {
             repaint();
-        } else {
-            reset_input();
         }
         return OK;
     }
@@ -247,8 +248,31 @@ namespace view_ferry {
         if (!dispatch_ready()) {
             return ErrorCode::WINDOW_CLOSING;
         }
-        result = visible;
+        return native_visibility(result);
+    }
+
+    ErrorCode MainWindows::Impl::native_visibility(
+        bool& mapped) const noexcept {
+        const auto attributes = reply(xcb_get_window_attributes_reply(
+            connection, xcb_get_window_attributes(connection, window),
+            nullptr));
+        if (!attributes) {
+            return FAILED;
+        }
+        mapped = attributes->map_state == XCB_MAP_STATE_VIEWABLE;
         return OK;
+    }
+
+    void MainWindows::Impl::apply_visibility(bool mapped) noexcept {
+        if (visible == mapped) {
+            return;
+        }
+        visible = mapped;
+        if (visible) {
+            repaint();
+        } else {
+            reset_input();
+        }
     }
 
     ErrorCode MainWindows::Impl::write_title(
