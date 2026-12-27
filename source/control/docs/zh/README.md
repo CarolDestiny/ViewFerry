@@ -22,6 +22,7 @@
 | 挂载 | [`is_attached()`](#可见性和启用状态) | 查询是否关联原生子窗口 |
 | 控件树 | [`parent()`](#控件树) / [`child_count()`](#控件树) | 查询父控件或直属子控件数量 |
 | 观察 | [`observation_type()`](#观察类型) | 报告逻辑控件类型 |
+| 观察 | [`SharedControl`](shared_control.md) | 发布自绘控件选定的数据 |
 | 回调 | [`on_create()`](#回调) / [`on_destroy()`](#回调) | 管理每次挂载的资源 |
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`D2D1Control`](d2d1_control.md) | 在 Windows 自定义控件中直接使用 Direct2D 绘制 |

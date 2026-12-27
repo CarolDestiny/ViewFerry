@@ -2,6 +2,7 @@
 
 add_library(view_ferry_control
     include/view_ferry/control.hpp
+    include/view_ferry/shared_control.hpp
     src/control_backend.hpp
     src/control.cpp
     src/control_drawing.cpp
@@ -10,7 +11,8 @@ add_library(view_ferry_control
     src/control_theme.cpp
     src/control_geometry.cpp
     src/control_visibility.cpp
-    src/control_enabled.cpp)
+    src/control_enabled.cpp
+    src/shared_control.cpp)
 add_library(ViewFerry::control ALIAS view_ferry_control)
 target_include_directories(view_ferry_control PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
@@ -42,6 +44,21 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
     add_executable(vf_control_properties_test test/properties.cpp)
     target_link_libraries(vf_control_properties_test PRIVATE ViewFerry::control)
     add_test(NAME control.properties COMMAND vf_control_properties_test)
+
+    add_executable(vf_control_shared_fields_test test/shared_fields.cpp)
+    target_link_libraries(vf_control_shared_fields_test PRIVATE
+        ViewFerry::control Threads::Threads)
+    add_test(NAME control.shared_fields COMMAND vf_control_shared_fields_test)
+
+    if(WIN32 OR VIEW_FERRY_X11)
+        add_executable(vf_control_shared_fields_native_test
+            test/shared_fields_native.cpp)
+        target_link_libraries(vf_control_shared_fields_native_test PRIVATE
+            ViewFerry::main_windows Threads::Threads)
+        add_test(NAME control.shared_fields_native
+            COMMAND vf_control_shared_fields_native_test)
+        set_tests_properties(control.shared_fields_native PROPERTIES TIMEOUT 15)
+    endif()
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)

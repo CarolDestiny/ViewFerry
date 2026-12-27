@@ -22,6 +22,7 @@
 | Attachment | [`is_attached()`](#visibility-and-enabled-state) | Query whether a native child is bound |
 | Control tree | [`parent()`](#control-tree) / [`child_count()`](#control-tree) | Find the parent control or count its immediate children |
 | Observation | [`observation_type()`](#observation-type) | Report the logical control type |
+| Observation | [`SharedControl`](shared_control.md) | Publish selected data from a custom-drawn control |
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`D2D1Control`](d2d1_control.md) | Draw directly with Direct2D in a Windows custom control |
