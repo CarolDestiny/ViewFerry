@@ -105,6 +105,8 @@ public:
     ErrorCode child_count(std::size_t& result) const noexcept;
     ErrorCode invalidate() noexcept;
     ErrorCode focus() noexcept;
+    // Preserve a child that gained focus before this queued request ran.
+    ErrorCode focus_if_unset() noexcept;
     ErrorCode is_focused(bool& focused) const noexcept;
     const char* observation_type() const noexcept;
 

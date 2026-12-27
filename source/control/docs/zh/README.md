@@ -27,7 +27,7 @@
 | 绘制 | [`DrawingContext`](../../../drawing/docs/zh/README.md) | 使用跨平台绘制接口定制外观 |
 | 绘制 | [`D2D1Control`](d2d1_control.md) | 在 Windows 自定义控件中直接使用 Direct2D 绘制 |
 | 绘制 | [`invalidate()`](#回调) | 经所属窗口消息队列请求重绘 |
-| 焦点 | [`focus()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
+| 焦点 | [`focus()`](#键盘焦点) / [`focus_if_unset()`](#键盘焦点) / [`is_focused()`](#键盘焦点) | 请求或查询键盘焦点 |
 | 回调 | [`on_draw()`](#回调)、鼠标、键盘、文本和组合回调 | 处理重绘和原始输入事件 |
 
 ## 调用约定
@@ -131,6 +131,12 @@ ErrorCode child_count(std::size_t& result) const noexcept;
 ### 键盘焦点
 
 `ErrorCode focus() noexcept` 请求键盘焦点。控件必须完成挂载、可见且启用，否则返回 `INVALID_STATE`。系统未能设置焦点时返回 `WINDOW_OPERATION_FAILED`。`ErrorCode is_focused(bool& focused) const noexcept` 查询实际焦点，未挂载时结果为 `false`。两者遵循上面的队列和关闭约定。
+
+`ErrorCode focus_if_unset() noexcept` 适合在 `show()` 后设置默认焦点。
+窗口线程在处理请求时检查焦点。如果任意子控件已经获得焦点，就保留它并返回
+`SUCCESS`。否则尝试聚焦目标控件。可用性和错误码规则与 `focus()` 相同。
+因此用户在窗口刚显示时按下按钮，迟到的默认焦点请求不会取消这次按压。
+用 `is_focused()` 查询结果。需要主动定位无效字段时仍可用 `focus()`。
 
 Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历在首尾循环，并跳过自身或祖先处于隐藏、禁用状态的控件。派生控件可重写 `on_tab_stop() const noexcept` 并返回 `false`。后端在挂载时读取该设置，符合条件的控件仍可以调用 `focus()`。
 

@@ -361,7 +361,8 @@ namespace downloads {
                build_settings() && build_log() && window_.attach(tabs_) == OK &&
                window_.set_layout(tabs_, {}) == OK &&
                window_.relayout() == OK && update(hidden) &&
-               (hidden || (window_.show() == OK && add_.focus() == OK));
+               (hidden ||
+                (window_.show() == OK && add_.focus_if_unset() == OK));
     }
 
     bool Manager::apply_settings() {
@@ -430,7 +431,7 @@ namespace downloads {
             // Settings or Activity. Keep focus on that page in this case.
             std::size_t page = 0;
             if (!hidden && tabs_.current_index(page) == OK && page == 0) {
-                (void)add_.focus();
+                (void)add_.focus_if_unset();
             }
         }
 

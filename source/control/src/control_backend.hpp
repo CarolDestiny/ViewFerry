@@ -72,7 +72,8 @@ namespace view_ferry {
             bool routing_wheel = false;
 #else
             virtual void repaint() noexcept = 0;
-            virtual ErrorCode focus(Backend* backend) noexcept = 0;
+            virtual ErrorCode focus(Backend* backend,
+                                    bool if_unset = false) noexcept = 0;
             virtual bool focused(const Backend& backend) const noexcept = 0;
             // A hidden or disabled ancestor also interrupts descendant input.
             virtual void cancel_subtree_input(Backend& backend) noexcept = 0;

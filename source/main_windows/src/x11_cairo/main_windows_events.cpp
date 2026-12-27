@@ -102,10 +102,14 @@ namespace view_ferry {
         return focus_target == &target;
     }
 
-    ErrorCode MainWindows::Impl::focus(Backend* target) noexcept {
+    ErrorCode MainWindows::Impl::focus(Backend* target,
+                                       bool if_unset) noexcept {
         if (target &&
             (!visible || !target->accepts_input() || target->owner != this)) {
             return ErrorCode::INVALID_STATE;
+        }
+        if (if_unset && focus_target) {
+            return ErrorCode::SUCCESS;
         }
         if (focus_target != target) {
             auto* previous = focus_target;

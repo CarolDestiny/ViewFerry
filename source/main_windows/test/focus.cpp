@@ -63,7 +63,8 @@ int main() {
     VF_CHECK(first.show() == ErrorCode::SUCCESS);
     VF_CHECK(second.show() == ErrorCode::SUCCESS);
 
-    VF_CHECK(first.focus() == ErrorCode::SUCCESS);
+    VF_CHECK(first.focus_if_unset() == ErrorCode::SUCCESS);
+    VF_CHECK(second.focus_if_unset() == ErrorCode::SUCCESS);
     VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
     VF_CHECK(second.is_focused(focused) == ErrorCode::SUCCESS && !focused);
     VF_CHECK(first.gained == 1 && first.lost == 0);

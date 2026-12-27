@@ -434,6 +434,9 @@ namespace {
         VF_CHECK(wait_until(
             [&] { return native.has_color(28, 183, theme.accent); }));
 
+        VF_CHECK(button.focus_if_unset() == OK);
+        bool focused = false;
+        VF_CHECK(check_box.is_focused(focused) == OK && focused);
         VF_CHECK(native.stroke(XK_Escape));
         VF_CHECK(wait_until([&] { return check_box.cancellations == 1; }));
         VF_CHECK(check_box.is_checked(checked) == OK && checked);

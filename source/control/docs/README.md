@@ -27,7 +27,7 @@
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`D2D1Control`](d2d1_control.md) | Draw directly with Direct2D in a Windows custom control |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
-| Focus | [`focus()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
+| Focus | [`focus()`](#keyboard-focus) / [`focus_if_unset()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
 | Callbacks | [`on_draw()`](#callbacks), mouse, key, text and composition callbacks | Handle paint and raw input events |
 
 ## Usage notes
@@ -148,6 +148,13 @@ failure.
 ### Keyboard focus
 
 `ErrorCode focus() noexcept` requests keyboard focus. The control must be attached, visible and enabled, otherwise it returns `INVALID_STATE`. A failed native focus change returns `WINDOW_OPERATION_FAILED`. `ErrorCode is_focused(bool& focused) const noexcept` queries actual focus and reports `false` when detached. Both follow the queue and shutdown rules above.
+
+Use `ErrorCode focus_if_unset() noexcept` to set initial focus after `show()`.
+The window thread checks for a focused child when it processes the request.
+It keeps that child and returns `SUCCESS` if one exists, or requests focus
+for the target under the same eligibility and error rules as `focus()`.
+An early press on a different button therefore survives the queued default.
+Check `is_focused()` for the result. Use `focus()` to move to an invalid field.
 
 Tab moves focus forward in each window's attachment order. Shift+Tab moves backward. Traversal wraps and skips controls hidden or disabled by themselves or an ancestor. Derived controls can override `on_tab_stop() const noexcept` to return `false`. The backend reads this setting on attachment and still supports programmatic `focus()` for eligible controls that opt out of traversal.
 

@@ -139,7 +139,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     void paint() noexcept;
     void reset_input() noexcept;
     void cancel_subtree_input(Backend& target) noexcept override;
-    ErrorCode focus(Backend* target) noexcept override;
+    ErrorCode focus(Backend* target, bool if_unset = false) noexcept override;
     bool focused(const Backend& target) const noexcept override;
     void move_tab_focus(bool reverse) noexcept;
     void pointer(int x, int y, int type) noexcept;

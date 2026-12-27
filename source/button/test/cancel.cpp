@@ -91,6 +91,14 @@ namespace {
                  send(action.native, WM_KEYDOWN, VK_RETURN) &&
                  send(action.native, WM_KEYUP, VK_RETURN) &&
                  action.clicks == 1);
+        // An initial focus request queued during show must preserve a
+        // press that has already reached a different child.
+        VF_CHECK(
+            option.focus() == OK &&
+            send(action.native, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(8, 8)) &&
+            option.focus_if_unset() == OK &&
+            send(action.native, WM_LBUTTONUP, 0, MAKELPARAM(8, 8)) &&
+            action.clicks == 2);
         return window.destruct() == OK;
     }
 }  // namespace

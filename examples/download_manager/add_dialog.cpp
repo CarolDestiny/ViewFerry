@@ -285,7 +285,7 @@ namespace downloads {
                    open() == OK &&
                    (hidden ||
                     (impl_->window.show() == OK &&
-                     (impl_->destination.focus() == OK || closing())));
+                     (impl_->destination.focus_if_unset() == OK || closing())));
         } catch (...) {
             return false;
         }
