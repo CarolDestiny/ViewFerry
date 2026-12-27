@@ -7,6 +7,8 @@
 #include <mutex>
 #include <view_ferry/main_windows.hpp>
 
+struct ID2D1Factory;
+
 namespace view_ferry {
     class D2D1WindowResources;
 }  // namespace view_ferry

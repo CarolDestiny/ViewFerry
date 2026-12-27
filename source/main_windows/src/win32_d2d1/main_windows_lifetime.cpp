@@ -26,12 +26,12 @@ namespace view_ferry {
     }  // namespace
 
     ErrorCode MainWindows::construct() noexcept {
-        return construct_with_factory(nullptr);
+        return Impl::construct(*this, nullptr);
     }
 
-    ErrorCode MainWindows::construct_with_factory(
-        ID2D1Factory* factory) noexcept {
-        if (impl_) {
+    ErrorCode MainWindows::Impl::construct(MainWindows& owner,
+                                           ID2D1Factory* factory) noexcept {
+        if (owner.impl_) {
             return ErrorCode::ALREADY_CONSTRUCTED;
         }
         std::unique_ptr<Impl> impl(new (std::nothrow) Impl);
@@ -44,7 +44,7 @@ namespace view_ferry {
             return started;
         }
 
-        impl_ = impl.release();
+        owner.impl_ = impl.release();
         return ErrorCode::SUCCESS;
     }
 

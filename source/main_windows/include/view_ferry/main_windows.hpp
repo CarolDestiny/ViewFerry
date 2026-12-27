@@ -12,10 +12,6 @@
 #include <view_ferry/observation.hpp>
 #include <view_ferry/observation_interaction.hpp>
 
-#ifdef _WIN32
-struct ID2D1Factory;
-#endif
-
 namespace view_ferry {
     enum class MainWindowsState : unsigned int;
 
@@ -108,7 +104,6 @@ private:
     friend class Dialog;
 #ifdef _WIN32
     friend class D2D1WindowResources;
-    ErrorCode construct_with_factory(ID2D1Factory* factory) noexcept;
 #endif
     struct Impl;
 

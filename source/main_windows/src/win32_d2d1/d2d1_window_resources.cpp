@@ -6,6 +6,8 @@
 
 #include <view_ferry/d2d1_window_resources.hpp>
 
+#include "main_windows_impl.hpp"
+
 namespace view_ferry {
     D2D1WindowResources::~D2D1WindowResources() noexcept { reset(); }
 
@@ -32,7 +34,7 @@ namespace view_ferry {
             lease = factory_;
         }
         // Never hold the cache mutex while starting or waiting for a UI thread.
-        return window.construct_with_factory(lease.Get());
+        return MainWindows::Impl::construct(window, lease.Get());
     }
 
     void D2D1WindowResources::reset() noexcept {

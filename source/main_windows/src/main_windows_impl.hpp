@@ -118,6 +118,8 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode bind_control(Command& command) noexcept;
     void invalidate_window() noexcept;
 #ifdef _WIN32
+    static ErrorCode construct(MainWindows& owner,
+                               ID2D1Factory* factory) noexcept;
     void dispatch(MSG& message) noexcept;
     void dispatch_next() noexcept;
     void stop_dispatch() noexcept;
