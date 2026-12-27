@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdint>
 #include <view_ferry/main_windows.hpp>
+#include <view_ferry/observation_view.hpp>
 #include <view_ferry/remote_view.hpp>
 
 namespace remote {
@@ -41,7 +42,8 @@ public:
     Replica(const Replica&) = delete;
     Replica& operator=(const Replica&) = delete;
 
-    ErrorCode begin(view_ferry::RemoteChannel& channel) noexcept;
+    ErrorCode begin(view_ferry::RemoteChannel& channel,
+                    const view_ferry::ObservationView* view = nullptr) noexcept;
     ErrorCode receive(view_ferry::RemoteChannel& channel,
                       view_ferry::ObservationReadOnlyMessage& offer) noexcept;
     ErrorCode acknowledge(view_ferry::RemoteChannel& channel) noexcept;

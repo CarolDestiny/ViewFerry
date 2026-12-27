@@ -12,6 +12,7 @@
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/observation_view.hpp>
 
+#include "activity.hpp"
 #include "sequence.hpp"
 #include "stream.hpp"
 
@@ -299,10 +300,14 @@ namespace remote {
 
     int observe(const Client& client, bool display, bool interactive,
                 unsigned max_pages) {
+        ActivityPainter painter;
         Actions actions(client);
         ObservationView view;
         if (display && (interactive ? view.construct_interactive(actions)
                                     : view.construct()) != OK) {
+            return 1;
+        }
+        if (display && view.register_painter(ACTIVITY_TYPE, painter) != OK) {
             return 1;
         }
         if (interactive) {
@@ -315,7 +320,7 @@ namespace remote {
             TlsChannel channel;
             auto status = connect(client, channel);
             if (status == OK) {
-                status = replica.begin(channel);
+                status = replica.begin(channel, display ? &view : nullptr);
             }
             bool first = true, enabled = false;
             InteractionResult grants;

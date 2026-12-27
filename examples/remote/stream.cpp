@@ -189,14 +189,17 @@ namespace remote {
 
     Replica::Replica() { state_.window = OBSERVATION_ROOT; }
 
-    ErrorCode Replica::begin(RemoteChannel& channel) noexcept {
+    ErrorCode Replica::begin(RemoteChannel& channel,
+                             const ObservationView* view) noexcept {
         try {
             channel_ = nullptr;
             session_ = 0;
             awaiting_ack_ = false;
             finishing_ = false;
             Message hello;
-            auto status = ObservationView::capabilities(hello.supported_types);
+            auto status =
+                view ? view->available_types(hello.supported_types)
+                     : ObservationView::capabilities(hello.supported_types);
             if (status != OK) {
                 return status;
             }

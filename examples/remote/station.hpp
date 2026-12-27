@@ -16,7 +16,7 @@ namespace remote {
     constexpr char RESET[] = "Reset counter";
     constexpr char ALLOWED[] = "Remote actions enabled";
     constexpr char LOCKED[] = "Remote actions paused";
-    constexpr char PRIVATE_NOTE[] = "Host only: change remote permissions";
+    constexpr char PRIVATE_NOTE[] = "Host only";
     constexpr char HOST_TITLE[] = "ViewFerry | Task station";
 
     struct Endpoint {

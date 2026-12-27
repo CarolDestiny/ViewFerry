@@ -17,6 +17,7 @@
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/progress_bar.hpp>
 
+#include "activity.hpp"
 #include "sequence.hpp"
 #include "stream.hpp"
 
@@ -47,29 +48,43 @@ namespace remote {
         struct Counter {
             Label summary;
             ProgressBar progress;
+            Activity activity;
             std::atomic<unsigned> completed{0};
+            ButtonClickSource last = ButtonClickSource::MOUSE;
+            unsigned pending = 0;
             bool updating = false;
 
             void change(bool reset, ButtonClickSource source) noexcept {
-                // Both setters can pump the UI queue.
+                // Record every intent before calling setters that pump the UI
+                // queue. A nested local click may supersede this display.
+                completed = reset ? 0 : completed.load() + 1;
+                last = source;
+                ++pending;
                 if (updating) {
                     return;
                 }
                 updating = true;
-                const unsigned previous = completed.load();
-                const unsigned count = reset ? 0 : previous + 1;
-                try {
-                    const auto message = std::to_string(count) +
-                                         " completed    /    " +
-                                         source_name(source);
-                    if (summary.set_text(message) == OK &&
-                        progress.set_value(count ? 1 + (count - 1) % 20 : 0) ==
-                            OK) {
-                        completed = count;
+                do {
+                    while (pending) {
+                        --pending;
+                        (void)activity.sample();
                     }
-                } catch (...) {
-                    std::fputs("Could not update the task count.\n", stderr);
-                }
+                    const auto count = completed.load();
+                    try {
+                        const auto message = std::to_string(count) +
+                                             " completed    /    " +
+                                             source_name(last);
+                        if (summary.set_text(message) != OK ||
+                            progress.set_value(count ? 1 + (count - 1) % 20
+                                                     : 0) != OK) {
+                            std::fputs("Could not update the task display.\n",
+                                       stderr);
+                        }
+                    } catch (...) {
+                        std::fputs("Could not format the task count.\n",
+                                   stderr);
+                    }
+                } while (pending);
                 updating = false;
             }
         };
@@ -134,7 +149,7 @@ namespace remote {
         Counter counter;
         TaskButton advance{counter, false};
         TaskButton reset{counter, true};
-        Label title, note;
+        Label title, note, graph_title;
         Permission allow;
         MainWindows window;
         ObservationSessionAccessPolicy policy;
@@ -165,9 +180,14 @@ namespace remote {
         }
 
         bool build(bool initial) {
+            for (unsigned i = 0; i < SAMPLES; ++i) {
+                if (counter.activity.sample() != OK) {
+                    return false;
+                }
+            }
             if (window.construct() != OK ||
                 window.set_title(HOST_TITLE) != OK ||
-                window.set_size(452, 310) != OK ||
+                window.set_size(452, 370) != OK ||
                 title.set_text("Task station") != OK ||
                 title.set_style(LabelStyle::TITLE) != OK ||
                 counter.summary.set_text("0 completed    /    Ready") != OK ||
@@ -176,12 +196,17 @@ namespace remote {
                 reset.set_text(RESET) != OK ||
                 allow.description.set_style(LabelStyle::MUTED) != OK ||
                 allow.apply(initial) != OK ||
-                !place(window, title, 24, 12, 404, 42) ||
+                graph_title.set_text(
+                    "Simulated load    /    Last 32 samples") != OK ||
+                graph_title.set_style(LabelStyle::MUTED) != OK ||
+                !place(window, title, 24, 12, 184, 42) ||
                 !place(window, counter.summary, 24, 59, 404, 30) ||
                 !place(window, counter.progress, 24, 98, 404, 12) ||
                 !place(window, advance, 24, 132, 196, 42) ||
                 !place(window, reset, 232, 132, 196, 42) ||
-                !place(window, allow.description, 24, 188, 404, 28)) {
+                !place(window, allow.description, 219, 19, 220, 30) ||
+                !place(window, graph_title, 24, 186, 404, 30) ||
+                !place(window, counter.activity, 24, 222, 404, 82)) {
                 return false;
             }
 
@@ -212,8 +237,8 @@ namespace remote {
                    note.set_style(LabelStyle::MUTED) == OK &&
                    allow.set_checked(initial) == OK &&
                    allow.set_text("Allow remote actions") == OK &&
-                   place(window, note, 24, 226, 404, 28) &&
-                   place(window, allow, 24, 258, 404, 32);
+                   place(window, note, 277, 319, 151, 32) &&
+                   place(window, allow, 24, 319, 244, 32);
         }
 
         bool identify(const Endpoint& endpoint) {

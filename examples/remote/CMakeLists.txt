@@ -3,7 +3,7 @@
 find_package(OpenSSL 3 REQUIRED COMPONENTS SSL Crypto)
 find_package(Threads REQUIRED)
 
-add_library(vf_remote_example STATIC tls.cpp stream.cpp station.cpp client.cpp)
+add_library(vf_remote_example STATIC tls.cpp stream.cpp station.cpp client.cpp activity.cpp)
 target_compile_features(vf_remote_example PUBLIC cxx_std_11)
 target_link_libraries(vf_remote_example PUBLIC
     ViewFerry::main_windows ViewFerry::button ViewFerry::check_box

@@ -9,6 +9,7 @@
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/observation_view.hpp>
 
+#include "../remote/activity.hpp"
 #include "../remote/sequence.hpp"
 #include "../remote/station.hpp"
 #include "../remote/stream.hpp"
@@ -97,6 +98,21 @@ namespace {
         return std::to_string(count) + " completed    /    " + source;
     }
 
+    SharedFields chart_fields(const ObservationSnapshot& state) {
+        SharedFields result;
+        for (const auto& node : state.controls) {
+            if (node.type == remote::ACTIVITY_TYPE) {
+                for (const auto& property : node.properties) {
+                    if (property.name.find(SHARED_FIELD_PREFIX) == 0) {
+                        VF_CHECK(result.emplace(property.name, property.value)
+                                     .second);
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     bool has_progress(const ObservationSnapshot& snapshot, unsigned count) {
         const auto wanted = std::to_string(count ? 1 + (count - 1) % 20 : 0);
         for (const auto& control : snapshot.controls) {
@@ -121,6 +137,7 @@ namespace {
     }
 
     struct Observer {
+        remote::ActivityPainter chart;
         Replica replica;
         TlsChannel channel;
         ObservationView native_view;
@@ -130,7 +147,7 @@ namespace {
                 channel.connect(remote::credentials(endpoint, role),
                                 endpoint.address, endpoint.port, IO_MS);
             if (status == OK) {
-                status = replica.begin(channel);
+                status = replica.begin(channel, &native_view);
             }
             return status;
         }
@@ -345,6 +362,10 @@ int main(int argc, char** argv) {
     Observer viewer, controller;
     VF_CHECK(viewer.native_view.construct() == OK &&
              controller.native_view.construct() == OK);
+    // One client knows how to paint the type. The other must preserve the
+    // same filtered state even while showing an unsupported-type label.
+    VF_CHECK(controller.native_view.register_painter(remote::ACTIVITY_TYPE,
+                                                     controller.chart) == OK);
     const Measurement first;
     VF_CHECK(viewer.begin(endpoint, "viewer") == OK);
     check_initial(viewer, remote::LOCKED);
@@ -352,6 +373,10 @@ int main(int argc, char** argv) {
     first.print("initial", viewer.channel.statistics());
     VF_CHECK(controller.begin(endpoint, "controller") == OK);
     check_initial(controller, remote::LOCKED);
+    VF_CHECK(viewer.native_view.placeholder_count() == 1 &&
+             controller.native_view.placeholder_count() == 0);
+    const auto initial_chart = chart_fields(viewer.replica.snapshot());
+    VF_CHECK(initial_chart.size() == remote::SAMPLES);
 
     VF_CHECK(station.set_actions(true) == OK);
     (void)viewer.until(remote::ALLOWED, summary(0, "Ready"), 0);
@@ -384,6 +409,18 @@ int main(int argc, char** argv) {
     update.print("single_task_update", viewer.channel.statistics());
     (void)controller.until(remote::ALLOWED, summary(1, "Controller"), 1);
     check_both(viewer, controller, summary(1, "Controller"), 1);
+    const auto next_chart = chart_fields(viewer.replica.snapshot());
+    VF_CHECK(next_chart == chart_fields(controller.replica.snapshot()) &&
+             next_chart.size() == initial_chart.size());
+    unsigned changes = 0;
+    for (const auto& sample : next_chart) {
+        VF_CHECK(initial_chart.count(sample.first));
+        if (initial_chart.at(sample.first) != sample.second) {
+            VF_CHECK(sample.first == "data.s1" && sample.second == "33:49");
+            ++changes;
+        }
+    }
+    VF_CHECK(changes == 1);
     const auto duplicate =
         expect(endpoint, "controller", controller_click, APPLIED);
     VF_CHECK(duplicate.action_revision == applied.action_revision &&
