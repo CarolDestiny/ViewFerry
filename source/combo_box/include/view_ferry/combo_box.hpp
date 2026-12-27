@@ -37,6 +37,10 @@ protected:
     virtual void on_selection_edited(std::size_t) noexcept {}
     virtual void on_text_edited(const std::string&) noexcept {}
 
+    // Enter in editable mode or Escape in either mode with the list closed.
+    virtual void on_submit() noexcept {}
+    virtual void on_cancel() noexcept {}
+
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {

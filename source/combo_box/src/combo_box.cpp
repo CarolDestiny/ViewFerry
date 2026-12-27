@@ -446,7 +446,7 @@ namespace view_ferry {
         }
 #ifdef _WIN32
         anchor = caret = next_caret;
-        composition.clear();
+        clear_composition();
 #else
         (void)next_caret;
 #endif
@@ -472,7 +472,7 @@ namespace view_ferry {
         ++host.composition_generation;
         anchor = caret = edit_text.size();
         horizontal_offset = 0.0f;
-        composition.clear();
+        clear_composition();
 #endif
     }
 

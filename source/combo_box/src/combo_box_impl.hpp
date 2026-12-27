@@ -64,6 +64,14 @@ struct view_ferry::ComboBox::Impl {
     std::size_t caret = 0;
     float horizontal_offset = 0.0f;
     std::string composition;
+    bool composition_active = false;
+
+    bool clear_composition() noexcept {
+        const bool active = composition_active;
+        composition_active = false;
+        composition.clear();
+        return active;
+    }
 
     void cancel_popup() noexcept;
     ErrorCode open_popup() noexcept;

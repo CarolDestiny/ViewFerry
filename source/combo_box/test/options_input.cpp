@@ -9,6 +9,8 @@
 #include <view_ferry/combo_box.hpp>
 #include <view_ferry/main_windows.hpp>
 
+#include "control_backend.hpp"
+
 #define VF_CHECK(expression)                                              \
     do {                                                                  \
         if (!(expression)) {                                              \
@@ -35,6 +37,12 @@ namespace {
         std::atomic<unsigned> choices{0};
         std::atomic<unsigned> edits{0};
 
+        void expect_owner(DWORD thread) noexcept { thread_ = thread; }
+
+        void check_actions(unsigned submits, unsigned cancels) const noexcept {
+            VF_CHECK(submits_.load() == submits && cancels_.load() == cancels);
+        }
+
     protected:
         void on_selection_edited(std::size_t index) noexcept override {
             std::size_t current = NO_SELECTION;
@@ -46,6 +54,27 @@ namespace {
         }
 
         void on_text_edited(const std::string&) noexcept override { ++edits; }
+
+        void on_submit() noexcept override {
+            check_thread();
+            ++submits_;
+        }
+
+        void on_cancel() noexcept override {
+            check_thread();
+            ++cancels_;
+        }
+
+    private:
+        void check_thread() noexcept {
+            VF_CHECK(GetCurrentThreadId() == thread_);
+            std::string committed;
+            VF_CHECK(text(committed) == OK && committed == "Third");
+        }
+
+        DWORD thread_ = 0;
+        std::atomic<unsigned> submits_{0};
+        std::atomic<unsigned> cancels_{0};
     };
 
     BOOL CALLBACK find_popup(HWND window, LPARAM output) noexcept {
@@ -144,6 +173,95 @@ namespace {
         VF_CHECK(combo.current_index(selected) == OK && selected == index &&
                  combo.text(actual) == OK && actual == text);
     }
+
+    struct CompositionKeys final : control_detail::ExtensionRequest {
+        explicit CompositionKeys(Probe& combo) noexcept
+            : backend(*control_detail::Backend::get(combo)), field(combo) {}
+
+        ErrorCode apply() noexcept override {
+            const auto child = backend.window;
+            for (const std::string preview : {"\xe6\x8b\xbc", ""}) {
+                backend.deliver_composition(nullptr, &preview);
+                const auto generation = backend.composition_generation;
+                key(child, VK_RETURN);
+                key(child, VK_ESCAPE);
+                key(child, VK_PROCESSKEY);
+                field.check_actions(1, 2);
+                VF_CHECK(backend.composition_generation == generation);
+                send(child, WM_IME_ENDCOMPOSITION, 0, 0);
+            }
+            return OK;
+        }
+
+        control_detail::Backend& backend;
+        Probe& field;
+    };
+
+    void check_form_keys(Probe& combo, HWND child, DWORD thread) {
+        combo.expect_owner(thread);
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
+        VF_CHECK(wait_for_popup(child, thread));
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_ESCAPE, 0x00010001));
+        wait_until(
+            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        // Flush the UI queue after the nested popup loop returns.
+        expect_value(combo, 2, "Third");
+        combo.check_actions(0, 0);
+        key(child, VK_ESCAPE);
+        combo.check_actions(0, 1);
+
+        VF_CHECK(combo.set_editable(true) == OK);
+        key(child, VK_RETURN);
+        send(child, WM_CHAR, 0x0d, 1);
+        key(child, VK_ESCAPE);
+        send(child, WM_CHAR, 0x1b, 1);
+        combo.check_actions(1, 2);
+
+        send(child, WM_KEYDOWN, VK_RETURN, (1L << 30) | 1);
+        send(child, WM_KEYDOWN, VK_ESCAPE, (1L << 30) | 1);
+        for (WPARAM modifier : {VK_SHIFT, VK_CONTROL}) {
+            send(child, WM_KEYDOWN, modifier, 1);
+            key(child, VK_RETURN);
+            key(child, VK_ESCAPE);
+            send(child, WM_KEYUP, modifier, static_cast<LPARAM>(0xc0000001u));
+        }
+        send(child, WM_SYSKEYDOWN, VK_RETURN, (1L << 29) | 1);
+        send(child, WM_SYSKEYDOWN, VK_ESCAPE, (1L << 29) | 1);
+        combo.check_actions(1, 2);
+
+        CompositionKeys composing(combo);
+        VF_CHECK(control_detail::Backend::run(&composing.backend, composing) ==
+                 OK);
+
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
+        const HMENU menu = wait_for_popup(child, thread);
+        navigate_popup(child, menu, 2);
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_RETURN, 0x001c0001));
+        wait_until(
+            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        expect_value(combo, 2, "Third");
+        combo.check_actions(1, 2);
+
+        for (WPARAM modifier : {VK_SHIFT, VK_CONTROL}) {
+            send(child, WM_KEYDOWN, modifier, 1);
+        }
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_F4, 1));
+        VF_CHECK(wait_for_popup(child, thread));
+        for (WPARAM modifier : {VK_SHIFT, VK_CONTROL}) {
+            VF_CHECK(PostMessageW(child, WM_KEYUP, modifier,
+                                  static_cast<LPARAM>(0xc0000001u)));
+        }
+        VF_CHECK(PostMessageW(child, WM_KEYDOWN, VK_ESCAPE, 0x00010001));
+        wait_until(
+            [&] { return !(current_gui(thread).flags & GUI_INMENUMODE); });
+        expect_value(combo, 2, "Third");
+        combo.check_actions(1, 2);
+
+        key(child, VK_RETURN);
+        key(child, VK_ESCAPE);
+        combo.check_actions(2, 3);
+        VF_CHECK(combo.set_editable(false) == OK);
+    }
 }  // namespace
 
 int main() {
@@ -203,6 +321,10 @@ int main() {
     });
     send(child, WM_KEYUP, VK_RETURN, static_cast<LPARAM>(0xc01c0001u));
     expect_value(combo, 2, "Third");
+
+    std::fprintf(stderr, "form keys\n");
+    check_form_keys(combo, child, thread);
+    VF_CHECK(combo.choices == 5 && combo.edits == 0);
 
     std::fprintf(stderr, "replace open menu\n");
     VF_CHECK(combo.set_current_index(0) == OK);

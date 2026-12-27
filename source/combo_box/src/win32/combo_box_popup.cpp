@@ -92,7 +92,7 @@ namespace view_ferry {
         if (!GetWindowRect(host.window, &placement.rcExclude)) {
             return ErrorCode::WINDOW_OPERATION_FAILED;
         }
-        composition.clear();
+        clear_composition();
         popup_open = true;
         popup_cancelled = false;
         refresh();
@@ -101,6 +101,9 @@ namespace view_ferry {
             TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY,
             placement.rcExclude.left, placement.rcExclude.bottom, host.window,
             &placement);
+        // The native menu loop can consume modifier releases.
+        host.shift_down = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        host.control_down = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
         popup_open = false;
         refresh();
         if (popup_cancelled || command == 0 || !available(command - 1) ||

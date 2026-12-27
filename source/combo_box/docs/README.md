@@ -13,6 +13,7 @@ and link `ViewFerry::combo_box`.
 - [Editable text](#editable-text) enables free-form input and reads or writes
   the displayed text.
 - [User edits](#user-edits) reports explicit choices and text edits.
+- [Form keys](#form-keys) reports submit and cancel requests.
 - [Interaction](#interaction) describes the Win32 keyboard and pointer behavior.
 
 ## Usage notes
@@ -103,7 +104,25 @@ can update the index during typing. Only the text callback runs in that case.
 The UTF-8 argument remains valid for this callback even if it calls
 `set_text` again. Copy it to retain it. No business callback runs on
 initialization, programmatic updates, an unchanged choice, cancelled input
-or a composition preview. Rebuild derived controls with the updated header.
+or a composition preview.
+
+## Form keys
+
+```cpp
+virtual void on_submit() noexcept;
+virtual void on_cancel() noexcept;
+```
+
+The Windows window thread invokes these protected callbacks on the focused,
+enabled field. Enter requests submission in editable mode. Escape requests
+cancellation in either mode. Both require an initial key press without
+modifiers. While the dropdown is open, Enter and Escape operate on the
+dropdown. While an input method is composing text, these keys are reserved
+for the input method. Read-only Enter opens the dropdown.
+
+A form key callback does not change the value or publish an observation
+change. Override the callbacks to act on the form from the window thread.
+Rebuild derived controls with the updated header.
 
 ## Interaction
 

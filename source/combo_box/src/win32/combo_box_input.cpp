@@ -1,13 +1,50 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#include <windows.h>
+
 #include <algorithm>
 #include <climits>
 #include <cstring>
+
+// The IMM header depends on Win32 declarations in MinGW.
+#include <imm.h>
 
 #include "../combo_box_impl.hpp"
 
 namespace view_ferry {
     namespace {
+        class InputContext {
+        public:
+            explicit InputContext(HWND window) noexcept
+                : window_(window), context_(ImmGetContext(window)) {}
+            ~InputContext() noexcept {
+                if (context_) {
+                    ImmReleaseContext(window_, context_);
+                }
+            }
+
+            InputContext(const InputContext&) = delete;
+            InputContext& operator=(const InputContext&) = delete;
+
+            bool has_preedit() const noexcept {
+                return context_ &&
+                       (ImmGetCompositionStringW(context_, GCS_COMPSTR, nullptr,
+                                                 0) > 0 ||
+                        ImmGetCompositionStringW(context_, GCS_COMPREADSTR,
+                                                 nullptr, 0) > 0);
+            }
+
+        private:
+            const HWND window_;
+            const HIMC context_;
+        };
+
+        bool system_modifier_down() noexcept {
+            return (GetKeyState(VK_MENU) & 0x8000) != 0 ||
+                   (GetKeyState(VK_LWIN) & 0x8000) != 0 ||
+                   (GetKeyState(VK_RWIN) & 0x8000) != 0;
+        }
+
         bool continuation(char byte) noexcept {
             return (static_cast<unsigned char>(byte) & 0xc0u) == 0x80u;
         }
@@ -162,8 +199,7 @@ namespace view_ferry {
         auto& state = *impl_;
         state.pressed = state.selecting = false;
         state.cancel_popup();
-        if (!state.composition.empty()) {
-            state.composition.clear();
+        if (state.clear_composition()) {
             state.refresh();
         }
     }
@@ -174,13 +210,27 @@ namespace view_ferry {
             state.popup_open) {
             return;
         }
-        if (event.key == VK_F4 ||
-            (!state.editable &&
-             (event.key == VK_SPACE || event.key == VK_RETURN))) {
+        const bool submit = state.editable && event.key == VK_RETURN;
+        if (submit || event.key == VK_ESCAPE) {
+            // The IME may hold preedit text before an update reaches us.
+            if (event.repeat || event.shift || event.control ||
+                system_modifier_down() || state.composition_active ||
+                (state.editable &&
+                 InputContext(state.host.window).has_preedit())) {
+                return;
+            }
+            if (submit) {
+                on_submit();
+            } else {
+                on_cancel();
+            }
+        } else if (event.key == VK_F4 ||
+                   (!state.editable &&
+                    (event.key == VK_SPACE || event.key == VK_RETURN))) {
             if (!event.repeat) {
                 (void)state.open_popup();
             }
-        } else if (state.composition.empty()) {
+        } else if (!state.composition_active) {
             if (event.key == VK_DOWN ||
                 (!state.editable && event.key == VK_RIGHT)) {
                 state.select_relative(true);
@@ -223,8 +273,7 @@ namespace view_ferry {
         const TextCompositionEvent& event) noexcept {
         auto& state = *impl_;
         if (event.phase == TextCompositionPhase::CANCEL) {
-            if (!state.composition.empty()) {
-                state.composition.clear();
+            if (state.clear_composition()) {
                 state.refresh();
             }
             return;
@@ -234,10 +283,11 @@ namespace view_ferry {
             return;
         }
         if (event.phase == TextCompositionPhase::COMMIT) {
-            state.composition.clear();
+            state.clear_composition();
             state.refresh();
             state.replace_selection(event.text.data(), event.text.size());
         } else {
+            state.composition_active = true;
             try {
                 state.composition = event.text;
                 state.refresh();
@@ -365,8 +415,7 @@ namespace view_ferry {
             return;
         }
         if (edit_text.empty()) {
-            if (!composition.empty()) {
-                composition.clear();
+            if (clear_composition()) {
                 refresh();
             }
             return;
@@ -399,7 +448,7 @@ namespace view_ferry {
         if (!extend) {
             anchor = caret;
         }
-        composition.clear();
+        clear_composition();
         refresh();
     }
 }  // namespace view_ferry
