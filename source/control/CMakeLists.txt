@@ -31,11 +31,15 @@ if(WIN32)
     target_link_libraries(view_ferry_control PRIVATE user32 gdi32 d2d1 dwrite imm32)
 elseif(VIEW_FERRY_X11)
     target_sources(view_ferry_control PRIVATE
+        include/view_ferry/cairo_control.hpp
+        src/x11_cairo/cairo_control.cpp
         src/x11_cairo/control_input.cpp
         src/x11_cairo/control_lifetime.cpp
         src/x11_cairo/control_paint.cpp
         src/x11_cairo/control_paint.hpp)
-    target_link_libraries(view_ferry_control PRIVATE PkgConfig::ViewFerryX11)
+    target_compile_definitions(view_ferry_control PUBLIC VIEW_FERRY_HAS_CAIRO=1)
+    target_link_libraries(view_ferry_control
+        PUBLIC PkgConfig::ViewFerryCairo PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -50,6 +54,13 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         ViewFerry::control Threads::Threads)
     add_test(NAME control.shared_fields COMMAND vf_control_shared_fields_test)
 
+    if(VIEW_FERRY_X11)
+        add_executable(vf_cairo_control_test test/cairo_control.cpp)
+        target_link_libraries(vf_cairo_control_test PRIVATE ViewFerry::main_windows
+            ViewFerry::control PkgConfig::ViewFerryX11)
+        add_test(NAME control.cairo COMMAND vf_cairo_control_test)
+        set_tests_properties(control.cairo PROPERTIES TIMEOUT 20)
+    endif()
     if(WIN32 OR VIEW_FERRY_X11)
         add_executable(vf_control_shared_fields_native_test
             test/shared_fields_native.cpp)

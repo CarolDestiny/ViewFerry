@@ -26,6 +26,7 @@
 | Callbacks | [`on_create()`](#callbacks) / [`on_destroy()`](#callbacks) | Manage per-attachment resources |
 | Drawing | [`DrawingContext`](../../drawing/docs/README.md) | Customize appearance through the portable drawing API |
 | Drawing | [`D2D1Control`](d2d1_control.md) | Draw directly with Direct2D in a Windows custom control |
+| Drawing | [`CairoControl`](cairo_control.md) | Draw directly with Cairo in an X11 custom control |
 | Drawing | [`invalidate()`](#callbacks) | Request a repaint through the owner queue |
 | Focus | [`focus()`](#keyboard-focus) / [`focus_if_unset()`](#keyboard-focus) / [`is_focused()`](#keyboard-focus) | Request or query keyboard focus |
 | Callbacks | [`on_draw()`](#callbacks), mouse, key, text and composition callbacks | Handle paint and raw input events |
@@ -172,7 +173,8 @@ Callbacks run on the owning UI thread. Event references are valid only for the c
 
 For a portable custom control, derive from `Control` and implement `on_draw()`.
 On Windows this path draws to a CPU surface and uploads the bitmap for presentation.
-Derive from [`D2D1Control`](d2d1_control.md) for direct Windows rendering.
+Use [`D2D1Control`](d2d1_control.md) for direct Windows rendering or
+[`CairoControl`](cairo_control.md) for the X11 frame.
 Built-ins such as `Button` always use their platform painters, including in
 subclasses that override `on_draw()`.
 
@@ -199,7 +201,7 @@ subclasses that override `on_draw()`.
 
 `MouseButton` is `NONE`, `LEFT`, `MIDDLE`, or `RIGHT`. A custom control interprets raw input and defines higher-level semantics. For example, a button decides whether a press/release sequence constitutes a click; `Control` does not synthesize click events.
 
-Windows sends a context request after a right-button release inside the
+Windows and X11 send a context request after a right-button release inside the
 control. The raw `on_mouse_up` still runs first. Open a menu in only one
 of these handlers. For a pointer request, `position` uses client pixels.
 For the Menu key, Shift+F10 or a native keyboard request, `keyboard` is

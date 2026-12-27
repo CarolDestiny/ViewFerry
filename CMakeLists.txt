@@ -19,6 +19,7 @@ if(VIEW_FERRY_X11)
         message(FATAL_ERROR "VIEW_FERRY_X11 requires Linux")
     endif()
     find_package(PkgConfig REQUIRED)
+    pkg_check_modules(ViewFerryCairo REQUIRED IMPORTED_TARGET cairo>=1.10)
     pkg_check_modules(ViewFerryX11 REQUIRED IMPORTED_TARGET
         xcb xcb-keysyms cairo-xcb pangocairo)
 endif()
@@ -32,11 +33,13 @@ if(PROJECT_IS_TOP_LEVEL AND (WIN32 OR VIEW_FERRY_X11))
     endif()
 endif()
 
-if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND WIN32)
+if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING AND (WIN32 OR VIEW_FERRY_X11))
+    find_package(Threads REQUIRED)
     add_executable(view_ferry_download_queue_test
         examples/download_manager/queue_test.cpp
         examples/download_manager/queue.cpp)
-    target_link_libraries(view_ferry_download_queue_test PRIVATE ViewFerry::error)
+    target_link_libraries(view_ferry_download_queue_test PRIVATE
+        ViewFerry::error Threads::Threads)
     add_test(NAME examples.download_queue COMMAND view_ferry_download_queue_test)
     set_tests_properties(examples.download_queue PROPERTIES TIMEOUT 30)
 endif()

@@ -7,6 +7,7 @@ find_dependency(Threads)
 set(VIEW_FERRY_X11 "@VIEW_FERRY_X11@")
 if(VIEW_FERRY_X11)
     find_dependency(PkgConfig)
+    pkg_check_modules(ViewFerryCairo REQUIRED IMPORTED_TARGET cairo>=1.10)
     pkg_check_modules(ViewFerryX11 REQUIRED IMPORTED_TARGET
         xcb xcb-keysyms cairo-xcb pangocairo)
 endif()
