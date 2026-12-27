@@ -67,7 +67,7 @@ namespace {
         }
 #ifndef _WIN32
         void repaint() noexcept override {}
-        ErrorCode focus(Backend*) noexcept override {
+        ErrorCode focus(Backend*, bool) noexcept override {
             return ErrorCode::INVALID_STATE;
         }
         bool focused(const Backend&) const noexcept override { return false; }
