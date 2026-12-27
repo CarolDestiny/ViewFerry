@@ -127,11 +127,14 @@ if(BUILD_TESTING)
     set_tests_properties(examples.read_only PROPERTIES TIMEOUT 30)
     add_test(NAME examples.settings_download
         COMMAND view_ferry_settings_download_demo --smoke)
+    add_test(NAME examples.settings_download_keyboard
+        COMMAND view_ferry_settings_download_demo --smoke-keyboard)
     add_test(NAME examples.settings_download_popup_close
         COMMAND view_ferry_settings_download_demo --smoke-popup-close)
     add_test(NAME examples.responsive_gallery
         COMMAND view_ferry_control_gallery_demo --smoke)
     set_tests_properties(examples.settings_download
+        examples.settings_download_keyboard
         examples.settings_download_popup_close
         examples.responsive_gallery
         PROPERTIES TIMEOUT 30)

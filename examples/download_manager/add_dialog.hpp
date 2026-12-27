@@ -10,12 +10,13 @@
 namespace downloads {
     struct Options;
     class Queue;
+    class Wakeup;
 
     // The application thread owns the dialog and polls finished().
-    // The queue must outlive this dialog and its UI thread.
+    // The queue and wake-up signal must outlive this dialog and its UI thread.
     class AddDialog final : public view_ferry::Dialog {
     public:
-        explicit AddDialog(Queue& queue) noexcept;
+        AddDialog(Queue& queue, Wakeup& signal) noexcept;
         ~AddDialog() noexcept override;
 
         bool show_form(view_ferry::MainWindows& owner,
@@ -23,6 +24,7 @@ namespace downloads {
                        bool hidden = false) noexcept;
         // True after the form window has closed and its UI thread has joined.
         bool finished() noexcept;
+        bool closing() const noexcept;
         unsigned added_id() const noexcept;
         bool smoke() noexcept;
 

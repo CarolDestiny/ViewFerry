@@ -124,12 +124,12 @@ namespace downloads {
         ready_.notify_one();
     }
 
-    void Signal::wait(bool dialog_open) {
+    void Signal::wait(bool retry_close) {
         std::unique_lock<std::mutex> lock(mutex_);
         const auto pending = [this] { return pending_; };
-        if (dialog_open) {
-            // A cancelled modeless form produces no queue revision.
-            ready_.wait_for(lock, std::chrono::milliseconds(100), pending);
+        if (retry_close) {
+            // A callback still pumping its own queue can defer teardown.
+            ready_.wait_for(lock, std::chrono::milliseconds(16), pending);
         } else {
             ready_.wait(lock, pending);
         }
@@ -361,7 +361,7 @@ namespace downloads {
                build_settings() && build_log() && window_.attach(tabs_) == OK &&
                window_.set_layout(tabs_, {}) == OK &&
                window_.relayout() == OK && update(hidden) &&
-               (hidden || window_.show() == OK);
+               (hidden || (window_.show() == OK && add_.focus() == OK));
     }
 
     bool Manager::apply_settings() {
@@ -411,7 +411,7 @@ namespace downloads {
                                    ".bin";
             defaults.priority = session_.priority;
             defaults.auto_retry = session_.auto_retry;
-            dialog_.reset(new AddDialog(session_.queue));
+            dialog_.reset(new AddDialog(session_.queue, session_.signal));
             if (add_.disable() != OK ||
                 !dialog_->show_form(window_, session_.theme(), defaults,
                                     hidden)) {
@@ -425,6 +425,12 @@ namespace downloads {
             if (added) {
                 select_id = added;
                 if (tabs_.set_current_index(0) != OK) return false;
+            }
+            // A modeless form can be cancelled while the owner shows
+            // Settings or Activity. Keep focus on that page in this case.
+            std::size_t page = 0;
+            if (!hidden && tabs_.current_index(page) == OK && page == 0) {
+                (void)add_.focus();
             }
         }
 
@@ -559,7 +565,7 @@ namespace downloads {
     Screen Manager::run() {
         if (!open(false)) return Screen::ERROR;
         for (;;) {
-            session_.signal.wait(dialog_ != nullptr);
+            session_.signal.wait(dialog_ && dialog_->closing());
             const auto next = dispatch(false);
             if (next != Screen::MANAGER) return next;
         }

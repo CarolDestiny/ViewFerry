@@ -25,8 +25,8 @@ network connections and writes no downloaded files. The separate
    events, most recent first.
 3. Click **+ New task** to open a modeless form. Enter a destination and choose
    or type a mirror. Set priority and optionally simulate one failure or retry
-   automatically once. Blank destinations and mirrors are rejected. Only
-   **Add to queue** submits the form.
+   automatically once. Blank destinations and mirrors are rejected. Use
+   **Add to queue** or press Enter in either editable field.
 4. In **Settings**, choose one to four concurrent tasks, drag the priority
    slider, toggle automatic retry or choose a theme. Click **Apply settings**.
    Priority and retry defaults apply to newly opened forms. The three samples
@@ -38,6 +38,22 @@ network connections and writes no downloaded files. The separate
 Higher numbers have priority, from 1 to 5. Equal priorities use creation order.
 New tasks wait for a free slot. Reducing the limit returns lower-priority
 running tasks to the queue first, preserving partial progress.
+
+## Add a task from the keyboard
+
+1. Press Enter on **+ New task**. The destination starts selected. Type to
+   replace it, or press Enter to keep it and submit the defaults.
+2. Tab moves through Destination, Mirror, Priority, the two checkboxes,
+   Cancel and Add to queue, then back to Destination. Shift+Tab reverses the
+   order. Space toggles a checkbox. Enter on Priority opens its list.
+3. Press F4 on Mirror or Priority. Enter accepts a highlighted item and Esc
+   dismisses the menu. During text composition the input method handles
+   Enter and Esc. Use another key press after composition or the menu ends.
+4. Enter in Destination or Mirror validates the fields. Focus moves to the
+   first blank field. A successful submission queues one task, even if you
+   hold Enter. Esc outside composition and menus cancels the form. On the
+   Queue page focus returns to **+ New task**. Cancelling from a different
+   manager page leaves that page in place.
 
 ## Window lifetime
 
@@ -72,6 +88,10 @@ manager's `--smoke` check uses hidden windows and an accelerated simulation
 to exercise the form, menu, settings, reflow, close races and rebinding.
 `--cadence` measures 100 worker updates at a requested 16 ms interval.
 It does not measure presentation or monitor refresh.
+
+`--smoke-keyboard` sends keys directly to this process's own windows. It checks
+the focus cycle in both directions, validation, a Unicode destination, queue
+contents, repeated submission, cancellation and the next form's defaults.
 
 `--smoke-popup-close` shows the manager and its new-task form, posts F4 to
 Mirror and verifies that its native menu is open before closing the main window.

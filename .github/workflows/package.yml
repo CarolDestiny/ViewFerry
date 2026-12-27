@@ -49,6 +49,8 @@ jobs:
           & "$sdk/bin/view_ferry_interaction_demo.exe" --smoke
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$sdk/bin/view_ferry_settings_download_demo.exe" --smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$sdk/bin/view_ferry_settings_download_demo.exe" --smoke-keyboard
 
       - name: Build independent consumers and every installed header
         run: |

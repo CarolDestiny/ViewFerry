@@ -14,6 +14,9 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::strcmp(argv[1], "--smoke-popup-close") == 0) {
             return smoke_popup_close() ? 0 : 1;
         }
+        if (argc == 2 && std::strcmp(argv[1], "--smoke-keyboard") == 0) {
+            return smoke_keyboard() ? 0 : 1;
+        }
         Session session;
         if (session.queue.start(16, SUBSTEPS) !=
             view_ferry::ErrorCode::SUCCESS) {

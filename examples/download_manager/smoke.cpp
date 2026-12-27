@@ -59,6 +59,48 @@ namespace downloads {
             EnumWindows(match_window, reinterpret_cast<LPARAM>(&search));
             return search.result;
         }
+
+        HWND focused_child(HWND window) noexcept {
+            GUITHREADINFO info = {};
+            info.cbSize = sizeof(info);
+            const auto thread = GetWindowThreadProcessId(window, nullptr);
+            return thread && GetGUIThreadInfo(thread, &info) &&
+                           IsChild(window, info.hwndFocus)
+                       ? info.hwndFocus
+                       : nullptr;
+        }
+
+        bool send(HWND child, UINT message, WPARAM key,
+                  LPARAM flags = 1) noexcept {
+            DWORD_PTR result = 0;
+            return child &&
+                   SendMessageTimeoutW(child, message, key, flags,
+                                       SMTO_ABORTIFHUNG, 3000, &result);
+        }
+
+        bool press(HWND child, WPARAM key) noexcept {
+            return send(child, WM_KEYDOWN, key) &&
+                   send(child, WM_KEYUP, key, 0xc0000001u);
+        }
+
+        HWND tab(HWND window, HWND before, bool reverse) {
+            // Tab is routed by the message loop, not the child window proc.
+            if (focused_child(window) != before ||
+                (reverse && !send(before, WM_KEYDOWN, VK_SHIFT)) ||
+                !PostMessageW(before, WM_KEYDOWN, VK_TAB, 1)) {
+                return nullptr;
+            }
+            HWND after = nullptr;
+            if (!eventually([&] {
+                    after = focused_child(window);
+                    return after && after != before;
+                }) ||
+                !send(after, WM_KEYUP, VK_TAB, 0xc0000001u) ||
+                (reverse && !send(after, WM_KEYUP, VK_SHIFT, 0xc0000001u))) {
+                return nullptr;
+            }
+            return after;
+        }
     }  // namespace
 
     bool smoke() {
@@ -205,6 +247,94 @@ namespace downloads {
             if (screen == Screen::MANAGER) screen = live.dispatch(true);
             CHECK(screen == Screen::COMPACT);
         }
+        return true;
+    }
+
+    bool smoke_keyboard() {
+        Session session;
+        CHECK(session.queue.start(60000, SUBSTEPS) == OK);
+        Manager manager(session);
+        CHECK(manager.open(false));
+        const auto owner = find_own_window(L"ViewFerry Download Manager");
+        const auto launcher = focused_child(owner);
+        bool focused = false;
+        CHECK(owner && launcher && manager.add_.is_focused(focused) == OK &&
+              focused);
+
+        const auto open_form = [&]() -> HWND {
+            if (!press(launcher, VK_RETURN) ||
+                manager.dispatch(false) != Screen::MANAGER ||
+                !manager.dialog_) {
+                return nullptr;
+            }
+            return find_own_window(L"New download - ViewFerry");
+        };
+        const auto closed = [&] {
+            return manager.dispatch(false) == Screen::MANAGER &&
+                   !manager.dialog_ && focused_child(owner) == launcher;
+        };
+
+        const HWND form = open_form();
+        CHECK(form);
+        HWND fields[7] = {};
+        fields[0] = focused_child(form);
+        CHECK(fields[0]);
+        for (int i = 1; i < 7; ++i) {
+            fields[i] = tab(form, fields[i - 1], false);
+            CHECK(fields[i]);
+            for (int j = 0; j < i; ++j) {
+                CHECK(fields[j] != fields[i]);
+            }
+        }
+        CHECK(tab(form, fields[6], false) == fields[0]);
+        for (int i = 6; i >= 0; --i) {
+            CHECK(tab(form, fields[(i + 1) % 7], true) == fields[i]);
+        }
+
+        // All selected by default. Reject a blank destination even when
+        // submission came from Mirror, then focus the first invalid field.
+        const auto path = fields[0];
+        const auto mirror = fields[1];
+        CHECK(press(path, VK_DELETE) && tab(form, path, false) == mirror);
+        CHECK(press(mirror, VK_RETURN) && focused_child(form) == path &&
+              !manager.dialog_->closing());
+        CHECK(send(path, WM_CHAR, 0x4e2d) && send(path, WM_CHAR, '1'));
+        CHECK(tab(form, path, false) == mirror);
+        CHECK(send(mirror, WM_KEYDOWN, VK_CONTROL) && press(mirror, 'A') &&
+              send(mirror, WM_KEYUP, VK_CONTROL) && press(mirror, VK_DELETE));
+        CHECK(tab(form, mirror, true) == path && press(path, VK_RETURN) &&
+              focused_child(form) == mirror && !manager.dialog_->closing());
+
+        // Use a custom mirror, select the next priority and enable just the
+        // first checkbox. The resulting task identifies the visited fields.
+        CHECK(send(mirror, WM_CHAR, 'X') &&
+              tab(form, mirror, false) == fields[2] &&
+              press(fields[2], VK_DOWN) &&
+              tab(form, fields[2], false) == fields[3] &&
+              press(fields[3], VK_SPACE) &&
+              tab(form, fields[3], true) == fields[2] &&
+              tab(form, fields[2], true) == mirror);
+        CHECK(send(mirror, WM_KEYDOWN, VK_RETURN, 1L << 30) &&
+              !manager.dialog_->closing());
+        CHECK(press(mirror, VK_RETURN) && manager.dialog_->closing() &&
+              press(mirror, VK_RETURN));
+        CHECK(eventually(closed));
+        CHECK(!IsWindow(form) && manager.shown_.tasks.size() == 1);
+        const auto& options = manager.shown_.tasks.front().options;
+        CHECK(options.destination ==
+                  "\xe4\xb8\xad"
+                  "1" &&
+              options.mirror == "X" && options.priority == 4 &&
+              options.fail_once && !options.auto_retry);
+
+        const HWND second = open_form();
+        CHECK(second && press(focused_child(second), VK_ESCAPE));
+        CHECK(eventually(closed) && manager.shown_.tasks.size() == 1);
+        const HWND third = open_form();
+        CHECK(third && press(focused_child(third), VK_RETURN));
+        CHECK(eventually(closed) && manager.shown_.tasks.size() == 2);
+        CHECK(manager.shown_.tasks[1].options.destination ==
+              "downloads/file-2.bin");
         return true;
     }
 

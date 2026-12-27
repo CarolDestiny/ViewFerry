@@ -37,6 +37,26 @@ namespace downloads {
     }  // namespace
 
     struct AddDialog::Impl {
+        template <typename T>
+        class Field final : public T {
+        public:
+            explicit Field(AddDialog::Impl& form) noexcept : form_(form) {}
+
+        private:
+            void on_submit() noexcept override { (void)form_.submit(); }
+            void on_cancel() noexcept override { form_.request_close(); }
+            AddDialog::Impl& form_;
+        };
+
+        class Option final : public CheckBox {
+        public:
+            explicit Option(AddDialog::Impl& form) noexcept : form_(form) {}
+
+        private:
+            void on_cancel() noexcept override { form_.request_close(); }
+            AddDialog::Impl& form_;
+        };
+
         class ActionButton final : public Button {
         public:
             ActionButton(AddDialog::Impl& form, bool accept) noexcept
@@ -47,20 +67,29 @@ namespace downloads {
                 if (accept_) {
                     (void)form_.submit();
                 } else {
-                    form_.close_requested.store(true);
+                    form_.request_close();
                 }
             }
 
+            void on_cancel() noexcept override { form_.request_close(); }
+
             void on_destroy() noexcept override {
                 // The title-bar close also destroys the button.
-                form_.close_requested.store(true);
+                form_.request_close();
             }
 
             AddDialog::Impl& form_;
             bool accept_;
         };
 
-        explicit Impl(Queue& queue) noexcept : queue(queue) {}
+        Impl(Queue& queue, Wakeup& signal) noexcept
+            : queue(queue), signal(signal) {}
+
+        void request_close() noexcept {
+            if (!close_requested.exchange(true)) {
+                signal.wake();
+            }
+        }
 
         bool populate(const Options& defaults) {
             const std::vector<std::string> mirrors{"Primary", "Mirror A",
@@ -79,6 +108,7 @@ namespace downloads {
                        OK &&
                    destination_caption.set_text("Destination") == OK &&
                    destination.set_text(defaults.destination) == OK &&
+                   destination.select_all() == OK &&
                    mirror_caption.set_text("Mirror") == OK &&
                    mirror.set_items(mirrors) == OK &&
                    mirror.set_editable(true) == OK &&
@@ -95,6 +125,8 @@ namespace downloads {
                    retry.set_text("Retry automatically once") == OK &&
                    retry.set_checked(defaults.auto_retry) == OK &&
                    feedback.set_style(LabelStyle::MUTED) == OK &&
+                   feedback.set_text(
+                       "Enter in a text field to add. Esc to cancel.") == OK &&
                    cancel.set_text("Cancel") == OK &&
                    add.set_text("Add to queue") == OK;
         }
@@ -140,7 +172,7 @@ namespace downloads {
             }
             const bool accepted = validate_and_add();
             if (accepted) {
-                close_requested.store(true);
+                request_close();
             }
             submitting.store(false);
             return accepted;
@@ -198,14 +230,15 @@ namespace downloads {
         }
 
         Queue& queue;
+        Wakeup& signal;
         std::atomic<bool> close_requested{false};
         std::atomic<bool> submitting{false};
         std::atomic<unsigned> id{0};
         Label heading, note, destination_caption, mirror_caption,
             priority_caption, feedback;
-        TextEdit destination;
-        ComboBox mirror, priority;
-        CheckBox failure, retry;
+        Field<TextEdit> destination{*this};
+        Field<ComboBox> mirror{*this}, priority{*this};
+        Option failure{*this}, retry{*this};
         ActionButton cancel{*this, false};
         ActionButton add{*this, true};
         Panel heading_group, destination_group, mirror_group, priority_group,
@@ -216,8 +249,8 @@ namespace downloads {
         bool hidden = false;
     };
 
-    AddDialog::AddDialog(Queue& queue) noexcept
-        : impl_(new (std::nothrow) Impl(queue)) {}
+    AddDialog::AddDialog(Queue& queue, Wakeup& signal) noexcept
+        : impl_(new (std::nothrow) Impl(queue, signal)) {}
 
     AddDialog::~AddDialog() noexcept {
         if (impl_) {
@@ -249,10 +282,17 @@ namespace downloads {
                    impl_->window.set_size(550, 425) == OK &&
                    impl_->window.set_theme(theme) == OK &&
                    impl_->populate(defaults) && impl_->layout() &&
-                   open() == OK && (hidden || impl_->window.show() == OK);
+                   open() == OK &&
+                   (hidden ||
+                    (impl_->window.show() == OK &&
+                     (impl_->destination.focus() == OK || closing())));
         } catch (...) {
             return false;
         }
+    }
+
+    bool AddDialog::closing() const noexcept {
+        return impl_ && impl_->close_requested.load();
     }
 
     bool AddDialog::finished() noexcept {
@@ -272,7 +312,7 @@ namespace downloads {
 
     void AddDialog::on_close(const DialogResult&) noexcept {
         if (impl_) {
-            impl_->close_requested.store(true);
+            impl_->request_close();
         }
     }
 

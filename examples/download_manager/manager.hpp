@@ -37,7 +37,7 @@ namespace downloads {
     class Signal final : public Wakeup {
     public:
         void wake() noexcept override;
-        void wait(bool dialog_open);
+        void wait(bool retry_close);
 
     private:
         std::mutex mutex_;
@@ -101,6 +101,7 @@ namespace downloads {
 
     bool smoke();
     bool smoke_popup_close();
+    bool smoke_keyboard();
 
     class Manager {
     public:
@@ -111,6 +112,7 @@ namespace downloads {
     private:
         friend bool smoke();
         friend bool smoke_popup_close();
+        friend bool smoke_keyboard();
         bool open(bool hidden);
         bool build_queue();
         bool build_settings();
