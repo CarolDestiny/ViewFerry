@@ -45,7 +45,7 @@ namespace view_ferry {
     }
 
     bool ScrollView::Impl::attached() const noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         return host.owner && host.ready && !host.destroying;
 #else
         return false;
@@ -64,7 +64,7 @@ namespace view_ferry {
     ErrorCode ScrollView::Impl::apply_geometry(ControlSize bounds,
                                                ControlPosition next) noexcept {
         const auto position = limit(next, bounds);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (content && attached()) {
             const auto* child = control_detail::Backend::get(*content);
             if (!child || child->parent != &host) {
@@ -89,19 +89,24 @@ namespace view_ferry {
                     return moved;
                 }
             }
+#ifdef _WIN32
             const auto clipped =
                 clip_content(child->window, child_size, position);
             if (clipped != ErrorCode::SUCCESS) {
                 return clipped;
             }
+#endif
         }
+#endif
+#ifdef VIEW_FERRY_X11
+        host.child_clip_right_inset = host.size.width - viewport().width;
 #endif
         const bool changed = extent.width != bounds.width ||
                              extent.height != bounds.height ||
                              offset.x != position.x || offset.y != position.y;
         extent = bounds;
         offset = position;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (vertical_scrollbar) {
             VerticalBar bar = {};
             if (!vertical_bar(bar)) {
@@ -219,9 +224,11 @@ namespace view_ferry {
                     }
                 }
                 state.content = nullptr;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
                 state.wheel_remainder = 0;
+#ifdef _WIN32
                 state.content_clipped = false;
+#endif
                 state.cancel_bar(true);
                 state.repaint_bar();
 #endif
@@ -252,7 +259,7 @@ namespace view_ferry {
 #endif
                 return result;
             }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             state.repaint_bar();
 #endif
             return state.publish_state();
@@ -364,13 +371,18 @@ namespace view_ferry {
             if (state.attached()) {
                 InvalidateRect(state.host.window, nullptr, FALSE);
             }
+#elif defined(VIEW_FERRY_X11)
+            if (!enabled) {
+                state.cancel_bar(true);
+            }
+            state.host.repaint();
 #endif
             return state.publish_state();
         }
     };
 
     ScrollView::ScrollView() noexcept : impl_(nullptr) {
-        auto* host = control_detail::Backend::for_builtin(*this);
+        auto* host = control_detail::Backend::get(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*host);
         }
@@ -386,7 +398,7 @@ namespace view_ferry {
         // changes the native painter's geometry without switching paths.
         const bool native = typeid(*this) == typeid(ScrollView);
         impl_->host.background_only = native;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         impl_->host.native_paint = native ? &Impl::paint : nullptr;
 #endif
         return ErrorCode::SUCCESS;
@@ -422,15 +434,17 @@ namespace view_ferry {
         if (impl_) {
             impl_->content = nullptr;
             impl_->layout_pending = false;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             impl_->wheel_remainder = 0;
+#ifdef _WIN32
             impl_->content_clipped = false;
+#endif
             impl_->cancel_bar(false);
 #endif
         }
     }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     bool ScrollView::on_mouse_wheel(int) noexcept { return false; }
     void ScrollView::on_descendant_focus(Control&) noexcept {}
     void ScrollView::on_mouse_down(const MouseEvent&) noexcept {}

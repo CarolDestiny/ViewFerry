@@ -52,7 +52,7 @@ struct view_ferry::TabView::Impl {
     };
 
     bool attached() const noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         return host.owner != nullptr;
 #else
         return false;
@@ -68,9 +68,11 @@ struct view_ferry::TabView::Impl {
     ErrorCode publish_state() noexcept;
     void refresh() noexcept;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     void select_from_input(std::size_t index) noexcept;
     std::size_t header_at(ControlPosition position) const noexcept;
+#endif
+#ifdef _WIN32
     ErrorCode prepare_text_format() noexcept;
     ErrorCode prepare_title_layout(Page& page, float width,
                                    float height) noexcept;
@@ -79,6 +81,8 @@ struct view_ferry::TabView::Impl {
     std::uint64_t text_format_revision = 0;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

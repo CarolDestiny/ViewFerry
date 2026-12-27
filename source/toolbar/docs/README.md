@@ -6,6 +6,9 @@ The toolbar attaches them on its owning window thread and releases them without
 deleting application objects. Tab traversal skips the toolbar container and
 visits its eligible child controls.
 
+With the Linux X11 backend enabled, Cairo draws the toolbar surface and its
+bottom border using the window theme.
+
 ```cpp
 view_ferry::Toolbar toolbar;
 view_ferry::Button save;

@@ -34,7 +34,7 @@ struct view_ferry::Toolbar::Impl {
     ErrorCode relayout() noexcept;
     ErrorCode attach_pending() noexcept;
     bool attached() const noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         return host.owner != nullptr;
 #else
         return false;
@@ -44,6 +44,8 @@ struct view_ferry::Toolbar::Impl {
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 
 private:

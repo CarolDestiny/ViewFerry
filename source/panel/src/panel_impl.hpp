@@ -48,11 +48,14 @@ struct view_ferry::Panel::Impl {
     ErrorCode relayout() noexcept;
     ErrorCode measure(int available_width, ControlSize& result) noexcept;
     ErrorCode attach_pending() noexcept;
+#ifdef VIEW_FERRY_X11
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
+#endif
 
 private:
     Child* find_child(Control& child) noexcept;
     bool attached() const noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         return host.owner != nullptr;
 #else
         return false;

@@ -41,7 +41,7 @@ namespace view_ferry {
         auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*this, *host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             if (impl_) {
                 host->native_paint = &Impl::paint;
             }

@@ -48,6 +48,31 @@ struct view_ferry::ScrollView::Impl {
                            ControlPosition start) noexcept;
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+#elif defined(VIEW_FERRY_X11)
+    struct VerticalBar {
+        int left;
+        int track_left;
+        int track_width;
+        int track_top;
+        int track_height;
+        int thumb_top;
+        int thumb_length;
+        int travel;
+        int maximum;
+
+        bool contains_thumb(int y) const noexcept {
+            return y >= thumb_top && y < thumb_top + thumb_length;
+        }
+    };
+
+    int wheel_remainder = 0;
+    int thumb_grab = -1;
+    bool thumb_hot = false;
+
+    bool vertical_bar(VerticalBar& bar) const noexcept;
+    void repaint_bar() noexcept;
+    void cancel_bar(bool release_capture) noexcept;
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 
     ControlSize viewport() const noexcept;

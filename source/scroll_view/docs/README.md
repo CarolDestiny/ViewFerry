@@ -34,7 +34,12 @@ passes scrolling onward when it reaches its limit. Keyboard
 focus entering a descendant adjusts the offset to show it. Ordinary scrolling
 leaves focus on its current control.
 
-Enable the optional Windows scrollbar with `set_vertical_scrollbar(true)`.
+On Linux X11, the wheel starts at the control under the pointer and passes
+up its ancestors until a control consumes it. A wheel step moves three
+lines. Moving keyboard focus into a descendant reveals it in the viewport.
+
+Enable the optional scrollbar on Windows or Linux X11 with
+`set_vertical_scrollbar(true)`.
 Drag its thumb for continuous scrolling or click the track to move by one
 viewport height. The track and thumb use the current window theme.
 

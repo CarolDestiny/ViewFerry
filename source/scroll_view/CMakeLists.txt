@@ -14,9 +14,16 @@ target_compile_features(view_ferry_scroll_view PUBLIC cxx_std_11)
 target_link_libraries(view_ferry_scroll_view PUBLIC ViewFerry::control ViewFerry::layout)
 if(WIN32)
     target_sources(view_ferry_scroll_view PRIVATE
+        src/scroll_view_focus.cpp
         src/win32/scroll_view_input.cpp
         src/win32/scroll_view_scrollbar.cpp)
     target_link_libraries(view_ferry_scroll_view PRIVATE gdi32)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_scroll_view PRIVATE
+        src/scroll_view_focus.cpp
+        src/x11_cairo/scroll_view_input.cpp
+        src/x11_cairo/scroll_view_scrollbar.cpp)
+    target_link_libraries(view_ferry_scroll_view PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -48,5 +55,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         set_tests_properties(scroll_view.lifecycle scroll_view.responsive
             scroll_view.scrollbar scroll_view.scroll_repaint
             PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        add_executable(vf_scroll_view_lifecycle_test test/lifecycle.cpp)
+        target_link_libraries(vf_scroll_view_lifecycle_test PRIVATE
+            ViewFerry::scroll_view ViewFerry::main_windows)
+        add_test(NAME scroll_view.lifecycle COMMAND vf_scroll_view_lifecycle_test)
+        add_executable(vf_scroll_view_x11_test test/x11.cpp)
+        target_link_libraries(vf_scroll_view_x11_test PRIVATE
+            ViewFerry::scroll_view ViewFerry::main_windows ViewFerry::panel
+            ViewFerry::button PkgConfig::ViewFerryX11)
+        add_test(NAME scroll_view.x11 COMMAND vf_scroll_view_x11_test)
+        set_tests_properties(scroll_view.lifecycle scroll_view.x11 PROPERTIES TIMEOUT 15)
     endif()
 endif()

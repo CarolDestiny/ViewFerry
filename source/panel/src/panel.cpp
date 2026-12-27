@@ -113,7 +113,7 @@ namespace view_ferry {
     };
 
     Panel::Panel() noexcept : impl_(nullptr) {
-        auto* host = control_detail::Backend::for_builtin(*this);
+        auto* host = control_detail::Backend::get(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*this, *host);
         }
@@ -135,6 +135,10 @@ namespace view_ferry {
         }
         // A derived Panel can implement custom drawing.
         impl_->host.background_only = typeid(*this) == typeid(Panel);
+#ifdef VIEW_FERRY_X11
+        impl_->host.native_paint =
+            impl_->host.background_only ? &Impl::paint : nullptr;
+#endif
         return ErrorCode::SUCCESS;
     }
 
@@ -387,7 +391,7 @@ namespace view_ferry {
         if (!attached()) {
             return ErrorCode::SUCCESS;
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         control_detail::Host::LayoutScope scope(*host.owner);
 #endif
         ControlSize ignored;
@@ -396,7 +400,7 @@ namespace view_ferry {
 
     ErrorCode Panel::Impl::measure(int available_width,
                                    ControlSize& result) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (host.owner) {
             control_detail::Host::LayoutScope scope(*host.owner);
             return layout({available_width, 0}, false, result);

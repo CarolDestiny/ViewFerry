@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#include <algorithm>
+#include <climits>
+#include <cstdint>
+
+#include "../scroll_view_impl.hpp"
+
+namespace view_ferry {
+    bool ScrollView::on_mouse_wheel(int delta) noexcept {
+        auto& state = *impl_;
+        if (!delta || state.updating || !state.content) {
+            return false;
+        }
+        const int bottom = state.clamp({state.offset.x, INT_MAX}).y;
+        if ((delta > 0 && state.offset.y == 0) ||
+            (delta < 0 && state.offset.y == bottom)) {
+            state.wheel_remainder = 0;
+            return false;
+        }
+        constexpr int WHEEL_DELTA = 120;
+        const auto accumulated =
+            static_cast<std::int64_t>(state.wheel_remainder) + delta;
+        const auto notches = accumulated / WHEEL_DELTA;
+        state.wheel_remainder = static_cast<int>(accumulated % WHEEL_DELTA);
+        if (!notches) {
+            return true;
+        }
+        const auto step =
+            3 *
+            std::max<std::int64_t>(
+                12, static_cast<std::int64_t>(state.host.theme.spacing) * 2);
+        const auto next = std::max<std::int64_t>(
+            0, std::min<std::int64_t>(bottom, state.offset.y - step * notches));
+        return state.set_offset({state.offset.x, static_cast<int>(next)}) ==
+               ErrorCode::SUCCESS;
+    }
+}  // namespace view_ferry

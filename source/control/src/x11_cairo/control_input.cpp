@@ -131,6 +131,13 @@ namespace view_ferry {
             }
         }
 
+        void Backend::text_input(std::uint32_t code_point) noexcept {
+            if (accepts_input()) {
+                Host::Activity guard(*owner);
+                control.on_text_input({code_point});
+            }
+        }
+
         void Backend::key_up(const KeyEvent& event) noexcept {
             if (accepts_input()) {
                 Host::Activity guard(*owner);

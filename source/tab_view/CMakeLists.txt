@@ -17,6 +17,11 @@ if(WIN32)
         src/win32/tab_view_input.cpp
         src/win32/tab_view_paint.cpp)
     target_link_libraries(view_ferry_tab_view PRIVATE d2d1 dwrite)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_tab_view PRIVATE
+        src/x11_cairo/tab_view_input.cpp
+        src/x11_cairo/tab_view_paint.cpp)
+    target_link_libraries(view_ferry_tab_view PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -37,5 +42,12 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::tab_view ViewFerry::main_windows ViewFerry::label gdi32)
         add_test(NAME tab_view.lifecycle COMMAND vf_tab_view_lifecycle_test)
         set_tests_properties(tab_view.lifecycle PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        add_executable(vf_tab_view_x11_test test/x11.cpp)
+        target_link_libraries(vf_tab_view_x11_test PRIVATE
+            ViewFerry::tab_view ViewFerry::main_windows ViewFerry::panel
+            ViewFerry::button PkgConfig::ViewFerryX11)
+        add_test(NAME tab_view.x11 COMMAND vf_tab_view_x11_test)
+        set_tests_properties(tab_view.x11 PROPERTIES TIMEOUT 15)
     endif()
 endif()

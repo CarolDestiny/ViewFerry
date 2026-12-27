@@ -12,7 +12,7 @@ the geometry of every page, including hidden pages. The strip grows for
 larger theme fonts and spacing. A window shorter than the strip clips the
 page below it until there is room.
 
-Win32 shows the UTF-8 page titles in a strip with evenly divided tabs. Long
+Win32 and Linux X11 show the UTF-8 page titles in a strip with evenly divided tabs. Long
 titles are truncated with an ellipsis when space permits. Click a title to
 select its page. Dragging outside the original tab, losing mouse capture, or
 losing focus cancels the pending click. When TabView has keyboard focus, Left
@@ -27,7 +27,7 @@ if you plan to reattach the TabView.
 ## User selection
 
 Override the protected `virtual void on_selection_edited(std::size_t index) noexcept`
-to handle local selection changes from a Windows tab click, arrow keys,
+to handle local selection changes from a tab click, arrow keys,
 Home or End. It runs on the owning UI thread after the new page is visible
 and the selection has been published. The callback can query or set the
 index again. Programmatic changes, reselecting the current tab, cancelled

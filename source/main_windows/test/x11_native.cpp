@@ -70,6 +70,9 @@ namespace {
         std::atomic<int> x{0};
         std::atomic<int> y{0};
         std::atomic<int> up_x{0};
+        std::atomic<unsigned> letters{0};
+        std::atomic<std::uint32_t> last_letter{0};
+        Control* focus_next = nullptr;
         std::atomic<int> wheel{0};
         std::atomic<int> menus{0};
         std::atomic<int> right_presses{0};
@@ -86,6 +89,16 @@ namespace {
         void on_draw(const ControlDrawEvent& event) noexcept override {
             event.context.fill_rect({0, 0, event.size.width, event.size.height},
                                     color_);
+        }
+
+        void on_key_down(const KeyEvent& key) noexcept override {
+            if (key.key == XK_q && focus_next) {
+                (void)focus_next->focus();
+            }
+        }
+        void on_text_input(const TextInputEvent& input) noexcept override {
+            last_letter = input.code_point;
+            ++letters;
         }
 
         void on_mouse_enter() noexcept override { hovered = true; }
@@ -245,6 +258,7 @@ namespace {
         VF_CHECK(parent.set_size({50, 46}) == OK);
         VF_CHECK(child.set_position({27, 22}) == OK);
         VF_CHECK(child.set_size({60, 53}) == OK);
+        child.focus_next = &parent;
         VF_CHECK(window.attach(parent) == OK);
         VF_CHECK(window.attach(child, parent) == OK);
         VF_CHECK(wait_until([&] {
@@ -278,6 +292,18 @@ namespace {
         VF_CHECK(child.focus() == OK);
         VF_CHECK(native.stroke(XK_F10, XCB_MOD_MASK_SHIFT));
         VF_CHECK(wait_until([&] { return child.menus == 2; }));
+        VF_CHECK(native.stroke(XK_1, XCB_MOD_MASK_SHIFT));
+        VF_CHECK(wait_until([&] { return child.last_letter == '!'; }));
+        VF_CHECK(native.stroke(XK_g, XCB_MOD_MASK_LOCK));
+        VF_CHECK(wait_until([&] { return child.last_letter == 'G'; }));
+        VF_CHECK(native.stroke(XK_g, XCB_MOD_MASK_CONTROL) &&
+                 native.stroke(XK_g, XCB_MOD_MASK_1) &&
+                 native.stroke(XK_g, XCB_MOD_MASK_4));
+        // The first key moves focus in on_key_down. Its text must not
+        // follow focus or go back to the old target.
+        VF_CHECK(native.stroke(XK_q) && native.stroke(XK_w));
+        VF_CHECK(wait_until([&] { return parent.last_letter == 'w'; }));
+        VF_CHECK(child.letters == 2 && parent.letters == 1);
         VF_CHECK(child.hide() == OK);
         VF_CHECK(wait_until(
             [&] { return native.has_color(278, 160, PARENT_COLOR); }));

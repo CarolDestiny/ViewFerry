@@ -13,6 +13,47 @@ namespace view_ferry {
     namespace {
         using control_detail::Backend;
 
+        std::uint32_t text_code_point(
+            xcb_key_symbols_t* keys,
+            const xcb_key_press_event_t& event) noexcept {
+            if (event.state &
+                (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1 | XCB_MOD_MASK_4)) {
+                return 0;
+            }
+            const bool shift = (event.state & XCB_MOD_MASK_SHIFT) != 0;
+            const auto column = (event.state & XCB_MOD_MASK_5) ? 2 : 0;
+            const auto plain =
+                xcb_key_symbols_get_keysym(keys, event.detail, column);
+            const auto shifted =
+                xcb_key_symbols_get_keysym(keys, event.detail, column + 1);
+            const bool letter = plain >= XK_a && plain <= XK_z;
+            const bool caps = letter && (event.state & XCB_MOD_MASK_LOCK);
+            auto key =
+                (shift != caps && shifted != XCB_NO_SYMBOL) ? shifted : plain;
+            if (letter && shifted == XCB_NO_SYMBOL && shift != caps) {
+                key = plain - XK_a + XK_A;
+            }
+            if ((event.state & XCB_MOD_MASK_2) && !shift &&
+                shifted >= XK_KP_0 && shifted <= XK_KP_9) {
+                key = shifted;
+            }
+            if (key >= XK_KP_0 && key <= XK_KP_9) {
+                return '0' + key - XK_KP_0;
+            }
+            if (key >= XK_KP_Multiply && key <= XK_KP_Divide) {
+                return '*' + key - XK_KP_Multiply;
+            }
+            if ((key >= 0x20 && key <= 0x7e) || (key >= 0xa0 && key <= 0xff)) {
+                return key;
+            }
+            // X11 encodes Unicode keysyms as 0x01000000 + scalar value.
+            if (key >= 0x01000100 && key <= 0x0110ffff &&
+                (key < 0x0100d800 || key > 0x0100dfff)) {
+                return key - 0x01000000;
+            }
+            return 0;
+        }
+
         bool descendant(const Backend* node, const Backend& ancestor) noexcept {
             for (; node; node = node->parent) {
                 if (node == &ancestor) {
@@ -47,7 +88,9 @@ namespace view_ferry {
                 for (auto* node = &control; node; node = node->parent) {
                     left = std::max(left, px);
                     top = std::max(top, py);
-                    right = std::min(right, px + node->size.width);
+                    const int inset =
+                        node == &control ? 0 : node->child_clip_right_inset;
+                    right = std::min(right, px + node->size.width - inset);
                     bottom = std::min(bottom, py + node->size.height);
                     px -= node->position.x;
                     py -= node->position.y;
@@ -108,6 +151,11 @@ namespace view_ferry {
         return focus_target == &target;
     }
 
+    bool MainWindows::Impl::focused_subtree(
+        const Backend& target) const noexcept {
+        return descendant(focus_target, target);
+    }
+
     ErrorCode MainWindows::Impl::focus(Backend* target,
                                        bool if_unset) noexcept {
         if (target &&
@@ -138,7 +186,8 @@ namespace view_ferry {
         }
         const auto count = observation_bindings.size();
         std::size_t index = 0;
-        while (index < count && observation_bindings[index].control != &target) {
+        while (index < count &&
+               observation_bindings[index].control != &target) {
             ++index;
         }
         if (index == count) {
@@ -148,8 +197,9 @@ namespace view_ferry {
             index = reverse ? (index ? index - 1 : count - 1)
                             : (index + 1 == count ? 0 : index + 1);
             auto* candidate = observation_bindings[index].control;
-            if (candidate->owner == this && candidate->parent == target.parent &&
-                candidate->ready && !candidate->destroying) {
+            if (candidate->owner == this &&
+                candidate->parent == target.parent && candidate->ready &&
+                !candidate->destroying) {
                 return candidate;
             }
         }
@@ -267,6 +317,9 @@ namespace view_ferry {
                                      bool down) noexcept {
         const auto symbol = xcb_key_symbols_get_keysym(keys, event.detail, 0);
         const bool shift = (event.state & XCB_MOD_MASK_SHIFT) != 0;
+        if (event.state & (XCB_MOD_MASK_1 | XCB_MOD_MASK_4)) {
+            return;
+        }
         if (symbol == XK_Tab || symbol == XK_ISO_Left_Tab) {
             if (down) {
                 move_tab_focus(shift);
@@ -276,22 +329,27 @@ namespace view_ferry {
         if (!focus_target || !focus_target->accepts_input()) {
             return;
         }
-        if (down && (symbol == XK_Menu || (shift && symbol == XK_F10)) &&
-            !(event.state & XCB_MOD_MASK_1) &&
-            focus_target->offer_context_menu({{0, 0}, true})) {
-            return;
-        }
-        if (!focus_target || !focus_target->accepts_input()) {
-            return;
+        auto* target = focus_target;
+        if (down && (symbol == XK_Menu || (shift && symbol == XK_F10))) {
+            if (target->offer_context_menu({{0, 0}, true}) ||
+                target != focus_target || !target->accepts_input()) {
+                return;
+            }
         }
         const unsigned int key =
             symbol == XK_Return || symbol == XK_KP_Enter ? 13u : symbol;
         const KeyEvent input = {key, false, shift,
                                 (event.state & XCB_MOD_MASK_CONTROL) != 0};
         if (down) {
-            focus_target->key_down(input);
+            const auto code_point = text_code_point(keys, event);
+            target->key_down(input);
+            // A callback may move focus, hide its subtree or open a popup.
+            // Never type a character into a different editor.
+            if (code_point && target == focus_target) {
+                target->text_input(code_point);
+            }
         } else {
-            focus_target->key_up(input);
+            target->key_up(input);
         }
     }
 

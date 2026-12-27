@@ -142,6 +142,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     ErrorCode focus(Backend* target, bool if_unset = false) noexcept override;
     bool focused(const Backend& target) const noexcept override;
     void move_tab_focus(bool reverse) noexcept;
+    bool focused_subtree(const Backend& target) const noexcept override;
     bool inside_clip(const Backend& target,
                      ControlPosition point) const noexcept override;
     Backend* adjacent_sibling(const Backend& target,

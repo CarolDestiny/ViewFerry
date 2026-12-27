@@ -38,7 +38,7 @@ content starts or stops overflowing. `viewport_size()` and automatic content
 measurement use the width excluding the strip. Horizontal offsets remain
 available through the existing API.
 
-On Windows, the themed track and thumb appear when content overflows
+On Windows and Linux X11, the themed track and thumb appear when content overflows
 vertically and the strip has space for it. Drag the thumb to scroll or click
 the track to move one viewport height. Hiding or disabling the view,
 losing mouse capture, or removing the need for the thumb ends a drag.
@@ -47,7 +47,8 @@ derived ScrollView returns `INVALID_STATE`, so custom painting keeps its
 own drawing path for the entire attachment.
 
 Small wheel deltas accumulate into a full notch. ScrollView follows the
-Windows wheel setting for lines or pages. A vertical wheel event can reach
+Windows wheel setting for lines or pages. On Linux X11, it scrolls three lines
+per notch. A vertical wheel event can reach
 another ScrollView when the inner view cannot scroll further in that direction.
 Focusing a descendant reveals its visible region in nested viewports. Scrolling
 does not transfer focus.

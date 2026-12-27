@@ -15,11 +15,22 @@
 #elif defined(VIEW_FERRY_X11)
 #include <X11/keysym.h>
 
+#include <vector>
+
 typedef struct _cairo cairo_t;
 #endif
 
 namespace view_ferry {
     namespace control_detail {
+#ifdef VIEW_FERRY_X11
+        struct PopupItem {
+            std::string text;
+            bool enabled = true;
+            bool separator = false;
+            bool checked = false;
+        };
+#endif
+
         struct Request {
             using Handler = ErrorCode (Backend::*)(Request&);
             explicit Request(Handler handler) noexcept : handler(handler) {}
@@ -75,10 +86,26 @@ namespace view_ferry {
             virtual ErrorCode focus(Backend* backend,
                                     bool if_unset = false) noexcept = 0;
             virtual bool focused(const Backend& backend) const noexcept = 0;
+            virtual bool focused_subtree(const Backend& target) const noexcept {
+                return focused(target);
+            }
             virtual bool inside_clip(const Backend& backend,
                                      ControlPosition point) const noexcept = 0;
             virtual Backend* adjacent_sibling(const Backend& target,
                                               bool reverse) const noexcept = 0;
+            virtual ErrorCode set_clipboard(const std::string&) noexcept {
+                return ErrorCode::INVALID_STATE;
+            }
+            virtual ErrorCode get_clipboard(std::string&) noexcept {
+                return ErrorCode::INVALID_STATE;
+            }
+            // The owner supplies a stable snapshot for the modal call.
+            virtual ErrorCode show_popup(
+                Backend&, ControlPosition, const std::vector<PopupItem>&,
+                std::size_t, std::size_t&) noexcept {
+                return ErrorCode::INVALID_STATE;
+            }
+            virtual void dismiss_popup(Backend&) noexcept {}
             // A hidden or disabled ancestor also interrupts descendant input.
             virtual void cancel_subtree_input(Backend& backend) noexcept = 0;
 #endif
@@ -261,6 +288,9 @@ namespace view_ferry {
             LRESULT handle_message(HWND hwnd, UINT message, WPARAM w,
                                    LPARAM l) noexcept;
 #elif defined(VIEW_FERRY_X11)
+            // Exclude the parent's own scrollbar from descendant painting
+            // and hit testing. The parent itself still owns the full bounds.
+            int child_clip_right_inset = 0;
             bool builtin = false;
             using NativePaint = ErrorCode (*)(Control&, cairo_t*);
             NativePaint native_paint = nullptr;
@@ -273,6 +303,7 @@ namespace view_ferry {
             bool offer_context_menu(const ContextMenuEvent& event) noexcept;
             void mouse_move(ControlPosition point) noexcept;
             void key_down(const KeyEvent& event) noexcept;
+            void text_input(std::uint32_t code_point) noexcept;
             void key_up(const KeyEvent& event) noexcept;
             void focus_changed(bool focused) noexcept;
             bool tab_stop() const noexcept;

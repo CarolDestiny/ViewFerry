@@ -33,6 +33,10 @@ to mutate the same panel during a layout pass return `INVALID_STATE`.
 Operations can also report shutdown errors from the owning window. A panel
 does not receive keyboard focus by default.
 
+With the Linux X11 backend enabled, nested panels use the same sizing rules
+and allow Tab to reach eligible descendants. Cairo fills a plain panel with
+the themed background before drawing its children.
+
 On Windows a plain `Panel` uses its Win32 paint DC to fill the damaged region
 with the theme background. Child windows keep their own painters. Derived
 panels can still customize appearance through

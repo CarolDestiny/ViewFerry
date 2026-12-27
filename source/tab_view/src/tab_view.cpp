@@ -8,6 +8,10 @@
 
 #include "tab_view_impl.hpp"
 
+#ifdef VIEW_FERRY_X11
+#include <glib.h>
+#endif
+
 namespace view_ferry {
     constexpr std::size_t TabView::NO_SELECTION;
 
@@ -101,6 +105,12 @@ namespace view_ferry {
 #ifdef _WIN32
                     result = native_title(record.title, record.native_title);
                     if (result != ErrorCode::SUCCESS) return result;
+#elif defined(VIEW_FERRY_X11)
+                    if (record.title.size() > INT_MAX ||
+                        !g_utf8_validate(record.title.data(),
+                                         record.title.size(), nullptr)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
 #endif
                     bool page_attached = false;
                     result = page->is_attached(page_attached);
@@ -160,6 +170,11 @@ namespace view_ferry {
                         item->native_title.swap(converted);
                         item->title_layout.Reset();
                     }
+#elif defined(VIEW_FERRY_X11)
+                    if (title.size() > INT_MAX ||
+                        !g_utf8_validate(title.data(), title.size(), nullptr)) {
+                        return ErrorCode::INVALID_ARGUMENT;
+                    }
 #endif
                     item->title.swap(title);
                     state.refresh();
@@ -174,7 +189,7 @@ namespace view_ferry {
         auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*this, *host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             if (impl_) host->native_paint = &Impl::paint;
 #endif
         }
@@ -290,7 +305,7 @@ namespace view_ferry {
     }
 
     ErrorCode TabView::Impl::apply_page_geometry(Page& page) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!attached()) {
             return ErrorCode::SUCCESS;
         }
@@ -316,7 +331,7 @@ namespace view_ferry {
         return ErrorCode::SUCCESS;
     }
     ErrorCode TabView::Impl::apply_visibility() noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (!attached()) return ErrorCode::SUCCESS;
         control_detail::Request request(
             &control_detail::Backend::set_visibility);
@@ -354,6 +369,13 @@ namespace view_ferry {
             restore_focus = old->window && (focused == old->window ||
                                             IsChild(old->window, focused));
         }
+#elif defined(VIEW_FERRY_X11)
+        bool restore_focus = false;
+        if (attached() && current != NO_SELECTION && current != index) {
+            const auto* old =
+                control_detail::Backend::get(*pages[current].control);
+            restore_focus = old && host.owner->focused_subtree(*old);
+        }
 #endif
         const auto previous = current;
         current = index;
@@ -366,6 +388,10 @@ namespace view_ferry {
 #ifdef _WIN32
         if (restore_focus && host.accepts_input()) {
             SetFocus(host.window);
+        }
+#elif defined(VIEW_FERRY_X11)
+        if (restore_focus && host.accepts_input()) {
+            (void)host.owner->focus(&host, true);
         }
 #endif
         refresh();
@@ -388,9 +414,11 @@ namespace view_ferry {
     void TabView::Impl::refresh() noexcept {
 #ifdef _WIN32
         if (host.ready && !host.destroying) InvalidateRect(host.window, nullptr, FALSE);
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     void TabView::on_mouse_down(const MouseEvent&) noexcept {}
     void TabView::on_mouse_up(const MouseEvent&) noexcept {}
     void TabView::on_mouse_capture_lost() noexcept {}
