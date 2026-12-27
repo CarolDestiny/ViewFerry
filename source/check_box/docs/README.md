@@ -16,3 +16,9 @@ are updated. The callback can read or set the value through the public API.
 Initialization and programmatic writes skip the callback, including updates
 from a model or a remote replica. Setting the same value again leaves the
 observation revision unchanged.
+
+Escape while focused clears any press and calls the protected
+`void on_cancel() noexcept` on the owning UI thread. Releasing the old key
+or mouse button cannot activate the control. Shift, Ctrl, events marked
+as repeats and, on Windows, Alt and Windows-key combinations skip the
+callback. Automatic cleanup on focus loss or disable only clears the press.

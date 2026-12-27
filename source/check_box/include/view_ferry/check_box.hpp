@@ -22,6 +22,8 @@ public:
 
 protected:
     virtual void on_toggled(bool) noexcept {}
+    // Escape on a focused control, separate from automatic press cleanup.
+    virtual void on_cancel() noexcept {}
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
     const char* on_observation_type() const noexcept override {

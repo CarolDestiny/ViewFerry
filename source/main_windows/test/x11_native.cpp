@@ -287,10 +287,17 @@ namespace {
         std::uint8_t image_order_ = XCB_IMAGE_ORDER_LSB_FIRST;
     };
 
+    struct Option final : CheckBox {
+        std::atomic<unsigned> cancellations{0};
+        void on_cancel() noexcept override { ++cancellations; }
+    };
+
     class StatusButton final : public Button {
     public:
         explicit StatusButton(Label& label) : label_(label) {}
 
+        std::atomic<unsigned> cancellations{0};
+        void on_cancel() noexcept override { ++cancellations; }
         std::atomic<unsigned> clicks{0};
         std::atomic<ButtonClickSource> source{ButtonClickSource::MOUSE};
         std::atomic<ErrorCode> label_result{ErrorCode::INVALID_STATE};
@@ -410,7 +417,7 @@ namespace {
     }
 
     bool check_box_input(MainWindows& window, const NativeWindow& native,
-                         CheckBox& check_box, StatusButton& button,
+                         Option& check_box, StatusButton& button,
                          const Theme& theme) {
         VF_CHECK(check_box.set_position({16, 172}) == OK);
         VF_CHECK(check_box.set_size({180, 32}) == OK);
@@ -427,6 +434,9 @@ namespace {
         VF_CHECK(wait_until(
             [&] { return native.has_color(28, 183, theme.accent); }));
 
+        VF_CHECK(native.stroke(XK_Escape));
+        VF_CHECK(wait_until([&] { return check_box.cancellations == 1; }));
+        VF_CHECK(check_box.is_checked(checked) == OK && checked);
         VF_CHECK(check_box.disable() == OK);
         const auto before = button.clicks.load();
         VF_CHECK(native.click(26, 188) && native.click(42, 36));
@@ -474,7 +484,7 @@ namespace {
         Label status;
         StatusButton button(status);
         ProgressBar progress;
-        CheckBox check_box;
+        Option check_box;
         Swatch swatch_parent(PARENT_COLOR);
         Swatch swatch_child(CHILD_COLOR);
         MainWindows window;
@@ -542,6 +552,9 @@ namespace {
         }));
 
         VF_CHECK(button.focus() == OK);
+        VF_CHECK(native.stroke(XK_Escape));
+        VF_CHECK(wait_until([&] { return button.cancellations == 1; }));
+        VF_CHECK(button.clicks == 1);
         VF_CHECK(native.stroke(XK_space) && native.stroke(XK_Return));
         VF_CHECK(wait_until([&] { return button.clicks >= 3; }));
         VF_CHECK(button.clicks == 3 &&

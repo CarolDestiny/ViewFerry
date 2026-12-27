@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "button_impl.hpp"
+#include "control_keys.hpp"
 
 namespace view_ferry {
     bool Button::Impl::active() const noexcept {
@@ -86,6 +87,20 @@ namespace view_ferry {
     }
 
     void Button::on_key_down(const KeyEvent& event) noexcept {
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
+        if (control_detail::cancel_key(event) && impl_->active()) {
+            if (impl_->press != Impl::Press::NONE) {
+                const bool mouse = impl_->press == Impl::Press::MOUSE;
+                impl_->press = Impl::Press::NONE;
+                if (mouse) {
+                    (void)impl_->host.release_pointer();
+                }
+                impl_->refresh();
+            }
+            on_cancel();
+            return;
+        }
+#endif
         const auto key = Impl::key(event.key);
         if (!event.repeat && key != Impl::Press::NONE && impl_->active() &&
             impl_->press == Impl::Press::NONE) {

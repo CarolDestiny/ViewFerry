@@ -2,7 +2,7 @@
 
 [English](../README.md) · **简体中文**
 
-`view_ferry::Button` 是自定义 `Control` 子窗口。它解释原始鼠标和键盘输入，并生成语义点击事件。按钮视觉样式属于平台后端私有实现；应用接口只暴露文本和 `on_click()`。
+`view_ferry::Button` 是自定义 `Control` 子窗口。它解释原始鼠标和键盘输入，并生成语义点击事件。按钮视觉样式属于平台后端私有实现；应用通过文本、`on_click()` 和 `on_cancel()` 与按钮交互。
 
 | 头文件 | 命名空间 | CMake 目标 |
 | --- | --- | --- |
@@ -25,6 +25,8 @@
 `ButtonClickEvent::source` 区分 `MOUSE`、`KEYBOARD`、`CONTROLLER` 和 `AGENT`。回调在所属 UI 线程执行，本地激活会先清除按压状态并释放捕获。[主机授权的点击](../../../../docs/protocol/zh/observation_interaction.md)直接记录一次 `click` 并调用同一个 `on_click()`，不改变焦点或合成输入。重放已确认请求不会再次调用回调。
 
 Windows 后端用 Direct2D 和 DirectWrite 绘制默认按钮。派生类重写 `void on_click(const ButtonClickEvent& event) noexcept` 处理业务动作，事件引用仅在回调期间有效。
+
+获得焦点时按 Esc 会先取消当前按压，再在所属 UI 线程调用 `void on_cancel() noexcept`。松开先前按下的键或鼠标不会再激活控件。Shift、Ctrl、标记为重复的按键事件以及 Windows 上的 Alt 或徽标键组合均跳过此回调。失焦、禁用等自动清理只会取消按压。
 
 ## 激活规则
 

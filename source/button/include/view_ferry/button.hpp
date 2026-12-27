@@ -27,6 +27,8 @@ public:
     ErrorCode text(std::string& result) const noexcept;
 
 protected:
+    // Escape on a focused control, separate from automatic press cleanup.
+    virtual void on_cancel() noexcept {}
     ErrorCode on_measure(int available_width,
                          ControlSize& result) const noexcept override;
     // Called on the owner UI thread after local release or an authorized click.

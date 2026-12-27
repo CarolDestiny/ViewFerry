@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh/README.md)
 
-`view_ferry::Button` is a custom `Control` child window. It interprets raw mouse and keyboard input and raises a semantic click. Its visual style is private to the platform backend; the application API is only text and `on_click()`.
+`view_ferry::Button` is a custom `Control` child window. It interprets raw mouse and keyboard input and raises a semantic click. Its visual style is private to the platform backend; applications use text, `on_click()` and `on_cancel()`.
 
 | Header | Namespace | CMake target |
 | --- | --- | --- |
@@ -31,6 +31,12 @@ synthesizing input. A confirmed replay never enters the callback again.
 The Windows backend draws the default button with Direct2D and DirectWrite.
 Override `void on_click(const ButtonClickEvent& event) noexcept` for actions.
 The event is borrowed until the callback returns.
+
+Escape while focused clears any press and calls the protected
+`void on_cancel() noexcept` on the owning UI thread. Releasing the old key
+or mouse button cannot activate the control. Shift, Ctrl, events marked
+as repeats and, on Windows, Alt and Windows-key combinations skip the
+callback. Automatic cleanup on focus loss or disable only clears the press.
 
 ## Activation rules
 
