@@ -12,12 +12,24 @@ Windows SDK 安装目录中提供 `bin/view_ferry_display_check.exe`。终端会
 & '.\bin\view_ferry_display_check.exe' --report "$PWD\显示检查.txt"
 ~~~
 
-从源码构建时，选择 `view_ferry_display_check` 目标。从该构建安装 Windows 包时会同时安装可执行程序和本指南。
+从源码构建时，选择 `view_ferry_display_check` 目标。从该构建安装 Windows 包时会同时安装可执行程序和本指南。报告先写入目标目录的临时文件，完整写入并刷新后才替换已有报告。
 
 ~~~powershell
 cmake -S . -B build/display -DBUILD_TESTING=ON
 cmake --build build/display --config Release --target view_ferry_display_check
 ~~~
+
+## 使用已安装的 SDK 构建
+
+也可以将工具目录单独配置为 CMake 工程，使用带滑块编辑回调的 Windows SDK。该方式只使用 SDK 公开头文件和 Win32 API。
+
+~~~powershell
+$sdk = 'D:/SDK/ViewFerry'
+cmake -S "$sdk/share/ViewFerry/toolchain/display_check" -B build/display-sdk "-DCMAKE_PREFIX_PATH=$sdk"
+cmake --build build/display-sdk --config Release
+~~~
+
+仓库构建通过独立适配文件精确记录进度条的原生绘制回调。SDK 构建会读取当前进度值，并测量有无效区域时 `WM_PAINT` 的处理时间。报告会注明采用的测量边界。两种构建均使用原生滑块和进度条，并统计应用绘制完成的时刻。
 
 ## 采集实机结果
 

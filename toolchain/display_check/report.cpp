@@ -89,13 +89,19 @@ namespace display_check {
                 previous = &sample;
             }
             out << '\n' << phase_name(phase) << '\n';
-            quantiles(out, "native draw callback start interval",
+            quantiles(out,
+                      trace.native_draw_callbacks
+                          ? "native draw callback start interval"
+                          : "invalidated WM_PAINT start interval",
                       draw_intervals);
             quantiles(out, "application paint completion interval",
                       completion_intervals);
             quantiles(out, "new progress value paint completion interval",
                       advanced_intervals);
-            quantiles(out, "draw callback start to WM_PAINT return",
+            quantiles(out,
+                      trace.native_draw_callbacks
+                          ? "draw callback start to WM_PAINT return"
+                          : "invalidated WM_PAINT handler time",
                       paint_times);
         }
     }  // namespace
@@ -107,6 +113,10 @@ namespace display_check {
             << "Mode: "
             << (trace.smoke ? "synthetic private-desktop smoke"
                             : "manual display check")
+            << "\nPaint measurement: "
+            << (trace.native_draw_callbacks
+                    ? "native Direct2D progress callback"
+                    : "public SDK, invalidated Win32 WM_PAINT")
             << "\nDisplays enumerated: " << trace.monitor_count
             << "\nWindow uses Per-Monitor V2: "
             << (trace.per_monitor_v2 ? "yes" : "no or unavailable") << '\n';
@@ -205,14 +215,22 @@ namespace display_check {
             out << "  Physical cross-monitor appearance: NOT COVERED\n";
         }
 
-        out << "\nAnimation: accepted updates=" << trace.updates
+        out << "\nAnimation: accepted updates="
+            << trace.updates.load(std::memory_order_relaxed)
             << ", distinct values painted=" << trace.painted_updates
             << ", draw errors=" << trace.draw_errors
             << ", paints discarded=" << trace.discarded_paints
             << ", events discarded=" << trace.discarded_events << '\n'
-            << "Application paint completion is a WM_PAINT return after the "
-               "native Direct2D draw. Windows compositor presentation and "
-               "display scanout are NOT MEASURED.\n"
+            << "Application paint completion is the return from WM_PAINT "
+               "handling. ";
+        if (trace.native_draw_callbacks) {
+            out << "The native Direct2D draw started inside that message. ";
+        } else {
+            out << "The public SDK build samples the value before that message "
+                   "and does not observe the native draw callback directly. ";
+        }
+        out << "Windows compositor presentation and display scanout are NOT "
+               "MEASURED.\n"
             << "Intervals do not span gesture boundaries. Sample buffer keeps "
                "the first "
             << MAX_PAINTS << " paint completions.\n";

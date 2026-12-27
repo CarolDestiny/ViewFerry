@@ -12,12 +12,24 @@ In an installed Windows SDK, run `bin/view_ferry_display_check.exe`. The file pa
 & '.\bin\view_ferry_display_check.exe' --report "$PWD\display check.txt"
 ~~~
 
-From a source checkout, build the `view_ferry_display_check` target. A Windows package installed from the build includes the executable and this guide.
+From a source checkout, build the `view_ferry_display_check` target. A Windows package installed from the build includes the executable and this guide. The report is written through a temporary sibling file. An existing report is replaced only after the new file has been written and flushed.
 
 ~~~powershell
 cmake -S . -B build/display -DBUILD_TESTING=ON
 cmake --build build/display --config Release --target view_ferry_display_check
 ~~~
+
+## Build with the installed SDK
+
+The source folder can also build against an installed Windows SDK that provides the slider edit callback. This build uses public headers from the SDK and the Win32 APIs.
+
+~~~powershell
+$sdk = 'D:/SDK/ViewFerry'
+cmake -S "$sdk/share/ViewFerry/toolchain/display_check" -B build/display-sdk "-DCMAKE_PREFIX_PATH=$sdk"
+cmake --build build/display-sdk --config Release
+~~~
+
+The repository build measures the exact native ProgressBar draw callback through a diagnostic adapter. The SDK build samples the current value and brackets invalidated `WM_PAINT` handling. Its report labels that measurement explicitly. Both use the built-in slider and progress bar, and both measure completed application paints.
 
 ## Collect the physical observations
 

@@ -66,5 +66,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir examples-build -C $env:CONFIG --no-tests=error --output-on-failure
 
+      - name: Build the public display probe from the installed SDK
+        run: |
+          cmake -S "$env:SDK/share/ViewFerry/toolchain/display_check" -B display-build -A x64 "-DCMAKE_PREFIX_PATH=$env:SDK"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build display-build --config $env:CONFIG --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir display-build -C $env:CONFIG --no-tests=error --output-on-failure
+
       - name: Run the complete Windows suite
         run: ctest --test-dir build -C $env:CONFIG --no-tests=error --output-on-failure --timeout 30

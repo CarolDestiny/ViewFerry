@@ -12,7 +12,6 @@
 #include <cstring>
 #include <cwchar>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -21,20 +20,24 @@
 #include <view_ferry/progress_bar.hpp>
 #include <view_ferry/slider.hpp>
 
-#include "../../source/control/src/control_backend.hpp"
 #include "report.hpp"
+#include "report_file.hpp"
+#include "traced_progress.hpp"
 
 namespace display_check {
     namespace {
         using namespace view_ferry;
-        using control_detail::Backend;
-        using control_detail::ExtensionRequest;
         using namespace std::chrono_literals;
         constexpr auto OK = ErrorCode::SUCCESS;
         constexpr unsigned INITIAL_PROGRESS = 0;
         constexpr unsigned PROGRESS_RANGE = 240;
         constexpr int INITIAL_SLIDER = 50;
         constexpr UINT_PTR SUBCLASS_ID = 1;
+        constexpr int CONTROL_LEFT = 20;
+        constexpr int SLIDER_TOP = 82;
+        constexpr int PROGRESS_TOP = 159;
+        constexpr char WINDOW_TITLE[] = "ViewFerry Windows display check";
+        constexpr wchar_t WINDOW_TITLE_W[] = L"ViewFerry Windows display check";
 
         template <typename Function>
         Function user32_function(const char* name) noexcept {
@@ -93,112 +96,21 @@ namespace display_check {
             int last_value_ = INITIAL_SLIDER;
         };
 
-        class TracedProgress final : public ProgressBar {
-        public:
-            explicit TracedProgress(Trace& trace) noexcept : trace_(trace) {}
-
-            bool hook() noexcept {
-                auto& host = *Backend::get(*this);
-                original_ = host.native_paint;
-                if (!original_) {
-                    return false;
-                }
-                if (!SetWindowSubclass(host.window, progress_proc, SUBCLASS_ID,
-                                       reinterpret_cast<DWORD_PTR>(this))) {
-                    return false;
-                }
-                host.native_paint = native_callback;
-                return true;
-            }
-
-        private:
-            struct PaintAttempt {
-                Time start;
-                std::uint64_t progress = 0;
-                unsigned segment = 0;
-                Phase phase = Phase::IDLE;
-                bool reached_callback = false;
-                bool failed = false;
-            };
-
-            static ErrorCode native_callback(Control& control,
-                                             ID2D1HwndRenderTarget& target,
-                                             const RECT& client) noexcept {
-                auto& progress = static_cast<TracedProgress&>(control);
-                auto* attempt = progress.attempt_;
-                if (attempt) {
-                    attempt->start = Clock::now();
-                    attempt->segment = progress.trace_.segment;
-                    attempt->progress = progress.trace_.updates;
-                    attempt->phase = progress.phase_;
-                    attempt->reached_callback = true;
-                }
-                return progress.original_(control, target, client);
-            }
-
-            void on_draw_error(ErrorCode) noexcept override {
-                ++trace_.draw_errors;
-                if (attempt_) {
-                    attempt_->failed = true;
-                }
-            }
-
-            static LRESULT CALLBACK progress_proc(HWND window, UINT msg,
-                                                  WPARAM w, LPARAM l,
-                                                  UINT_PTR id,
-                                                  DWORD_PTR data) noexcept {
-                auto& self = *reinterpret_cast<TracedProgress*>(data);
-                if (msg == WM_NCDESTROY) {
-                    Backend::get(self)->native_paint = self.original_;
-                    RemoveWindowSubclass(window, progress_proc, id);
-                }
-                if (msg != WM_PAINT || self.attempt_) {
-                    return DefSubclassProc(window, msg, w, l);
-                }
-                PaintAttempt attempt;
-                self.attempt_ = &attempt;
-                const auto result = DefSubclassProc(window, msg, w, l);
-                const auto finished = Clock::now();
-                self.attempt_ = nullptr;
-                if (attempt.reached_callback && !attempt.failed) {
-                    self.record(attempt, finished);
-                }
-                return result;
-            }
-
-            void record(const PaintAttempt& attempt, Time finished) noexcept {
-                if (attempt.progress != trace_.last_painted_update) {
-                    trace_.last_painted_update = attempt.progress;
-                    ++trace_.painted_updates;
-                }
-                if (trace_.paint_count < trace_.paints.size()) {
-                    trace_.paints[trace_.paint_count++] = {
-                        attempt.start, finished, attempt.progress,
-                        attempt.segment, attempt.phase};
-                } else {
-                    ++trace_.discarded_paints;
-                }
-            }
-
-        public:
-            void set_phase(Phase phase) noexcept { phase_ = phase; }
-
-        private:
-            Trace& trace_;
-            Backend::NativePaint original_ = nullptr;
-            PaintAttempt* attempt_ = nullptr;
-            Phase phase_ = Phase::IDLE;
-        };
-
         class DisplayCheck {
         public:
             DisplayCheck(Trace& trace, const DpiFunctions& dpi) noexcept
-                : trace_(trace), dpi_(dpi), progress_(trace) {}
+                : trace_(trace),
+                  dpi_(dpi),
+                  progress_(
+                      trace,
+                      [](void* context) noexcept {
+                          return static_cast<DisplayCheck*>(context)->install();
+                      },
+                      this) {}
 
             bool open() {
                 if (window_.construct() != OK ||
-                    window_.set_title("ViewFerry Windows display check") !=
-                        OK ||
+                    window_.set_title(WINDOW_TITLE) != OK ||
                     window_.set_size(650, 270) != OK ||
                     heading_.set_style(LabelStyle::TITLE) != OK ||
                     heading_.set_text("Windows display check") != OK ||
@@ -214,52 +126,26 @@ namespace display_check {
                     slider_.set_value(INITIAL_SLIDER) != OK ||
                     progress_.set_range(0, PROGRESS_RANGE) != OK ||
                     !place(heading_, 14, 35) || !place(drag_help_, 58, 24) ||
-                    !place(slider_, 82, 34) || !place(resize_help_, 130, 24) ||
-                    !place(progress_, 159, 28) || !place(dpi_help_, 196, 24) ||
+                    !place(slider_, SLIDER_TOP, 34) ||
+                    !place(resize_help_, 130, 24) ||
+                    !place(progress_, PROGRESS_TOP, 28) ||
+                    !place(dpi_help_, 196, 24) ||
                     !place(report_help_, 224, 24) || window_.relayout() != OK) {
                     return false;
                 }
 
-                struct Install final : ExtensionRequest {
-                    explicit Install(DisplayCheck& app) noexcept : app_(app) {}
-                    ErrorCode apply() noexcept override {
-                        return app_.install()
-                                   ? OK
-                                   : ErrorCode::WINDOW_OPERATION_FAILED;
-                    }
-                    DisplayCheck& app_;
-                } install(*this);
-                return Backend::run(Backend::get(progress_), install) == OK &&
-                       window_.show() == OK;
+                return window_.show() == OK;
             }
 
             MainWindows& window() noexcept { return window_; }
 
             void animate(const std::atomic<bool>& stop) noexcept {
-                struct Update final : ExtensionRequest {
-                    Update(TracedProgress& progress, Trace& trace) noexcept
-                        : progress_(progress), trace_(trace) {}
-                    ErrorCode apply() noexcept override {
-                        // A request can reach the detached backend as the
-                        // window closes. Its route lock is then held.
-                        if (!Backend::get(progress_)->owner) {
-                            return ErrorCode::WINDOW_CLOSING;
-                        }
-                        const auto next = (value_ + 1) % (PROGRESS_RANGE + 1);
-                        const auto result = progress_.set_value(next);
-                        if (result == OK) {
-                            value_ = next;
-                            ++trace_.updates;
-                        }
-                        return result;
-                    }
-                    TracedProgress& progress_;
-                    Trace& trace_;
-                    unsigned value_ = INITIAL_PROGRESS;
-                } update(progress_, trace_);
                 auto deadline = Clock::now();
-                while (!stop.load(std::memory_order_relaxed)) {
-                    if (Backend::run(Backend::get(progress_), update) != OK) {
+                unsigned value = INITIAL_PROGRESS;
+                while (!stop.load(std::memory_order_relaxed) &&
+                       window_.state() == MainWindowsState::READY) {
+                    value = (value + 1) % (PROGRESS_RANGE + 1);
+                    if (!progress_.advance(value)) {
                         return;
                     }
                     deadline += 16ms;
@@ -367,25 +253,51 @@ namespace display_check {
 
             bool place(Control& control, int top, int height) noexcept {
                 const LayoutConstraints anchors{
-                    layout_pixels(20),
+                    layout_pixels(CONTROL_LEFT),
                     layout_pixels(static_cast<float>(top)),
-                    layout_pixels(20),
+                    layout_pixels(CONTROL_LEFT),
                     {},
                     {},
                     layout_pixels(static_cast<float>(height))};
-                return window_.attach(control) == OK &&
+                // Give the native child its known position at creation. The
+                // owner-thread installation runs during ProgressBar attachment.
+                return control.set_position({CONTROL_LEFT, top}) == OK &&
+                       control.set_size({610, height}) == OK &&
+                       window_.attach(control) == OK &&
                        window_.set_layout(control, anchors) == OK;
             }
 
             bool install() noexcept {
-                slider_hwnd_ = Backend::get(slider_)->window;
-                root_ = GetAncestor(slider_hwnd_, GA_ROOT);
-                if (!root_ || !slider_hwnd_ ||
+                EnumThreadWindows(
+                    GetCurrentThreadId(),
+                    [](HWND window, LPARAM data) noexcept -> BOOL {
+                        wchar_t title[sizeof(WINDOW_TITLE)]{};
+                        if (GetWindowTextW(window, title,
+                                           sizeof(WINDOW_TITLE)) &&
+                            std::wcscmp(title, WINDOW_TITLE_W) == 0) {
+                            *reinterpret_cast<HWND*>(data) = window;
+                            return FALSE;
+                        }
+                        return TRUE;
+                    },
+                    reinterpret_cast<LPARAM>(&root_));
+                if (!root_) {
+                    return false;
+                }
+
+                slider_hwnd_ = ChildWindowFromPointEx(
+                    root_, {CONTROL_LEFT + 1, SLIDER_TOP + 1}, CWP_ALL);
+                const auto progress_hwnd = ChildWindowFromPointEx(
+                    root_, {CONTROL_LEFT + 1, PROGRESS_TOP + 1}, CWP_ALL);
+                if (!slider_hwnd_ || !progress_hwnd ||
+                    slider_hwnd_ == progress_hwnd ||
+                    GetParent(slider_hwnd_) != root_ ||
+                    GetParent(progress_hwnd) != root_ ||
                     !SetWindowSubclass(slider_hwnd_, slider_proc, SUBCLASS_ID,
                                        reinterpret_cast<DWORD_PTR>(this)) ||
                     !SetWindowSubclass(root_, root_proc, SUBCLASS_ID,
                                        reinterpret_cast<DWORD_PTR>(this)) ||
-                    !progress_.hook()) {
+                    !progress_.hook(progress_hwnd)) {
                     return false;
                 }
                 trace_.first = trace_.last = dpi_.sample(root_);
@@ -497,7 +409,9 @@ namespace display_check {
                 motion_.finish = Clock::now();
                 motion_.after = dpi_.sample(window);
                 motion_.phase = phase_;
-                motion_.updates = trace_.updates - motion_.updates;
+                motion_.updates =
+                    trace_.updates.load(std::memory_order_relaxed) -
+                    motion_.updates;
                 motion_.painted_updates =
                     trace_.painted_updates - motion_.painted_updates;
                 if (trace_.motion_count < trace_.motions.size()) {
@@ -520,7 +434,8 @@ namespace display_check {
                         self.motion_ = {};
                         self.motion_.start = Clock::now();
                         self.motion_.before = self.dpi_.sample(window);
-                        self.motion_.updates = trace.updates;
+                        self.motion_.updates =
+                            trace.updates.load(std::memory_order_relaxed);
                         self.motion_.painted_updates = trace.painted_updates;
                         self.motion_phase(Phase::UNCLASSIFIED);
                         break;
@@ -603,20 +518,36 @@ namespace display_check {
             std::thread thread_;
         };
 
+        class InputDesktop {
+        public:
+            InputDesktop() noexcept
+                : handle_(OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS)) {}
+            ~InputDesktop() {
+                if (handle_) {
+                    CloseDesktop(handle_);
+                }
+            }
+            InputDesktop(const InputDesktop&) = delete;
+            InputDesktop& operator=(const InputDesktop&) = delete;
+            HDESK get() const noexcept { return handle_; }
+
+        private:
+            HDESK handle_;
+        };
+
         bool private_desktop() noexcept {
-            const auto input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
-            if (!input) {
+            const InputDesktop input;
+            if (!input.get()) {
                 return false;
             }
             wchar_t input_name[256]{};
             wchar_t current_name[256]{};
             const bool readable =
-                GetUserObjectInformationW(input, UOI_NAME, input_name,
+                GetUserObjectInformationW(input.get(), UOI_NAME, input_name,
                                           sizeof(input_name), nullptr) &&
                 GetUserObjectInformationW(
                     GetThreadDesktop(GetCurrentThreadId()), UOI_NAME,
                     current_name, sizeof(current_name), nullptr);
-            CloseDesktop(input);
             return readable &&
                    std::wcsncmp(current_name, L"ViewFerryTests_", 15) == 0 &&
                    std::wcscmp(current_name, input_name) != 0;
@@ -645,11 +576,19 @@ namespace display_check {
                     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             }
             if (smoke && !private_desktop()) {
-                std::fputs(
-                    "Run --smoke through the ViewFerry private desktop "
-                    "launcher.\n",
-                    stderr);
+                std::fwprintf(stderr,
+                              L"Run --smoke through the ViewFerry private "
+                              L"desktop launcher.\n");
                 return 2;
+            }
+
+            ReportFile output(report_path);
+            if (output.error() != ERROR_SUCCESS) {
+                std::fwprintf(
+                    stderr,
+                    L"Could not prepare report %ls (Win32 error %lu).\n",
+                    report_path.c_str(), output.error());
+                return 1;
             }
             std::fwprintf(stderr, L"Report will be saved to %ls\n",
                           report_path.c_str());
@@ -658,33 +597,38 @@ namespace display_check {
             trace->smoke = smoke;
             DisplayCheck app(*trace, dpi);
             if (!app.open()) {
-                std::fputs("Could not open the ViewFerry display check.\n",
-                           stderr);
+                std::fwprintf(stderr,
+                              L"Could not open the ViewFerry display check.\n");
                 return 1;
             }
             Animation animation(app);
             const bool actions = !smoke || app.exercise();
+            auto closed = OK;
             if (smoke) {
                 animation.finish();
-                if (app.window().close() != OK) {
-                    return 1;
-                }
+                closed = app.window().close();
             }
-            const auto waited = app.window().wait_closed();
+            if (closed == OK) {
+                closed = app.window().wait_closed();
+            }
             animation.finish();
-            const auto destructed = app.window().destruct();
-            auto report = make_report(*trace);
-            std::fputs(report.c_str(), stdout);
-            std::ofstream file(report_path, std::ios::binary | std::ios::trunc);
-            file << report;
-            file.close();
-            if (!file) {
-                std::fputs("Could not write the display check report.\n",
-                           stderr);
+            const auto stopped = app.window().destruct();
+            if (stopped != OK) {
+                std::fwprintf(
+                    stderr,
+                    L"Could not join the display check window thread.\n");
                 return 1;
             }
-            return actions && waited == OK && destructed == OK &&
-                           (!smoke || check_smoke(*trace))
+            auto report = make_report(*trace);
+            std::fputs(report.c_str(), stdout);
+            if (!output.publish(report)) {
+                std::fwprintf(
+                    stderr,
+                    L"Could not publish report %ls (Win32 error %lu).\n",
+                    report_path.c_str(), output.error());
+                return 1;
+            }
+            return actions && closed == OK && (!smoke || check_smoke(*trace))
                        ? 0
                        : 1;
         }
@@ -702,10 +646,9 @@ int wmain(int argc, wchar_t** argv) {
             } else if (std::wcscmp(argv[i], L"--report") == 0 && i + 1 < argc) {
                 report = argv[++i];
             } else {
-                std::fputs(
-                    "Usage: view_ferry_display_check [--report FILE] "
-                    "[--smoke]\n",
-                    stderr);
+                std::fwprintf(stderr,
+                              L"Usage: view_ferry_display_check [--report "
+                              L"FILE] [--smoke]\n");
                 return 2;
             }
         }
@@ -714,7 +657,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         return run(smoke, report);
     } catch (...) {
-        std::fputs("The display check failed.\n", stderr);
+        std::fwprintf(stderr, L"The display check failed.\n");
         return 1;
     }
 }

@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <string>
@@ -70,7 +71,8 @@ namespace display_check {
         RECT suggested = {};
     };
 
-    // The controls write on the window thread. The report reads after join.
+    // The report reads after both threads join. In an SDK build, updates is
+    // also incremented by the worker after a public setter returns.
     struct Trace {
         std::array<PaintSample, MAX_PAINTS> paints;
         std::array<Drag, MAX_EVENTS> drags;
@@ -85,7 +87,7 @@ namespace display_check {
         unsigned draw_errors = 0;
         unsigned monitor_count = 0;
         unsigned segment = 0;
-        std::uint64_t updates = 0;
+        std::atomic<std::uint64_t> updates{0};
         std::uint64_t painted_updates = 0;
         std::uint64_t last_painted_update = 0;
         WindowSample first;
@@ -94,6 +96,7 @@ namespace display_check {
         WindowSample smoke_monitor_after;
         bool smoke_monitor_attempted = false;
         bool per_monitor_v2 = false;
+        bool native_draw_callbacks = false;
         bool smoke = false;
     };
 

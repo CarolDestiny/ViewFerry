@@ -1,6 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 
-add_executable(view_ferry_display_check display_check.cpp report.cpp report.hpp)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    cmake_minimum_required(VERSION 3.21)
+    project(ViewFerryDisplayCheck LANGUAGES CXX)
+    find_package(ViewFerry CONFIG REQUIRED)
+    include(CTest)
+    set(paint_trace sdk_paint_trace.cpp)
+else()
+    set(paint_trace native_paint_trace.cpp)
+endif()
+
+if(NOT WIN32)
+    message(FATAL_ERROR "The display check requires Windows.")
+endif()
+
+add_executable(view_ferry_display_check display_check.cpp report.cpp
+    report_file.cpp traced_progress.cpp ${paint_trace})
 target_compile_features(view_ferry_display_check PRIVATE cxx_std_17)
 target_compile_definitions(view_ferry_display_check PRIVATE NOMINMAX WINVER=0x0A00
     _WIN32_WINNT=0x0A00)
@@ -16,6 +31,13 @@ endif()
 if(VIEW_FERRY_INSTALL)
     install(TARGETS view_ferry_display_check
         RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    set(tool_dir "${CMAKE_INSTALL_DATADIR}/ViewFerry/toolchain")
+    install(FILES CMakeLists.txt display_check.cpp report.cpp report.hpp
+        report_file.cpp report_file.hpp traced_progress.cpp traced_progress.hpp
+        sdk_paint_trace.cpp DESTINATION "${tool_dir}/display_check")
+    install(FILES test/smoke.cmake DESTINATION "${tool_dir}/display_check/test")
+    install(FILES ../isolated_ctest/isolated_ctest.cpp
+        DESTINATION "${tool_dir}/isolated_ctest")
     install(FILES README.md
         DESTINATION "${CMAKE_INSTALL_DOCDIR}/display_check")
     install(FILES zh/README.md
