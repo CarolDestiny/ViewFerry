@@ -53,6 +53,11 @@ jobs:
             xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
               ctest --test-dir "$dir" --no-tests=error --output-on-failure
           done
+      - name: Verify the relocated Linux SDK archive
+        run: |
+          python3 -B toolchain/package_sdk/test_package_sdk.py
+          python3 -B toolchain/package_sdk/package_sdk.py "$PWD/ViewFerry SDK" --output ViewFerry.tar.gz
+          python3 -B toolchain/package_sdk/package_sdk.py "$PWD/ViewFerry SDK" --verify ViewFerry.tar.gz
       - name: Keep the portable configuration usable without a display
         run: |
           cmake -S . -B portable -DVIEW_FERRY_X11=OFF -DCMAKE_BUILD_TYPE="$CONFIG" \

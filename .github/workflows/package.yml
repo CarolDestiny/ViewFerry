@@ -74,6 +74,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir display-build -C $env:CONFIG --no-tests=error --output-on-failure
 
+      - name: Verify the relocated Windows SDK archive
+        run: |
+          python -B toolchain/package_sdk/test_package_sdk.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B toolchain/package_sdk/package_sdk.py "$env:SDK" --output ViewFerry.zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B toolchain/package_sdk/package_sdk.py "$env:SDK" --verify ViewFerry.zip
+
       - name: Run the complete Windows suite
         run: ctest --test-dir build -C $env:CONFIG --no-tests=error --output-on-failure --timeout 30
 
