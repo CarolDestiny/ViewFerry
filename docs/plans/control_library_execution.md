@@ -335,4 +335,6 @@ The optional task station passed cross-backend, receipt recovery and access test
 
 Desktop SDK and station packages passed the two-way WSL check.
 
-Run the Gallery and settings samples on the X11 backend. Check pointer capture, selection, editing, layout and shutdown on Xvfb. Keep physical input, mixed-scale display measurements and two-computer networking as release checks.
+Both desktop backends passed the Gallery, task manager, form replay and archive checks.
+
+Complete the [physical release checks](../measurements/desktop_sdk.md#physical-release-checks). Record actual capture and live resize intervals across mixed-DPI displays and run the station on two physical computers. Keep the development branch untagged pending the results.

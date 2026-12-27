@@ -8,11 +8,17 @@
 
 ## 当前工作单元
 
-- **工作单元** — Direct2D 生命周期和 SDK 交付
+- **工作单元** — Windows 与 Linux 桌面 SDK
 - **分支** — `feature/continuous-development`
-- **已验证实现** — `2770762` 和 `6e4af64`（专项检查）
-- **状态** — 两个平台的基础包已通过流水线。可选资源组完成专项检查，正在把同一批桌面示例接到 X11。
+- **已验证实现** — `3ffda66`
+- **状态** — 桌面示例与安装包通过了自动检查。真实显示和两台物理设备之间的网络验收仍待进行。
 - **维护者** — ViewFerry 维护者
+
+## Windows 与 Linux 桌面 SDK
+
+- 两个后端均可绘制 [18 种控件](controls.md)，运行[展示厅](../../examples/docs/zh/README.md#控件展示厅)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。`a1e9a52` 为 X11 增加有裁剪边界的 [Cairo 自绘](../../source/control/docs/zh/cairo_control.md)。`c476297` 把[查看器](../../source/observation_view/docs/zh/README.md)内置类型扩展到 13 种，表单输入保持禁用。自绘类型由本地注册绘制器。
+- [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099265) 两种配置各通过 160 项默认测试、7 项远程检查、4 个接入程序、8 项重建示例和 1 项显示工具检查。[Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099275) 各通过 116 项 X11、60 项无原生后端、4 个接入程序与 9 项重建示例。[绘制检查](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099234)六组均通过。
+- [SDK 验收](../measurements/zh/desktop_sdk.md)列出归档校验值、重新链接、动态检查结果和所需的实机条件。[打包工具](../../toolchain/package_sdk/zh/README.md)逐项比对内容。Windows GUI 测试放在独立执行机或 CI，私有桌面仍可能触发系统提示音。Linux 的输入检查使用 Xvfb。
 
 ## Direct2D 生命周期和 SDK 交付
 
@@ -756,7 +762,7 @@ W100 定义队列关闭线性化规则并复核生产者关闭竞争。
 
 ## 下一工作单元
 
-在 X11 后端运行展示厅和设置示例。用 Xvfb 检查鼠标捕获、选择、编辑、布局和关闭。正式发布还需实机输入、不同缩放屏幕和两台物理设备间的网络验收。
+完成[发布前实机检查](../measurements/zh/desktop_sdk.md#发布前的实机检查)。在不同缩放屏幕上记录真实捕获和拉伸间隔，在两台物理设备上验证任务站的授权与断线恢复。记录完成前保持开发分支，不创建发布标签。
 
 ## 工作单元流程
 

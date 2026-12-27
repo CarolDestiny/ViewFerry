@@ -7,7 +7,7 @@ top-level window runs its own UI thread. Create a window in a worker, call
 its controls from application threads and close it while the rest of your
 program keeps running.
 
-[Start with a button](docs/quick_start.md) · [Explore 18 controls](docs/controls.md) · [Run the task station](examples/docs/remote_station.md) · [Read the test results](docs/work_state.md)
+[Start with a button](docs/quick_start.md) · [Explore 18 controls](docs/controls.md) · [Run the task station](examples/docs/remote_station.md) · [SDK verification](docs/measurements/desktop_sdk.md) · [Development status](docs/work_state.md)
 
 ![The task station, a read-only viewer and an authorized controller](docs/media/task_station.png)
 
@@ -24,7 +24,7 @@ manager](examples/docs/settings_download_demo.md) and [display check](toolchain/
 Use the [constraint layout](source/layout/docs/README.md), [editable models](source/model/docs/README.md)
 and [bindings](source/binding/docs/README.md) independently.
 
-**Windows SDK 0.1.0 (development)** — Use [custom models](source/model/docs/README.md#subscriptions-for-custom-models)
+**SDK 0.1.0 (development)** — Use [custom models](source/model/docs/README.md#subscriptions-for-custom-models)
 with your own storage. In the [Gallery](examples/docs/README.md#control-gallery),
 right-click the sample chart to try [ContextMenu](source/menu/docs/context_menu.md)
 and [native Direct2D drawing](source/control/docs/d2d1_control.md).
@@ -138,7 +138,7 @@ The [design notes](docs/design.md) describe threading, control lifetimes, synchr
 
 The host runs application logic. Remote clients synchronize window state and draw locally. Viewers can watch, while authorized users and agents can send action requests to the host. We aim to keep bandwidth and memory use low and publish reproducible measurements.
 
-Windows comes first. Later work may include other platforms and tools that generate C++ from a description language such as XAML. Handwritten C++ will remain a complete way to build the UI.
+The current window backends are Windows and Linux X11. Later work may include more platforms and tools that generate C++ from a description language such as XAML. Handwritten C++ will remain a complete way to build the UI.
 
 ## License
 

@@ -8,11 +8,17 @@ This page is the recovery point for continuous development. Update it at the end
 
 ## Current work unit
 
-- **Work unit** — Direct2D lifetime and SDK handoff
+- **Work unit** — Windows and Linux desktop SDKs
 - **Branch** — `feature/continuous-development`
-- **Verified implementation** — `2770762` + `6e4af64` (focused checks)
-- **Status** — The packaged baseline passed both pipelines. Resource reuse is opt-in. X11 coverage is expanding for the same desktop examples.
+- **Verified implementation** — `3ffda66`
+- **Status** — The desktop samples and packages passed automated checks. Physical display and network acceptance remain open.
 - **Owner** — ViewFerry maintainers
+
+## Windows and Linux desktop SDKs
+
+- Both backends render [18 controls](controls.md) and run the [Gallery](../examples/docs/README.md#control-gallery) and [download manager](../examples/docs/settings_download_demo.md). `a1e9a52` adds native [Cairo drawing](../source/control/docs/cairo_control.md) with bounded child contexts. `c476297` expands the [viewer](../source/observation_view/docs/README.md) to 13 types while keeping form inputs disabled. Custom drawing uses locally registered painters.
+- Each [Windows](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099265) configuration passed 160 default tests, 7 remote checks, 4 consumers, 8 rebuilt examples and the display probe. Each [Linux](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099275) configuration passed 116 X11 tests, 60 portable tests, 4 consumers and 9 rebuilt examples. All six [drawing jobs](https://github.com/CarolDestiny/ViewFerry/actions/runs/52062099234) passed.
+- [SDK evidence](measurements/desktop_sdk.md) tracks archive hashes, relinking, tests, sanitizer results and hardware requirements. The [packager](../toolchain/package_sdk/README.md) verifies every member. Run Windows UI tests on a dedicated machine or in CI. A private desktop can still play notification sounds. Linux input checks use Xvfb.
 
 ## Direct2D lifetime and SDK handoff
 
@@ -1187,7 +1193,7 @@ W100 defines queue close linearization and producer-side close races.
 
 ## Next work unit
 
-Run the Gallery and settings samples on the X11 backend. Check pointer capture, selection, editing, layout and shutdown on Xvfb. Keep physical input, mixed-scale display measurements and two-computer networking as release checks.
+Complete the [physical release checks](measurements/desktop_sdk.md#physical-release-checks). Record actual capture and live resize intervals across mixed-DPI displays and run the station on two physical computers. Keep the development branch untagged pending the results.
 
 ## Work unit protocol
 

@@ -5,7 +5,7 @@
 **一个让应用保留主线程的 C++11 GUI 库。** 每个顶级窗口独立运行 UI 线程。
 可以在工作线程创建窗口，从应用线程直接操作控件，关闭窗口后程序继续运行。
 
-[从一个按钮开始](quick_start.md) · [查看 18 种控件](controls.md) · [运行任务站](../../examples/docs/zh/remote_station.md) · [验收记录](work_state.md)
+[从一个按钮开始](quick_start.md) · [查看 18 种控件](controls.md) · [运行任务站](../../examples/docs/zh/remote_station.md) · [SDK 验收](../measurements/zh/desktop_sdk.md) · [开发进度](work_state.md)
 
 ![任务站、只读查看端和获准操作的控制端](../media/task_station.png)
 
@@ -19,7 +19,7 @@ Agent 也能查询相同状态并请求获准的点击。普通本地应用无�
 和[显示检查](../../toolchain/display_check/zh/README.md)。按需使用[约束布局](../../source/layout/docs/zh/README.md)、
 [可编辑模型](../../source/model/docs/zh/README.md)和[绑定](../../source/binding/docs/zh/README.md)。
 
-**Windows 开发版 SDK 0.1.0**　[自定义模型](../../source/model/docs/zh/README.md#自定义模型订阅)可直接使用应用自己的数据。右击[展示厅](../../examples/docs/zh/README.md#控件展示厅)底部的示例图表，试用[上下文菜单](../../source/menu/docs/zh/context_menu.md)和 [Direct2D 原生自绘](../../source/control/docs/zh/d2d1_control.md)。
+**开发版 SDK 0.1.0**　[自定义模型](../../source/model/docs/zh/README.md#自定义模型订阅)可直接使用应用自己的数据。右击[展示厅](../../examples/docs/zh/README.md#控件展示厅)底部的示例图表，试用[上下文菜单](../../source/menu/docs/zh/context_menu.md)和 [Direct2D 原生自绘](../../source/control/docs/zh/d2d1_control.md)。
 
 **Linux X11** 和 Windows 运行同一份[展示厅](../../examples/docs/zh/README.md#控件展示厅)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。
 [X11 后端](../../source/main_windows/docs/zh/linux_x11.md)用 Cairo 和 Pango 绘制全部 18 种控件。
@@ -92,7 +92,7 @@ cmake --build --preset x11-release --target view_ferry_control_gallery_demo
 
 主机运行应用逻辑，其他客户端同步窗口状态并在本地绘制。只读客户端可以观看，获准操作的客户端和 Agent 把意图交给主机处理。以低带宽和低内存占用为优化目标，保留可复测的数据。
 
-第一站是 Windows。后续考虑其他平台和从 XAML 一类描述文件生成 C++ 的工具，手写 C++ 始终保留。
+原生窗口后端目前覆盖 Windows 和 Linux X11。后续可扩展到其他平台，也可以从 XAML 一类描述文件生成 C++，手写 C++ 始终保留。
 
 ## 开源许可
 

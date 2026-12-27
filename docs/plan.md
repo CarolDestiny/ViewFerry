@@ -195,14 +195,15 @@ Release suites pass with the C++11 and C++17 public-header checks.
 - [x] [Share the Direct2D factory per window thread](measurements/remote_station.md#direct2d-and-process-resources), keep independent targets and preserve early input during startup.
 - [x] Check the optional [task station](../examples/docs/remote_station.md) over mutual TLS on Windows and Linux X11. Verify local, controller and Agent actions, chart updates, revocation and reconnects.
 - [x] Reuse a [Windows resource group](../source/main_windows/docs/README.md#d2d1windowresources) for short-lived windows. Measure factory costs and verify independent teardown.
-- [ ] Run the Gallery and settings examples on X11. Cover keyboard input, clipping, capture, model updates and shutdown under Xvfb.
+- [x] Run the Gallery and settings examples on X11. Cover keyboard input, clipping, capture, model updates and shutdown under Xvfb.
+- [x] [Verify desktop SDKs](measurements/desktop_sdk.md), native drawing, isolated clipboard input, 13 reconstructed types and archives built from relocated installations.
 - [ ] Verify the [display measurements](../toolchain/display_check/README.md) with physical input and different display scales. Repeat the remote example between physical computers.
 
 ## Independent follow-up work
 
 | Direction | When to start | How to evaluate it |
 |---|---|---|
-| Linux control coverage | An additional application needs an unsupported control | Port the control and verify native input, redraw, observation and shutdown in the shared application. |
+| Linux input methods | A desktop application needs native preedit and candidate selection | Verify composition, focus transfer and cancellation with the target input methods. |
 | Layout and optional code generation | Handwritten windows repeat the same structures | Check generated C++ readability and support for handwritten subclasses. |
 | Remote custom controls | A control needs more than ordinary properties to reconstruct its view | Compare sample data with drawing commands for the same moving waveform. Measure bytes, latency, and implementation cost. |
 | Control gallery and performance reports | A control works independently | Let new users download the example, inspect the implementation, and repeat measurements locally. |
