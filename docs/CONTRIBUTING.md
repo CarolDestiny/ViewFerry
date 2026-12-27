@@ -108,6 +108,11 @@ cmake --build --preset linux-debug
 ctest --preset linux-debug
 ```
 
+Use `x11-debug` or `x11-release` to build the desktop backend in its own
+directory. Run input tests on a private display. See the
+[X11 setup](../source/main_windows/docs/linux_x11.md). Desktop packages
+can be [archived and checked](../toolchain/package_sdk/README.md) after installation.
+
 These presets must run in a Linux or WSL shell. They do not turn a Windows
 compiler into a non-Windows target.
 

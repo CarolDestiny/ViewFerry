@@ -38,6 +38,34 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "x11-debug",
+            "inherits": "linux-debug",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "VIEW_FERRY_X11": true,
+                "CMAKE_CXX_STANDARD": "11",
+                "CMAKE_CXX_EXTENSIONS": false
+            }
+        },
+        {
+            "name": "x11-release",
+            "inherits": "linux-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            },
+            "cacheVariables": {
+                "VIEW_FERRY_X11": true,
+                "CMAKE_CXX_STANDARD": "11",
+                "CMAKE_CXX_EXTENSIONS": false
+            }
         }
     ],
     "buildPresets": [
@@ -56,6 +84,14 @@
         {
             "name": "linux-release",
             "configurePreset": "linux-release"
+        },
+        {
+            "name": "x11-debug",
+            "configurePreset": "x11-debug"
+        },
+        {
+            "name": "x11-release",
+            "configurePreset": "x11-release"
         }
     ],
     "testPresets": [
@@ -102,6 +138,16 @@
                 "noTestsAction": "error",
                 "timeout": 20
             }
+        },
+        {
+            "name": "x11-debug",
+            "inherits": "linux-debug",
+            "configurePreset": "x11-debug"
+        },
+        {
+            "name": "x11-release",
+            "inherits": "linux-release",
+            "configurePreset": "x11-release"
         }
     ]
 }

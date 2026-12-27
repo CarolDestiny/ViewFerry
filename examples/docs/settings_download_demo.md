@@ -20,9 +20,9 @@ Install XCB, XCB Keysyms, Cairo XCB and PangoCairo development packages.
 Build against the [X11 backend](../../source/main_windows/docs/linux_x11.md).
 
 ```sh
-cmake --preset linux-release -DVIEW_FERRY_X11=ON
-cmake --build --preset linux-release --target view_ferry_settings_download_demo
-./build/linux-release/view_ferry_settings_download_demo
+cmake --preset x11-release
+cmake --build --preset x11-release --target view_ferry_settings_download_demo
+./build/x11-release/view_ferry_settings_download_demo
 ```
 
 The example uses public ViewFerry headers. It keeps tasks in memory, opens no
@@ -118,5 +118,5 @@ Run the Linux checks on a dedicated Xvfb display.
 
 ```sh
 xvfb-run -a -s '-screen 0 1280x960x24 -nolisten tcp -noreset' \
-  ctest --preset linux-release -R 'examples\.settings_download'
+  ctest --preset x11-release -R 'examples\.settings_download'
 ```

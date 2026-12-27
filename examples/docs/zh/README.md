@@ -87,8 +87,8 @@ build\debug\view_ferry_download_demo.exe
 
 ![运行后台任务和原生图表的 X11 展示厅](../../../docs/media/gallery_x11.png)
 
-在 Linux 的 X 桌面上运行 `./build/x11/view_ferry_control_gallery_demo`。用
-`ctest --test-dir build/x11 -R examples.gallery_x11` 在专用 Xvfb 上复验选镜像、
+在 Linux 的 X 桌面上运行 `./build/x11-release/view_ferry_control_gallery_demo`。用
+`ctest --preset x11-release -R examples.gallery_x11` 在专用 Xvfb 上复验选镜像、
 滑块向两端越界拖动、重复启动任务、进度更新时调整窗口尺寸和用上下文菜单切换为柱状图。
 
 `control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。可以在 ComboBox 输入镜像名或按 F4 选择镜像。

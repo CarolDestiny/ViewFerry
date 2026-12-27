@@ -7,22 +7,21 @@
 Task Tally uses the same source as the Windows button example. Run these
 commands from the checkout on Ubuntu. The installed SDK uses pkg-config to
 find the same development libraries when you build your application.
-Use Xvfb for isolated tests, or launch `./build/x11/view_ferry_button_demo`
+Use Xvfb for isolated tests, or launch `./build/x11-release/view_ferry_button_demo`
 on your X display and click **Mark task complete**.
 
 ```bash
 sudo apt-get install build-essential cmake ninja-build pkg-config libxcb1-dev \
   libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev fonts-dejavu-core xvfb xauth
-cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
-cmake --build build/x11
+cmake --preset x11-release
+cmake --build --preset x11-release
 xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
-  ctest --test-dir build/x11 --output-on-failure --no-tests=error
+  ctest --preset x11-release
 ```
 
 ```bash
 sdk="$PWD/build/ViewFerry X11 SDK"
-cmake --install build/x11 --prefix "$sdk"
+cmake --install build/x11-release --prefix "$sdk"
 cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
   -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
 cmake --build build/x11-apps

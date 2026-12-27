@@ -125,9 +125,9 @@ To open windows, [install the X11 dependencies](source/main_windows/docs/linux_x
 and use a separate build directory.
 
 ```bash
-cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/x11 --target view_ferry_button_demo
-./build/x11/view_ferry_button_demo
+cmake --preset x11-release
+cmake --build --preset x11-release --target view_ferry_control_gallery_demo
+./build/x11-release/view_ferry_control_gallery_demo
 ```
 
 The [roadmap](docs/plan.md) records the accepted milestones and independent follow-up work.

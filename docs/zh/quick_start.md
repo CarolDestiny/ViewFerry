@@ -5,21 +5,20 @@
 ## Linux X11
 
 任务计数器与 Windows 按钮示例共用一份源码。在 Ubuntu 的仓库根目录执行以下命令。使用安装后的 SDK 构建应用时，pkg-config 会查找相同的开发库。
-隔离测试使用 Xvfb。也可在 X 桌面上运行 `./build/x11/view_ferry_button_demo`，点击 **Mark task complete**。
+隔离测试使用 Xvfb。也可在 X 桌面上运行 `./build/x11-release/view_ferry_button_demo`，点击 **Mark task complete**。
 
 ```bash
 sudo apt-get install build-essential cmake ninja-build pkg-config libxcb1-dev \
   libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev fonts-dejavu-core xvfb xauth
-cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
-cmake --build build/x11
+cmake --preset x11-release
+cmake --build --preset x11-release
 xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
-  ctest --test-dir build/x11 --output-on-failure --no-tests=error
+  ctest --preset x11-release
 ```
 
 ```bash
 sdk="$PWD/build/ViewFerry X11 SDK"
-cmake --install build/x11 --prefix "$sdk"
+cmake --install build/x11-release --prefix "$sdk"
 cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
   -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
 cmake --build build/x11-apps

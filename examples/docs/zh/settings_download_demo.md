@@ -20,9 +20,9 @@ build\release\view_ferry_settings_download_demo.exe
 [X11 后端](../../../source/main_windows/docs/zh/linux_x11.md)。
 
 ```sh
-cmake --preset linux-release -DVIEW_FERRY_X11=ON
-cmake --build --preset linux-release --target view_ferry_settings_download_demo
-./build/linux-release/view_ferry_settings_download_demo
+cmake --preset x11-release
+cmake --build --preset x11-release --target view_ferry_settings_download_demo
+./build/x11-release/view_ferry_settings_download_demo
 ```
 
 示例只使用 ViewFerry 公共头文件。任务保存在内存中，不联网，也不写入下载文件。单个控件的交互演示仍在[控件展示厅](README.md#控件展示厅)。
@@ -78,5 +78,5 @@ Linux 测试在独立的 Xvfb 显示上运行。
 
 ```sh
 xvfb-run -a -s '-screen 0 1280x960x24 -nolisten tcp -noreset' \
-  ctest --preset linux-release -R 'examples\.settings_download'
+  ctest --preset x11-release -R 'examples\.settings_download'
 ```

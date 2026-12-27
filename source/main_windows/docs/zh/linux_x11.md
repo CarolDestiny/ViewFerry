@@ -15,14 +15,13 @@ Linux 上每个顶级窗口都有自己的 XCB 连接和 UI 线程。X11 后端�
 ```bash
 sudo apt-get install build-essential cmake ninja-build pkg-config libxcb1-dev \
   libxcb-keysyms1-dev libcairo2-dev libpango1.0-dev fonts-dejavu-core xvfb xauth
-cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11 -DCMAKE_CXX_EXTENSIONS=OFF
-cmake --build build/x11
+cmake --preset x11-release
+cmake --build --preset x11-release
 xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
-  ctest --test-dir build/x11 --output-on-failure --no-tests=error
+  ctest --preset x11-release
 ```
 
-桌面已连接 X 显示服务时，运行 `./build/x11/view_ferry_button_demo`。
+桌面已连接 X 显示服务时，运行 `./build/x11-release/view_ferry_button_demo`。
 点击 **Mark task complete**，拉宽窗口，在按钮新增的区域再点一次。
 计数应由 0 变为 1，再变为 2。按钮获得焦点后也可以按空格或回车。关闭窗口后示例退出。
 `--smoke` 在隐藏窗口中发起一次经过授权的语义点击，验证观察到的文字、布局和关闭流程。它同样需要显示服务。

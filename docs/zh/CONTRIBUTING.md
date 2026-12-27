@@ -104,6 +104,21 @@ ctest --preset debug
 
 构建时分别编译各模块的公开头文件检查，验证控件可派生、窗口类型已声明。随后 CTest 应报告工具链测试和 `main_windows.lifecycle` 运行时测试。`view_ferry_main_windows_demo` 目标可用于启动交互式窗口。
 
+### Linux 和 WSL
+
+在 Linux 或 WSL 终端内使用 `linux-debug` 和 `linux-release` 构建可移植模块，
+通过 `main_windows.unsupported` 检查未选择原生后端时的返回值。
+
+```bash
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug
+```
+
+使用 `x11-debug` 或 `x11-release` 在独立目录构建桌面后端。输入测试用私有显示运行。
+参见 [X11 说明](../../source/main_windows/docs/zh/linux_x11.md)。安装后可以
+[打包和校验 SDK](../../toolchain/package_sdk/zh/README.md)。
+
 ### 验证安装包
 
 按 [Windows 快速入门](quick_start.md) 安装到 `$sdk`。在仓库根目录用相同工具链和配置构建[独立消费者](../../toolchain/installed_consumer/)。

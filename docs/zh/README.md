@@ -79,9 +79,9 @@ ctest --preset debug
 默认的 `linux-debug` 和 `linux-release` 预设仍用于测试可移植模块和未启用窗口后端时的错误码。需要原生窗口时，[安装 X11 依赖](../../source/main_windows/docs/zh/linux_x11.md)，使用独立目录构建。
 
 ```bash
-cmake -S . -B build/x11 -G Ninja -DVIEW_FERRY_X11=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/x11 --target view_ferry_button_demo
-./build/x11/view_ferry_button_demo
+cmake --preset x11-release
+cmake --build --preset x11-release --target view_ferry_control_gallery_demo
+./build/x11-release/view_ferry_control_gallery_demo
 ```
 
 [阶段计划](plan.md)记录已验收的里程碑和后续可独立推进的方向。

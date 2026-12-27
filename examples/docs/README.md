@@ -126,8 +126,8 @@ to see the queue at its current progress.
 
 ![X11 Gallery with a running task and the native chart](../../docs/media/gallery_x11.png)
 
-On a Linux X display, run `./build/x11/view_ferry_control_gallery_demo`.
-For an isolated input test run `ctest --test-dir build/x11 -R examples.gallery_x11`.
+On a Linux X display, run `./build/x11-release/view_ferry_control_gallery_demo`.
+For an isolated input test run `ctest --preset x11-release -R examples.gallery_x11`.
 It starts a private Xvfb, picks an enabled mirror, drags beyond both ends
 of the speed track, starts a task repeatedly, resizes during progress
 and changes the chart to bars through the context menu.
