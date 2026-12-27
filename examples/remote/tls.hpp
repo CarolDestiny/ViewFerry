@@ -54,6 +54,10 @@ namespace remote {
                        unsigned timeout_ms) noexcept override;
         ErrorCode receive(std::vector<std::uint8_t>& record,
                           unsigned timeout_ms) noexcept override;
+        // Check for buffered TLS input, socket data or peer closure. Zero
+        // probes immediately. This consumes no data and keeps the channel
+        // intact on timeout. SUCCESS can precede an incomplete record or EOF.
+        ErrorCode wait_readable(unsigned timeout_ms) noexcept;
         // Measured on the channel's owning thread. Retained after close
         // until the channel begins serving a new connection.
         TlsStatistics statistics() const noexcept;

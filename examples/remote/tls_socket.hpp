@@ -198,10 +198,11 @@ namespace remote {
         }
 
         inline ErrorCode wait_socket(NativeSocket socket, bool writing,
-                                     const Deadline& deadline) noexcept {
+                                     const Deadline& deadline,
+                                     bool probe_only = false) noexcept {
             for (;;) {
-                const int ms = deadline.remaining_millis();
-                if (ms == 0) {
+                const int ms = probe_only ? 0 : deadline.remaining_millis();
+                if (!probe_only && ms == 0) {
                     return ErrorCode::TRANSPORT_TIMEOUT;
                 }
 #ifdef _WIN32
@@ -219,11 +220,15 @@ namespace remote {
                 const int count = poll(&item, 1, ms);
 #endif
                 if (count > 0) {
-                    return deadline.expired() ? ErrorCode::TRANSPORT_TIMEOUT
-                                              : ErrorCode::SUCCESS;
+                    return !probe_only && deadline.expired()
+                               ? ErrorCode::TRANSPORT_TIMEOUT
+                               : ErrorCode::SUCCESS;
                 }
                 if (count < 0 && !interrupted(socket_error())) {
                     return ErrorCode::TRANSPORT_FAILED;
+                }
+                if (probe_only) {
+                    return ErrorCode::TRANSPORT_TIMEOUT;
                 }
             }
         }

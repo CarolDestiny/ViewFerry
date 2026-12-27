@@ -169,6 +169,61 @@ namespace {
         return bio;
     }
 
+    void wait_readable(TlsListener& listener, const Credentials& client) {
+        const auto port = listener.port();
+        std::promise<void> checked_idle;
+        const auto ready = checked_idle.get_future();
+        const Bytes first = {0x42};
+        const Bytes second = {0x17, 0x18};
+        std::thread worker([&] {
+            TlsChannel peer;
+            VF_CHECK(peer.wait_readable(0) == STATE);
+            VF_CHECK(listener.accept(peer, WAIT) == OK);
+            VF_CHECK(peer.wait_readable(0) == STATE);
+            VF_CHECK(peer.authenticate(WAIT) == OK);
+            const auto idle = peer.statistics();
+            VF_CHECK(peer.wait_readable(0) == TIMEOUT);
+            VF_CHECK(peer.wait_readable(30) == TIMEOUT);
+            VF_CHECK(peer.statistics().read == idle.read);
+            checked_idle.set_value();
+
+            VF_CHECK(peer.wait_readable(WAIT) == OK);
+            VF_CHECK(peer.statistics().read == idle.read);
+            Bytes output;
+            VF_CHECK(peer.receive(output, WAIT) == OK && output == first);
+            const auto buffered = peer.statistics();
+            VF_CHECK(buffered.read > idle.read);
+            VF_CHECK(peer.wait_readable(0) == OK);
+            VF_CHECK(peer.wait_readable(WAIT) == OK);
+            VF_CHECK(peer.receive(output, WAIT) == OK && output == second);
+            // Both length-prefixed records arrived in one TLS record.
+            VF_CHECK(peer.statistics().read == buffered.read);
+            VF_CHECK(peer.send(first, WAIT) == OK);
+
+            VF_CHECK(peer.wait_readable(WAIT) == OK);
+            VF_CHECK(peer.receive(output, WAIT) == FAILED && output == second);
+            VF_CHECK(peer.wait_readable(WAIT) == STATE);
+        });
+        auto peer = raw_client(port, client);
+        VF_CHECK(BIO_do_handshake(peer.get()) == 1);
+        VF_CHECK(ready.wait_for(std::chrono::milliseconds(WAIT)) ==
+                 std::future_status::ready);
+        const Bytes combined = {1, 0, 0, 0,         first[0], 2,
+                                0, 0, 0, second[0], second[1]};
+        std::size_t written = 0;
+        VF_CHECK(BIO_write_ex(peer.get(), combined.data(), combined.size(),
+                              &written) == 1 &&
+                 written == combined.size());
+        // Read the framed response before disconnecting, so the server
+        // proves it can still write after an idle wait.
+        for (auto expected : {1, 0, 0, 0, static_cast<int>(first[0])}) {
+            std::uint8_t byte = 0;
+            VF_CHECK(BIO_read(peer.get(), &byte, 1) == 1 && byte == expected);
+        }
+        peer.reset();
+        worker.join();
+    }
+
     void raw_input(TlsListener& listener, const Credentials& client,
                    const Bytes& supplied, ErrorCode expected,
                    bool keep_open = false) {
@@ -312,6 +367,7 @@ int main(int argc, char** argv) {
     VF_CHECK(listener.accept(unused, 25) == TIMEOUT);
 
     exchange(listener, server, client);
+    wait_readable(listener, client);
     missing_certificate(listener, client);
     untrusted_client(listener, rogue);
     stalled_handshake(listener, client);

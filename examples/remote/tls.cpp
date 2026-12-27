@@ -444,6 +444,17 @@ namespace remote {
         return status;
     }
 
+    ErrorCode TlsChannel::wait_readable(unsigned timeout_ms) noexcept {
+        if (!impl_ || !impl_->ready) {
+            return STATE;
+        }
+        if (SSL_has_pending(impl_->session.get())) {
+            return OK;
+        }
+        return wait_socket(impl_->socket.get(), false, Deadline(timeout_ms),
+                           timeout_ms == 0);
+    }
+
     TlsStatistics TlsChannel::statistics() const noexcept {
         return statistics_;
     }
