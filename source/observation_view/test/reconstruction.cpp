@@ -89,7 +89,8 @@ int main() {
               {"y", "12"},
               {"width", "240"},
               {"height", "100"},
-              {"text", "private custom data"}}),
+              {"text", "private custom data"},
+              {"style", "title"}}),
         node(4, OBSERVATION_ROOT, "button",
              {{"text", "Read only"},
               {"y", "200"},
@@ -118,6 +119,7 @@ int main() {
     VF_CHECK(property(placeholder, "text") ==
              "Unsupported control (custom_panel)");
     VF_CHECK(placeholder.parent == OBSERVATION_ROOT);
+    VF_CHECK(property(placeholder, "style").empty());
     VF_CHECK(initial_progress.parent == placeholder.identity);
     VF_CHECK(property(initial_progress, "x") == "-2");
     VF_CHECK(property(initial_progress, "width") == "120");
@@ -180,6 +182,39 @@ int main() {
     VF_CHECK(progress.identity != initial_progress.identity);
     VF_CHECK(parent.identity != placeholder.identity);
     VF_CHECK(find(rendered, "button").identity == button.identity);
+
+    VF_CHECK(property(parent, "style") == "title");
+    const auto check_style = [&](const char* expected) {
+        if (viewer.rendered_snapshot(rendered) != OK) {
+            return false;
+        }
+        const auto label = find(rendered, "label");
+        return label.identity == parent.identity &&
+               property(label, "style") == expected;
+    };
+    auto& style = source.controls[1].properties.back().value;
+    for (const char* next : {"heading", "muted", "body"}) {
+        source.revision += 1;
+        style = next;
+        VF_CHECK(viewer.apply(source) == OK && check_style(next));
+        const auto revision = rendered.revision;
+        VF_CHECK(viewer.apply(source) == OK && check_style(next));
+        VF_CHECK(rendered.revision == revision);
+    }
+
+    source.revision += 1;
+    style = "title";
+    VF_CHECK(viewer.apply(source) == OK && check_style("title"));
+    source.revision += 1;
+    style = "future-style";
+    VF_CHECK(viewer.apply(source) == OK && check_style("body"));
+
+    source.revision += 1;
+    style = "muted";
+    VF_CHECK(viewer.apply(source) == OK && check_style("muted"));
+    source.revision += 1;
+    source.controls[1].properties.pop_back();
+    VF_CHECK(viewer.apply(source) == OK && check_style("body"));
 
     // A different source window may reuse IDs and revision numbers.
     source.window += 1;

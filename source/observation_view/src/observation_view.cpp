@@ -87,6 +87,7 @@ namespace view_ferry {
             ControlPosition position = {0, 0};
             ControlSize size = {1, 1};
             std::string text;
+            LabelStyle label_style = LabelStyle::BODY;
             unsigned int minimum = 0;
             unsigned int maximum = 100;
             unsigned int value = 0;
@@ -205,6 +206,19 @@ namespace view_ferry {
                        : fallback;
         }
 
+        LabelStyle read_label_style(const std::string& text) noexcept {
+            if (text == "title") {
+                return LabelStyle::TITLE;
+            }
+            if (text == "heading") {
+                return LabelStyle::HEADING;
+            }
+            if (text == "muted") {
+                return LabelStyle::MUTED;
+            }
+            return LabelStyle::BODY;
+        }
+
         ErrorCode parse_visual(const ObservationControl& source, Kind kind,
                                Visual& visual) noexcept {
             const std::string* text = nullptr;
@@ -234,6 +248,8 @@ namespace view_ferry {
                     visual.has_error = value == "true";
                 } else if (name == "text" && kind != Kind::PLACEHOLDER) {
                     text = &value;
+                } else if (name == "style" && kind == Kind::LABEL) {
+                    visual.label_style = read_label_style(value);
                 } else if (name == "checked" && kind == Kind::CHECK_BOX) {
                     visual.checked = value == "true";
                 } else if (kind == Kind::PROGRESS_BAR) {
@@ -301,8 +317,15 @@ namespace view_ferry {
                            ? box.set_checked(next.checked)
                            : ErrorCode::SUCCESS;
             }
-            return text_changed
-                       ? static_cast<Label&>(*entry.control).set_text(next.text)
+            auto& label = static_cast<Label&>(*entry.control);
+            if (text_changed) {
+                const auto result = label.set_text(next.text);
+                if (result != ErrorCode::SUCCESS) {
+                    return result;
+                }
+            }
+            return !previous || previous->label_style != next.label_style
+                       ? label.set_style(next.label_style)
                        : ErrorCode::SUCCESS;
         }
 

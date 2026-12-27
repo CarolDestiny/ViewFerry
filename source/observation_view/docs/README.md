@@ -4,8 +4,8 @@
 
 Include `<view_ferry/observation_view.hpp>` and link
 `ViewFerry::observation_view` to render a filtered observation tree in a
-dedicated viewer window. The Windows backend creates native ViewFerry
-controls with its default theme. Call `construct()` once, `apply()` with
+dedicated viewer window. On Windows and Linux X11, the viewer creates native
+ViewFerry controls with its default theme. Call `construct()` once, `apply()` with
 the current replica snapshot, and `show()` when the window is ready.
 A single caller owns and uses the viewer. `set_position(x, y)` chooses a
 local position. `set_size(width, height)` and `size(width, height)` set and
@@ -23,9 +23,13 @@ callbacks are outside the rendering contract.
 
 `apply()` updates existing controls when their remote identity, type, and
 parent remain stable. A change of source window or parent type replaces
-the affected subtree. Missing fields use viewer defaults. During a
-progress range transition that temporarily inverts the endpoints, the
-viewer uses the default range until both endpoints are valid.
+the affected subtree. Missing fields use viewer defaults. For labels, the
+viewer restores `title`, `heading`, `muted`, and `body`
+from the `style` property using its local theme. Missing and unknown
+style values resolve to the normal body style. A style-only change keeps
+the label and its attached controls in place.
+During a progress range transition that temporarily inverts the endpoints,
+the viewer uses the default range until both endpoints are valid.
 
 Use an [ObservationReplica](../../observation/docs/README.md) to manage
 revision continuity and pass it the transport's filtered snapshots and

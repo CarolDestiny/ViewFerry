@@ -6,6 +6,20 @@
 
 namespace view_ferry {
     namespace {
+        const char* style_name(LabelStyle style) noexcept {
+            switch (style) {
+                case LabelStyle::BODY:
+                    return "body";
+                case LabelStyle::TITLE:
+                    return "title";
+                case LabelStyle::HEADING:
+                    return "heading";
+                case LabelStyle::MUTED:
+                    return "muted";
+            }
+            return nullptr;
+        }
+
         bool valid_utf8(const std::string& text) noexcept {
             unsigned remaining = 0;
             unsigned low = 0x80;
@@ -70,11 +84,16 @@ namespace view_ferry {
                 value = state.style;
                 return ErrorCode::SUCCESS;
             }
-            if (value != state.style) {
-                state.style = value;
-                state.refresh();
-                state.host.request_layout();
+            if (value == state.style) {
+                return ErrorCode::SUCCESS;
             }
+            const auto published = state.publish_style(value);
+            if (published != ErrorCode::SUCCESS) {
+                return published;
+            }
+            state.style = value;
+            state.refresh();
+            state.host.request_layout();
             return ErrorCode::SUCCESS;
         }
     };
@@ -118,7 +137,14 @@ namespace view_ferry {
     }
 
     ErrorCode Label::on_observation_attached() noexcept {
-        return impl_ ? impl_->publish_text() : ErrorCode::OUT_OF_MEMORY;
+        if (!impl_) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        const auto published = impl_->publish_text();
+        return published == ErrorCode::SUCCESS &&
+                       impl_->style != LabelStyle::BODY
+                   ? impl_->publish_style(impl_->style)
+                   : published;
     }
 
     ErrorCode Label::set_text(const std::string& text) noexcept {
@@ -148,8 +174,7 @@ namespace view_ferry {
     }
 
     ErrorCode Label::set_style(LabelStyle style) noexcept {
-        if (style != LabelStyle::BODY && style != LabelStyle::TITLE &&
-            style != LabelStyle::HEADING && style != LabelStyle::MUTED) {
+        if (!style_name(style)) {
             return ErrorCode::INVALID_ARGUMENT;
         }
         if (!impl_) {
@@ -185,5 +210,20 @@ namespace view_ferry {
 
     ErrorCode Label::Impl::publish_text() noexcept {
         return host.publish_property("text", value);
+    }
+
+    ErrorCode Label::Impl::publish_style(LabelStyle next) noexcept {
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
+        if (host.owner) {
+            try {
+                return host.publish_property("style", style_name(next));
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+        }
+#else
+        (void)next;
+#endif
+        return ErrorCode::SUCCESS;
     }
 }  // namespace view_ferry

@@ -24,6 +24,7 @@ struct view_ferry::Label::Impl {
 
     void refresh() noexcept;
     ErrorCode publish_text() noexcept;
+    ErrorCode publish_style(LabelStyle next) noexcept;
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;

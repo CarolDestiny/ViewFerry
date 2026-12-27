@@ -4,7 +4,7 @@
 
 包含 `<view_ferry/observation_view.hpp>` 并链接
 `ViewFerry::observation_view`，即可在独立窗口内绘制过滤后的控件树。
-Windows 后端使用平台默认主题创建原生 ViewFerry 控件。调用
+Windows 和 Linux X11 后端使用平台默认主题创建原生 ViewFerry 控件。调用
 `construct()` 后，用 `apply()` 提交副本的当前快照，再通过
 `show()` 显示窗口。查看器由同一个调用方持有并使用。
 `set_position(x, y)` 设置本地位置。`set_size(width, height)` 和
@@ -19,6 +19,9 @@ Windows 后端使用平台默认主题创建原生 ViewFerry 控件。调用
 
 远端控件的标识、类型和父级保持稳定时，`apply()` 会更新同一个本地控件。
 来源窗口变化或父级类型变化会替换受影响的控件子树。缺失字段使用默认值。
+对于标签，查看器按本地主题从 `style` 属性还原 `title`、`heading`、
+`muted` 和 `body`。属性缺失或含有未知值时使用正文样式。仅样式变化时，
+标签及其挂载控件保持原位。
 进度范围的两个端点分次到达时，如果范围暂时无效，查看器绘制默认范围，
 直到收到有效的范围。
 
