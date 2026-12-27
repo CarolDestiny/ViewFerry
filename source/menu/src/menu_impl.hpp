@@ -44,15 +44,26 @@ struct view_ferry::Menu::Impl {
     bool can_activate(std::size_t index) const noexcept;
     void refresh() noexcept;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     std::size_t row_at(ControlPosition position) const noexcept;
     void move_cursor(bool reverse, bool from_edge) noexcept;
     static Press activate_key(unsigned key) noexcept;
+    bool focused() const noexcept {
+#ifdef _WIN32
+        return GetFocus() == host.window;
+#else
+        return host.owner && host.owner->focused(host);
+#endif
+    }
+#endif
+#ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
     std::uint64_t text_format_revision = 0;
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

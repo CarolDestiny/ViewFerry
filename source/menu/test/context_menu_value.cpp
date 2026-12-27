@@ -28,7 +28,7 @@ int main() {
              ErrorCode::INVALID_STATE);
     VF_CHECK(selected == "unchanged");
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     constexpr auto BAD = ErrorCode::INVALID_ARGUMENT;
     VF_CHECK(ContextMenu::show(anchor, {0, 0}, {}, selected) == BAD);
     VF_CHECK(ContextMenu::show(anchor, {0, 0}, {command, command}, selected) ==

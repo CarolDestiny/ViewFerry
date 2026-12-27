@@ -14,7 +14,7 @@ and link `ViewFerry::combo_box`.
   the displayed text.
 - [User edits](#user-edits) reports explicit choices and text edits.
 - [Form keys](#form-keys) reports submit and cancel requests.
-- [Interaction](#interaction) describes the Win32 keyboard and pointer behavior.
+- [Interaction](#interaction) describes Windows and Linux X11 input.
 
 ## Usage notes
 
@@ -94,7 +94,7 @@ virtual void on_selection_edited(std::size_t index) noexcept;
 virtual void on_text_edited(const std::string& text) noexcept;
 ```
 
-Override these protected callbacks for local Windows input. The window
+Override these protected callbacks for local input on Windows or X11. The window
 thread calls them after committing the change and its observation fields.
 Choosing a different row through the menu or arrow keys calls
 `on_selection_edited` once. Typing, deleting or committing composition text
@@ -113,7 +113,7 @@ virtual void on_submit() noexcept;
 virtual void on_cancel() noexcept;
 ```
 
-The Windows window thread invokes these protected callbacks on the focused,
+The owning window thread invokes these protected callbacks on the focused,
 enabled field. Enter requests submission in editable mode. Escape requests
 cancellation in either mode. Both require an initial key press without
 modifiers. While the dropdown is open, Enter and Escape operate on the
@@ -140,6 +140,15 @@ Rebuild derived controls with the updated header.
   option is grayed out and cannot be selected. Escape or
   clicking away cancels the popup. Changing the item snapshot or disabling the
   control dismisses an open popup before its result can change the value.
+
+Windows draws the field with Direct2D and opens a Win32 menu. X11 draws the
+field with Cairo and Pango and opens a window-hosted list. Both support the
+keyboard shortcuts above. On X11, Ctrl+C/X/V use the `CLIPBOARD` selection.
+Native input-method composition is available on Windows.
+
+The [X11 interaction test](../test/x11_native.cpp) uses a private Xvfb for
+clipboard and keyboard input. It checks opening and selecting from the list,
+Escape, option replacement, keyed selection and editable text callbacks.
 
 ## Example
 

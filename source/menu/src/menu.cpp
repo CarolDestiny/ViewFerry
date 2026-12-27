@@ -5,6 +5,10 @@
 #include "menu_impl.hpp"
 #include "menu_items.hpp"
 
+#ifdef VIEW_FERRY_X11
+#include <X11/keysym.h>
+#endif
+
 namespace view_ferry {
     constexpr std::size_t Menu::Impl::NO_ITEM;
 
@@ -124,7 +128,7 @@ namespace view_ferry {
                 item->kind == MenuItemKind::SEPARATOR) {
                 return ErrorCode::INVALID_STATE;
             }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             if (state.host.owner) {
                 return state.fire(*item, event.source);
             }
@@ -140,7 +144,7 @@ namespace view_ferry {
         auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*this, *host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             if (impl_) host->native_paint = &Impl::paint;
 #endif
         }
@@ -251,8 +255,13 @@ namespace view_ferry {
                values[index].kind != MenuItemKind::SEPARATOR;
     }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     std::size_t Menu::Impl::row_at(ControlPosition position) const noexcept {
+#ifdef VIEW_FERRY_X11
+        if (!host.owner || !host.owner->inside_clip(host, position)) {
+            return NO_ITEM;
+        }
+#endif
         return host.contains(position)
                    ? static_cast<std::size_t>(position.y / row_height())
                    : NO_ITEM;
@@ -274,14 +283,21 @@ namespace view_ferry {
     }
 
     Menu::Impl::Press Menu::Impl::activate_key(unsigned key) noexcept {
+#ifdef _WIN32
         return key == VK_SPACE    ? Press::SPACE
                : key == VK_RETURN ? Press::ENTER
                                   : Press::NONE;
+#else
+        // The core translates X11 Return and keypad Enter to 13.
+        return key == XK_space ? Press::SPACE
+               : key == 13u    ? Press::ENTER
+                               : Press::NONE;
+#endif
     }
 #endif
 
     void Menu::on_mouse_down(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::NONE) {
             return;
@@ -305,7 +321,7 @@ namespace view_ferry {
     }
 
     void Menu::on_mouse_up(const MouseEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (event.button != MouseButton::LEFT ||
             impl_->press != Impl::Press::POINTER) {
             return;
@@ -333,15 +349,21 @@ namespace view_ferry {
     }
 
     void Menu::on_key_down(const KeyEvent& event) noexcept {
-#ifdef _WIN32
-        if (GetFocus() != impl_->host.window ||
-            impl_->press != Impl::Press::NONE) {
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
+        if (!impl_->focused() || impl_->press != Impl::Press::NONE) {
             return;
         }
-        if (event.key == VK_UP || event.key == VK_DOWN ||
-            event.key == VK_HOME || event.key == VK_END) {
-            impl_->move_cursor(event.key == VK_UP || event.key == VK_END,
-                               event.key == VK_HOME || event.key == VK_END);
+#ifdef _WIN32
+        constexpr unsigned UP = VK_UP, DOWN = VK_DOWN, HOME = VK_HOME,
+                           END = VK_END;
+#else
+        constexpr unsigned UP = XK_Up, DOWN = XK_Down, HOME = XK_Home,
+                           END = XK_End;
+#endif
+        if (event.key == UP || event.key == DOWN || event.key == HOME ||
+            event.key == END) {
+            impl_->move_cursor(event.key == UP || event.key == END,
+                               event.key == HOME || event.key == END);
             return;
         }
         const auto key = Impl::activate_key(event.key);
@@ -361,7 +383,7 @@ namespace view_ferry {
     }
 
     void Menu::on_key_up(const KeyEvent& event) noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         const auto key = Impl::activate_key(event.key);
         if (key == Impl::Press::NONE || impl_->press != key) {
             return;
@@ -370,7 +392,7 @@ namespace view_ferry {
         impl_->press = Impl::Press::NONE;
         impl_->pressed = Impl::NO_ITEM;
         impl_->refresh();
-        if (GetFocus() == impl_->host.window && impl_->can_activate(index)) {
+        if (impl_->focused() && impl_->can_activate(index)) {
             (void)impl_->fire(impl_->values[index], MenuActionSource::KEYBOARD);
         }
 #else
@@ -385,6 +407,8 @@ namespace view_ferry {
         if (impl_->host.window) {
             impl_->host.release_pointer();
         }
+#elif defined(VIEW_FERRY_X11)
+        (void)impl_->host.release_pointer();
 #endif
         impl_->refresh();
     }
@@ -410,6 +434,8 @@ namespace view_ferry {
     void Menu::Impl::refresh() noexcept {
 #ifdef _WIN32
         if (host.ready && !host.destroying) InvalidateRect(host.window, nullptr, FALSE);
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 }  // namespace view_ferry

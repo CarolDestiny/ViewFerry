@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <climits>
+#endif
 
 #include "text_edit_impl.hpp"
 
 namespace view_ferry {
+#ifdef _WIN32
     namespace {
         std::size_t byte_offset(const std::string& value,
                                 std::size_t code_point) noexcept {
@@ -149,9 +151,20 @@ namespace view_ferry {
         }
         state.refresh();
     }
+#elif defined(VIEW_FERRY_X11)
+    void TextEdit::Impl::update_drag_selection(Impl& state,
+                                               ControlPosition point) noexcept {
+        std::size_t caret = 0;
+        if (point_to_code_point(state, point, caret)) {
+            state.set_selection_range(state.drag_anchor, caret, true);
+            state.refresh();
+        }
+    }
+#endif
 
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     void TextEdit::on_mouse_down(const MouseEvent& event) noexcept {
-        if (event.button != MouseButton::LEFT || impl_->dragging ||
+        if (!impl_ || event.button != MouseButton::LEFT || impl_->dragging ||
             !impl_->host.contains(event.position)) {
             return;
         }
@@ -190,12 +203,7 @@ namespace view_ferry {
         impl_->dragging = false;
         impl_->refresh();
     }
-}  // namespace view_ferry
 #else
-
-#include "text_edit_impl.hpp"
-
-namespace view_ferry {
     void TextEdit::on_mouse_down(const MouseEvent&) noexcept {}
 
     void TextEdit::on_mouse_move(const MouseEvent&) noexcept {}
@@ -203,5 +211,5 @@ namespace view_ferry {
     void TextEdit::on_mouse_up(const MouseEvent&) noexcept {}
 
     void TextEdit::on_mouse_capture_lost() noexcept {}
-}  // namespace view_ferry
 #endif
+}  // namespace view_ferry

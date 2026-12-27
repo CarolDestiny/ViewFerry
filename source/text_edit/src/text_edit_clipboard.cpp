@@ -114,6 +114,42 @@ namespace view_ferry {
 
         Impl& state;
         const Operation operation;
+#ifdef VIEW_FERRY_X11
+        bool local_edit = false;
+
+        ErrorCode replace_selection(const std::string& value) noexcept {
+            const auto start = state.value_byte_offset(state.selection_start);
+            const auto end = state.value_byte_offset(state.selection_end);
+            std::string next;
+            EditNotification notification;
+            bool changed = false;
+            try {
+                next = state.value;
+                next.replace(start, end - start, value);
+                changed = next != state.value;
+                if (changed && local_edit) {
+                    notification.text = next;
+                    notification.ready = true;
+                }
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            if (changed) {
+                const auto published = state.publish_text(next);
+                if (published != ErrorCode::SUCCESS) {
+                    return published;
+                }
+                state.record_history();
+                state.value.swap(next);
+            }
+            const auto caret = state.selection_start + code_point_count(value);
+            state.set_selection_range(caret, caret, false);
+            state.discard_composition();
+            state.refresh();
+            state.notify_text_edited(notification);
+            return ErrorCode::SUCCESS;
+        }
+#endif
 
         ErrorCode apply() noexcept override {
 #ifdef _WIN32
@@ -192,12 +228,66 @@ namespace view_ferry {
             state.refresh();
             (void)state.publish_text();
             return ErrorCode::SUCCESS;
+#elif defined(VIEW_FERRY_X11)
+            auto& backend = state.host;
+            auto* const owner = backend.owner;
+            if (!owner || !backend.ready || backend.destroying) {
+                return ErrorCode::INVALID_STATE;
+            }
+            const auto editing = state.edit_generation;
+            const auto generation = backend.generation;
+            const auto current = [&]() noexcept {
+                return backend.owner == owner &&
+                       backend.generation == generation &&
+                       state.edit_generation == editing &&
+                       (!local_edit || owner->focused(backend));
+            };
+            if (operation == Operation::PASTE) {
+                std::string value;
+                const auto result = owner->get_clipboard(value);
+                if (result != ErrorCode::SUCCESS) {
+                    return result;
+                }
+                if (value.empty()) {
+                    return ErrorCode::WINDOW_OPERATION_FAILED;
+                }
+                return current() ? replace_selection(value)
+                                 : ErrorCode::INVALID_STATE;
+            }
+            if (state.selection_start == state.selection_end) {
+                return ErrorCode::SUCCESS;
+            }
+            std::string selected;
+            try {
+                const auto start =
+                    state.value_byte_offset(state.selection_start);
+                const auto end = state.value_byte_offset(state.selection_end);
+                selected = state.value.substr(start, end - start);
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
+            const auto result = owner->set_clipboard(selected);
+            if (result != ErrorCode::SUCCESS || operation == Operation::COPY) {
+                return result;
+            }
+            return current() ? replace_selection({}) : ErrorCode::INVALID_STATE;
 #else
             (void)operation;
             return ErrorCode::INVALID_STATE;
 #endif
         }
     };
+
+#ifdef VIEW_FERRY_X11
+    void TextEdit::Impl::edit_clipboard(unsigned key) noexcept {
+        using Operation = ClipboardRequest::Operation;
+        ClipboardRequest request(*this, key == 'C'   ? Operation::COPY
+                                        : key == 'X' ? Operation::CUT
+                                                     : Operation::PASTE);
+        request.local_edit = true;
+        (void)request.apply();
+    }
+#endif
 
     ErrorCode TextEdit::copy_selection() noexcept {
         if (!impl_) {

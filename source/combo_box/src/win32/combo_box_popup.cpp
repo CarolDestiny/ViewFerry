@@ -113,32 +113,4 @@ namespace view_ferry {
         return select_from_input(command - 1);
     }
 
-    ErrorCode ComboBox::Impl::select_from_input(
-        std::size_t next_index) noexcept {
-        const auto previous = index;
-        const auto result = select(next_index);
-        if (result == ErrorCode::SUCCESS && previous != index) {
-            owner.on_selection_edited(index);
-        }
-        return result;
-    }
-
-    void ComboBox::Impl::select_relative(bool forward) noexcept {
-        if (values.empty()) {
-            return;
-        }
-        const auto last = values.size() - 1;
-        auto next = index == NO_SELECTION ? (forward ? last : 0) : index;
-        for (std::size_t checked = 0; checked < values.size(); ++checked) {
-            if (forward) {
-                next = next == last ? 0 : next + 1;
-            } else {
-                next = next == 0 ? last : next - 1;
-            }
-            if (available(next)) {
-                (void)select_from_input(next);
-                return;
-            }
-        }
-    }
 }  // namespace view_ferry

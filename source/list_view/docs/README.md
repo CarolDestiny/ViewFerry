@@ -52,8 +52,8 @@ Click an enabled row to select it. Up and Down move through enabled rows and
 Home and End select the first or last enabled row. Keyboard navigation keeps
 the selection visible.
 
-On Windows, pressing F2 with a row selected calls `on_edit_requested()`
-once on the focused list. Override this hook to open your own editor.
+On Windows and Linux X11, pressing F2 with a selected row on the focused
+list calls `on_edit_requested()`. Override this hook to open your own editor.
 Read `selection()` in the callback and use its revision when saving.
 The [Gallery](../../../examples/gallery_list.hpp) sends F2 and the Rename
 menu command through the same editor. Rebuild derived controls when
@@ -68,21 +68,26 @@ Detached callbacks can overlap when multiple callers use the list concurrently.
 A refresh can trigger this callback. `selection()` captures its result before
 the callback runs, so reentrant changes leave that result intact.
 
-The mouse wheel scrolls the rows with the system wheel setting. The selection
-stays in place while browsing, including during model updates. At the top or
-bottom, further wheel input in that direction can scroll an enclosing
-`ScrollView`.
+The mouse wheel scrolls the rows with the system wheel setting on Windows
+and three rows per notch on X11. The selection stays in place while
+browsing, including during model updates. At the top or bottom, further
+wheel input in that direction can scroll an enclosing `ScrollView`.
+Right-click and Shift+F10 route to the inherited `on_context_menu()` hook.
 
 The preferred height is four rows and the preferred width is capped at 240
 client units. A stretch layout can allocate more space. The previous allocation
 does not force a tall list when the window narrows.
 
-The Win32 renderer sizes rows from the theme font and spacing. Pointer
-selection uses the same row height. Text that exceeds the available width is
-shown with an ellipsis, and the model keeps the full text.
+The Windows Direct2D renderer and the X11 Cairo/Pango renderer size rows
+from the theme font and spacing. Pointer selection uses the same row height.
+Text that exceeds the available width is shown with an ellipsis. The model
+keeps the full text.
 
 ## Verification
 
 The [selection tests](../test/selection.cpp) cover keyed selection, background
 insertion and removal, model replacement, preserved outputs on failure, and
-reentrant callbacks on detached and attached lists.
+reentrant callbacks on detached and attached lists. The
+[X11 interaction test](../test/x11_interaction.cpp) covers native rendering,
+row scrolling, mouse and keyboard selection, F2, context requests and
+window closure.

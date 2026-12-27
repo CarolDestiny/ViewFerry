@@ -17,6 +17,12 @@ if(WIN32)
         src/win32/list_view_notifications.cpp
         src/win32/list_view_paint.cpp)
     target_link_libraries(view_ferry_list_view PRIVATE comctl32 d2d1 dwrite)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_list_view PRIVATE
+        src/x11_cairo/list_view_input.cpp
+        src/x11_cairo/list_view_notifications.cpp
+        src/x11_cairo/list_view_paint.cpp)
+    target_link_libraries(view_ferry_list_view PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -46,5 +52,16 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_test(NAME list_view.scrolling COMMAND vf_list_view_scrolling_test)
         set_tests_properties(list_view.lifecycle list_view.scrolling
             PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        target_link_libraries(vf_list_view_selection_test PRIVATE
+            ViewFerry::main_windows)
+        add_test(NAME list_view.selection_window
+            COMMAND vf_list_view_selection_test --window)
+        set_tests_properties(list_view.selection_window PROPERTIES TIMEOUT 15)
+        add_executable(vf_list_view_x11_test test/x11_interaction.cpp)
+        target_link_libraries(vf_list_view_x11_test PRIVATE
+            ViewFerry::list_view ViewFerry::main_windows PkgConfig::ViewFerryX11)
+        add_test(NAME list_view.x11_interaction COMMAND vf_list_view_x11_test)
+        set_tests_properties(list_view.x11_interaction PROPERTIES TIMEOUT 15)
     endif()
 endif()

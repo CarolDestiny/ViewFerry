@@ -59,6 +59,18 @@ struct view_ferry::TextEdit::Impl {
                             const std::string& replacement, std::size_t caret,
                             EditNotification& notification) noexcept;
     void notify_text_edited(const EditNotification& notification) noexcept;
+#ifdef VIEW_FERRY_X11
+    std::uint64_t edit_generation = 0;
+    void edit_clipboard(unsigned key) noexcept;
+#endif
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
+    int horizontal_inset() const noexcept { return host.theme.spacing; }
+    static constexpr int VERTICAL_INSET = 3;
+    static bool point_to_code_point(Impl& state, ControlPosition point,
+                                    std::size_t& result) noexcept;
+    static void update_drag_selection(Impl& state,
+                                      ControlPosition point) noexcept;
+#endif
 #ifdef _WIN32
     bool cancelling_native_preedit = false;
     bool has_native_preedit() const noexcept;
@@ -69,19 +81,15 @@ struct view_ferry::TextEdit::Impl {
     ErrorCode text_layout(
         const std::string& presented, float height,
         Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
-    int horizontal_inset() const noexcept { return host.theme.spacing; }
-    static constexpr int VERTICAL_INSET = 3;
-    static bool point_to_code_point(Impl& state, ControlPosition point,
-                                    std::size_t& result) noexcept;
     static bool update_horizontal_offset(Impl& state, const std::string& value,
                                          std::size_t caret,
                                          IDWriteTextLayout& layout,
                                          float viewport_width) noexcept;
-    static void update_drag_selection(Impl& state,
-                                      ControlPosition point) noexcept;
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
     std::uint64_t text_format_revision = 0;
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

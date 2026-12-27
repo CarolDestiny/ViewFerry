@@ -2,8 +2,8 @@
 
 **English** · [简体中文](zh/context_menu.md)
 
-`view_ferry::ContextMenu` opens a native Windows menu next to a position in a
-control. The application decides when to open it and handles the selected
+`view_ferry::ContextMenu` opens a popup next to a position in a control on
+Windows or Linux X11. The application decides when to open it and handles the selected
 command. Include [view_ferry/context_menu.hpp](../include/view_ferry/context_menu.hpp)
 and link `ViewFerry::menu`.
 
@@ -16,7 +16,7 @@ and link `ViewFerry::menu`.
 ## Calling contract
 
 Call from the anchor's owning UI thread. The anchor must be attached,
-visible, and enabled, as must its window and any ancestors. On Windows,
+visible, and enabled, as must its window and any ancestors. On either backend,
 override `Control::on_context_menu()` to handle right-click, the context menu
 key, or Shift+F10. Return `true` once your control has handled the request.
 Mouse events supply an anchor-relative position in client pixels. A keyboard

@@ -48,8 +48,9 @@ struct view_ferry::ComboBox::Impl {
     ErrorCode set_edit_text(std::string& value,
                             std::size_t next_caret) noexcept;
     void reset_editor() noexcept;
+    static bool valid_utf8(const std::string& text) noexcept;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     int text_inset() const noexcept { return host.theme.spacing; }
     int dropdown_width() const noexcept {
         const auto width = 3 * host.theme.spacing;
@@ -81,6 +82,8 @@ struct view_ferry::ComboBox::Impl {
     void set_caret(ControlPosition point, bool extend) noexcept;
     void replace_selection(const char* data, std::size_t length) noexcept;
     void edit_clipboard(unsigned key) noexcept;
+#endif
+#ifdef _WIN32
     ErrorCode text_layout(
         const std::wstring& text, float height,
         Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout) noexcept;
@@ -91,6 +94,10 @@ struct view_ferry::ComboBox::Impl {
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
     std::uint64_t text_format_revision = 0;
+#elif defined(VIEW_FERRY_X11)
+    std::uint64_t edit_generation = 0;
+    bool has_keyboard_focus() const noexcept;
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

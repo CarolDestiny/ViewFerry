@@ -344,33 +344,6 @@ namespace view_ferry {
         refresh();
     }
 
-    void ComboBox::Impl::replace_selection(const char* data,
-                                           std::size_t length) noexcept {
-        const auto first = (std::min)(anchor, caret);
-        const auto last = (std::max)(anchor, caret);
-        if (first == last && length == 0) {
-            return;
-        }
-        std::string updated;
-        std::string committed;
-        try {
-            updated = edit_text;
-            updated.replace(first, last - first, data, length);
-            // A callback can replace the text synchronously. Keep a stable
-            // copy and finish all allocations before committing the edit.
-            if (updated != edit_text) {
-                committed = updated;
-            }
-        } catch (...) {
-            return;
-        }
-        const bool changed = updated != edit_text;
-        if (set_edit_text(updated, first + length) == ErrorCode::SUCCESS &&
-            changed) {
-            owner.on_text_edited(committed);
-        }
-    }
-
     void ComboBox::Impl::edit_clipboard(unsigned key) noexcept {
         if (key == 'V') {
             std::string value;

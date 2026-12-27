@@ -10,7 +10,11 @@
 
 ## Current scope
 
-This milestone implements value storage, synchronous cross-thread reads and writes, single-line Unicode presentation, keyboard and mouse editing, selection, horizontal scrolling, undo and redo, Windows clipboard commands, and basic input-method composition on the Windows Direct2D backend. A richer composition candidate presentation remains open.
+Windows Direct2D and Linux X11 support single-line Unicode presentation,
+keyboard and mouse editing, selection, horizontal scrolling, undo and redo.
+Value storage, synchronous cross-thread access, and native clipboard commands
+are available on both backends. Windows also supports basic input-method
+composition.
 
 ## API
 
@@ -36,6 +40,8 @@ namespace view_ferry {
 
     protected:
         virtual void on_text_edited(const std::string& text) noexcept;
+        virtual void on_submit() noexcept;
+        virtual void on_cancel() noexcept;
     };
 }  // namespace view_ferry
 ```
@@ -69,14 +75,15 @@ discards any preview carried by the same native input message.
 Attachment, remote replay, and public calls to the text setters, `reset_text()`,
 `undo()`, `redo()`, and the clipboard methods leave this callback quiet. Selection changes, caret movement, composition preview, cancellation, and replacing a selection with the same text also leave it quiet.
 
-On Windows a focused field calls `on_submit()` for Enter and `on_cancel()`
+A focused field calls `on_submit()` for Enter and `on_cancel()`
 for Escape. These optional protected hooks run on the owning UI thread.
 Modified keys, auto-repeat and keys used during an input-method composition
 leave the hooks quiet. Changing focus ends the preview without submitting or
 cancelling the application edit. The application can use the hooks to decide
 whether to save or discard its draft.
 
-On Windows, an attached `TextEdit` draws its value with DirectWrite inside the existing Direct2D child-window target. The first presentation uses a left-aligned, vertically centered line with a focus-sensitive border. Values that exceed the visible width scroll horizontally to keep the active caret visible while the text area remains clipped to the control. A solid caret is drawn at the active insertion point while the control is focused. Blinking is not implemented yet.
+An attached `TextEdit` uses DirectWrite on Windows and Cairo with Pango on
+X11. Both draw a vertically centered line with a focus-sensitive border. Values that exceed the visible width scroll horizontally to keep the active caret visible while the text area remains clipped to the control. A solid caret is drawn at the active insertion point while the control is focused. Blinking is not implemented yet.
 
 `set_text()` always places the insertion point at the end of the value, even when the text is unchanged. Left and right arrows move it by Unicode code point, Shift with either arrow extends the selection by code point, printable Unicode input inserts one scalar value, and an initial non-repeating Backspace removes one UTF-8 code point. Delete removes the next code point or the selected range. Selection ranges use Unicode code-point indices with an inclusive start and exclusive end. Input replaces a selected range, and Backspace deletes it. Invalid ranges return `INVALID_ARGUMENT` and leave the selection unchanged. A focused control paints the selected range with a highlight.
 
@@ -86,7 +93,7 @@ has an empty selection. Like an explicit range selection, this call discards
 the local composition preview and keeps the value and its undo and redo
 history. It can also be used before attachment.
 
-On Windows, Ctrl+A selects all text in the focused field. Home and End move
+Ctrl+A selects all text in the focused field. Home and End move
 the caret to the start or end of the value. Control with Home or End uses
 the same boundaries in this single-line field. Shift with either key
 extends or shrinks the selection from its existing anchor, including when
@@ -94,11 +101,20 @@ the direction reverses. A pending composition keeps control of these
 keyboard shortcuts. Navigation does not publish a text revision or call
 the text edit, submit or cancel hooks.
 
-Mouse dragging uses DirectWrite hit testing to map client pixels to Unicode code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
+Mouse dragging uses native text hit testing to map client pixels to Unicode
+code-point boundaries. A left-button drag selects the range between its anchor and current point, including when the pointer moves outside the text itself. Windows IME composition updates are shown as temporary text replacing the current selection. `text()` continues to return the committed value while composition is active. A result string commits through the same replacement rule as keyboard input, then advances the caret. A composition update does not change the committed value. Focus loss, system cancellation, `set_text()`, or `set_selection()` discards an uncommitted composition. The backend processes an IME result before a new composition preview when both arrive in one message.
 
 On Windows, `copy_selection()` and `cut_selection()` use `CF_UNICODETEXT`. `paste()` reads the same format and replaces the current selection. Clipboard access runs on the owning UI thread. An empty selection makes copy and cut succeed without changing the value. Clipboard ownership or format failures return `WINDOW_OPERATION_FAILED`.
+X11 uses the `CLIPBOARD` selection for text, up to 1 MiB. Copy, cut and paste
+require an attached field. Ctrl+C, Ctrl+X and Ctrl+V invoke the same operations
+from a focused editor. A successful keyboard cut or paste that changes the
+text calls `on_text_edited()`. Direct clipboard methods remain silent.
+Invalid clipboard text, including embedded NUL, cannot be copied or cut. If
+copying fails, cut preserves the value and selection. An absent selection
+owner or a timed-out paste returns `WINDOW_OPERATION_FAILED`. Native IME
+composition is unavailable on X11.
 
-Successful value changes create local history entries. `undo()` and `redo()` synchronously restore the value and selection on the owning UI thread. An empty history returns `INVALID_STATE`. A new value change clears the redo branch. Ctrl+Z and Ctrl+Y dispatch the same operations on Windows. History allocation failure does not reject the underlying edit, so an individual change may have no history entry.
+Successful value changes create local history entries. `undo()` and `redo()` synchronously restore the value and selection on the owning UI thread. An empty history returns `INVALID_STATE`. A new value change clears the redo branch. Ctrl+Z and Ctrl+Y dispatch the same operations. History allocation failure does not reject the underlying edit, so an individual change may have no history entry.
 
 ## Verification
 
@@ -108,5 +124,11 @@ Successful value changes create local history entries. `undo()` and `redo()` syn
 - [`test/text.cpp`](../test/text.cpp) covers detached writes, UTF-8 validation, selection, unchanged history, and resetting both history stacks between records.
 - On Windows, [`test/lifecycle.cpp`](../test/lifecycle.cpp) covers a value set before attachment, a worker-thread update while attached, keyboard input, selection, clipboard failure handling, IME cancellation, and value preservation after detachment.
 - On Windows, [`test/button_connection.cpp`](../test/button_connection.cpp) derives a button that stores a typed `TextEdit&`, reads the field from its click callback, and verifies the callback runs on the owner UI thread without an untyped application pointer.
+- On X11, [the native test](../test/x11_native.cpp) uses a private Xvfb
+  display to check keyboard routing, submission, cancellation, Unicode
+  selection, scrolling, editing history, callbacks and observation.
+- The [X11 clipboard test](../test/x11_clipboard.cpp) starts a separate Xvfb
+  instance and covers clipboard exchange between windows, silent API calls,
+  keyboard callbacks, undo and rejected cut.
 
-The control now has basic text presentation, local editing, automatic horizontal scrolling, and local undo and redo. Candidate-window placement and richer IME attributes remain separate work.
+Candidate-window placement and richer IME attributes remain separate work.

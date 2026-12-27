@@ -2,7 +2,7 @@
 
 [English](../context_menu.md) · **简体中文**
 
-`view_ferry::ContextMenu` 在控件内指定的位置弹出 Windows 原生菜单。应用决定
+`view_ferry::ContextMenu` 在 Windows 或 Linux X11 上从控件内指定的位置弹出菜单。应用决定
 何时打开菜单，并处理选中的命令。包含
 [view_ferry/context_menu.hpp](../../include/view_ferry/context_menu.hpp)，
 链接 `ViewFerry::menu`。
@@ -16,7 +16,7 @@
 ## 调用约定
 
 在定位控件所属的 UI 线程调用。控件需已挂载，且控件、祖先控件和所属窗口
-均须可见、启用。在 Windows 上重写 `Control::on_context_menu()` 可响应
+均须可见、启用。在这两个后端上重写 `Control::on_context_menu()` 可响应
 右键、菜单键和 Shift+F10。控件处理请求后返回 `true`。鼠标请求的位置
 使用定位控件的客户区像素坐标。键盘请求的 `keyboard` 为 `true`，
 `position` 为 `{0, 0}`。可在相关内容附近另选一个局部坐标。定位控件和输出

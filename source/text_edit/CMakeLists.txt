@@ -21,6 +21,10 @@ target_link_libraries(view_ferry_text_edit PUBLIC ViewFerry::control)
 if(WIN32)
     target_sources(view_ferry_text_edit PRIVATE src/win32/text_edit_paint.cpp)
     target_link_libraries(view_ferry_text_edit PRIVATE d2d1 dwrite imm32)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_text_edit PRIVATE
+        src/x11_cairo/text_edit_paint.cpp)
+    target_link_libraries(view_ferry_text_edit PRIVATE PkgConfig::ViewFerryX11)
 endif()
 
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -66,5 +70,30 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         add_test(NAME text_edit.button_connection
             COMMAND vf_text_edit_button_connection_test)
         set_tests_properties(text_edit.button_connection PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        add_executable(vf_text_edit_x11_native_test test/x11_native.cpp)
+        target_include_directories(vf_text_edit_x11_native_test PRIVATE
+            ../main_windows/test)
+        target_link_libraries(vf_text_edit_x11_native_test PRIVATE
+            ViewFerry::text_edit ViewFerry::main_windows PkgConfig::ViewFerryX11
+            Threads::Threads)
+        add_test(NAME text_edit.x11_native COMMAND vf_text_edit_x11_native_test)
+        set_tests_properties(text_edit.x11_native PROPERTIES TIMEOUT 18)
+
+        find_program(VIEW_FERRY_XVFB_RUN xvfb-run)
+        if(VIEW_FERRY_XVFB_RUN)
+            add_executable(vf_text_edit_x11_clipboard_test
+                test/x11_clipboard.cpp)
+            target_include_directories(vf_text_edit_x11_clipboard_test PRIVATE
+                ../main_windows/test)
+            target_link_libraries(vf_text_edit_x11_clipboard_test PRIVATE
+                ViewFerry::text_edit ViewFerry::main_windows PkgConfig::ViewFerryX11
+                Threads::Threads)
+            add_test(NAME text_edit.x11_clipboard
+                COMMAND "${VIEW_FERRY_XVFB_RUN}" -a
+                    -s "-screen 0 1280x960x24 -nolisten tcp -noreset"
+                    "$<TARGET_FILE:vf_text_edit_x11_clipboard_test>")
+            set_tests_properties(text_edit.x11_clipboard PROPERTIES TIMEOUT 18)
+        endif()
     endif()
 endif()

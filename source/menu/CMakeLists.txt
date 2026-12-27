@@ -21,6 +21,12 @@ if(WIN32)
         src/win32/context_menu.cpp
         src/win32/menu_paint.cpp)
     target_link_libraries(view_ferry_menu PRIVATE comctl32 d2d1 dwrite)
+elseif(VIEW_FERRY_X11)
+    target_sources(view_ferry_menu PRIVATE
+        src/x11_cairo/context_menu.cpp
+        src/x11_cairo/menu_paint.cpp)
+    target_link_libraries(view_ferry_menu PRIVATE
+        PkgConfig::ViewFerryX11 Threads::Threads)
 else()
     target_sources(view_ferry_menu PRIVATE src/context_menu.cpp)
 endif()
@@ -48,5 +54,18 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             ViewFerry::menu ViewFerry::main_windows)
         add_test(NAME menu.lifecycle COMMAND vf_menu_lifecycle_test)
         set_tests_properties(menu.lifecycle PROPERTIES TIMEOUT 10)
+    elseif(VIEW_FERRY_X11)
+        add_executable(vf_menu_x11_test test/x11.cpp)
+        target_link_libraries(vf_menu_x11_test PRIVATE ViewFerry::menu
+            ViewFerry::main_windows PkgConfig::ViewFerryX11)
+        add_test(NAME menu.x11 COMMAND vf_menu_x11_test)
+        add_executable(vf_context_menu_x11_test test/context_menu_x11.cpp)
+        target_link_libraries(vf_context_menu_x11_test PRIVATE
+            ViewFerry::menu ViewFerry::main_windows PkgConfig::ViewFerryX11)
+        add_test(NAME context_menu.x11 COMMAND vf_context_menu_x11_test)
+        add_test(NAME context_menu.x11_contract
+            COMMAND vf_context_menu_x11_test --contract)
+        set_tests_properties(menu.x11 context_menu.x11 context_menu.x11_contract
+            PROPERTIES TIMEOUT 15)
     endif()
 endif()

@@ -9,32 +9,32 @@
 namespace view_ferry {
     constexpr std::size_t ComboBox::NO_SELECTION;
 
-    namespace {
-        bool valid_utf8(const std::string& text) noexcept {
-            unsigned remaining = 0;
-            unsigned low = 0x80;
-            unsigned high = 0xbf;
-            for (const unsigned char value : text) {
-                if (remaining) {
-                    if (value < low || value > high) {
-                        return false;
-                    }
-                    --remaining;
-                    low = 0x80;
-                    high = 0xbf;
-                } else if (value < 0x80) {
-                    continue;
-                } else if (value < 0xc2 || value > 0xf4) {
+    bool ComboBox::Impl::valid_utf8(const std::string& text) noexcept {
+        unsigned remaining = 0;
+        unsigned low = 0x80;
+        unsigned high = 0xbf;
+        for (const unsigned char value : text) {
+            if (remaining) {
+                if (value < low || value > high) {
                     return false;
-                } else {
-                    remaining = value < 0xe0 ? 1 : value < 0xf0 ? 2 : 3;
-                    low = value == 0xe0 ? 0xa0 : value == 0xf0 ? 0x90 : 0x80;
-                    high = value == 0xed ? 0x9f : value == 0xf4 ? 0x8f : 0xbf;
                 }
+                --remaining;
+                low = 0x80;
+                high = 0xbf;
+            } else if (value < 0x80) {
+                continue;
+            } else if (value < 0xc2 || value > 0xf4) {
+                return false;
+            } else {
+                remaining = value < 0xe0 ? 1 : value < 0xf0 ? 2 : 3;
+                low = value == 0xe0 ? 0xa0 : value == 0xf0 ? 0x90 : 0x80;
+                high = value == 0xed ? 0x9f : value == 0xf4 ? 0x8f : 0xbf;
             }
-            return remaining == 0;
         }
+        return remaining == 0;
+    }
 
+    namespace {
         ErrorCode publish_unsigned(control_detail::Backend& host,
                                    const char* name,
                                    std::size_t value) noexcept {
@@ -145,9 +145,11 @@ namespace view_ferry {
         index = next_index;
         edit_text.swap(next_text);
         reset_editor();
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         ++options_generation;
+#ifdef _WIN32
         host.pending_high_surrogate = 0;
+#endif
         const bool gesture = pressed || selecting;
         pressed = selecting = false;
         cancel_popup();
@@ -188,7 +190,7 @@ namespace view_ferry {
                 return ErrorCode::SUCCESS;
             }
             if (state.editable != value) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
                 state.cancel_popup();
                 if (state.selecting || state.pressed) {
                     state.selecting = state.pressed = false;
@@ -223,8 +225,10 @@ namespace view_ferry {
                 return state.editable ? ErrorCode::INVALID_ARGUMENT
                                       : ErrorCode::INVALID_STATE;
             }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             state.cancel_popup();
+#endif
+#ifdef _WIN32
             ++state.host.composition_generation;
 #endif
             return state.set_edit_text(value, value.size());
@@ -235,10 +239,12 @@ namespace view_ferry {
         auto* host = control_detail::Backend::for_builtin(*this);
         if (host) {
             impl_ = new (std::nothrow) Impl(*this, *host);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
             if (impl_) {
                 host->native_paint = &Impl::paint;
+#ifdef _WIN32
                 host->animate_on_hover = true;
+#endif
             }
 #endif
         }
@@ -421,7 +427,7 @@ namespace view_ferry {
         } catch (...) {
             return ErrorCode::OUT_OF_MEMORY;
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         cancel_popup();
 #endif
         const auto previous = index;
@@ -444,7 +450,10 @@ namespace view_ferry {
                 break;
             }
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
+#ifdef VIEW_FERRY_X11
+        ++edit_generation;
+#endif
         anchor = caret = next_caret;
         clear_composition();
 #else
@@ -468,8 +477,12 @@ namespace view_ferry {
     }
 
     void ComboBox::Impl::reset_editor() noexcept {
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
 #ifdef _WIN32
         ++host.composition_generation;
+#else
+        ++edit_generation;
+#endif
         anchor = caret = edit_text.size();
         horizontal_offset = 0.0f;
         clear_composition();
@@ -510,10 +523,12 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     void ComboBox::on_mouse_down(const MouseEvent&) noexcept {}
     void ComboBox::on_mouse_move(const MouseEvent&) noexcept {}
     void ComboBox::on_mouse_up(const MouseEvent&) noexcept {}

@@ -67,6 +67,12 @@ namespace {
         }
 #ifndef _WIN32
         void repaint() noexcept override {}
+        std::uint64_t model_refresh_identity(Backend&) noexcept override {
+            return 0;
+        }
+        bool post_control_refresh(std::uint64_t) noexcept override {
+            return false;
+        }
         ErrorCode focus(Backend*, bool) noexcept override {
             return ErrorCode::INVALID_STATE;
         }

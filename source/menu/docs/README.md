@@ -1,5 +1,7 @@
 # Menu contract
 
+**English** · [简体中文](zh/README.md)
+
 `ViewFerry::Menu` is a control whose entries are identified by stable string
 IDs. Entry state is changed through the owning UI thread, and `activate()` uses
 the same serialized path as other control requests.
@@ -9,12 +11,13 @@ enabled check. A separator cannot be activated. A submenu entry records an
 action for the parent menu. The application can use this action to present the
 submenu.
 
-On Win32, click a row or focus the menu and use Up, Down, Home, and End to
+On Win32 and Linux X11, click a row or focus the menu and use Up, Down, Home, and End to
 choose an entry. Space and Enter activate the selected entry on release.
 Selection skips unavailable entries and separators. A pointer press activates
 only if it retains capture and ends on the original row. Focus loss, hide,
 disable, or a replaced item list cancels a pending gesture. Size the vertical
-menu for its entries at 30 client pixels per row.
+menu for at least 30 client pixels per row. Larger theme fonts and spacing
+increase the row height.
 
 The `AGENT` action source is reserved for authorized action requests that have
 already passed the host's session policy. Menu code does not perform transport,

@@ -84,7 +84,7 @@ namespace view_ferry {
         return publish ? publish_state() : ErrorCode::SUCCESS;
     }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(VIEW_FERRY_X11)
     void ListView::Impl::on_model_change(const ModelChange&) noexcept {
         std::lock_guard<std::mutex> lock(notification_mutex_);
         needs_reload_ = true;
@@ -101,7 +101,7 @@ namespace view_ferry {
         set_selection(ListView::NO_SELECTION);
         first_visible = 0;
         revision = 0;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         wheel_remainder = 0;
 #endif
         if (value) {
@@ -197,6 +197,8 @@ namespace view_ferry {
         if (host.ready && !host.destroying) {
             InvalidateRect(host.window, nullptr, FALSE);
         }
+#elif defined(VIEW_FERRY_X11)
+        host.repaint();
 #endif
     }
 
@@ -267,7 +269,7 @@ namespace view_ferry {
             const auto previous = state.selection_generation;
             const auto status = perform();
             if (previous != state.selection_generation) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
                 if (state.host.owner) {
                     state.list().on_selection_changed(state.current);
                     return status;
@@ -335,6 +337,11 @@ namespace view_ferry {
             if (impl_) {
                 host->native_paint = &Impl::paint;
             }
+#elif defined(VIEW_FERRY_X11)
+            if (impl_) {
+                host->native_paint = &Impl::paint;
+                host->refresh_from_model = &Impl::refresh_from_model;
+            }
 #endif
         }
     }
@@ -370,11 +377,14 @@ namespace view_ferry {
         if (!impl_) {
             return ErrorCode::OUT_OF_MEMORY;
         }
+#ifdef VIEW_FERRY_X11
+        impl_->attach_notifications();
+#endif
         Impl::SelectionChange change(*impl_);
         return impl_->reload(false, true);
     }
     void ListView::on_destroy() noexcept {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (impl_) {
             impl_->detach_notifications();
             impl_->wheel_remainder = 0;
@@ -493,6 +503,7 @@ namespace view_ferry {
         return status;
     }
 
+#ifndef VIEW_FERRY_X11
     void ListView::on_key_down(const KeyEvent& event) noexcept {
 #ifdef _WIN32
         if (!impl_ || !impl_->host.accepts_input()) {
@@ -626,4 +637,5 @@ namespace view_ferry {
         return false;
 #endif
     }
+#endif
 }  // namespace view_ferry

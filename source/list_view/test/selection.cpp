@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 #include <view_ferry/list_view.hpp>
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
 #include <view_ferry/main_windows.hpp>
 #endif
 
@@ -223,7 +223,7 @@ namespace {
     void reentry(bool attached) {
         MutableItemModel model;
         ReentryProbe list;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         MainWindows window;
         if (attached) {
             VF_CHECK(window.construct() == OK && window.attach(list) == OK);
@@ -256,7 +256,7 @@ namespace {
             VF_CHECK(list.called);
             expect_selection(list, 2, other, change.revision);
         }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
         if (attached) {
             VF_CHECK(window.close() == OK && window.wait_closed() == OK &&
                      window.destruct() == OK);
@@ -376,7 +376,7 @@ namespace {
 }  // namespace
 
 int main(int argc, char** argv) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(VIEW_FERRY_X11)
     if (argc == 2 && std::strcmp(argv[1], "--window") == 0) {
         reentry(true);
         return 0;

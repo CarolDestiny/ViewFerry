@@ -131,11 +131,28 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     using Backend = control_detail::Backend;
     void thread_main() noexcept;
     void run_loop() noexcept;
+    bool finish_modal() noexcept;
+    void request_native_close(bool destroyed) noexcept;
+    struct Popup;
+    ErrorCode show_popup(
+        Backend& owner, ControlPosition point,
+        const std::vector<control_detail::PopupItem>& items,
+        std::size_t initial, std::size_t& selection) noexcept override;
+    void dismiss_popup(Backend& owner) noexcept override;
+    void paint_popup(cairo_t* canvas) noexcept;
+    bool popup_event(const xcb_generic_event_t& event) noexcept;
     void handle_event(const xcb_generic_event_t& event) noexcept;
+    bool prepare_clipboard() noexcept;
+    bool clipboard_event(const xcb_generic_event_t& event) noexcept;
+    ErrorCode set_clipboard(const std::string& text) noexcept override;
+    ErrorCode get_clipboard(std::string& text) noexcept override;
     void release_native() noexcept;
     ErrorCode write_title(const std::string& title) noexcept;
     void resize(int width, int height) noexcept;
     void repaint() noexcept override;
+    std::uint64_t model_refresh_identity(Backend& backend) noexcept override;
+    bool post_control_refresh(std::uint64_t identity) noexcept override;
+    void process_control_refresh(std::uint64_t identity) noexcept;
     void paint() noexcept;
     void reset_input() noexcept;
     void cancel_subtree_input(Backend& target) noexcept override;
@@ -250,6 +267,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
 #else
     std::thread thread;
     int wake = -1;
+    std::vector<std::uint64_t> model_refreshes;
 
     // XCB, Cairo and input state are confined to this window's thread.
     xcb_connection_t* connection = nullptr;
@@ -260,6 +278,14 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     xcb_atom_t net_name = XCB_NONE;
     xcb_atom_t utf8 = XCB_NONE;
     xcb_atom_t inactive_time_hint = XCB_NONE;
+    xcb_atom_t clipboard = XCB_NONE;
+    xcb_atom_t clipboard_targets = XCB_NONE;
+    xcb_atom_t clipboard_mime = XCB_NONE;
+    std::string display_name;
+    std::string clipboard_text;
+    Popup* popup = nullptr;
+    bool close_pending = false;
+    bool native_destroyed = false;
     cairo_surface_t* surface = nullptr;
     int width = 640;
     int height = 480;

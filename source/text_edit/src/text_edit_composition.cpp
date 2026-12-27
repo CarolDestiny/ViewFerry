@@ -115,6 +115,8 @@ namespace view_ferry {
         // When a commit callback reenters to change the editor, any preview
         // queued with that commit belongs to the preceding input state.
         ++host.composition_generation;
+#elif defined(VIEW_FERRY_X11)
+        ++edit_generation;
 #endif
         composition.clear();
         composition_active = false;
@@ -159,6 +161,9 @@ namespace view_ferry {
     }
 
     void TextEdit::on_cancel_interaction() noexcept {
+#ifdef VIEW_FERRY_X11
+        ++impl_->edit_generation;
+#endif
         if (impl_->composition_active || !impl_->composition.empty()) {
             impl_->composition.clear();
             impl_->composition_active = false;

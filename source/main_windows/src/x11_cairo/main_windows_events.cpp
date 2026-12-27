@@ -141,6 +141,9 @@ namespace view_ferry {
             control.paint(canvas);
             cairo_restore(canvas);
         }
+        if (popup) {
+            paint_popup(canvas);
+        }
         cairo_pop_group_to_source(canvas);
         cairo_paint(canvas);
         cairo_destroy(canvas);
@@ -227,6 +230,9 @@ namespace view_ferry {
     }
 
     void MainWindows::Impl::cancel_subtree_input(Backend& root) noexcept {
+        if (popup) {
+            dismiss_popup(root);
+        }
         if (descendant(hovered, root)) {
             auto* previous = hovered;
             hovered = nullptr;
@@ -356,13 +362,16 @@ namespace view_ferry {
     void MainWindows::Impl::handle_event(
         const xcb_generic_event_t& event) noexcept {
         const int type = event.response_type & 0x7f;
+        if (clipboard_event(event) || (popup && popup_event(event))) {
+            return;
+        }
         if (type == XCB_CLIENT_MESSAGE) {
             const auto& message =
                 reinterpret_cast<const xcb_client_message_event_t&>(event);
             if (message.window == window && message.format == 32 &&
                 message.type == protocols &&
                 message.data.data32[0] == delete_window) {
-                handle_close_window();
+                request_native_close(false);
             }
             return;
         }
@@ -370,8 +379,7 @@ namespace view_ferry {
             const auto& notice =
                 reinterpret_cast<const xcb_destroy_notify_event_t&>(event);
             if (notice.window == window) {
-                window = XCB_NONE;
-                on_window_destroyed();
+                request_native_close(true);
             }
             return;
         }

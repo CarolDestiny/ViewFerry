@@ -83,6 +83,10 @@ namespace view_ferry {
             bool routing_wheel = false;
 #else
             virtual void repaint() noexcept = 0;
+            virtual std::uint64_t model_refresh_identity(
+                Backend& backend) noexcept = 0;
+            // Called by model writers. Never wait for UI dispatch.
+            virtual bool post_control_refresh(std::uint64_t identity) noexcept = 0;
             virtual ErrorCode focus(Backend* backend,
                                     bool if_unset = false) noexcept = 0;
             virtual bool focused(const Backend& backend) const noexcept = 0;
@@ -292,6 +296,7 @@ namespace view_ferry {
             // and hit testing. The parent itself still owns the full bounds.
             int child_clip_right_inset = 0;
             bool builtin = false;
+            void (*refresh_from_model)(Control&) noexcept = nullptr;
             using NativePaint = ErrorCode (*)(Control&, cairo_t*);
             NativePaint native_paint = nullptr;
             ErrorCode attach(Host& host, Backend* logical_parent) noexcept;

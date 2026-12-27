@@ -70,6 +70,12 @@ struct view_ferry::ListView::Impl final : view_ferry::ModelObserver {
     Microsoft::WRL::ComPtr<IDWriteFactory> write_factory;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> text_format;
     std::uint64_t text_format_revision = 0;
+#elif defined(VIEW_FERRY_X11)
+    int wheel_remainder = 0;
+    void attach_notifications() noexcept;
+    void detach_notifications() noexcept;
+    static void refresh_from_model(Control& control) noexcept;
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 
 private:
@@ -81,6 +87,10 @@ private:
                                            LPARAM l, UINT_PTR id,
                                            DWORD_PTR reference) noexcept;
     HWND notification_window_ = nullptr;
+    bool refresh_posted_ = false;
+#elif defined(VIEW_FERRY_X11)
+    control_detail::Host* notification_owner_ = nullptr;
+    std::uint64_t notification_identity_ = 0;
     bool refresh_posted_ = false;
 #endif
 };

@@ -28,7 +28,10 @@ elseif(VIEW_FERRY_X11)
     target_sources(view_ferry_main_windows PRIVATE
         src/x11_cairo/main_windows_thread.cpp
         src/x11_cairo/main_windows_window.cpp
-        src/x11_cairo/main_windows_events.cpp)
+        src/x11_cairo/main_windows_events.cpp
+        src/x11_cairo/main_windows_clipboard.cpp
+        src/x11_cairo/main_windows_popup.cpp
+        src/x11_cairo/x11_requests.hpp)
     target_link_libraries(view_ferry_main_windows PRIVATE
         PkgConfig::ViewFerryX11 Threads::Threads)
 else()
@@ -208,7 +211,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             PROPERTIES TIMEOUT 10)
     elseif(VIEW_FERRY_X11)
         foreach(probe IN ITEMS lifecycle nested_controls observation_attachment
-                observation_prepare interaction x11_lifecycle x11_native x11_display)
+                observation_prepare interaction x11_lifecycle x11_native x11_display
+                x11_popup_lifetime)
             add_executable(vf_main_windows_${probe}_test test/${probe}.cpp)
             target_link_libraries(vf_main_windows_${probe}_test PRIVATE
                 ViewFerry::main_windows ViewFerry::button ViewFerry::label
@@ -228,6 +232,8 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
         endif()
         target_include_directories(vf_main_windows_x11_lifecycle_test PRIVATE
             ../control/src)
+        target_link_libraries(vf_main_windows_x11_popup_lifetime_test PRIVATE
+            ViewFerry::menu)
         target_link_libraries(vf_main_windows_x11_display_test PRIVATE
             ViewFerry::image ViewFerry::separator ViewFerry::status_bar)
         target_link_libraries(vf_main_windows_x11_native_test PRIVATE

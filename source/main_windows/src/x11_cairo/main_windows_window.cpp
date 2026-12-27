@@ -9,31 +9,16 @@
 #include <memory>
 
 #include "main_windows_impl.hpp"
+#include "x11_requests.hpp"
 
 namespace view_ferry {
     namespace {
         constexpr auto OK = ErrorCode::SUCCESS;
         constexpr auto FAILED = ErrorCode::WINDOW_OPERATION_FAILED;
 
-        template <class T>
-        std::unique_ptr<T, decltype(&std::free)> reply(T* value) noexcept {
-            return {value, &std::free};
-        }
-
-        bool checked(xcb_connection_t* connection,
-                     xcb_void_cookie_t cookie) noexcept {
-            auto error = reply(xcb_request_check(connection, cookie));
-            return !error && !xcb_connection_has_error(connection);
-        }
-
-        xcb_atom_t atom(xcb_connection_t* connection,
-                        const char* name) noexcept {
-            auto result = reply(xcb_intern_atom_reply(
-                connection,
-                xcb_intern_atom(connection, 0, std::strlen(name), name),
-                nullptr));
-            return result ? result->atom : XCB_NONE;
-        }
+        using main_windows_detail::atom;
+        using main_windows_detail::checked;
+        using main_windows_detail::reply;
 
         bool prepare_mapping(xcb_connection_t* connection, xcb_window_t window,
                              bool activate, xcb_atom_t& hint) noexcept {
@@ -95,7 +80,16 @@ namespace view_ferry {
     ErrorCode MainWindows::Impl::handle_create_window() noexcept {
         constexpr auto failure = ErrorCode::WINDOW_CREATION_FAILED;
         int index = 0;
-        connection = xcb_connect(nullptr, &index);
+        const auto* display = std::getenv("DISPLAY");
+        if (!display || !*display) {
+            return failure;
+        }
+        try {
+            display_name = display;
+        } catch (...) {
+            return ErrorCode::OUT_OF_MEMORY;
+        }
+        connection = xcb_connect(display_name.c_str(), &index);
         if (!connection || xcb_connection_has_error(connection)) {
             return failure;
         }
@@ -177,6 +171,7 @@ namespace view_ferry {
             connection = nullptr;
         }
         inactive_time_hint = XCB_NONE;
+        clipboard_text.clear();
     }
 
     ErrorCode MainWindows::Impl::handle_close_window() noexcept {
