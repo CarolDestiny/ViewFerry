@@ -137,10 +137,10 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     bool finish_modal() noexcept;
     void request_native_close(bool destroyed) noexcept;
     struct Popup;
-    ErrorCode show_popup(
-        Backend& owner, ControlPosition point,
-        const std::vector<control_detail::PopupItem>& items,
-        std::size_t initial, std::size_t& selection) noexcept override;
+    ErrorCode show_popup(Backend& owner, ControlPosition point,
+                         const std::vector<control_detail::PopupItem>& items,
+                         std::size_t initial,
+                         std::size_t& selection) noexcept override;
     void dismiss_popup(Backend& owner) noexcept override;
     void paint_popup(cairo_t* canvas) noexcept;
     bool popup_event(const xcb_generic_event_t& event, bool repeat) noexcept;

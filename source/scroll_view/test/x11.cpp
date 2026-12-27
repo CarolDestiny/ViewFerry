@@ -95,10 +95,11 @@ int main() {
              nested_window.set_title("X11 nested scroll probe") == OK &&
              nested_window.attach(outer) == OK && nested_window.show() == OK &&
              inner.set_scroll_offset({0, 120}) == OK);
-    VF_CHECK(wait_until([&] { return native.find("X11 nested scroll probe"); }) &&
-             native.wheel(55, 55, -120) &&
-             wait_until([&] { return y_offset(outer, 48); }) &&
-             y_offset(inner, 120));
+    VF_CHECK(
+        wait_until([&] { return native.find("X11 nested scroll probe"); }) &&
+        native.wheel(55, 55, -120) &&
+        wait_until([&] { return y_offset(outer, 48); }) &&
+        y_offset(inner, 120));
     VF_CHECK(nested_window.destruct() == OK);
     return 0;
 }

@@ -6,7 +6,6 @@
 #include <cwchar>
 #include <thread>
 #include <vector>
-
 #include <view_ferry/d2d1_window_resources.hpp>
 #include <view_ferry/main_windows.hpp>
 

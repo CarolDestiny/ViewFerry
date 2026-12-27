@@ -86,7 +86,8 @@ namespace view_ferry {
             virtual std::uint64_t model_refresh_identity(
                 Backend& backend) noexcept = 0;
             // Called by model writers. Never wait for UI dispatch.
-            virtual bool post_control_refresh(std::uint64_t identity) noexcept = 0;
+            virtual bool post_control_refresh(
+                std::uint64_t identity) noexcept = 0;
             virtual ErrorCode focus(Backend* backend,
                                     bool if_unset = false) noexcept = 0;
             virtual bool focused(const Backend& backend) const noexcept = 0;
@@ -104,9 +105,9 @@ namespace view_ferry {
                 return ErrorCode::INVALID_STATE;
             }
             // The owner supplies a stable snapshot for the modal call.
-            virtual ErrorCode show_popup(
-                Backend&, ControlPosition, const std::vector<PopupItem>&,
-                std::size_t, std::size_t&) noexcept {
+            virtual ErrorCode show_popup(Backend&, ControlPosition,
+                                         const std::vector<PopupItem>&,
+                                         std::size_t, std::size_t&) noexcept {
                 return ErrorCode::INVALID_STATE;
             }
             virtual void dismiss_popup(Backend&) noexcept {}

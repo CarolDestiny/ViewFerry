@@ -77,10 +77,12 @@ namespace {
             return ErrorCode::INVALID_STATE;
         }
         bool focused(const Backend&) const noexcept override { return false; }
-        bool inside_clip(const Backend&, ControlPosition) const noexcept override {
+        bool inside_clip(const Backend&,
+                         ControlPosition) const noexcept override {
             return false;
         }
-        Backend* adjacent_sibling(const Backend&, bool) const noexcept override {
+        Backend* adjacent_sibling(const Backend&,
+                                  bool) const noexcept override {
             return nullptr;
         }
         void cancel_subtree_input(Backend&) noexcept override {}

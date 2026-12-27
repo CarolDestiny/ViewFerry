@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cstdio>
 #include <thread>
-
 #include <view_ferry/main_windows.hpp>
 
 namespace {
