@@ -65,20 +65,32 @@ namespace view_ferry {
             Clock::time_point deadline_;
         };
 
-        ErrorCode send_message(Transfer& transfer, const Message& message) {
-            Bytes bytes;
-            const auto status = observation_read_only_encode(message, bytes);
-            return status == OK ? transfer.send(bytes) : status;
+        ErrorCode send_message(Transfer& transfer,
+                               const Message& message) noexcept {
+            try {
+                Bytes bytes(0);
+                const auto status =
+                    observation_read_only_encode(message, bytes);
+                return status == OK ? transfer.send(bytes) : status;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
         }
 
-        ErrorCode decode_message(Transfer& transfer, Message& message) {
-            Bytes bytes;
-            const auto received = transfer.receive(bytes);
-            if (received != OK) {
-                return received;
+        ErrorCode decode_message(Transfer& transfer,
+                                 Message& message) noexcept {
+            try {
+                Bytes bytes(0);
+                const auto received = transfer.receive(bytes);
+                if (received != OK) {
+                    return received;
+                }
+                const auto decoded =
+                    observation_read_only_decode(bytes, message);
+                return decoded == INVALID ? PROTOCOL : decoded;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
             }
-            const auto decoded = observation_read_only_decode(bytes, message);
-            return decoded == INVALID ? PROTOCOL : decoded;
         }
 
         bool rejected(Kind kind) noexcept {
@@ -139,132 +151,143 @@ namespace view_ferry {
             return true;
         }
 
-        ErrorCode request_snapshot(Transfer& transfer, const Message& offer) {
-            Message reply;
-            reply.kind = Kind::RESYNC;
-            reply.session = offer.session;
-            reply.window = offer.window;
-            reply.revision = offer.revision;
-            const auto sent = send_message(transfer, reply);
-            return sent == OK ? ErrorCode::INVALID_STATE : sent;
+        ErrorCode request_snapshot(Transfer& transfer,
+                                   const Message& offer) noexcept {
+            try {
+                auto reply = offer;
+                reply.kind = Kind::RESYNC;
+                const auto sent = send_message(transfer, reply);
+                return sent == OK ? ErrorCode::INVALID_STATE : sent;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
+            }
         }
 
         ErrorCode receive_frames(Transfer& transfer, const Message& offer,
                                  std::size_t count,
-                                 ObservationTransportBatch& batch) {
-            batch.window = offer.window;
-            batch.decision = offer.kind == Kind::SNAPSHOT ? Decision::SNAPSHOT
-                                                          : Decision::CHANGES;
-            batch.frames.reserve(count);
-            std::size_t remaining_bytes = OBSERVATION_TRANSPORT_MAX_BATCH_BYTES;
-            for (std::size_t i = 0; i < count; ++i) {
-                Bytes bytes;
-                const auto status = transfer.receive(bytes);
-                if (status != OK) {
-                    return status;
+                                 std::vector<Bytes>& frames) noexcept {
+            try {
+                // Use the size constructor so a debug iterator allocation
+                // cannot escape from a noexcept default constructor.
+                std::vector<Bytes> next(0);
+                next.reserve(count);
+                std::size_t remaining_bytes =
+                    OBSERVATION_TRANSPORT_MAX_BATCH_BYTES;
+                for (std::size_t i = 0; i < count; ++i) {
+                    next.emplace_back(0);
+                    auto& bytes = next.back();
+                    const auto status = transfer.receive(bytes);
+                    if (status != OK) {
+                        return status;
+                    }
+                    ObservationWireFrameHeader header;
+                    if (bytes.size() > remaining_bytes ||
+                        !read_frame(bytes, offer, header) ||
+                        header.revision > offer.revision) {
+                        return PROTOCOL;
+                    }
+                    remaining_bytes -= bytes.size();
+                    if (header.revision == offer.revision) {
+                        // A missing frame can bring forward the final revision.
+                        // Recover without waiting for the unsent record.
+                        break;
+                    }
                 }
-                ObservationWireFrameHeader header;
-                if (bytes.size() > remaining_bytes ||
-                    !read_frame(bytes, offer, header) ||
-                    header.revision > offer.revision) {
-                    return PROTOCOL;
-                }
-                remaining_bytes -= bytes.size();
-                batch.frames.push_back(std::move(bytes));
-                if (header.revision == offer.revision) {
-                    // A missing frame can bring forward the final revision.
-                    // Recover without waiting for the unsent record.
-                    break;
-                }
+                frames.swap(next);
+                return OK;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
             }
-            return OK;
         }
 
         ErrorCode receive_page(Transfer& transfer, std::uint64_t active_session,
-                               ObservationSnapshot& state, Message& offer) {
-            Message next;
-            const auto header = decode_message(transfer, next);
-            if (header != OK) {
-                return header;
-            }
-            if (active_session && next.session != active_session) {
-                return PROTOCOL;
-            }
-            if (rejected(next.kind)) {
-                return ErrorCode::PEER_REJECTED;
-            }
-            if (next.kind == Kind::FINISH) {
-                if (!active_session || next.window != state.window ||
-                    next.revision != state.revision) {
+                               ObservationSnapshot& state,
+                               Message& offer) noexcept {
+            try {
+                Message next;
+                const auto header = decode_message(transfer, next);
+                if (header != OK) {
+                    return header;
+                }
+                if (active_session && next.session != active_session) {
                     return PROTOCOL;
+                }
+                if (rejected(next.kind)) {
+                    return ErrorCode::PEER_REJECTED;
+                }
+                if (next.kind == Kind::FINISH) {
+                    if (!active_session || next.window != state.window ||
+                        next.revision != state.revision) {
+                        return PROTOCOL;
+                    }
+                    offer = std::move(next);
+                    return OK;
+                }
+                if (active_session && (next.window != state.window ||
+                                       next.revision < state.revision)) {
+                    return PROTOCOL;
+                }
+
+                std::size_t count;
+                if (next.kind == Kind::SNAPSHOT) {
+                    count = 1;
+                } else if (next.kind == Kind::CHANGES &&
+                           next.window == state.window &&
+                           next.revision >= state.revision &&
+                           next.revision - state.revision <=
+                               OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
+                    count = static_cast<std::size_t>(next.revision -
+                                                     state.revision);
+                } else {
+                    return PROTOCOL;
+                }
+                if (!count) {
+                    // A zero-change page carries the existing cursor only.
+                    offer = std::move(next);
+                    return OK;
+                }
+
+                ObservationTransportBatch batch;
+                batch.window = next.window;
+                batch.decision = next.kind == Kind::SNAPSHOT
+                                     ? Decision::SNAPSHOT
+                                     : Decision::CHANGES;
+                const auto received =
+                    receive_frames(transfer, next, count, batch.frames);
+                if (received != OK) {
+                    return received;
+                }
+                const auto applied =
+                    observation_read_only_apply(next, batch, state);
+                if (applied == ErrorCode::INVALID_STATE &&
+                    next.kind == Kind::CHANGES) {
+                    return request_snapshot(transfer, next);
+                }
+                if (applied != OK) {
+                    return applied == INVALID ||
+                                   applied == ErrorCode::INVALID_STATE
+                               ? PROTOCOL
+                               : applied;
                 }
                 offer = std::move(next);
                 return OK;
+            } catch (...) {
+                return ErrorCode::OUT_OF_MEMORY;
             }
-            if (active_session && (next.window != state.window ||
-                                   next.revision < state.revision)) {
-                return PROTOCOL;
-            }
-
-            std::size_t count;
-            if (next.kind == Kind::SNAPSHOT) {
-                count = 1;
-            } else if (next.kind == Kind::CHANGES &&
-                       next.window == state.window &&
-                       next.revision >= state.revision &&
-                       next.revision - state.revision <=
-                           OBSERVATION_TRANSPORT_MAX_BATCH_FRAMES) {
-                count =
-                    static_cast<std::size_t>(next.revision - state.revision);
-            } else {
-                return PROTOCOL;
-            }
-            if (!count) {
-                // A zero-change page carries the existing cursor only.
-                offer = std::move(next);
-                return OK;
-            }
-
-            ObservationTransportBatch batch;
-            const auto received = receive_frames(transfer, next, count, batch);
-            if (received != OK) {
-                return received;
-            }
-            const auto applied =
-                observation_read_only_apply(next, batch, state);
-            if (applied == ErrorCode::INVALID_STATE &&
-                next.kind == Kind::CHANGES) {
-                return request_snapshot(transfer, next);
-            }
-            if (applied != OK) {
-                return applied == INVALID || applied == ErrorCode::INVALID_STATE
-                           ? PROTOCOL
-                           : applied;
-            }
-            offer = std::move(next);
-            return OK;
         }
     }  // namespace
 
     ErrorCode remote_send_message(RemoteChannel& channel,
                                   const Message& message,
                                   unsigned timeout_ms) noexcept {
-        try {
-            Transfer transfer(channel, timeout_ms);
-            return send_message(transfer, message);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
+        Transfer transfer(channel, timeout_ms);
+        return send_message(transfer, message);
     }
 
     ErrorCode remote_receive_message(RemoteChannel& channel, Message& message,
                                      unsigned timeout_ms) noexcept {
-        try {
-            Transfer transfer(channel, timeout_ms);
-            return decode_message(transfer, message);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
+        Transfer transfer(channel, timeout_ms);
+        return decode_message(transfer, message);
     }
 
     ErrorCode remote_publish_page(RemoteChannel& channel, const Message& offer,
@@ -276,6 +299,7 @@ namespace view_ferry {
             if (!valid_page(offer, batch)) {
                 return INVALID;
             }
+            Message next;
             auto status = send_message(transfer, offer);
             if (status != OK) {
                 return status;
@@ -286,7 +310,6 @@ namespace view_ferry {
                     return status;
                 }
             }
-            Message next;
             status = decode_message(transfer, next);
             if (status != OK) {
                 return status;
@@ -309,11 +332,7 @@ namespace view_ferry {
                                   std::uint64_t active_session,
                                   ObservationSnapshot& state, Message& offer,
                                   unsigned timeout_ms) noexcept {
-        try {
-            Transfer transfer(channel, timeout_ms);
-            return receive_page(transfer, active_session, state, offer);
-        } catch (...) {
-            return ErrorCode::OUT_OF_MEMORY;
-        }
+        Transfer transfer(channel, timeout_ms);
+        return receive_page(transfer, active_session, state, offer);
     }
 }  // namespace view_ferry

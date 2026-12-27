@@ -24,6 +24,8 @@ public:
     virtual ~RemoteChannel() noexcept = default;
     virtual ErrorCode send(const std::vector<std::uint8_t>& record,
                            unsigned timeout_ms) noexcept = 0;
+    // Replace record only after a complete record has arrived successfully.
+    // Leave it unchanged on failure, including a timeout after partial input.
     virtual ErrorCode receive(std::vector<std::uint8_t>& record,
                               unsigned timeout_ms) noexcept = 0;
 };
