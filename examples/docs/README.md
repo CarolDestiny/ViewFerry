@@ -8,9 +8,9 @@
 with the remote example enabled. The host filters the state. A local painter
 draws each new sample and unknown types fall back to a placeholder.
 
-## Read a field on Windows
+## Read a field on Windows and Linux
 
-Run `view_ferry_text_edit_button_demo.exe`, type a value and activate
+Run `view_ferry_text_edit_button_demo` (`.exe` on Windows), type a value and activate
 **Read field**. The [derived button](../text_edit_button_demo.cpp) uses
 typed references to read the editor and update the result label. Activating
 twice with unchanged text produces two console lines.
@@ -30,7 +30,8 @@ cmake --build --preset release --target view_ferry_button_demo
 ```
 
 For Linux, follow the [X11 setup](../../source/main_windows/docs/linux_x11.md).
-The remaining examples use the Windows backend.
+The two local named-pipe examples below require Windows. The Gallery,
+download manager and reader also run on X11.
 
 ## Host, controller and Agent
 
@@ -123,6 +124,14 @@ to see the queue at its current progress.
 
 ## Control gallery
 
+![X11 Gallery with a running task and the native chart](../../docs/media/gallery_x11.png)
+
+On a Linux X display, run `./build/x11/view_ferry_control_gallery_demo`.
+For an isolated input test run `ctest --test-dir build/x11 -R examples.gallery_x11`.
+It starts a private Xvfb, picks an enabled mirror, drags beyond both ends
+of the speed track, starts a task repeatedly, resizes during progress
+and changes the chart to bars through the context menu.
+
 `control_gallery_demo.cpp` builds `view_ferry_control_gallery_demo`. It is the
 showcase for the public controls. Type into the ComboBox or press F4 to
 choose a mirror. The arrow keys skip the offline option. Edit the middle of
@@ -167,6 +176,7 @@ Scroll down to **Sample throughput**. Right-click the [chart](../gallery_chart.h
 or focus it and press Shift+F10. Choose **Bar chart** or **Line chart**,
 toggle **Show grid**, or press Escape to keep the current settings. The
 samples are fixed. The chart uses [D2D1Control](../../source/control/docs/d2d1_control.md)
+on Windows or [CairoControl](../../source/control/docs/cairo_control.md) on X11
 and the native [ContextMenu](../../source/menu/docs/context_menu.md).
 
 ```powershell

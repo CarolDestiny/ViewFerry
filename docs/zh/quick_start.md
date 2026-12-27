@@ -24,14 +24,26 @@ cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
   -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
 cmake --build build/x11-apps
 xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
-xvfb-run -a ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
+xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+  ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
 ```
 
-设置 `VIEW_FERRY_X11=OFF` 可构建无原生窗口的可移植库。完整控件展示厅和下载管理器目前需要 Windows。
+在 X 桌面运行展示厅或模拟下载管理器。
+
+```bash
+"$sdk/bin/view_ferry_control_gallery_demo"
+"$sdk/bin/view_ferry_settings_download_demo"
+```
+
+X11 与 Windows 共用 18 种内置控件。展示厅用 Cairo 绘制样例图表。下载管理器只运行模拟任务。
+设置 `VIEW_FERRY_X11=OFF` 可构建无原生窗口的可移植库。
 
 ## Windows
 
 准备 Windows、CMake 3.21 或更高版本、Ninja，以及带 Win32、Direct2D 和 DirectWrite 开发文件的编译器。不同编译器、架构、运行库和构建配置分别使用独立的安装目录。MSVC 用户请打开 x64 开发者 PowerShell。MinGW 用户请把对应工具链的 `bin` 目录放在 `PATH` 最前面，保证示例能找到配套的运行时 DLL。
+
+如果安装路径很长且含有中文，Ninja 生成链接器响应文件时，MSVC 可能报告 `LNK1181`。
+可以缩短路径并使用 ASCII 字符，或改用 Visual Studio 生成器，构建和安装时指定 `--config Release`。
 
 ## 从源码安装
 

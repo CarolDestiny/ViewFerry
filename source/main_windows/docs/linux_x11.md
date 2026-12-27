@@ -39,9 +39,9 @@ checks the observed label, layout and shutdown. It still needs a display.
 | Ownership | One thread and Win32 message loop per window | One thread polling XCB and an `eventfd` command queue per window |
 | Synchronous calls | One message-only window per UI thread | Worker waits for its command. A local callback executes directly. |
 | Controls | A child HWND per control | One drawable. Logical controls share ancestor clipping for painting and hit testing. |
-| Presentation | Direct2D and DirectWrite | Native Cairo and Pango painters for Button, Label, CheckBox and ProgressBar. A frame repaints the background and visible controls together. |
-| Custom drawing | Public `on_draw` or Windows drawing extension | `Control::on_draw` uses the portable drawing surface composited with Cairo. Default controls bypass that surface. |
-| Focus and input | Native child focus and capture | Logical focus inside the window, left press/release, pointer motion, Tab, Shift+Tab, Space and Enter. Hiding, disabling or detaching a subtree cancels its input. |
+| Presentation | Direct2D and DirectWrite | Native Cairo and Pango painters for [18 built-in controls](../../../docs/controls.md). A frame repaints the background and visible controls together. |
+| Custom drawing | Public `on_draw` or Windows drawing extension | `Control::on_draw` uses the portable drawing surface. [CairoControl](../../control/docs/cairo_control.md) draws directly into the frame. Default controls keep their own native painters. |
+| Focus and input | Native child focus and capture | Logical focus, dragging beyond the clip, wheel routing, context requests, keyboard navigation and text input. Hiding, disabling or detaching a subtree cancels its input. |
 | Geometry | Outer screen position and client size | Client origin relative to the root screen. The window manager can adjust placement or size. Position uses signed 16-bit coordinates. Request sizes from 1 to 32767 per axis. |
 | Shutdown | `WM_CLOSE` or `close()` | `WM_DELETE_WINDOW`, drawable destruction, broken X connection or `close()` |
 
@@ -59,12 +59,24 @@ disconnecting XCB, including on a subsequent construction of the same object.
 - Both backends share layout constraints, themes, control identities, revision
   history, [filtered publication](../../../docs/protocol/observation_read_only.md)
   and [host-authorized Button clicks](../../../docs/protocol/observation_interaction.md).
-  The same four built-in types support `ObservationView` reconstruction.
-- Other built-in controls, including TextEdit, return `WINDOW_CREATION_FAILED`
-  on X11 attachment. They remain detached and do not appear in the observed
-  tree. The Gallery, download manager and named-pipe examples remain Windows
-  applications. Native Wayland, IME composition and cross-machine transport
-  are outside this backend's current scope.
+  `ObservationView` reconstructs Button, CheckBox, Label and ProgressBar on both
+  platforms. Custom data needs a registered painter. The local control set
+  is larger than the viewer’s built-in vocabulary.
+- [Gallery](../../../examples/docs/README.md#control-gallery), [download manager](../../../examples/docs/settings_download_demo.md)
+  and [field reader](../../../examples/text_edit_button_demo.cpp) run on X11.
+  The [task station](../../../examples/docs/remote_station.md) is available with
+  `VIEW_FERRY_BUILD_REMOTE_DEMO=ON`. Windows named pipes remain Windows-specific.
+- Input uses XCB key symbols. It supports Shift, Caps Lock for Latin letters,
+  Latin-1, Unicode key symbols and editing shortcuts. Complex keyboard layouts,
+  native IME composition and a native Wayland backend remain open work.
+- Copy and paste use the X11 `CLIPBOARD` selection. Direct text transfers are
+  limited to 1 MiB and must fit a server request. The owner offers UTF-8 data.
+  Reads accept `UTF8_STRING`, `text/plain;charset=utf-8` and legacy `STRING`.
+  An unresponsive owner gets a 350 ms reply budget. Large incremental
+  transfers and clipboard persistence after owner exit are outside this API.
+- The single-level menu is clipped to the client area. It handles keyboard
+  and mouse input and continues to dispatch queued model updates. Closing
+  the window unwinds the menu before the anchor is released.
 - `-DVIEW_FERRY_X11=OFF` keeps the portable build on Linux. There,
   `MainWindows::construct()` returns `WINDOW_CREATION_FAILED` regardless of
   `DISPLAY`. Use separate build directories for the two configurations.
@@ -72,9 +84,9 @@ disconnecting XCB, including on a subsequent construction of the same object.
 ## Installation and tests
 
 The [quick start](../../../docs/quick_start.md) includes installation and
-a separate build of the installed example. The installed CMake package
-rediscovers XCB, Cairo and Pango through pkg-config. No public header
-requires native types.
+a separate build of the installed examples. The installed CMake package
+rediscovers XCB, Cairo and Pango through pkg-config. Only the platform extension header needs Cairo types.
+The exported target supplies its include path and feature macro.
 
 [Window tests](../test/x11_lifecycle.cpp) cover failed creation, retry,
 independent threads and worker updates during close and reattachment.

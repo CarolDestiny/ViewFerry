@@ -21,7 +21,13 @@ Agent 也能查询相同状态并请求获准的点击。普通本地应用无�
 
 **Windows 开发版 SDK 0.1.0**　[自定义模型](../../source/model/docs/zh/README.md#自定义模型订阅)可直接使用应用自己的数据。右击[展示厅](../../examples/docs/zh/README.md#控件展示厅)底部的示例图表，试用[上下文菜单](../../source/menu/docs/zh/context_menu.md)和 [Direct2D 原生自绘](../../source/control/docs/zh/d2d1_control.md)。
 
-**Linux X11**　[第二后端](../../source/main_windows/docs/zh/linux_x11.md)和 Windows 运行同一份[任务计数器](../../examples/button_demo.cpp)。目前支持 Button、Label、CheckBox、ProgressBar、自绘控件和两种查看模式。完整控件展示厅和下载管理器仍需 Windows。
+**Linux X11** 和 Windows 运行同一份[展示厅](../../examples/docs/zh/README.md#控件展示厅)和[模拟下载管理器](../../examples/docs/zh/settings_download_demo.md)。
+[X11 后端](../../source/main_windows/docs/zh/linux_x11.md)用 Cairo 和 Pango 绘制全部 18 种控件。
+直接自绘可以继承 [CairoControl](../../source/control/docs/zh/cairo_control.md)。命名管道示例仍使用 Windows。
+
+| [控件展示厅](../../examples/control_gallery_demo.cpp) | [模拟下载管理器](../../examples/settings_download_demo.cpp) |
+| --- | --- |
+| ![运行后台任务时的深色展示厅与 Cairo 柱状图](../media/gallery_x11.png) | ![三个模拟任务，两个运行、一个排队](../media/downloads_x11.png) |
 
 [高概念 · 最终使用体验](vision.md) · [开发规范](CONTRIBUTING.md) · [代码规范](coding_standards.md) · [设计稿](design.md) · [阶段计划](plan.md)
 
@@ -34,7 +40,7 @@ Agent 也能查询相同状态并请求获准的点击。普通本地应用无�
 
 ## 快速入门
 
-按[快速入门](quick_start.md)安装 ViewFerry。Windows 还可运行 Gallery，编译一个可点击的按钮。已有 `app` 目标的项目可以按需链接模块。
+按[快速入门](quick_start.md)安装 ViewFerry。Windows 和 Linux X11 都可以运行展示厅并编译一个可点击的按钮。已有 `app` 目标的项目可以按需链接模块。
 
 ```cmake
 find_package(ViewFerry CONFIG REQUIRED)

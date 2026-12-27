@@ -2,12 +2,27 @@
 
 **简体中文** · [English](../settings_download_demo.md)
 
-在仓库根目录构建并启动 Windows 应用。
+![X11 上的三个模拟下载任务](../../../docs/media/downloads_x11.png)
+
+可以在 Windows 或 Linux X11 上从仓库根目录构建并启动应用。
+
+### Windows
 
 ```powershell
 cmake --preset release
 cmake --build --preset release --target view_ferry_settings_download_demo
 build\release\view_ferry_settings_download_demo.exe
+```
+
+### Linux X11
+
+安装 XCB、XCB Keysyms、Cairo XCB 和 PangoCairo 的开发包，再启用
+[X11 后端](../../../source/main_windows/docs/zh/linux_x11.md)。
+
+```sh
+cmake --preset linux-release -DVIEW_FERRY_X11=ON
+cmake --build --preset linux-release --target view_ferry_settings_download_demo
+./build/linux-release/view_ferry_settings_download_demo
 ```
 
 示例只使用 ViewFerry 公共头文件。任务保存在内存中，不联网，也不写入下载文件。单个控件的交互演示仍在[控件展示厅](README.md#控件展示厅)。
@@ -26,7 +41,7 @@ build\release\view_ferry_settings_download_demo.exe
 
 1. **+ New task** 获得焦点时按回车。表单会选中默认目标路径，直接输入可替换它，直接回车可按默认值提交。
 2. Tab 依次经过目标路径、镜像、优先级、两个复选框、取消和添加按钮，然后回到目标路径。Shift+Tab 反向移动。空格切换复选框，在优先级上按回车打开列表。
-3. 在镜像或优先级上按 F4 展开列表。回车确认高亮项，Esc 收起列表。输入法组合期间，回车和 Esc 留给输入法处理。列表关闭或组合结束后，再按一次才会操作表单。
+3. 在镜像或优先级上按 F4 展开列表。回车确认高亮项，Esc 收起列表。Windows 输入法组合期间，回车和 Esc 留给输入法处理。列表关闭或组合结束后，再按一次才会操作表单。
 4. 在路径或镜像上按回车校验表单。焦点移到第一个空字段。校验成功后即使按住回车也只添加一个任务。没有组合输入和弹出菜单时，Esc 取消表单。队列页会将焦点还给 **+ New task**。若已切到其他管理器页面，取消时保留该页面。
 
 ## 窗口生命周期
@@ -52,6 +67,16 @@ build\release\view_ferry_download_queue_test.exe --cadence
 
 队列测试覆盖调度、并发提交和重试。管理器的 `--smoke` 在隐藏窗口中加速模拟任务，验证表单、菜单、设置、重排、关窗竞态和重新绑定。`--cadence` 以 16 毫秒为目标间隔，测量工作线程 100 次更新的平均间隔。该值不代表实际画面帧率。
 
-`--smoke-keyboard` 向当前进程自己的窗口定向发送按键，检查双向焦点顺序、字段校验、Unicode 路径、队列内容、防重复提交、取消和下一次打开时的默认值。
+`--smoke-keyboard` 向当前进程自己的窗口定向发送按键。两种后端均检查双向焦点
+顺序、字段校验、队列内容、防重复提交、取消和下次打开的默认值。Windows 用例还
+会输入 Unicode 路径。X11 用例通过镜像列表验证列表打开时回车和 Esc 优先操作列表。
 
-`--smoke-popup-close` 会显示管理器和新建任务表单，向 Mirror 控件投递 F4，确认原生菜单展开后关闭主窗口，检查表单和进程是否正常退出。CTest 为这项测试设置了 30 秒上限。
+`--smoke-popup-close` 会显示管理器和新建任务表单，向 Mirror 控件投递 F4，确认
+列表展开后通过原生窗口消息关闭管理器。CTest 要求表单和进程在 30 秒内退出。
+
+Linux 测试在独立的 Xvfb 显示上运行。
+
+```sh
+xvfb-run -a -s '-screen 0 1280x960x24 -nolisten tcp -noreset' \
+  ctest --preset linux-release -R 'examples\.settings_download'
+```

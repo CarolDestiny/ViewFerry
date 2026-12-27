@@ -29,9 +29,15 @@ with your own storage. In the [Gallery](examples/docs/README.md#control-gallery)
 right-click the sample chart to try [ContextMenu](source/menu/docs/context_menu.md)
 and [native Direct2D drawing](source/control/docs/d2d1_control.md).
 
-**Linux X11** — The [second backend](source/main_windows/docs/linux_x11.md)
-runs the same [Task Tally](examples/button_demo.cpp) as Windows. It supports
-Button, Label, CheckBox, ProgressBar, custom drawing and both viewer modes. The full Gallery and download manager still run on Windows.
+**Linux X11** runs the same [Gallery](examples/docs/README.md#control-gallery)
+and [simulated download manager](examples/docs/settings_download_demo.md).
+The [X11 backend](source/main_windows/docs/linux_x11.md) draws all 18 controls
+with Cairo and Pango. Use [CairoControl](source/control/docs/cairo_control.md)
+for direct custom drawing. The Windows named-pipe examples remain platform-specific.
+
+| [Gallery](examples/control_gallery_demo.cpp) | [Download manager](examples/settings_download_demo.cpp) |
+| --- | --- |
+| ![Dark Gallery with an active task and the Cairo bar chart](docs/media/gallery_x11.png) | ![Three simulated downloads with two active and one queued](docs/media/downloads_x11.png) |
 
 [Vision](docs/vision.md) · [Contributing](docs/CONTRIBUTING.md) · [Coding standards](docs/coding_standards.md) · [Design](docs/design.md) · [Roadmap](docs/plan.md)
 
@@ -44,8 +50,7 @@ Button, Label, CheckBox, ProgressBar, custom drawing and both viewer modes. The 
 
 ## Getting started
 
-Follow the [quick start](docs/quick_start.md) to install ViewFerry. On Windows, run
-the Gallery and compile a clickable button. An application with an existing
+Follow the [quick start](docs/quick_start.md) to install ViewFerry. Run the Gallery on Windows or Linux X11 and compile a clickable button. An application with an existing
 `app` target can link just the modules it uses.
 
 ```cmake

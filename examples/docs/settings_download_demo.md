@@ -2,12 +2,27 @@
 
 **English** · [简体中文](zh/settings_download_demo.md)
 
-Build and run the Windows application from the repository root.
+![The X11 download queue with three simulated tasks](../../docs/media/downloads_x11.png)
+
+Build and run the application from the repository root on Windows or Linux X11.
+
+### Windows
 
 ```powershell
 cmake --preset release
 cmake --build --preset release --target view_ferry_settings_download_demo
 build\release\view_ferry_settings_download_demo.exe
+```
+
+### Linux X11
+
+Install XCB, XCB Keysyms, Cairo XCB and PangoCairo development packages.
+Build against the [X11 backend](../../source/main_windows/docs/linux_x11.md).
+
+```sh
+cmake --preset linux-release -DVIEW_FERRY_X11=ON
+cmake --build --preset linux-release --target view_ferry_settings_download_demo
+./build/linux-release/view_ferry_settings_download_demo
 ```
 
 The example uses public ViewFerry headers. It keeps tasks in memory, opens no
@@ -47,7 +62,7 @@ running tasks to the queue first, preserving partial progress.
    Cancel and Add to queue, then back to Destination. Shift+Tab reverses the
    order. Space toggles a checkbox. Enter on Priority opens its list.
 3. Press F4 on Mirror or Priority. Enter accepts a highlighted item and Esc
-   dismisses the menu. During text composition the input method handles
+   dismisses the menu. During Windows text composition the input method handles
    Enter and Esc. Use another key press after composition or the menu ends.
 4. Enter in Destination or Mirror validates the fields. Focus moves to the
    first blank field. A successful submission queues one task, even if you
@@ -89,10 +104,19 @@ to exercise the form, menu, settings, reflow, close races and rebinding.
 `--cadence` measures 100 worker updates at a requested 16 ms interval.
 It does not measure presentation or monitor refresh.
 
-`--smoke-keyboard` sends keys directly to this process's own windows. It checks
-the focus cycle in both directions, validation, a Unicode destination, queue
-contents, repeated submission, cancellation and the next form's defaults.
+`--smoke-keyboard` sends keys directly to this process's own windows. Both
+backends check the focus cycle, validation, queue contents, repeated
+submission, cancellation and the next form's defaults. The Windows check also
+types a Unicode destination. The X11 check uses the mirror list to verify
+that Enter and Escape act on an open popup before they act on the form.
 
-`--smoke-popup-close` shows the manager and its new-task form, posts F4 to
-Mirror and verifies that its native menu is open before closing the main window.
-The test requires the form and process to exit within the 30-second CTest limit.
+`--smoke-popup-close` shows the manager and its new-task form, sends F4 to
+Mirror and verifies that the popup is open before requesting native closure
+of the manager. CTest gives the form and process 30 seconds to exit.
+
+Run the Linux checks on a dedicated Xvfb display.
+
+```sh
+xvfb-run -a -s '-screen 0 1280x960x24 -nolisten tcp -noreset' \
+  ctest --preset linux-release -R 'examples\.settings_download'
+```

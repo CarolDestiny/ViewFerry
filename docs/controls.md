@@ -2,8 +2,7 @@
 
 **English** · [简体中文](zh/controls.md)
 
-All 18 built-in controls below attach on Windows. [Linux X11](../source/main_windows/docs/linux_x11.md)
-supports the first four. The last column lists a binding input or a direct
+All 18 built-in controls below attach on Windows and [Linux X11](../source/main_windows/docs/linux_x11.md). The last column lists a binding input or a direct
 API call. Compose controls in the application and subclass them for input
 handling. Application threads can update the models while the user interacts
 with the window.
@@ -14,20 +13,20 @@ with the window.
 | [Label](../source/label/docs/README.md) | Windows, X11 | Title, heading, body and muted text | Text |
 | [CheckBox](../source/check_box/docs/README.md) | Windows, X11 | Boolean state, `on_toggled` and `on_cancel` | Checked state |
 | [ProgressBar](../source/progress_bar/docs/README.md) | Windows, X11 | Bounded progress | Integer value |
-| [TextEdit](../source/text_edit/docs/README.md) | Windows | Single-line UTF-8, IME, undo, `on_text_edited`, `on_submit` and `on_cancel` | `select_all`, `reset_text` and caret-preserving feedback |
-| [ComboBox](../source/combo_box/docs/README.md) | Windows | Editable text, drop-down, `on_selection_edited`, `on_text_edited`, `on_submit` and `on_cancel` | Keyed options and availability |
-| [RadioButton](../source/radio_button/docs/README.md) | Windows | Group selection and `on_selected` | Checked state |
-| [ToggleSwitch](../source/toggle_switch/docs/README.md) | Windows | Binary switch and `on_toggled` | Checked state |
-| [Slider](../source/slider/docs/README.md) | Windows | Pointer drag, arrows, Home, End and `on_value_edited` | Integer value |
-| [ListView](../source/list_view/docs/README.md) | Windows | Stable keys, `on_selection_changed` and F2 via `on_edit_requested` | `set_model`, `set_current_key` and `selection` with a revision |
-| [Menu](../source/menu/docs/README.md) | Windows | Command IDs, separators, `on_action` | Flat command rows |
-| [Image](../source/image/docs/README.md) | Windows | Premultiplied BGRA8 pixel buffer | `set_pixels` |
-| [Separator](../source/separator/docs/README.md) | Windows | Horizontal or vertical rule | `set_orientation` |
-| [Panel](../source/panel/docs/README.md) | Windows | Borrowed children, constraints and flow layout | `add_child` |
-| [ScrollView](../source/scroll_view/docs/README.md) | Windows | One content control, scroll offset and vertical scrollbar | `set_content` |
-| [TabView](../source/tab_view/docs/README.md) | Windows | Pages and `on_selection_edited` | `add_page`, `set_current_index` |
-| [Toolbar](../source/toolbar/docs/README.md) | Windows | Borrowed controls with individual layout constraints | `add_item` |
-| [StatusBar](../source/status_bar/docs/README.md) | Windows | Text with optional progress | Text and `set_progress` |
+| [TextEdit](../source/text_edit/docs/README.md) | Windows, X11 | Single-line UTF-8, Windows IME, undo, `on_text_edited`, `on_submit` and `on_cancel` | `select_all`, `reset_text` and caret-preserving feedback |
+| [ComboBox](../source/combo_box/docs/README.md) | Windows, X11 | Editable text, drop-down, `on_selection_edited`, `on_text_edited`, `on_submit` and `on_cancel` | Keyed options and availability |
+| [RadioButton](../source/radio_button/docs/README.md) | Windows, X11 | Group selection and `on_selected` | Checked state |
+| [ToggleSwitch](../source/toggle_switch/docs/README.md) | Windows, X11 | Binary switch and `on_toggled` | Checked state |
+| [Slider](../source/slider/docs/README.md) | Windows, X11 | Pointer drag, arrows, Home, End and `on_value_edited` | Integer value |
+| [ListView](../source/list_view/docs/README.md) | Windows, X11 | Stable keys, `on_selection_changed` and F2 via `on_edit_requested` | `set_model`, `set_current_key` and `selection` with a revision |
+| [Menu](../source/menu/docs/README.md) | Windows, X11 | Command IDs, separators, `on_action` | Flat command rows |
+| [Image](../source/image/docs/README.md) | Windows, X11 | Premultiplied BGRA8 pixel buffer | `set_pixels` |
+| [Separator](../source/separator/docs/README.md) | Windows, X11 | Horizontal or vertical rule | `set_orientation` |
+| [Panel](../source/panel/docs/README.md) | Windows, X11 | Borrowed children, constraints and flow layout | `add_child` |
+| [ScrollView](../source/scroll_view/docs/README.md) | Windows, X11 | One content control, scroll offset and vertical scrollbar | `set_content` |
+| [TabView](../source/tab_view/docs/README.md) | Windows, X11 | Pages and `on_selection_edited` | `add_page`, `set_current_index` |
+| [Toolbar](../source/toolbar/docs/README.md) | Windows, X11 | Borrowed controls with individual layout constraints | `add_item` |
+| [StatusBar](../source/status_bar/docs/README.md) | Windows, X11 | Text with optional progress | Text and `set_progress` |
 
 ## Connecting controls
 
@@ -52,12 +51,13 @@ with the window.
 ## Windows, popups and custom drawing
 
 [MainWindows](../source/main_windows/docs/README.md) starts an independent
-thread for each top-level window. On Windows, [ContextMenu](../source/menu/docs/context_menu.md)
+thread for each top-level window. On both platforms, [ContextMenu](../source/menu/docs/context_menu.md)
 shows a single level of commands at an anchor. [Dialog](../source/dialog/docs/README.md)
 tracks opening, closure and results. The app supplies content and manages
 modal input and focus.
 
 Subclass [Control](../source/control/docs/README.md) and implement `on_draw`
 for portable drawing. A Windows-specific [D2D1Control](../source/control/docs/d2d1_control.md)
-can draw directly on a borrowed Direct2D target. Built-in controls keep
-their native default painters in both cases.
+can draw directly on a borrowed Direct2D target. On X11, use
+[CairoControl](../source/control/docs/cairo_control.md) for a bounded native
+context. Built-in controls keep their native default painters.

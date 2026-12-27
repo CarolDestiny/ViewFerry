@@ -7,9 +7,9 @@
 使用包含远程示例的 SDK [启动主机、查看端、控制端和 Agent](remote_station.md)。
 主机按共享策略过滤状态。查看端在本地绘制新采样点，遇到未知类型时显示占位符。
 
-## 在 Windows 读取输入框
+## 在 Windows 和 Linux 读取输入框
 
-运行 `view_ferry_text_edit_button_demo.exe`，输入“你好世界”后点击 **Read field**。
+运行 `view_ferry_text_edit_button_demo`（Windows 上加 `.exe`），输入“你好世界”后点击 **Read field**。
 [派生按钮](../../text_edit_button_demo.cpp)通过有类型的引用读取编辑框并更新结果标签。
 内容不变时连续点击两次，控制台也会输出两行。
 
@@ -25,7 +25,7 @@ cmake --build --preset release --target view_ferry_button_demo
 .\build\release\view_ferry_button_demo.exe
 ```
 
-Linux 用户请按 [X11 后端说明](../../../source/main_windows/docs/zh/linux_x11.md)构建。其余示例使用 Windows 后端。
+Linux 用户请按 [X11 后端说明](../../../source/main_windows/docs/zh/linux_x11.md)构建。下面两组本机命名管道示例需要 Windows，展示厅、下载管理器和读取输入框示例也能在 X11 上运行。
 
 ## 主机、控制端与 Agent
 
@@ -85,6 +85,12 @@ build\debug\view_ferry_download_demo.exe
 
 ## 控件展示厅
 
+![运行后台任务和原生图表的 X11 展示厅](../../../docs/media/gallery_x11.png)
+
+在 Linux 的 X 桌面上运行 `./build/x11/view_ferry_control_gallery_demo`。用
+`ctest --test-dir build/x11 -R examples.gallery_x11` 在专用 Xvfb 上复验选镜像、
+滑块向两端越界拖动、重复启动任务、进度更新时调整窗口尺寸和用上下文菜单切换为柱状图。
+
 `control_gallery_demo.cpp` 会生成 `view_ferry_control_gallery_demo`。可以在 ComboBox 输入镜像名或按 F4 选择镜像。
 方向键会跳过离线镜像。在文件名中间连续输入时，[模型绑定](../../../source/binding/docs/zh/README.md)保留光标位置。编辑文件名或镜像时，标题下方会更新预览。**Allow custom mirrors** 在自由输入和列表选择之间切换。
 选择 Percent 或 Fraction，启动模拟任务并拖动滑块调整速度。关闭 **Limit speed** 后全速运行，**Reset speed** 恢复 64% 的限速。滑块获得焦点后按 Home 或 End 可跳到最小值或最大值。[后台任务](../../gallery_task.hpp)运行期间重复启动无效，完成后可以重新启动。工作线程读取[表单回调](../../gallery_inputs.hpp)更新的原子值。切换标签页或点击工具栏按钮也会移动预览区的滚动位置。
@@ -98,7 +104,7 @@ build\debug\view_ferry_download_demo.exe
 [交互测试](../../test/gallery_list.cpp)还覆盖并发改名、删除以及编辑过程中关窗。
 默认客户区为 844 × 672。拖动窗口右边缘，双列控件组、容器和列表编辑区会改为单列。通过 **Dark theme** 和 **Light theme** 切换主题。可在预览区域内滚动或拖动滑块，到达边界后滚轮继续滚动外层页面。运行 `ctest --preset debug -R examples.responsive_gallery` 可在隐藏窗口中验证宽窄两种排列。
 
-向下滚动到 **Sample throughput**，右击[图表](../../gallery_chart.hpp)，或聚焦后按 Shift+F10。选择 **Bar chart** 或 **Line chart** 切换柱状图和折线图，用 **Show grid** 控制网格，按 Esc 取消。图表使用固定样本，演示 [D2D1Control](../../../source/control/docs/zh/d2d1_control.md) 和原生 [ContextMenu](../../../source/menu/docs/zh/context_menu.md)。
+向下滚动到 **Sample throughput**，右击[图表](../../gallery_chart.hpp)，或聚焦后按 Shift+F10。选择 **Bar chart** 或 **Line chart** 切换柱状图和折线图，用 **Show grid** 控制网格，按 Esc 取消。图表使用固定样本，在 Windows 上演示 [D2D1Control](../../../source/control/docs/zh/d2d1_control.md)，在 X11 上演示 [CairoControl](../../../source/control/docs/zh/cairo_control.md)，两者共用原生 [ContextMenu](../../../source/menu/docs/zh/context_menu.md)。
 
 ```powershell
 cmake --build --preset debug --target view_ferry_control_gallery_demo

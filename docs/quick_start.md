@@ -27,11 +27,20 @@ cmake -S "$sdk/share/ViewFerry/examples" -B build/x11-apps -G Ninja \
   -DCMAKE_PREFIX_PATH="$sdk" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=11
 cmake --build build/x11-apps
 xvfb-run -a "$sdk/bin/view_ferry_button_demo" --smoke
-xvfb-run -a ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
+xvfb-run -a -s "-screen 0 1280x960x24 -nolisten tcp -noreset" \
+  ctest --test-dir build/x11-apps --output-on-failure --no-tests=error
 ```
 
-Set `VIEW_FERRY_X11=OFF` for a portable library without native windows.
-The complete Gallery and download manager currently require Windows.
+On an X display, run the Gallery or the simulated download manager.
+
+```bash
+"$sdk/bin/view_ferry_control_gallery_demo"
+"$sdk/bin/view_ferry_settings_download_demo"
+```
+
+Both SDKs provide the same 18 built-in controls. The Gallery
+draws its sample chart with Cairo. The download manager operates on
+simulated tasks. Set `VIEW_FERRY_X11=OFF` to build without native windows.
 
 ## Windows
 
@@ -40,6 +49,10 @@ and DirectWrite development files. Use one compiler, architecture, runtime
 and build configuration per install directory. For MSVC, open an x64
 developer PowerShell. For MinGW, keep that toolchain's `bin` directory first
 on `PATH` so its runtime DLLs are available.
+
+When Ninja generates a linker response file, a long non-ASCII installation
+path can trigger MSVC `LNK1181`. Try a short ASCII prefix or use the Visual
+Studio generator and specify `--config Release` for build and install.
 
 ## Install from source
 
