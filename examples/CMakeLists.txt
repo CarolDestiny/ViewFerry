@@ -31,6 +31,18 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL
         DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples")
 endif()
 
+option(VIEW_FERRY_BUILD_REMOTE_DEMO
+    "Build the mutually authenticated OpenSSL remote example" OFF)
+if(VIEW_FERRY_BUILD_REMOTE_DEMO)
+    add_subdirectory(remote)
+endif()
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND VIEW_FERRY_INSTALL)
+    install(DIRECTORY remote
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/ViewFerry/examples"
+        FILES_MATCHING PATTERN "*.cpp" PATTERN "*.hpp" PATTERN "CMakeLists.txt"
+        PATTERN "demo_certs.py")
+endif()
+
 if(NOT WIN32)
     return()
 endif()
