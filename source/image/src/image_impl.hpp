@@ -34,6 +34,8 @@ struct view_ferry::Image::Impl {
     Microsoft::WRL::ComPtr<ID2D1Bitmap> d2d_bitmap;
     std::uint64_t d2d_bitmap_generation = 0;
     Size d2d_bitmap_size = {};
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

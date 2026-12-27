@@ -20,6 +20,8 @@ struct view_ferry::Separator::Impl {
 #ifdef _WIN32
     static ErrorCode paint(Control& control, ID2D1HwndRenderTarget& target,
                            const RECT& client) noexcept;
+#elif defined(VIEW_FERRY_X11)
+    static ErrorCode paint(Control& control, cairo_t* target) noexcept;
 #endif
 };
 

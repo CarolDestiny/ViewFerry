@@ -90,6 +90,71 @@ namespace view_ferry {
                 cairo_close_path(target);
             }
 
+            ErrorCode paint_bgra(cairo_t* target, const std::uint8_t* pixels,
+                                 Size source,
+                                 ControlSize destination) noexcept {
+                // Cairo interprets ARGB32 in native byte order. The caller
+                // owns a tightly packed, premultiplied BGRA8 buffer.
+                if (!pixels || source.width <= 0 || source.height <= 0 ||
+                    source.width > INT_MAX / 4) {
+                    return ErrorCode::INVALID_ARGUMENT;
+                }
+                if (destination.width <= 0 || destination.height <= 0) {
+                    return ErrorCode::SUCCESS;
+                }
+#if G_BYTE_ORDER == G_LITTLE_ENDIAN
+                // Cairo only reads this surface while painting it.
+                auto* surface = cairo_image_surface_create_for_data(
+                    const_cast<unsigned char*>(pixels), CAIRO_FORMAT_ARGB32,
+                    source.width, source.height, source.width * 4);
+#else
+                auto* surface = cairo_image_surface_create(
+                    CAIRO_FORMAT_ARGB32, source.width, source.height);
+                if (cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS) {
+                    auto* data = cairo_image_surface_get_data(surface);
+                    const int stride = cairo_image_surface_get_stride(surface);
+                    for (int y = 0; y < source.height; ++y) {
+                        auto* row =
+                            reinterpret_cast<std::uint32_t*>(data + y * stride);
+                        for (int x = 0; x < source.width; ++x, pixels += 4) {
+                            row[x] =
+                                static_cast<std::uint32_t>(pixels[3]) << 24 |
+                                static_cast<std::uint32_t>(pixels[2]) << 16 |
+                                static_cast<std::uint32_t>(pixels[1]) << 8 |
+                                pixels[0];
+                        }
+                    }
+                    cairo_surface_mark_dirty(surface);
+                }
+#endif
+                const auto result = cairo_result(cairo_surface_status(surface));
+                if (result == ErrorCode::SUCCESS) {
+                    cairo_save(target);
+                    cairo_rectangle(target, 0, 0, destination.width,
+                                    destination.height);
+                    cairo_clip(target);
+                    if (source.width != destination.width ||
+                        source.height != destination.height) {
+                        cairo_scale(target,
+                                    static_cast<double>(destination.width) /
+                                        source.width,
+                                    static_cast<double>(destination.height) /
+                                        source.height);
+                    }
+                    cairo_set_source_surface(target, surface, 0, 0);
+                    cairo_pattern_set_extend(cairo_get_source(target),
+                                             CAIRO_EXTEND_PAD);
+                    cairo_pattern_set_filter(cairo_get_source(target),
+                                             CAIRO_FILTER_BILINEAR);
+                    cairo_paint(target);
+                    cairo_restore(target);
+                }
+                cairo_surface_destroy(surface);
+                return result == ErrorCode::SUCCESS
+                           ? cairo_result(cairo_status(target))
+                           : result;
+            }
+
             ErrorCode draw_text(cairo_t* target, const std::string& text,
                                 const Theme& theme, float font_size,
                                 Rect bounds, std::uint32_t color,
@@ -167,8 +232,6 @@ namespace view_ferry {
                     cairo_stroke(target);
                 }
             } else {
-                // The portable bitmap uses BGRA bytes. Cairo ARGB32 uses the
-                // native byte order, so assemble words on big-endian hosts.
                 const auto frame_size = size;
                 DrawingSurface frame;
                 result = frame.reset(
@@ -178,46 +241,9 @@ namespace view_ferry {
                      static_cast<std::uint8_t>(theme.background), 255});
                 if (result == ErrorCode::SUCCESS) {
                     control.on_draw({{0, 0}, frame_size, frame.context()});
-                    const auto* pixels = frame.pixels();
-#if G_BYTE_ORDER == G_LITTLE_ENDIAN
-                    // Cairo only reads this surface while painting it.
-                    auto* surface = cairo_image_surface_create_for_data(
-                        const_cast<unsigned char*>(pixels), CAIRO_FORMAT_ARGB32,
-                        frame_size.width, frame_size.height,
-                        frame_size.width * 4);
-#else
-                    auto* surface = cairo_image_surface_create(
-                        CAIRO_FORMAT_ARGB32, frame_size.width,
-                        frame_size.height);
-                    if (cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS) {
-                        auto* data = cairo_image_surface_get_data(surface);
-                        const int stride =
-                            cairo_image_surface_get_stride(surface);
-                        for (int y = 0; y < frame_size.height; ++y) {
-                            auto* row = reinterpret_cast<std::uint32_t*>(
-                                data + y * stride);
-                            for (int x = 0; x < frame_size.width;
-                                 ++x, pixels += 4) {
-                                row[x] = static_cast<std::uint32_t>(pixels[3])
-                                             << 24 |
-                                         static_cast<std::uint32_t>(pixels[2])
-                                             << 16 |
-                                         static_cast<std::uint32_t>(pixels[1])
-                                             << 8 |
-                                         pixels[0];
-                            }
-                        }
-                        cairo_surface_mark_dirty(surface);
-                    }
-#endif
-                    result = cairo_result(cairo_surface_status(surface));
-                    if (result == ErrorCode::SUCCESS) {
-                        cairo_save(target);
-                        cairo_set_source_surface(target, surface, 0, 0);
-                        cairo_paint(target);
-                        cairo_restore(target);
-                    }
-                    cairo_surface_destroy(surface);
+                    result = paint_bgra(target, frame.pixels(),
+                                        {frame_size.width, frame_size.height},
+                                        frame_size);
                 }
             }
             if (result == ErrorCode::SUCCESS) {

@@ -14,6 +14,8 @@ namespace view_ferry {
             void rounded_rect(cairo_t* target, double inset, ControlSize size,
                               double radius) noexcept;
             ErrorCode cairo_result(cairo_status_t status) noexcept;
+            ErrorCode paint_bgra(cairo_t* target, const std::uint8_t* pixels,
+                                 Size source, ControlSize destination) noexcept;
             ErrorCode draw_text(cairo_t* target, const std::string& text,
                                 const Theme& theme, float font_size,
                                 Rect bounds, std::uint32_t color,
