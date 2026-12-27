@@ -17,6 +17,7 @@
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/progress_bar.hpp>
 
+#include "sequence.hpp"
 #include "stream.hpp"
 
 namespace remote {
@@ -87,17 +88,33 @@ namespace remote {
         };
 
         struct Permission final : CheckBox {
-            std::atomic<int> requested{-1};
+            Label description;
+            std::atomic<bool> enabled{false};
+            const std::string active_text = ALLOWED;
+            const std::string paused_text = LOCKED;
+
+            ErrorCode apply(bool value) noexcept {
+                // The window thread reads this switch when it handles each
+                // operation, including those already queued by a worker.
+                enabled = value;
+                const auto result =
+                    description.set_text(value ? active_text : paused_text);
+                if (result != OK) {
+                    enabled = false;
+                }
+                return result;
+            }
+
             void on_toggled(bool value) noexcept override {
-                // Never wait for a network worker on the UI thread.
-                requested = value ? 1 : 0;
+                (void)apply(value);
             }
         };
 
         struct Peer {
             std::string fingerprint;
             InteractionAccess access;
-            std::mutex observation;
+            ActionNumbers numbers;
+            std::atomic<bool> observing{false};
             Cursor cursor;
         };
 
@@ -117,7 +134,7 @@ namespace remote {
         Counter counter;
         TaskButton advance{counter, false};
         TaskButton reset{counter, true};
-        Label title, permissions, note;
+        Label title, note;
         Permission allow;
         MainWindows window;
         ObservationSessionAccessPolicy policy;
@@ -129,8 +146,6 @@ namespace remote {
         // VFIA requests instead address a fresh station incarnation.
         ObservationIdentity incarnation = 0;
         std::uint64_t next_session = 0;
-        std::mutex grants;
-        bool enabled = false;
         std::array<Peer, 3> peers;
         TlsListener listener;
         std::array<Worker, MAX_CONNECTIONS> workers;
@@ -149,14 +164,6 @@ namespace remote {
             }
         }
 
-        ErrorCode set_actions(bool value) noexcept {
-            // Serialize the policy transition with decisions already admitted
-            // to the host. No network operation runs while holding this lock.
-            std::lock_guard<std::mutex> lock(grants);
-            enabled = value;
-            return permissions.set_text(enabled ? ALLOWED : LOCKED);
-        }
-
         bool build(bool initial) {
             if (window.construct() != OK ||
                 window.set_title(HOST_TITLE) != OK ||
@@ -167,14 +174,14 @@ namespace remote {
                 counter.progress.set_range(0, 20) != OK ||
                 advance.set_text(ADVANCE) != OK ||
                 reset.set_text(RESET) != OK ||
-                permissions.set_style(LabelStyle::MUTED) != OK ||
-                set_actions(initial) != OK ||
+                allow.description.set_style(LabelStyle::MUTED) != OK ||
+                allow.apply(initial) != OK ||
                 !place(window, title, 24, 12, 404, 42) ||
                 !place(window, counter.summary, 24, 59, 404, 30) ||
                 !place(window, counter.progress, 24, 98, 404, 12) ||
                 !place(window, advance, 24, 132, 196, 42) ||
                 !place(window, reset, 232, 132, 196, 42) ||
-                !place(window, permissions, 24, 188, 404, 28)) {
+                !place(window, allow.description, 24, 188, 404, 28)) {
                 return false;
             }
 
@@ -231,6 +238,7 @@ namespace remote {
                 access.role = roles[i];
                 access.connection = ObservationSessionConnectionState::OPEN;
                 access.policy = policy;
+                access.clicks_enabled = &allow.enabled;
                 if (access.role != InteractionRole::VIEWER) {
                     access.click_targets.push_back(advance_id);
                 }
@@ -244,26 +252,19 @@ namespace remote {
         void respond(TlsChannel& channel, const Peer& peer,
                      InteractionRequest& request) {
             InteractionResult result;
-            {
-                std::lock_guard<std::mutex> lock(grants);
-                auto access = peer.access;
-                if (!enabled) {
-                    access.click_targets.clear();
+            if (request.kind != InteractionKind::QUERY &&
+                request.window != incarnation) {
+                result.status = InteractionStatus::UNAVAILABLE;
+                result.sequence = request.sequence;
+            } else {
+                if (request.kind != InteractionKind::QUERY) {
+                    request.window = local_window;
                 }
-                if (request.kind != InteractionKind::QUERY &&
-                    request.window != incarnation) {
-                    result.status = InteractionStatus::UNAVAILABLE;
-                    result.sequence = request.sequence;
-                } else {
-                    if (request.kind != InteractionKind::QUERY) {
-                        request.window = local_window;
-                    }
-                    if (window.interact(access, request, result) != OK) {
-                        return;
-                    }
-                    if (result.status == InteractionStatus::SNAPSHOT) {
-                        result.snapshot.window = incarnation;
-                    }
+                if (window.interact(peer.access, request, result) != OK) {
+                    return;
+                }
+                if (result.status == InteractionStatus::SNAPSHOT) {
+                    result.snapshot.window = incarnation;
                 }
             }
             std::vector<std::uint8_t> reply;
@@ -292,19 +293,37 @@ namespace remote {
             ObservationReadOnlyMessage hello;
             if (observation_read_only_decode(input, hello) == OK &&
                 hello.kind == ObservationReadOnlyKind::HELLO) {
-                std::unique_lock<std::mutex> use(peer->observation,
-                                                 std::try_to_lock);
-                if (use) {
+                if (!peer->observing.exchange(true)) {
                     (void)publish(channel, window, policy, hello, session,
                                   peer->cursor, stopping);
+                    peer->observing = false;
                 }
                 return;
             }
+            std::uint64_t reserved = 0;
+            if (input == number_request()) {
+                reserved = peer->numbers.reserve();
+                if (!reserved ||
+                    channel.send(number_reply(reserved), TIMEOUT_MS) != OK ||
+                    channel.receive(input, TIMEOUT_MS) != OK || stopping) {
+                    return;
+                }
+            }
             InteractionRequest request;
             if (interaction_decode_request(input.data(), input.size(),
-                                           request) == OK) {
-                respond(channel, *peer, request);
+                                           request) != OK) {
+                return;
             }
+            if (reserved && (request.kind != InteractionKind::INVOKE ||
+                             request.sequence != reserved)) {
+                return;
+            }
+            if (!reserved && request.kind == InteractionKind::INVOKE) {
+                // Peers that supply their own VFIA numbers also contribute
+                // to this principal's high-water mark.
+                peer->numbers.observe(request.sequence);
+            }
+            respond(channel, *peer, request);
         }
 
         void process(Worker* worker, std::unique_ptr<TlsChannel> channel,
@@ -320,10 +339,6 @@ namespace remote {
 
         void accept() noexcept {
             while (!stopping && window.state() == MainWindowsState::READY) {
-                const int request = allow.requested.exchange(-1);
-                if (request >= 0 && set_actions(request != 0) != OK) {
-                    break;
-                }
                 std::unique_ptr<TlsChannel> channel(new (std::nothrow)
                                                         TlsChannel);
                 if (!channel) {
@@ -418,8 +433,11 @@ namespace remote {
         if (!impl_) {
             return ErrorCode::NOT_CONSTRUCTED;
         }
+        if (!enabled) {
+            impl_->allow.enabled = false;
+        }
         const auto status = impl_->allow.set_checked(enabled);
-        return status == OK ? impl_->set_actions(enabled) : status;
+        return status == OK ? impl_->allow.apply(enabled) : status;
     }
 
     void Station::stop() noexcept { impl_.reset(); }

@@ -325,6 +325,12 @@ Windows 后端通过 [SetWindowPos](https://learn.microsoft.com/en-us/windows/wi
 
 `interact(access, request, result)` 在窗口 UI 线程同步处理查询、点击或回执请求。主机为每次调用提供可信的 `InteractionAccess`。`access` 和 `request` 只在调用期间借用，返回前必须保持有效且不变。工作线程会等待，当前窗口的 UI 线程会处理排队消息，来自其他窗口 UI 线程的同步调用返回 `INVALID_STATE`。
 
+`InteractionAccess::clicks_enabled` 可以借用一个主机持有的 `std::atomic<bool>`。
+指针在调用期间保持不变，指向的开关至少存活到调用返回。窗口线程在处理每次请求时读取开关，
+因此已经排队的请求也会看到撤权。值为 `false` 时，查询仍返回过滤后的控件树，
+可点击列表为空，调用和回执查询返回 `DENIED`。空指针保留原有静态授权规则。
+关闭权限不会中断已经获准执行的回调。此开关不进入线路报文。
+
 返回 `SUCCESS` 表示已生成结果。`result.status` 区分查询成功、动作完成、尚未确认和拒绝。失败时 `result` 保留原值。未构造返回 `NOT_CONSTRUCTED`，关闭期间返回 `WINDOW_CLOSING`，无效共享列表返回 `INVALID_ARGUMENT`，分配失败返回 `OUT_OF_MEMORY`，投递失败返回 `WINDOW_OPERATION_FAILED`。销毁窗口运行时前先停止接收请求并等待调用结束。
 
 窗口按挂载标识解析真实按钮。回调运行期间不持有观察锁，同一请求重入返回 `PENDING`。回调返回后才能关闭窗口或直接卸载控件。详见[交互协议与示例](../../../../docs/protocol/zh/observation_interaction.md)和[集成测试](../../test/interaction.cpp)。

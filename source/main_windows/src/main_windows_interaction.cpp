@@ -12,6 +12,10 @@ namespace view_ferry {
             return std::find(ids.begin(), ids.end(), identity) != ids.end();
         }
 
+        bool clicks_enabled(const InteractionAccess& access) noexcept {
+            return !access.clicks_enabled || access.clicks_enabled->load();
+        }
+
         bool permits_click(const InteractionAccess& access,
                            ObservationIdentity identity) noexcept {
             const auto& policy = access.policy;
@@ -105,7 +109,8 @@ namespace view_ferry {
             result.status = InteractionStatus::INVALID_REQUEST;
             return ErrorCode::SUCCESS;
         }
-        if (!permits_click(access, request.identity)) {
+        if (!clicks_enabled(access) ||
+            !permits_click(access, request.identity)) {
             return ErrorCode::SUCCESS;
         }
         ObservationSnapshot current;
@@ -178,6 +183,10 @@ namespace view_ferry {
             observation, access.policy, result.snapshot, cursor);
         if (error != ErrorCode::SUCCESS) {
             return error;
+        }
+        if (!clicks_enabled(access)) {
+            result.status = InteractionStatus::SNAPSHOT;
+            return ErrorCode::SUCCESS;
         }
         try {
             for (const auto& node : result.snapshot.controls) {

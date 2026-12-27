@@ -9,6 +9,7 @@
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/observation_view.hpp>
 
+#include "../remote/sequence.hpp"
 #include "../remote/station.hpp"
 #include "../remote/stream.hpp"
 
@@ -219,6 +220,24 @@ namespace {
         request.action = "click";
         VF_CHECK(request.identity != OBSERVATION_ROOT);
         return request;
+    }
+
+    InteractionResult new_click(const Endpoint& endpoint,
+                                InteractionRequest request) {
+        TlsChannel channel;
+        VF_CHECK(channel.connect(remote::credentials(endpoint, "controller"),
+                                 endpoint.address, endpoint.port, IO_MS) == OK);
+        request.sequence = remote::reserve_number(channel, IO_MS);
+        VF_CHECK(request.sequence != 0);
+        Bytes bytes;
+        InteractionResult result;
+        VF_CHECK(interaction_encode_request(request, bytes) == OK &&
+                 channel.send(bytes, IO_MS) == OK &&
+                 channel.receive(bytes, IO_MS) == OK &&
+                 interaction_decode_result(bytes.data(), bytes.size(),
+                                           result) == OK &&
+                 result.sequence == request.sequence);
+        return result;
     }
 
     InteractionResult expect(const Endpoint& endpoint, const char* role,
@@ -443,6 +462,21 @@ int main(int argc, char** argv) {
                  operation(reset_state, remote::RESET, 7), APPLIED);
     (void)viewer.until(remote::ALLOWED, summary(0, "Controller"), 0);
     VF_CHECK(station.completed() == 0);
+
+    // Two intents on one displayed revision are distinct. A repeated
+    // physical click must never look like a replay of an earlier receipt.
+    const auto last = query(endpoint, "controller");
+    const auto same_page = operation(last, remote::ADVANCE, 0);
+    const auto first_click = new_click(endpoint, same_page);
+    const auto second_click = new_click(endpoint, same_page);
+    VF_CHECK(first_click.status == APPLIED && first_click.sequence > 7 &&
+             second_click.sequence > first_click.sequence &&
+             second_click.status == InteractionStatus::STALE &&
+             station.completed() == 1);
+    auto late = same_page;
+    late.sequence = first_click.sequence;
+    late.kind = InteractionKind::RECEIPT;
+    (void)expect(endpoint, "controller", late, APPLIED);
     viewer.channel.close();
     station.stop();
     return 0;

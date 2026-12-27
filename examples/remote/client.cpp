@@ -6,13 +6,13 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
-#include <limits>
 #include <mutex>
 #include <thread>
 #include <utility>
 #include <view_ferry/observation_interaction_wire.hpp>
 #include <view_ferry/observation_view.hpp>
 
+#include "sequence.hpp"
 #include "stream.hpp"
 
 namespace remote {
@@ -122,15 +122,11 @@ namespace remote {
                 client.endpoint.address, client.endpoint.port, TIMEOUT_MS);
         }
 
-        ErrorCode exchange(const Client& client,
+        ErrorCode transact(TlsChannel& channel,
                            const InteractionRequest& request,
                            InteractionResult& result) {
             std::vector<std::uint8_t> bytes;
             auto status = interaction_encode_request(request, bytes);
-            TlsChannel channel;
-            if (status == OK) {
-                status = connect(client, channel);
-            }
             if (status == OK) {
                 status = channel.send(bytes, TIMEOUT_MS);
             }
@@ -148,23 +144,32 @@ namespace remote {
             return OK;
         }
 
+        ErrorCode exchange(const Client& client,
+                           const InteractionRequest& request,
+                           InteractionResult& result) {
+            TlsChannel channel;
+            const auto status = connect(client, channel);
+            return status == OK ? transact(channel, request, result) : status;
+        }
+
         bool invoke(const Client& client, ObservationIdentity window,
                     ObservationRevision revision, ObservationIdentity button) {
-            if (!window || !button ||
-                revision == (std::numeric_limits<ObservationRevision>::max)()) {
+            TlsChannel channel;
+            InteractionRequest request;
+            if (!window || !button || connect(client, channel) != OK ||
+                !(request.sequence = reserve_number(channel, TIMEOUT_MS))) {
+                std::puts("{\"status\":\"unavailable\"}");
+                std::fflush(stdout);
                 return false;
             }
-            InteractionRequest request;
             request.kind = InteractionKind::INVOKE;
             request.window = window;
             request.identity = button;
             request.expected_revision = revision;
-            // Every accepted click advances the host revision. A new
-            // connection can derive the same request ID for a known page.
-            request.sequence = revision + 1;
             request.action = "click";
             InteractionResult result;
-            if (exchange(client, request, result) != OK) {
+            if (transact(channel, request, result) != OK) {
+                channel.close();
                 request.kind = InteractionKind::RECEIPT;
                 if (exchange(client, request, result) != OK) {
                     result = InteractionResult{};

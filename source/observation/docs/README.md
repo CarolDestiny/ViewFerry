@@ -24,6 +24,14 @@ control ID or zero for missing or ambiguous names. `can_click(identity)` checks
 the current snapshot. [`MainWindows::interact`](../../main_windows/docs/README.md#interact)
 rechecks permission and revision before dispatch.
 
+`InteractionAccess::clicks_enabled` can point to a host-owned
+`std::atomic<bool>`. Keep the pointer fixed and its target alive until
+the call returns. The window thread reads the switch at admission, so a
+queued request observes revocation. When false, queries still return the
+filtered tree with no click targets. Invocations and receipt lookups return
+`DENIED`. A null pointer keeps the existing static grants. Revocation leaves
+a callback already admitted to execution alone. The switch stays off the wire.
+
 `interaction_encode_request`, `interaction_decode_request`,
 `interaction_encode_result` and `interaction_decode_result` are synchronous
 `noexcept` functions returning `ErrorCode`. They borrow inputs for the call

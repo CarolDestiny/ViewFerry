@@ -361,6 +361,14 @@ on every call. Keep both borrowed inputs alive and unchanged until return.
 Workers wait. The owner pumps its queue. Synchronous calls from a different
 window's UI thread return `INVALID_STATE`.
 
+`InteractionAccess::clicks_enabled` can point to a host-owned
+`std::atomic<bool>`. Keep the pointer fixed and its target alive until
+the call returns. The window thread reads the switch at admission, so a
+queued request observes revocation. When false, queries still return the
+filtered tree with no click targets. Invocations and receipt lookups return
+`DENIED`. A null pointer keeps the existing static grants. Revocation leaves
+a callback already admitted to execution alone. The switch stays off the wire.
+
 `SUCCESS` means a result is available. Inspect `result.status` for a snapshot,
 completed action, unconfirmed outcome or refusal. Errors leave `result` unchanged.
 These include `NOT_CONSTRUCTED`, `WINDOW_CLOSING`, `INVALID_ARGUMENT` for an

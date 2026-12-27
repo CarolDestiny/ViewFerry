@@ -233,6 +233,39 @@ namespace {
         return true;
     }
 
+    bool live_permission() {
+        std::atomic<bool> enabled{false};
+        Fixture probe;
+        VF_CHECK(probe.start());
+        probe.controller.clicks_enabled = &enabled;
+        // A grant already copied by the transport still observes revocation.
+        const auto grant = probe.controller;
+        InteractionResult state, reply;
+        VF_CHECK(acquire(probe, grant, state) && state.click_targets.empty());
+        enabled = true;
+        VF_CHECK(acquire(probe, grant, state) && state.can_click(probe.target));
+        auto request = click(state.snapshot, probe.target, 1);
+        enabled = false;
+        VF_CHECK(probe.window.interact(grant, request, reply) ==
+                     ErrorCode::SUCCESS &&
+                 reply.status == InteractionStatus::DENIED &&
+                 probe.launch.count == 0);
+        enabled = true;
+        VF_CHECK(probe.window.interact(grant, request, reply) ==
+                     ErrorCode::SUCCESS &&
+                 reply.status == InteractionStatus::APPLIED &&
+                 probe.launch.count == 1);
+        enabled = false;
+        request.kind = InteractionKind::RECEIPT;
+        VF_CHECK(probe.window.interact(grant, request, reply) ==
+                     ErrorCode::SUCCESS &&
+                 reply.status == InteractionStatus::DENIED &&
+                 probe.launch.count == 1);
+        VF_CHECK(acquire(probe, grant, state) && state.click_targets.empty() &&
+                 !state.snapshot.controls.empty());
+        return probe.window.destruct() == ErrorCode::SUCCESS;
+    }
+
     bool sources_and_receipts() {
         Fixture probe;
         VF_CHECK(probe.start());
@@ -629,5 +662,8 @@ namespace {
 }  // namespace
 
 int main() {
-    return sources_and_receipts() && policy_and_lifecycle() && races() ? 0 : 1;
+    return live_permission() && sources_and_receipts() &&
+                   policy_and_lifecycle() && races()
+               ? 0
+               : 1;
 }

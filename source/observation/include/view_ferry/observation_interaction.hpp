@@ -3,6 +3,7 @@
 #ifndef VIEW_FERRY_OBSERVATION_INTERACTION_HPP_
 #define VIEW_FERRY_OBSERVATION_INTERACTION_HPP_
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -32,6 +33,9 @@ struct view_ferry::InteractionAccess {
         ObservationSessionConnectionState::CLOSED;
     ObservationSessionAccessPolicy policy;
     std::vector<ObservationIdentity> click_targets;
+    // Optional host-owned revocation switch. Keep it alive through interact().
+    // The window thread checks it before admitting a click or a receipt.
+    const std::atomic<bool>* clicks_enabled = nullptr;
 };
 
 enum class view_ferry::InteractionKind : std::uint8_t {

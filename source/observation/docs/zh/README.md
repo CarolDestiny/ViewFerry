@@ -19,6 +19,12 @@
 
 `InteractionAccess` 由主机独立提供，默认拒绝访问。`InteractionRequest` 只能请求查询、调用或回执。`InteractionResult::find_unique(role, name)` 返回过滤后唯一匹配的控件标识，未找到或重名时返回零。`can_click(identity)` 检查当前快照中是否允许点击。实际执行时 [`MainWindows::interact`](../../../main_windows/docs/zh/README.md#interact) 会重新检查权限和修订号。
 
+`InteractionAccess::clicks_enabled` 可以借用一个主机持有的 `std::atomic<bool>`。
+指针在调用期间保持不变，指向的开关至少存活到调用返回。窗口线程在处理每次请求时读取开关，
+因此已经排队的请求也会看到撤权。值为 `false` 时，查询仍返回过滤后的控件树，
+可点击列表为空，调用和回执查询返回 `DENIED`。空指针保留原有静态授权规则。
+关闭权限不会中断已经获准执行的回调。此开关不进入线路报文。
+
 `interaction_encode_request`、`interaction_decode_request`、`interaction_encode_result` 和 `interaction_decode_result` 均为同步 `noexcept` 函数，返回 `ErrorCode`。输入只在调用期间借用，输出由调用方持有。无效消息返回 `INVALID_ARGUMENT`，分配失败可以返回 `OUT_OF_MEMORY`，出错时保留原输出。详见 [VFIA 协议、示例及重试规则](../../../../docs/protocol/zh/observation_interaction.md)。下文的进程内 `observation_session_execute_action` 不管理窗口回执。
 
 ## 跨进程只读查看
