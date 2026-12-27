@@ -173,6 +173,8 @@ namespace view_ferry {
             bool painting = false;
             DWORD hover_tick = 0;
             bool animating = false;
+            static void release_subtree_focus(HWND subtree) noexcept;
+            bool offer_context_menu(const ContextMenuEvent& event) noexcept;
             void animate_hover() noexcept;
             void advance_hover() noexcept;
             static constexpr UINT_PTR HOVER_TIMER = 0x5646;

@@ -210,7 +210,7 @@ A later `hide()` followed by `show()` uses the regular display policy.
 
 ### `hide()`
 
-Hides the native window and keeps it in `READY`. Calling `show()` again displays the same window. Calling `close()` destroys it.
+Hides the native window and keeps it in `READY`. Calling `show()` again displays the same window. Calling `close()` destroys it. On Windows, hiding the window clears the keyboard focus of any child that still holds it.
 
 ### `is_visible()`
 

@@ -200,7 +200,7 @@ Windows 后端通过 [SetWindowPos](https://learn.microsoft.com/en-us/windows/wi
 
 ### `hide()`
 
-隐藏窗口并保留原生窗口及 `READY` 状态。再次调用 `show()` 会显示同一个窗口。`close()` 则销毁原生窗口。
+隐藏窗口并保留原生窗口及 `READY` 状态。再次调用 `show()` 会显示同一个窗口。`close()` 则销毁原生窗口。在 Windows 上，隐藏窗口也会清除仍留在子控件上的键盘焦点。
 
 ### `is_visible()`
 

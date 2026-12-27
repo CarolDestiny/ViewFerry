@@ -133,6 +133,8 @@ ErrorCode child_count(std::size_t& result) const noexcept;
 
 Tab 按当前窗口的挂载顺序移动焦点。Shift+Tab 反向移动。遍历在首尾循环，并跳过自身或祖先处于隐藏、禁用状态的控件。派生控件可重写 `on_tab_stop() const noexcept` 并返回 `false`。后端在挂载时读取该设置，符合条件的控件仍可以调用 `focus()`。
 
+在 Windows 上，隐藏或禁用控件时，该控件及其后代会释放键盘焦点。如果原生操作完成后焦点仍留在受影响的子树中，后端会将焦点移到可见且启用的顶级窗口。此时按 Tab 从第一个符合条件的控件开始，按 Shift+Tab 从最后一个开始。如果祖先在 `on_descendant_focus` 回调中改变焦点，最终获得焦点的控件收到 `on_focus_gained`。
+
 ### 回调
 
 回调都在所属 UI 线程执行。事件引用只在本次回调期间有效。

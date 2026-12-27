@@ -121,7 +121,7 @@ struct view_ferry::MainWindows::Impl : control_detail::Host {
     static LRESULT CALLBACK dispatch_proc(HWND hwnd, UINT message,
                                           WPARAM w_param,
                                           LPARAM l_param) noexcept;
-    void move_tab_focus(HWND focus, bool reverse) noexcept;
+    void move_tab_focus(HWND focus) noexcept;
     void reset_render_targets() noexcept;
     static DWORD WINAPI thread_main(void* parameter) noexcept;
     static LRESULT CALLBACK window_proc(HWND window, UINT message,

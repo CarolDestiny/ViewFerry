@@ -26,28 +26,34 @@ namespace {
             ++gained;
         }
         void on_focus_lost() noexcept override { ++lost; }
-        void on_key_down(const KeyEvent& event) noexcept override {
-            // Set the synthetic Shift state on the receiving UI thread.
-            if (event.key == VK_F2) {
-                BYTE keys[256] = {};
-                if (GetKeyboardState(keys)) {
-                    keys[VK_SHIFT] = 0x80;
-                    SetKeyboardState(keys);
-                }
-            }
+        bool on_context_menu(const ContextMenuEvent& event) noexcept override {
+            return event.keyboard;
         }
     };
 
     struct Passive final : Control {
         bool on_tab_stop() const noexcept override { return false; }
     };
+
+    struct Redirecting final : Control {
+        explicit Redirecting(Probe& target) noexcept : target_(target) {}
+
+        bool on_tab_stop() const noexcept override { return false; }
+        void on_descendant_focus(Control&) noexcept override {
+            (void)target_.focus();
+        }
+
+    private:
+        Probe& target_;
+    };
 }  // namespace
 
 int main() {
     using namespace view_ferry;
+    Probe first, second, nested, last, redirected, destination;
+    Passive parent;
+    Redirecting redirector(destination);
     MainWindows window;
-    Probe first;
-    Probe second;
     bool focused = false;
 
     VF_CHECK(window.construct() == ErrorCode::SUCCESS);
@@ -74,9 +80,6 @@ int main() {
     VF_CHECK(first.focus() == ErrorCode::SUCCESS);
     VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
 
-    Passive parent;
-    Probe nested;
-    Probe last;
     VF_CHECK(window.attach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(nested, parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.attach(last) == ErrorCode::SUCCESS);
@@ -85,15 +88,58 @@ int main() {
     VF_CHECK(PostMessageW(first.native, WM_KEYDOWN, VK_TAB, 0));
     VF_CHECK(last.is_focused(focused) == ErrorCode::SUCCESS && focused);
     VF_CHECK(parent.enable() == ErrorCode::SUCCESS);
-    SendMessageW(last.native, WM_KEYDOWN, VK_F2, 0);
-    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_SHIFT, 1));
+    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_TAB, 1));
     VF_CHECK(nested.is_focused(focused) == ErrorCode::SUCCESS && focused);
+    VF_CHECK(PostMessageW(nested.native, WM_KEYUP, VK_SHIFT, 1));
+
+    VF_CHECK(parent.disable() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.is_focused(focused) == ErrorCode::SUCCESS && !focused);
+    VF_CHECK(nested.lost == 1);
+    const auto root = GetAncestor(nested.native, GA_ROOT);
+    VF_CHECK(PostMessageW(root, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
+
+    VF_CHECK(parent.enable() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.focus() == ErrorCode::SUCCESS);
+    VF_CHECK(parent.hide() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.is_focused(focused) == ErrorCode::SUCCESS && !focused);
+    VF_CHECK(nested.lost == 2);
+    VF_CHECK(PostMessageW(root, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
+    VF_CHECK(PostMessageW(first.native, WM_KEYDOWN, VK_TAB, 0));
+    VF_CHECK(last.is_focused(focused) == ErrorCode::SUCCESS && focused);
+
+    // A menu can finish without forwarding the release to the control.
+    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_SHIFT, 1));
+    VF_CHECK(PostMessageW(last.native, WM_CONTEXTMENU,
+                          reinterpret_cast<WPARAM>(last.native), -1));
+    VF_CHECK(PostMessageW(last.native, WM_KEYDOWN, VK_TAB, 1));
+    VF_CHECK(first.is_focused(focused) == ErrorCode::SUCCESS && focused);
+
+    VF_CHECK(parent.show() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.focus() == ErrorCode::SUCCESS);
+    VF_CHECK(window.hide() == ErrorCode::SUCCESS);
+    VF_CHECK(nested.is_focused(focused) == ErrorCode::SUCCESS && !focused);
+    VF_CHECK(nested.lost == 3);
+    VF_CHECK(window.show() == ErrorCode::SUCCESS);
+    VF_CHECK(first.focus() == ErrorCode::SUCCESS);
 
     VF_CHECK(window.detach(last) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(nested) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(parent) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(second) == ErrorCode::SUCCESS);
     VF_CHECK(window.detach(first) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(destination) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(redirector) == ErrorCode::SUCCESS);
+    VF_CHECK(window.attach(redirected, redirector) == ErrorCode::SUCCESS);
+    VF_CHECK(redirected.focus() == ErrorCode::WINDOW_OPERATION_FAILED);
+    VF_CHECK(destination.is_focused(focused) == ErrorCode::SUCCESS && focused);
+    VF_CHECK(destination.gained == 1 && redirected.gained == 0);
+    VF_CHECK(window.detach(redirected) == ErrorCode::SUCCESS);
+    VF_CHECK(window.detach(redirector) == ErrorCode::SUCCESS);
+    VF_CHECK(window.detach(destination) == ErrorCode::SUCCESS);
+
     VF_CHECK(window.destruct() == ErrorCode::SUCCESS);
     return 0;
 }

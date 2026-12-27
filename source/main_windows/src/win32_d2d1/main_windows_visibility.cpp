@@ -21,6 +21,9 @@ namespace view_ferry {
         } else {
             // ShowWindow returns the previous visibility, not a success flag.
             ShowWindow(window, visible ? SW_SHOW : SW_HIDE);
+            if (window && !IsWindowVisible(window)) {
+                control_detail::Backend::release_subtree_focus(window);
+            }
         }
         if (visible && window) {
             // Refresh the uncovered background now. A recursive UpdateWindow

@@ -197,12 +197,15 @@ namespace view_ferry {
                 case WM_SETFOCUS: {
                     {
                         Host::LayoutScope scope(*owner);
-                        for (auto* p = parent; p; p = p->parent) {
+                        for (auto* p = parent; p && GetFocus() == hwnd;
+                             p = p->parent) {
                             p->control.on_descendant_focus(control);
                         }
                     }
                     InvalidateRect(hwnd, nullptr, FALSE);
-                    control.on_focus_gained();
+                    if (GetFocus() == hwnd && accepts_input()) {
+                        control.on_focus_gained();
+                    }
                     return 0;
                 }
                 case WM_KILLFOCUS:
@@ -274,7 +277,7 @@ namespace view_ferry {
                                                         : MouseButton::RIGHT});
                         if (message == WM_RBUTTONUP && accepts_input() &&
                             contains(point)) {
-                            control.on_context_menu({point, false});
+                            offer_context_menu({point, false});
                         }
                     }
                     return 0;
@@ -294,7 +297,7 @@ namespace view_ferry {
                         keyboard ? ControlPosition{0, 0}
                                  : ControlPosition{static_cast<int>(local.x),
                                                    static_cast<int>(local.y)};
-                    if (control.on_context_menu({anchor, keyboard})) {
+                    if (offer_context_menu({anchor, keyboard})) {
                         return 0;
                     }
                     break;
@@ -309,10 +312,7 @@ namespace view_ferry {
                         (w == VK_F10 &&
                          (shift_down || (GetKeyState(VK_SHIFT) & 0x8000)));
                     if (menu_key && !alt && accepts_input()) {
-                        if (!repeat &&
-                            control.on_context_menu({{0, 0}, true})) {
-                            // The native menu loop may have consumed Shift-up.
-                            shift_down = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                        if (!repeat && offer_context_menu({{0, 0}, true})) {
                             return 0;
                         }
                         if (system && repeat) {

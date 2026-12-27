@@ -18,6 +18,37 @@ namespace view_ferry {
             return true;
         }
 
+        void Backend::release_subtree_focus(HWND subtree) noexcept {
+            const auto contains_focus = [subtree]() noexcept {
+                const auto focus = GetFocus();
+                return focus && (focus == subtree || IsChild(subtree, focus));
+            };
+            if (!contains_focus()) {
+                return;
+            }
+            // Hiding or disabling a parent can leave its child as the native
+            // focus window. Keep Tab available at the top of a usable window.
+            const auto root = GetAncestor(subtree, GA_ROOT);
+            if (root && root != subtree && IsWindowVisible(root) &&
+                IsWindowEnabled(root)) {
+                SetFocus(root);
+            }
+            if (contains_focus()) {
+                SetFocus(nullptr);
+            }
+        }
+
+        bool Backend::offer_context_menu(
+            const ContextMenuEvent& event) noexcept {
+            if (!control.on_context_menu(event)) {
+                return false;
+            }
+            // Native popup menus may consume a modifier's release message.
+            shift_down = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            control_down = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            return true;
+        }
+
         bool Backend::contains(ControlPosition point) const noexcept {
             RECT bounds = {};
             return GetClientRect(window, &bounds) &&

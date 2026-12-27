@@ -35,6 +35,9 @@ namespace view_ferry {
 #ifdef _WIN32
         if (window) {
             EnableWindow(window, enabled);
+            if (window && !IsWindowEnabled(window)) {
+                release_subtree_focus(window);
+            }
         }
 #elif defined(VIEW_FERRY_X11)
         if (owner && ready && !destroying && !enabled) {

@@ -145,9 +145,8 @@ namespace view_ferry {
             message.wParam == VK_TAB) {
             if (message.message == WM_KEYDOWN && message.hwnd == GetFocus() &&
                 IsWindowEnabled(window) && IsWindowVisible(window)) {
-                const bool reverse = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 control_detail::Host::Activity guard(*this);
-                move_tab_focus(message.hwnd, reverse);
+                move_tab_focus(message.hwnd);
             }
             return;
         }
@@ -155,14 +154,22 @@ namespace view_ferry {
         DispatchMessageW(&message);
     }
 
-    void MainWindows::Impl::move_tab_focus(HWND focus, bool reverse) noexcept {
+    void MainWindows::Impl::move_tab_focus(HWND focus) noexcept {
         const auto count = observation_bindings.size();
-        std::size_t index = reverse ? 0 : count;
+        bool reverse = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        std::size_t index = count;
         for (std::size_t i = 0; i < count; ++i) {
-            if (observation_bindings[i].control->window == focus) {
+            const auto& candidate = *observation_bindings[i].control;
+            if (candidate.window == focus) {
+                // Directed keyboard messages can leave the queue state
+                // unchanged. The focused control also tracks its own keys.
+                reverse = reverse || candidate.shift_down;
                 index = i;
                 break;
             }
+        }
+        if (index == count && reverse) {
+            index = 0;
         }
         for (std::size_t visited = 0; visited < count; ++visited) {
             index = reverse ? (index == 0 ? count - 1 : index - 1)

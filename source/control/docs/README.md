@@ -150,6 +150,14 @@ failure.
 
 Tab moves focus forward in each window's attachment order. Shift+Tab moves backward. Traversal wraps and skips controls hidden or disabled by themselves or an ancestor. Derived controls can override `on_tab_stop() const noexcept` to return `false`. The backend reads this setting on attachment and still supports programmatic `focus()` for eligible controls that opt out of traversal.
 
+On Windows, hiding or disabling a control releases keyboard focus held by
+that control or its descendants. If focus stays in the affected subtree
+after the native operation, the backend moves it to the visible, enabled
+top-level window. The next Tab or Shift+Tab then starts at the first or last
+eligible control. If an ancestor redirects focus from its
+`on_descendant_focus` callback, the final focused control receives
+`on_focus_gained`.
+
 ### Callbacks
 
 Callbacks run on the owning UI thread. Event references are valid only for the callback duration.
